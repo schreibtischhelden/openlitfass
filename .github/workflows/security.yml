@@ -3,9 +3,10 @@ name: Security
 # Scans the workflows (actionlint, zizmor) and the container image (Trivy),
 # and runs govulncheck once a week: new vulnerabilities appear in images
 # and Go releases without any change here. image.yml repeats the Trivy scan
-# as a gate before every push to the registry.
+# as a gate before every push to the registry. The weekly run also fuzzes
+# the parsers of untrusted input.
 #
-# Locally: scripts/check.sh workflows image vuln
+# Locally: scripts/check.sh workflows image vuln fuzz
 on:
   pull_request:
     paths:
@@ -80,3 +81,29 @@ jobs:
 
       - name: govulncheck
         run: scripts/check.sh vuln
+
+  fuzz:
+    # Every go test in ci.yml already replays the seed corpora and
+    # testdata/fuzz/; this job searches for new inputs, briefly and weekly
+    # only to keep CI time low.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fuzz every target for 30 seconds
+        env:
+          FUZZ_TIME: 30s
+        run: scripts/check.sh fuzz
+
+      # A failing input is written to testdata/fuzz/<target>/; keep it so it
+      # can be committed as a regression seed.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failures
+          path: backend/**/testdata/fuzz/
+          if-no-files-found: ignore
