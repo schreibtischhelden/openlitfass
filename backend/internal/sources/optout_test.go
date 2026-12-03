@@ -352,6 +352,68 @@ func TestTDMRepIsCachedPerOrigin(t *testing.T) {
 	}
 }
 
+func TestOptOutOnNotModifiedBlocksTheCachedPage(t *testing.T) {
+	// Arrange: the page is cached; then the publisher adds an opt-out
+	// header while the content stays the same (304).
+	var mu sync.Mutex
+	reserved := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/events" {
+			http.NotFound(w, r)
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		w.Header().Set("ETag", `"v1"`)
+		if reserved {
+			w.Header().Set("tdm-reservation", "1")
+		}
+		if r.Header.Get("If-None-Match") == `"v1"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Write([]byte("[]"))
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	useCache(t, dir)
+	if got := cachedGet(t, newCachingClient(), srv.URL+"/events"); got.err != nil {
+		t.Fatal(got.err)
+	}
+	mu.Lock()
+	reserved = true
+	mu.Unlock()
+
+	// Act
+	got := cachedGet(t, newCachingClient(), srv.URL+"/events")
+
+	// Assert
+	if BlockReason(got.err) != BlockTDM {
+		t.Fatalf("err = %v, want a tdm block", got.err)
+	}
+	if files := entryFiles(t, dir); len(files) != 0 {
+		t.Errorf("cache still holds %d entr(ies) of the blocked page", len(files))
+	}
+}
+
+func TestBlockedResponseIsNotCached(t *testing.T) {
+	// Arrange
+	srv := optOutSite{header: hdr("ETag", `"v1"`, "X-Robots-Tag", "openlitfass: noindex")}.start(t)
+	dir := t.TempDir()
+	useCache(t, dir)
+
+	// Act
+	got := cachedGet(t, newCachingClient(), srv.URL+"/events")
+
+	// Assert
+	if BlockReason(got.err) != BlockNoindex {
+		t.Fatalf("err = %v, want a noindex block", got.err)
+	}
+	if files := entryFiles(t, dir); len(files) != 0 {
+		t.Errorf("cache holds %d entr(ies) of a blocked page", len(files))
+	}
+}
+
 func TestTDMRepServerErrorIsNoStatement(t *testing.T) {
 	// Arrange
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

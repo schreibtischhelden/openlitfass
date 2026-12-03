@@ -184,7 +184,11 @@ func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	return checkResponse(resp, fileTDM)
+	resp, err = checkResponse(resp, fileTDM)
+	if err != nil {
+		forgetCached(req)
+	}
+	return resp, err
 }
 
 // robotsCache keeps one parsed robots.txt per origin (scheme://host:port).
