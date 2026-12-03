@@ -232,6 +232,17 @@ type SourceConfig struct {
 	// Only for publishers who have allowed openLitfass to fetch despite
 	// their robots.txt.
 	IgnoreRobots bool `json:"ignoreRobots,omitempty"`
+	// IgnoreTdm skips the TDM reservation check (TDMRep tdmrep.json,
+	// tdm-reservation header and meta tag). Only with the publisher's
+	// permission.
+	IgnoreTdm bool `json:"ignoreTdm,omitempty"`
+	// IgnoreNoindex skips the noindex/none/noarchive check (X-Robots-Tag
+	// header, robots meta tag). Only with the publisher's permission.
+	IgnoreNoindex bool `json:"ignoreNoindex,omitempty"`
+	// Permission records why this source may be used: a licence, or who
+	// allowed it and when (e.g. for an ignore* override). Documentation
+	// only; the code does not read it.
+	Permission string `json:"permission,omitempty"`
 
 	// Status is maintained by the pipeline itself (see RecordAttempt) - not
 	// something you write by hand. Absent until the first fetch attempt.

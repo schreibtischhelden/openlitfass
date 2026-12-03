@@ -285,6 +285,8 @@ func TestRobotsTxtCheckedOnRedirectTarget(t *testing.T) {
 		switch r.URL.Path {
 		case "/robots.txt":
 			w.Write([]byte("User-agent: *\nDisallow: /private\n"))
+		case "/.well-known/tdmrep.json":
+			http.NotFound(w, r)
 		case "/old":
 			http.Redirect(w, r, "/private/events", http.StatusFound)
 		default:

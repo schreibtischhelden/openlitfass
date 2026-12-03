@@ -52,7 +52,9 @@ type Source interface {
 //
 // Every request goes through httpClient (fetcher.go): it sends the
 // openLitfass User-Agent and honours robots.txt, unless the source sets
-// "ignoreRobots" (withIgnoreRobots).
+// "ignoreRobots" (withIgnoreRobots), and the opt-outs in optout.go: TDM
+// reservations ("ignoreTdm"), noindex/noarchive ("ignoreNoindex") and
+// 401/403 (no override).
 //
 // For sources that don't fit the generic RSS/JSON model (iCal, HTML
 // scraping, paginated/authenticated APIs, ...), implement Source directly
@@ -96,6 +98,14 @@ func All(sourcesDir, inboxDir, holidaysFile string) []Source {
 		if c.IgnoreRobots {
 			log.Printf("source %q: ignoreRobots set, robots.txt is not checked", c.Name)
 			src = withIgnoreRobots(src)
+		}
+		if c.IgnoreTdm {
+			log.Printf("source %q: ignoreTdm set, TDM reservations are not checked", c.Name)
+			src = withIgnoreTdm(src)
+		}
+		if c.IgnoreNoindex {
+			log.Printf("source %q: ignoreNoindex set, noindex/noarchive is not checked", c.Name)
+			src = withIgnoreNoindex(src)
 		}
 		wrapped := hardenWithin(withCommonFilters(src, c), timeout)
 		if c.Path != "" {

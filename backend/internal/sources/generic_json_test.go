@@ -20,7 +20,7 @@ func pagedServer(t *testing.T, dates [][]string) (*httptest.Server, *int) {
 	hits := 0
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/robots.txt" {
+		if r.URL.Path == "/robots.txt" || r.URL.Path == "/.well-known/tdmrep.json" {
 			http.NotFound(w, r)
 			return
 		}

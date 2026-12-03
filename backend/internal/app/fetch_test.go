@@ -24,6 +24,8 @@ func TestFetchDropsSourceBlockedByRobotsTxt(t *testing.T) {
 		switch r.URL.Path {
 		case "/robots.txt":
 			fmt.Fprint(w, "User-agent: openLitfass\nDisallow: /closed\n")
+		case "/.well-known/tdmrep.json":
+			http.NotFound(w, r)
 		case "/open":
 			fmt.Fprintf(w, `[{"id":"o1","title":"Open","start":"%s 10:00"}]`, future)
 		default:
@@ -81,6 +83,7 @@ func TestMetricsReportBlockedSources(t *testing.T) {
 	s.metrics.lastFetch = &FetchResult{PerSource: []SourceRun{
 		{Name: "open"},
 		{Name: "closed", Blocked: sources.BlockRobots},
+		{Name: "members", Blocked: sources.BlockAuth},
 	}}
 
 	// Act
@@ -91,6 +94,9 @@ func TestMetricsReportBlockedSources(t *testing.T) {
 	for _, want := range []string{
 		`openlitfass_source_blocked{source="open",reason="robots"} 0`,
 		`openlitfass_source_blocked{source="closed",reason="robots"} 1`,
+		`openlitfass_source_blocked{source="closed",reason="tdm"} 0`,
+		`openlitfass_source_blocked{source="members",reason="auth"} 1`,
+		`openlitfass_source_blocked{source="members",reason="noindex"} 0`,
 	} {
 		if !strings.Contains(b.String(), want+"\n") {
 			t.Errorf("missing %q in:\n%s", want, b.String())

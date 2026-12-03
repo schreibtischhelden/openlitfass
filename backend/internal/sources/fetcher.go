@@ -143,15 +143,18 @@ func (s *ignoreRobotsSource) Fetch(ctx context.Context) ([]model.Event, error) {
 // checks sits the HTTP cache (httpcache.go).
 var httpClient = &http.Client{Transport: withHTTPCache(newPoliteTransport(http.DefaultTransport))}
 
-// politeTransport sets the User-Agent and checks robots.txt before
-// handing a request to base.
+// politeTransport sets the User-Agent and checks robots.txt and
+// tdmrep.json before handing a request to base, and the opt-outs of the
+// response after (optout.go).
 type politeTransport struct {
 	base   http.RoundTripper
 	robots *robotsCache
+	tdmrep *tdmrepCache
 }
 
 func newPoliteTransport(base http.RoundTripper) *politeTransport {
-	return &politeTransport{base: base, robots: newRobotsCache(base)}
+	robots := newRobotsCache(base)
+	return &politeTransport{base: base, robots: robots, tdmrep: newTDMRepCache(robots.client)}
 }
 
 func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -163,10 +166,25 @@ func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			return nil, err
 		}
 	}
+	fileTDM := tdmUnset
+	if !tdmIgnored(req.Context()) {
+		v, err := t.tdmrep.reservation(req.Context(), req.URL)
+		if err != nil {
+			if req.Body != nil {
+				_ = req.Body.Close()
+			}
+			return nil, err
+		}
+		fileTDM = v
+	}
 	// A RoundTripper must not modify the caller's request.
 	req = req.Clone(req.Context())
 	req.Header.Set("User-Agent", UserAgent())
-	return t.base.RoundTrip(req)
+	resp, err := t.base.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	return checkResponse(resp, fileTDM)
 }
 
 // robotsCache keeps one parsed robots.txt per origin (scheme://host:port).

@@ -20,7 +20,7 @@ import (
 var Version = "dev"
 
 // blockReasons are the values of openlitfass_source_blocked{reason}.
-var blockReasons = []string{sources.BlockRobots}
+var blockReasons = []string{sources.BlockRobots, sources.BlockTDM, sources.BlockNoindex, sources.BlockAuth}
 
 // Prometheus metrics in the text exposition format (version 0.0.4),
 // written by hand - the format is simple and this keeps the core free of
@@ -222,7 +222,7 @@ func (s *Server) WriteMetrics(w io.Writer) {
 				if r.Blocked == reason {
 					blocked = 1
 				}
-				m.head("openlitfass_source_blocked", "gauge", "1 if a publisher opt-out (reason: robots = robots.txt) stopped the source in the last fetch run.")
+				m.head("openlitfass_source_blocked", "gauge", "1 if a publisher opt-out stopped the source in the last fetch run (reason: robots = robots.txt, tdm = TDM reservation, noindex = noindex/noarchive, auth = 401/403).")
 				m.val("openlitfass_source_blocked", []string{"source", r.Name, "reason", reason}, blocked)
 			}
 		}
