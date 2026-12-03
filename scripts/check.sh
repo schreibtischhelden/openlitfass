@@ -15,6 +15,13 @@
 #   scripts/check.sh image      build the image, scan it and the
 #                               Containerfile with Trivy
 #
+#   scripts/check.sh fuzz       run every fuzz target for FUZZ_TIME each
+#                               (default 30s); FUZZ_TARGET=FuzzParseICal
+#                               runs only that one. FUZZ_PARALLEL sets
+#                               the workers (default 4). Failing inputs land
+#                               in testdata/fuzz/ next to the package and
+#                               then run with every go test.
+#
 #   scripts/check.sh bench      run the benchmarks on BENCH_BASE (default
 #                               origin/main) and on the working tree,
 #                               compare them with benchstat; never fails,
@@ -134,6 +141,18 @@ check_image() {
 	trivy config --severity CRITICAL,HIGH --exit-code 1 /src/Containerfile
 }
 
+check_fuzz() {
+	# go test -fuzz takes one target of one package per run.
+	go_run sh -c '
+		for pkg in $(go list ./...); do
+			for target in $(go test -list "^Fuzz" "$pkg" | grep "^Fuzz"); do
+				if [ -n "$1" ] && [ "$1" != "$target" ]; then continue; fi
+				echo "--- $target ($pkg)"
+				go test -run "^\$" -fuzz "^$target\$" -fuzztime "$2" -parallel "$3" "$pkg" || exit 1
+			done
+		done' fuzz "${FUZZ_TARGET:-}" "${FUZZ_TIME:-30s}" "${FUZZ_PARALLEL:-4}"
+}
+
 check_bench() {
 	base=${BENCH_BASE:-origin/main}
 	count=${BENCH_COUNT:-10}
@@ -176,9 +195,9 @@ fi
 
 for step in "$@"; do
 	case $step in
-	fmt | vet | lint | test | smoke | vuln | workflows | image | bench) run "$step" ;;
+	fmt | vet | lint | test | smoke | vuln | workflows | image | bench | fuzz) run "$step" ;;
 	*)
-		echo "unknown check: $step (fmt, vet, lint, test, smoke, vuln, workflows, image, bench)" >&2
+		echo "unknown check: $step (fmt, vet, lint, test, smoke, vuln, workflows, image, bench, fuzz)" >&2
 		exit 2
 		;;
 	esac

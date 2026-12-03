@@ -1,0 +1,204 @@
+package sources
+
+import (
+	"encoding/json"
+	"io"
+	"log"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/model"
+)
+
+// quietLog keeps the parsers' log lines (unsupported RRULE parts etc.) out
+// of the fuzzing output.
+func quietLog(f *testing.F) {
+	prev := log.Writer()
+	log.SetOutput(io.Discard)
+	f.Cleanup(func() { log.SetOutput(prev) })
+}
+
+func readSeed(f *testing.F, path string) string {
+	f.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		f.Fatal(err)
+	}
+	return string(b)
+}
+
+func checkDate(t *testing.T, what, date string) {
+	t.Helper()
+	if _, err := time.Parse("2006-01-02", date); err != nil {
+		t.Errorf("%s: date %q is not YYYY-MM-DD", what, date)
+	}
+}
+
+// FuzzParseICal feeds arbitrary calendar files (folding, RRULE, EXDATE,
+// RECURRENCE-ID, DURATION, time zones) to the iCalendar parser. Every
+// event must fall into the fetch window.
+func FuzzParseICal(f *testing.F) {
+	quietLog(f)
+	f.Add(readSeed(f, "testdata/events-manager.ics"), "")
+	f.Add(brokenExport, "Europe/Berlin")
+	f.Add(cal("BEGIN:VEVENT\r\nUID:r\r\nDTSTART;TZID=Europe/Berlin:20261201T190000\r\nDURATION:PT2H\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,TH;COUNT=10\r\nEXDATE;TZID=Europe/Berlin:20261203T190000\r\nSUMMARY:Chor\r\nEND:VEVENT\r\n",
+		"BEGIN:VEVENT\r\nUID:r\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261207T190000\r\nDTSTART;TZID=Europe/Berlin:20261207T200000\r\nSUMMARY:Chor später\r\nEND:VEVENT\r\n"), "")
+	f.Add(cal("BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261224\r\nSUMMARY:Ausstellung\r\nLOCATION:Galerie\\, Raum 2\r\nATTACH;FMTTYPE=image/jpeg:https://x.example/a.jpg\r\nEND:VEVENT\r\n"), "UTC")
+	f.Add(cal("BEGIN:VEVENT\r\nDTSTART:20261201T100000Z\r\nRRULE:FREQ=DAILY;INTERVAL=2;UNTIL=20261231\r\nDURATION:-P1W2DT3H4M5S\r\nSUMMARY:x\r\nBEGIN:VALARM\r\nEND:VALARM\r\nEND:VEVENT\r\n"), "+01:00")
+	from, to := icalWindow("2026-12-01", 90)
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, model.Local)
+	fromDay, toDay := from.Format("2006-01-02"), to.Format("2006-01-02")
+	f.Fuzz(func(t *testing.T, body, utcAs string) {
+		evs, err := parseICal(body, config.SourceConfig{Name: "fuzz", ICalUTCAs: utcAs}, from, to, now)
+		if err != nil {
+			return
+		}
+		for _, e := range evs {
+			checkDate(t, "ical", e.Date)
+			if e.Date < fromDay || e.Date >= toDay {
+				t.Errorf("event on %s outside the window %s..%s", e.Date, fromDay, toDay)
+			}
+		}
+	})
+}
+
+// FuzzParseHTMLEvents runs the jEvents example source against arbitrary
+// pages, as a changed or hostile site would serve them.
+func FuzzParseHTMLEvents(f *testing.F) {
+	var cfg config.SourceConfig
+	if err := json.Unmarshal([]byte(jeventsSource), &cfg); err != nil {
+		f.Fatal(err)
+	}
+	cfg.Name = "fuzz"
+	f.Add(readSeed(f, "testdata/jevents-list.html"))
+	f.Add(`<div id="jevents_body"><div class="schatten"><div class="headline"><h2>x</h2><p>a</p><p>18:00 - 1:00</p></div></div></div>`)
+	f.Add(`<div id="jevents_body"><div class="schatten">`)
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, model.Local)
+	f.Fuzz(func(t *testing.T, body string) {
+		evs, err := parseHTMLEvents(body, cfg, now)
+		if err != nil {
+			return
+		}
+		for _, e := range evs {
+			if strings.ContainsAny(e.Title, "\n\r") {
+				t.Errorf("title with line break: %q", e.Title)
+			}
+			if e.Date != "" {
+				checkDate(t, "html", e.Date)
+			}
+		}
+	})
+}
+
+// FuzzCollectHTML runs a step's collect rule (selector, attribute, regex,
+// split) against arbitrary pages.
+func FuzzCollectHTML(f *testing.F) {
+	f.Add(`<ul><li><a href="/e/1?x=a,b">1</a></li><li><a href="https://o.example/2">2</a></li></ul>`, "li a", "href", `/e/(\d+)`, ",")
+	f.Add(`<select><option value="7">Musik</option><option value="7">Musik</option></select>`, "option", "value", "", "")
+	f.Add(`<p>a, b,, c</p>`, "p", "", "", ",")
+	f.Fuzz(func(t *testing.T, body, selector, attr, regex, split string) {
+		rules := map[string]config.CollectRule{"v": {Selector: selector, Attr: attr, Regex: regex, Split: split}}
+		out, err := collectHTML([]byte(body), "https://step.example/list/", rules)
+		if err != nil {
+			return
+		}
+		checkCollected(t, out["v"])
+	})
+}
+
+// FuzzCollectJSON runs a step's collect rule (dot-path with "*") against
+// arbitrary JSON.
+func FuzzCollectJSON(f *testing.F) {
+	f.Add(`{"data":[{"id":21063490},{"id":"x"},{"id":null}]}`, "data.*.id", "", "")
+	f.Add(`{"cats":"1,2,3"}`, "cats", `\d`, ",")
+	f.Add(`[[1,2],[3]]`, "*.*", "", "")
+	f.Add(`{"a":{"0":{"b":true}}}`, "a.0.b", "", "")
+	f.Fuzz(func(t *testing.T, body, path, regex, split string) {
+		rules := map[string]config.CollectRule{"v": {Path: path, Regex: regex, Split: split}}
+		out, err := collectJSON([]byte(body), rules)
+		if err != nil {
+			return
+		}
+		checkCollected(t, out["v"])
+	})
+}
+
+func checkCollected(t *testing.T, vals []string) {
+	t.Helper()
+	seen := map[string]bool{}
+	for _, v := range vals {
+		if v == "" || v != strings.TrimSpace(v) || seen[v] {
+			t.Errorf("collected value %q empty, untrimmed or duplicate", v)
+		}
+		seen[v] = true
+	}
+}
+
+// FuzzExpandURL inserts collected (untrusted) values into a step URL.
+func FuzzExpandURL(f *testing.F) {
+	f.Add("https://x.example/api?cat={cat}&from={today}", "Musik & Theater")
+	f.Add("{item}", "https://x.example/e/1")
+	f.Add("https://x.example/{item}/{missing}", "a/b?c")
+	f.Add("{{item}}", "}")
+	f.Fuzz(func(_ *testing.T, tmpl, value string) {
+		vars := map[string][]string{"cat": {value}, "today": {"2026-12-03"}}
+		_, _ = expandURL(tmpl, vars, &value)
+	})
+}
+
+// FuzzInboxEvent decodes arbitrary inbox submissions, with and without
+// "repeat".
+func FuzzInboxEvent(f *testing.F) {
+	f.Add(`{"title":"Flohmarkt","date":"2026-12-05","startTime":"10:00","location":{"name":"Hof"},"price":{"free":false,"amount":2.5}}`)
+	f.Add(`{"title":"Kaffee","repeat":{"weekdays":["sa","so"],"from":"2026-11-01","until":"2027-03-31","dates":["2026-12-25","easter+1"],"except":["2026-11-29"],"daysAhead":14}}`)
+	f.Add(`{"title":"Markt","repeat":{"weekdays":["mi"],"from":"04-01","until":"10-31","dates":["*-01"]}}`)
+	f.Add(`{"title":" ","date":"2026-02-30"}`)
+	f.Add(`{"title":"x","date":"2026-12-05","price":{}}`)
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, model.Local)
+	f.Fuzz(func(t *testing.T, data string) {
+		var wrap struct {
+			Repeat *inboxRepeat `json:"repeat"`
+		}
+		if err := json.Unmarshal([]byte(data), &wrap); err != nil {
+			return
+		}
+		ev, err := parseInboxEvent([]byte(data), "inbox/fuzz.json", now, wrap.Repeat == nil)
+		if err != nil {
+			return
+		}
+		if strings.TrimSpace(ev.Title) == "" {
+			t.Errorf("accepted an event without title")
+		}
+		if wrap.Repeat == nil {
+			checkDate(t, "inbox", ev.Date)
+			return
+		}
+		dates, last, err := wrap.Repeat.occurrences("2026-12-03", nil)
+		if err != nil {
+			return
+		}
+		checkDate(t, "inbox last", last)
+		for _, d := range dates {
+			checkDate(t, "inbox repeat", d)
+		}
+	})
+}
+
+// FuzzWCS covers the helpers that read the WCS plugin's JSON fields.
+func FuzzWCS(f *testing.F) {
+	f.Add("2026-12-04T18:30:00+00:00", "<!-- wp:paragraph --><p>Yoga &amp; mehr</p><!-- /wp:paragraph -->")
+	f.Add("2026-12-04", "<p")
+	f.Add("2026-13-45T25:61:61Z", "&#x1F600;<br/>")
+	f.Fuzz(func(t *testing.T, ts, excerpt string) {
+		if tm, err := parseWCSLocal(ts); err == nil {
+			date, _ := model.LocalParts(tm)
+			checkDate(t, "wcs", date)
+		}
+		if got := stripHTML(excerpt); got != strings.TrimSpace(got) || strings.Contains(got, "  ") {
+			t.Errorf("stripHTML(%q) = %q: untrimmed or double space", excerpt, got)
+		}
+	})
+}
