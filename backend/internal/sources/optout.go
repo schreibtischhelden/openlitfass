@@ -28,7 +28,10 @@ const (
 	// <meta name="tdm-reservation">).
 	BlockTDM = "tdm"
 	// BlockNoindex: X-Robots-Tag or <meta name="robots"> says noindex,
-	// none or noarchive.
+	// none or noarchive. Generic directives count only on HTML pages a
+	// source scrapes (asHTMLPage): feeds and APIs often carry a CMS
+	// default "noindex" that only keeps the endpoint itself out of search
+	// results. Directives addressed to openLitfass count everywhere.
 	BlockNoindex = "noindex"
 	// BlockAuth: the server answered 401 or 403. openLitfass never sends
 	// credentials or works around an access restriction, and there is no
@@ -47,6 +50,19 @@ const (
 type ignoreTdmKey struct{}
 
 type ignoreNoindexKey struct{}
+
+type htmlPageKey struct{}
+
+// asHTMLPage marks requests for an HTML page a source scrapes, the only
+// ones generic noindex/noarchive directives apply to.
+func asHTMLPage(ctx context.Context) context.Context {
+	return context.WithValue(ctx, htmlPageKey{}, true)
+}
+
+func isHTMLPage(ctx context.Context) bool {
+	v, _ := ctx.Value(htmlPageKey{}).(bool)
+	return v
+}
 
 func tdmIgnored(ctx context.Context) bool {
 	v, _ := ctx.Value(ignoreTdmKey{}).(bool)
@@ -126,8 +142,9 @@ func checkResponse(resp *http.Response, fileTDM tdmValue) (*http.Response, error
 	if v := parseTDMValue(resp.Header.Get("Tdm-Reservation")); v != tdmUnset {
 		tdm, tdmFrom = v, "tdm-reservation header"
 	}
+	page := isHTMLPage(ctx)
 	noindex, noindexFrom := "", ""
-	if d := robotsTagOptOut(resp.Header.Values("X-Robots-Tag")); d != "" {
+	if d := robotsTagOptOut(resp.Header.Values("X-Robots-Tag"), page); d != "" {
 		noindex, noindexFrom = d, "X-Robots-Tag header"
 	}
 
@@ -136,7 +153,11 @@ func checkResponse(resp *http.Response, fileTDM tdmValue) (*http.Response, error
 		if meta.tdm != tdmUnset {
 			tdm, tdmFrom = meta.tdm, `<meta name="tdm-reservation">`
 		}
-		if noindex == "" && meta.noindex != "" {
+		switch {
+		case noindex != "":
+		case meta.noindexOwn != "":
+			noindex, noindexFrom = meta.noindexOwn, `<meta name="openlitfass">`
+		case page && meta.noindex != "":
 			noindex, noindexFrom = meta.noindex, `<meta name="robots">`
 		}
 	}
@@ -156,10 +177,10 @@ func isHTML(contentType string) bool {
 }
 
 // robotsTagOptOut returns the first noindex, none or noarchive directive in
-// X-Robots-Tag values that applies to openLitfass: unprefixed, or prefixed
-// with our product token ("openlitfass: noindex"). Directives for other
-// crawlers ("googlebot: noindex") are skipped.
-func robotsTagOptOut(values []string) string {
+// X-Robots-Tag values that applies to openLitfass: prefixed with our
+// product token ("openlitfass: noindex"), or unprefixed when generic is
+// set. Directives for other crawlers ("googlebot: noindex") are skipped.
+func robotsTagOptOut(values []string, generic bool) string {
 	for _, v := range values {
 		agent := ""
 		for _, tok := range strings.Split(v, ",") {
@@ -170,7 +191,7 @@ func robotsTagOptOut(values []string) string {
 					agent, tok = name, strings.TrimSpace(rest)
 				}
 			}
-			if agent != "" && !strings.EqualFold(agent, productToken) {
+			if (agent == "" && !generic) || (agent != "" && !strings.EqualFold(agent, productToken)) {
 				continue
 			}
 			if d := optOutDirective(tok); d != "" {
@@ -195,9 +216,19 @@ func optOutDirective(tok string) string {
 	return ""
 }
 
+func firstOptOut(content string) string {
+	for _, tok := range strings.Split(content, ",") {
+		if d := optOutDirective(tok); d != "" {
+			return d
+		}
+	}
+	return ""
+}
+
 type headMeta struct {
-	tdm     tdmValue
-	noindex string
+	tdm        tdmValue
+	noindex    string // <meta name="robots">
+	noindexOwn string // <meta name="openlitfass">
 }
 
 // scanHead reads the start of an HTML body up to <body> or </head> (at
@@ -244,14 +275,13 @@ scan:
 				if v := parseTDMValue(content); v != tdmUnset {
 					m.tdm = v
 				}
-			case "robots", strings.ToLower(productToken):
+			case "robots":
 				if m.noindex == "" {
-					for _, tok := range strings.Split(content, ",") {
-						if d := optOutDirective(tok); d != "" {
-							m.noindex = d
-							break
-						}
-					}
+					m.noindex = firstOptOut(content)
+				}
+			case strings.ToLower(productToken):
+				if m.noindexOwn == "" {
+					m.noindexOwn = firstOptOut(content)
 				}
 			}
 		}

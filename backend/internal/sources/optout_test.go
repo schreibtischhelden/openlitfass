@@ -155,11 +155,11 @@ func TestNoindex(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
+			// Arrange: a page a source scrapes.
 			srv := tt.site.start(t)
 
 			// Act
-			_, err := politeGetBody(context.Background(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+			_, err := politeGetBody(asHTMLPage(context.Background()), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
 
 			// Assert
 			gotBlocked := BlockReason(err) == BlockNoindex
@@ -170,6 +170,51 @@ func TestNoindex(t *testing.T) {
 				t.Errorf("unexpected error: %v", err)
 			}
 		})
+	}
+}
+
+func TestNoindexOutsideScrapedPages(t *testing.T) {
+	tests := []struct {
+		name    string
+		site    optOutSite
+		blocked bool
+	}{
+		{"generic header on a feed", optOutSite{header: hdr("X-Robots-Tag", "noindex, follow"), contentType: "application/rss+xml"}, false},
+		{"generic header on JSON labelled HTML", optOutSite{header: hdr("X-Robots-Tag", "noindex"), contentType: "text/html"}, false},
+		{"generic meta", optOutSite{contentType: "text/html", body: htmlPage(`<meta name="robots" content="noindex">`)}, false},
+		{"header for openLitfass", optOutSite{header: hdr("X-Robots-Tag", "openlitfass: noindex"), contentType: "text/calendar"}, true},
+		{"meta for openLitfass", optOutSite{contentType: "text/html", body: htmlPage(`<meta name="openlitfass" content="none">`)}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: a feed or API request, not a scraped page.
+			srv := tt.site.start(t)
+
+			// Act
+			_, err := politeGetBody(context.Background(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+
+			// Assert
+			gotBlocked := BlockReason(err) == BlockNoindex
+			if gotBlocked != tt.blocked {
+				t.Fatalf("blocked = %v (err %v), want %v", gotBlocked, err, tt.blocked)
+			}
+		})
+	}
+}
+
+func TestHTMLSourceAndStepAreScrapedPages(t *testing.T) {
+	// Arrange
+	srv := optOutSite{header: hdr("X-Robots-Tag", "noindex"), contentType: "text/html", body: htmlPage("")}.start(t)
+	src := NewHTMLSource(config.SourceConfig{Name: "page", URL: srv.URL + "/events", ItemSelector: "p"})
+	step := config.Step{URL: srv.URL + "/list", Collect: map[string]config.CollectRule{"ids": {Selector: "p"}}}
+
+	// Act
+	_, srcErr := src.Fetch(context.Background())
+	stepErr := runStep(context.Background(), step, map[string][]string{})
+
+	// Assert
+	if BlockReason(srcErr) != BlockNoindex || BlockReason(stepErr) != BlockNoindex {
+		t.Errorf("source err = %v, step err = %v; want both blocked by noindex", srcErr, stepErr)
 	}
 }
 
@@ -228,22 +273,22 @@ func TestIgnoreTdmSkipsTheCheck(t *testing.T) {
 
 func TestIgnoreNoindexSkipsTheCheck(t *testing.T) {
 	// Arrange
-	srv := optOutSite{header: hdr("X-Robots-Tag", "noindex"), contentType: "text/html",
-		body: htmlPage(`<meta name="robots" content="noarchive">`)}.start(t)
-	src := withIgnoreNoindex(NewJSONSource(config.SourceConfig{Name: "allowed", URL: srv.URL + "/events", Mapping: &mapping.SourceMapping{}}))
+	srv := optOutSite{header: hdr("X-Robots-Tag", "noindex", "X-Robots-Tag", "openlitfass: noarchive"), contentType: "text/html",
+		body: htmlPage(`<meta name="robots" content="noarchive"><meta name="openlitfass" content="noindex">`)}.start(t)
+	src := withIgnoreNoindex(NewHTMLSource(config.SourceConfig{Name: "allowed", URL: srv.URL + "/events", ItemSelector: "p"}))
 
 	// Act
 	_, err := src.Fetch(context.Background())
 
-	// Assert: the page isn't JSON, but nothing blocked it.
-	if BlockReason(err) != "" {
-		t.Fatalf("err = %v, want no block", err)
+	// Assert
+	if err != nil {
+		t.Fatalf("err = %v, want none", err)
 	}
 }
 
 func TestIgnoreTdmDoesNotSkipNoindex(t *testing.T) {
 	// Arrange
-	srv := optOutSite{header: hdr("tdm-reservation", "1", "X-Robots-Tag", "noindex")}.start(t)
+	srv := optOutSite{header: hdr("tdm-reservation", "1", "X-Robots-Tag", "openlitfass: noindex")}.start(t)
 	src := withIgnoreTdm(NewJSONSource(config.SourceConfig{Name: "half", URL: srv.URL + "/events", Mapping: &mapping.SourceMapping{}}))
 
 	// Act
