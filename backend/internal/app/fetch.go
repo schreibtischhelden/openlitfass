@@ -33,7 +33,7 @@ type SourceRun struct {
 	Name     string
 	Events   int    // events returned (0 on error)
 	Carried  int    // events kept from the previous run after an error
-	Blocked  string // sources.BlockReason of Err, e.g. "robots"; such a source keeps no events
+	Blocked  string // sources.BlockReason of Err, e.g. "robots"; such a source keeps no events, except after "rate-limit"
 	Duration time.Duration
 	Err      error
 }
@@ -64,6 +64,7 @@ func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err er
 	}
 
 	sources.SetUserAgent(Version, inst.Config.FetchContact())
+	sources.StartRun()
 	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile())
 	res.Sources = len(all)
 	if len(all) == 0 {
@@ -90,6 +91,13 @@ func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err er
 		got, err := src.Fetch(ctx)
 		run := SourceRun{Name: src.Name(), Events: len(got), Duration: time.Since(t0), Err: err, Blocked: sources.BlockReason(err)}
 		res.PerSource = append(res.PerSource, run)
+		if run.Blocked == sources.BlockRateLimit {
+			// A temporary condition, not an opt-out: like any failed source
+			// it keeps its previous events.
+			log.Printf("source %q failed, rate-limited by publisher: %v", src.Name(), err)
+			failed[src.Name()] = true
+			continue
+		}
 		if run.Blocked != "" {
 			// The publisher opted out: drop the source for this run, no
 			// carry-over of its previous events.
@@ -111,8 +119,9 @@ func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err er
 	sort.Strings(res.Failed)
 
 	// A failed source keeps its upcoming events from the last successful
-	// run instead of vanishing from the calendar. A blocked one does not:
-	// the publisher asked not to be fetched.
+	// run instead of vanishing from the calendar, also a rate-limited one.
+	// One blocked by an opt-out does not: the publisher asked not to be
+	// fetched.
 	if len(failed) > 0 && len(events) > 0 {
 		prev, err := writer.LoadPrevious(outPath)
 		if err != nil {
