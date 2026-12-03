@@ -32,8 +32,12 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 #
 # No tzdata package needed: internal/model embeds the IANA timezone database
 # at compile time (blank `time/tzdata` import).
+#
+# apk upgrade: the base image is rebuilt only now and then, so security
+# fixes for its own packages (busybox, OpenSSL, ...) would otherwise only
+# arrive with the next alpine release.
 FROM alpine:3.24
-RUN apk add --no-cache ca-certificates git nodejs
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates git nodejs
 COPY --from=build /out/fetch /out/build-site /out/serve /usr/local/bin/
 COPY web/ /opt/openlitfass/web/
 ENV OL_WEB_DIR=/opt/openlitfass/web
