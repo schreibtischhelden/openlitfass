@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/model"
 )
 
 // widgetServer imitates a widget like infomax: the list page only carries
@@ -129,8 +130,9 @@ func TestStepsCollectIDsAndBatch(t *testing.T) {
 	if want := "Event ev_1,Event ev_2,Event ev_3"; strings.Join(got, ",") != want {
 		t.Errorf("titles = %v, want %s", got, want)
 	}
-	today := time.Now().Format("2006-01-02")
-	until := time.Now().AddDate(0, 0, 10).Format("2006-01-02")
+	now := time.Now().In(model.Local) // the instance's day, as baseVars uses
+	today := now.Format("2006-01-02")
+	until := now.AddDate(0, 0, 10).Format("2006-01-02")
 	want := []string{
 		"/list?from=" + today + "&to=" + until,
 		"/items?layout=list&object%5B%5D=ev_1&object%5B%5D=ev_2",
