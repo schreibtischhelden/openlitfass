@@ -140,12 +140,13 @@ func (s *ignoreRobotsSource) Fetch(ctx context.Context) ([]model.Event, error) {
 
 // polite is the transport of httpClient; StartRun and the request pacing
 // of step sources (pacer) use its per-host state too.
-var polite = newPoliteTransport(http.DefaultTransport)
+var polite = withHTTPCache(newPoliteTransport(http.DefaultTransport))
 
 // httpClient makes every request of every source, so all of them send
 // the same User-Agent, honour robots.txt and are throttled per host -
 // including each redirect hop, which http.Client passes through the
-// transport too.
+// transport too. Below those checks sits the HTTP cache (httpcache.go),
+// so a revalidated response (304) also counts as a request to the host.
 var httpClient = &http.Client{Transport: polite}
 
 // StartRun marks the start of a fetch run: hosts that rate-limited an

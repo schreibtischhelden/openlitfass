@@ -52,6 +52,8 @@ WORKDIR /instance
 ENV OL_FETCH_INTERVAL=6h
 EXPOSE 8080
 # Optional: OL_METRICS_ADDR=:9090 serves /metrics on its own port (not public).
+# Optional: OL_HTTP_CACHE=false switches off the HTTP cache in
+# /instance/cache/http (overrides instance.json "httpCache").
 # Optional SEO extras, off by default (see https://docs.openlitfass.org/?page=seo):
 # OL_STATIC_PAGES=true (termine/, pre-rendered start page),
 # OL_SITEMAP_GENERATOR=true (sitemap.xml, robots.txt).

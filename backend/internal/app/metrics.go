@@ -213,6 +213,10 @@ func (s *Server) WriteMetrics(w io.Writer) {
 			m.val("openlitfass_source_carried_events", []string{"source", r.Name}, float64(r.Carried))
 		}
 		for _, r := range last.PerSource {
+			m.head("openlitfass_source_http_cache_hits", "gauge", "Responses of the source's last fetch that the server confirmed unchanged (304), served from the HTTP cache.")
+			m.val("openlitfass_source_http_cache_hits", []string{"source", r.Name}, float64(r.CacheHits))
+		}
+		for _, r := range last.PerSource {
 			for _, reason := range blockReasons {
 				blocked := 0.0
 				if r.Blocked == reason {

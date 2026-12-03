@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/sources"
 )
 
@@ -157,5 +158,138 @@ func TestMetricsReportBlockedSources(t *testing.T) {
 		if !strings.Contains(b.String(), want+"\n") {
 			t.Errorf("missing %q in:\n%s", want, b.String())
 		}
+	}
+}
+
+// writeJSONSource configures one json source named name for url.
+func writeJSONSource(t *testing.T, inst instance.Instance, name, url string) {
+	t.Helper()
+	if err := os.MkdirAll(inst.SourcesDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := fmt.Sprintf(`{"type":"json","url":%q,"mapping":{"sourceId":{"path":"id"},"title":{"path":"title"},"start":{"path":"start","format":"2006-01-02 15:04"}}}`, url)
+	if err := os.WriteFile(filepath.Join(inst.SourcesDir(), name+".json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(inst.CategoryRegistry(), []byte(`{"fallback":"Sonstiges","categories":[{"name":"Sonstiges","icon":["M0 0"]}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
+	// Arrange: a feed with an ETag; the second run gets 304.
+	t.Setenv(EnvHTTPCache, "")
+	inst, web := testInstance(t)
+	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	body := fmt.Sprintf(`[{"id":"e1","title":"Cached","start":"%s 10:00"}]`, future)
+	notModified := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("ETag", `"e1"`)
+		if r.Header.Get("If-None-Match") == `"e1"` {
+			notModified++
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		fmt.Fprint(w, body)
+	}))
+	defer srv.Close()
+	writeJSONSource(t, inst, "feed", srv.URL+"/events")
+	if _, err := Fetch(context.Background(), inst); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	res, err := Fetch(context.Background(), inst)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if notModified != 1 || len(res.PerSource) == 0 || res.PerSource[0].CacheHits != 1 || res.PerSource[0].Events != 1 {
+		t.Fatalf("304s = %d, run = %+v; want one 304 counted as a cache hit with the event", notModified, res.PerSource)
+	}
+	if entries, _ := os.ReadDir(inst.HTTPCacheDir()); len(entries) != 1 {
+		t.Errorf("cache/http holds %d file(s), want 1", len(entries))
+	}
+	out := filepath.Join(t.TempDir(), "public")
+	if err := BuildSite(inst, web, out, SiteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "cache")); !os.IsNotExist(err) {
+		t.Errorf("the built site contains cache/ (stat: %v)", err)
+	}
+}
+
+func TestHTTPCacheSwitch(t *testing.T) {
+	on, off := true, false
+	tests := []struct {
+		name     string
+		env      string
+		instance *bool
+		want     bool
+	}{
+		{"default", "", nil, true},
+		{"instance.json off", "", &off, false},
+		{"environment off", "false", nil, false},
+		{"environment overrides instance.json", "false", &on, false},
+		{"environment on overrides instance.json off", "true", &off, true},
+		{"invalid environment falls back to instance.json", "maybe", &off, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			t.Setenv(EnvHTTPCache, tt.env)
+			cfg := instance.Config{HTTPCache: tt.instance}
+
+			// Act
+			got := httpCacheEnabled(cfg)
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("httpCacheEnabled = %t, want %t", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFetchWithHTTPCacheOffWritesNoCache(t *testing.T) {
+	// Arrange
+	t.Setenv(EnvHTTPCache, "false")
+	inst, _ := testInstance(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("ETag", `"x"`)
+		fmt.Fprint(w, `[]`)
+	}))
+	defer srv.Close()
+	writeJSONSource(t, inst, "feed", srv.URL+"/events")
+
+	// Act
+	if _, err := Fetch(context.Background(), inst); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert
+	if _, err := os.Stat(inst.Path("cache")); !os.IsNotExist(err) {
+		t.Errorf("cache/ exists with OL_HTTP_CACHE=false (stat: %v)", err)
+	}
+}
+
+func TestMetricsReportHTTPCacheHits(t *testing.T) {
+	// Arrange
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+	s.metrics.lastFetch = &FetchResult{PerSource: []SourceRun{{Name: "feed", CacheHits: 3}}}
+
+	// Act
+	var b strings.Builder
+	s.WriteMetrics(&b)
+
+	// Assert
+	if want := `openlitfass_source_http_cache_hits{source="feed"} 3`; !strings.Contains(b.String(), want+"\n") {
+		t.Errorf("missing %q in:\n%s", want, b.String())
 	}
 }
