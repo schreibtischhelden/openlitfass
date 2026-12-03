@@ -41,6 +41,15 @@ jobs:
       # Keeps the token in .git/config on purpose: the commit step pushes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
 
+      # Keeps the HTTP cache (cache/http, see https://docs.openlitfass.org/?page=sources#http-cache)
+      # between runs, so unchanged feeds are answered with 304 Not Modified.
+      # Every run saves a new cache; GitHub evicts old ones.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: cache/http
+          key: openlitfass-http-cache-${{ github.run_id }}
+          restore-keys: openlitfass-http-cache-
+
       - name: Fetch events
         run: docker run --rm -v "$PWD:/instance" -w /instance --user "$(id -u):$(id -g)" "$IMAGE" fetch .
 
