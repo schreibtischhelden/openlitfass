@@ -139,8 +139,9 @@ func (s *ignoreRobotsSource) Fetch(ctx context.Context) ([]model.Event, error) {
 
 // httpClient makes every request of every source, so all of them send
 // the same User-Agent and honour robots.txt - including each redirect
-// hop, which http.Client passes through the transport too.
-var httpClient = &http.Client{Transport: newPoliteTransport(http.DefaultTransport)}
+// hop, which http.Client passes through the transport too. Below those
+// checks sits the HTTP cache (httpcache.go).
+var httpClient = &http.Client{Transport: withHTTPCache(newPoliteTransport(http.DefaultTransport))}
 
 // politeTransport sets the User-Agent and checks robots.txt before
 // handing a request to base.

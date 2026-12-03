@@ -74,6 +74,16 @@ type Config struct {
 	// "openLitfass/0.9.0 (+https://openlitfass.org; +https://weissens.ee)".
 	// A URL or mailto: address. Defaults to BaseURL.
 	UserAgentContact string `json:"userAgentContact,omitempty"`
+	// HTTPCache keeps source responses in cache/http/ and asks the
+	// servers whether they changed (conditional requests), so unchanged
+	// feeds and pages are not downloaded again. Defaults to true; the
+	// environment variable OL_HTTP_CACHE overrides it.
+	HTTPCache *bool `json:"httpCache,omitempty"`
+}
+
+// HTTPCacheEnabled is HTTPCache, true when not set.
+func (c Config) HTTPCacheEnabled() bool {
+	return c.HTTPCache == nil || *c.HTTPCache
 }
 
 // FetchContact is the instance part of the User-Agent: UserAgentContact,
@@ -145,6 +155,10 @@ func (i Instance) SiteDir() string          { return i.Path("site") }
 func (i Instance) DataDir() string          { return i.Path("data") }
 func (i Instance) EventsOutput() string     { return i.Path("data", "events.json") }
 func (i Instance) CategoriesOutput() string { return i.Path("data", "categories.json") }
+
+// HTTPCacheDir holds the HTTP cache of the sources. It is neither
+// committed (instances gitignore cache/) nor part of the built site.
+func (i Instance) HTTPCacheDir() string { return i.Path("cache", "http") }
 
 // Dir resolves the instance directory: the first command-line argument if
 // given, else $OL_INSTANCE_DIR, else the current directory.

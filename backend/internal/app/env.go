@@ -5,6 +5,8 @@ import (
 	"os"
 	"strconv"
 	"time"
+
+	"openlitfass/backend/internal/instance"
 )
 
 // Environment variables: all start with OL_ (openLitfass), so they don't
@@ -19,6 +21,7 @@ const (
 	EnvPublicDir       = "OL_PUBLIC_DIR"        // serve: build directory
 	EnvStaticPages     = "OL_STATIC_PAGES"      // static event pages + pre-rendered start page
 	EnvSitemap         = "OL_SITEMAP_GENERATOR" // sitemap.xml + robots.txt
+	EnvHTTPCache       = "OL_HTTP_CACHE"        // fetch: HTTP cache on/off, overrides instance.json httpCache
 	defaultWebDir      = "/opt/openlitfass/web"
 	defaultFetchPeriod = 6 * time.Hour
 )
@@ -63,6 +66,20 @@ func EnvBool(key string, def bool) bool {
 		return def
 	}
 	return b
+}
+
+// httpCacheEnabled is OL_HTTP_CACHE if set, else instance.json httpCache
+// (default true). The environment wins so an operator can switch the
+// cache off without changing the instance; a conflict is logged.
+func httpCacheEnabled(c instance.Config) bool {
+	if os.Getenv(EnvHTTPCache) == "" {
+		return c.HTTPCacheEnabled()
+	}
+	on := EnvBool(EnvHTTPCache, c.HTTPCacheEnabled())
+	if c.HTTPCache != nil && *c.HTTPCache != on {
+		log.Printf("warning: %s=%t overrides instance.json httpCache=%t", EnvHTTPCache, on, *c.HTTPCache)
+	}
+	return on
 }
 
 // EnvDuration parses $key as a Go duration ("6h", "30m", "0").

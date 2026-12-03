@@ -36,6 +36,24 @@ type SourceRun struct {
 	Blocked  string // sources.BlockReason of Err, e.g. "robots"; such a source keeps no events
 	Duration time.Duration
 	Err      error
+	// CacheHits counts responses the server confirmed unchanged (304),
+	// served from the HTTP cache.
+	CacheHits int
+}
+
+// openHTTPCache returns the instance's HTTP cache, or nil if it is switched
+// off or its directory can't be created (fetching then works without it).
+func openHTTPCache(inst instance.Instance) *sources.HTTPCache {
+	if !httpCacheEnabled(inst.Config) {
+		log.Printf("http cache: off")
+		return nil
+	}
+	cache, err := sources.OpenHTTPCache(inst.HTTPCacheDir())
+	if err != nil {
+		log.Printf("warning: fetching without HTTP cache: %v", err)
+		return nil
+	}
+	return cache
 }
 
 // Fetch runs every source of the instance and writes
@@ -81,14 +99,19 @@ func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err er
 	started := time.Now()
 	defer func() { res.Duration = time.Since(started) }()
 
+	cache := openHTTPCache(inst)
+	sources.SetHTTPCache(cache)
+	defer sources.SetHTTPCache(nil)
+
 	var events []model.Event
 	failed := map[string]bool{}
 	for _, src := range all {
 		// Every src went through sources.harden(): a panic or a hang inside
 		// one source surfaces as an ordinary error here.
 		t0 := time.Now()
-		got, err := src.Fetch(ctx)
-		run := SourceRun{Name: src.Name(), Events: len(got), Duration: time.Since(t0), Err: err, Blocked: sources.BlockReason(err)}
+		sctx, stats := sources.WithFetchStats(ctx)
+		got, err := src.Fetch(sctx)
+		run := SourceRun{Name: src.Name(), Events: len(got), Duration: time.Since(t0), Err: err, Blocked: sources.BlockReason(err), CacheHits: stats.CacheHits()}
 		res.PerSource = append(res.PerSource, run)
 		if run.Blocked != "" {
 			// The publisher opted out: drop the source for this run, no
@@ -102,8 +125,21 @@ func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err er
 			failed[src.Name()] = true
 			continue
 		}
-		log.Printf("source %q: %d events", src.Name(), len(got))
+		if run.CacheHits > 0 {
+			log.Printf("source %q: %d events (%d response(s) unchanged, served from the HTTP cache)", src.Name(), len(got), run.CacheHits)
+		} else {
+			log.Printf("source %q: %d events", src.Name(), len(got))
+		}
 		events = append(events, got...)
+	}
+	// Only a run in which every source got its turn knows which entries
+	// are still needed.
+	if cache != nil && ctx.Err() == nil {
+		if n, err := cache.Prune(); err != nil {
+			log.Printf("warning: http cache: %v", err)
+		} else if n > 0 {
+			log.Printf("http cache: removed %d unused entries", n)
+		}
 	}
 	for name := range failed {
 		res.Failed = append(res.Failed, name)
