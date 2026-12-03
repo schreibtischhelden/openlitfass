@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/sources"
 	"openlitfass/backend/internal/writer"
 )
 
@@ -17,6 +18,9 @@ import (
 //
 //	go build -ldflags "-X openlitfass/backend/internal/app.Version=…"
 var Version = "dev"
+
+// blockReasons are the values of openlitfass_source_blocked{reason}.
+var blockReasons = []string{sources.BlockRobots}
 
 // Prometheus metrics in the text exposition format (version 0.0.4),
 // written by hand - the format is simple and this keeps the core free of
@@ -207,6 +211,16 @@ func (s *Server) WriteMetrics(w io.Writer) {
 		for _, r := range last.PerSource {
 			m.head("openlitfass_source_carried_events", "gauge", "Events kept from the previous run because the source failed.")
 			m.val("openlitfass_source_carried_events", []string{"source", r.Name}, float64(r.Carried))
+		}
+		for _, r := range last.PerSource {
+			for _, reason := range blockReasons {
+				blocked := 0.0
+				if r.Blocked == reason {
+					blocked = 1
+				}
+				m.head("openlitfass_source_blocked", "gauge", "1 if a publisher opt-out (reason: robots = robots.txt) stopped the source in the last fetch run.")
+				m.val("openlitfass_source_blocked", []string{"source", r.Name, "reason", reason}, blocked)
+			}
 		}
 	}
 

@@ -31,8 +31,9 @@ type FetchResult struct {
 // SourceRun is the outcome of one source in one fetch run.
 type SourceRun struct {
 	Name     string
-	Events   int // events returned (0 on error)
-	Carried  int // events kept from the previous run after an error
+	Events   int    // events returned (0 on error)
+	Carried  int    // events kept from the previous run after an error
+	Blocked  string // sources.BlockReason of Err, e.g. "robots"; such a source keeps no events
 	Duration time.Duration
 	Err      error
 }
@@ -62,6 +63,7 @@ func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err er
 		return res, fmt.Errorf("load category registry: %w", err)
 	}
 
+	sources.SetUserAgent(Version, inst.Config.FetchContact())
 	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile())
 	res.Sources = len(all)
 	if len(all) == 0 {
@@ -86,7 +88,15 @@ func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err er
 		// one source surfaces as an ordinary error here.
 		t0 := time.Now()
 		got, err := src.Fetch(ctx)
-		res.PerSource = append(res.PerSource, SourceRun{Name: src.Name(), Events: len(got), Duration: time.Since(t0), Err: err})
+		run := SourceRun{Name: src.Name(), Events: len(got), Duration: time.Since(t0), Err: err, Blocked: sources.BlockReason(err)}
+		res.PerSource = append(res.PerSource, run)
+		if run.Blocked != "" {
+			// The publisher opted out: drop the source for this run, no
+			// carry-over of its previous events.
+			log.Printf("source %q skipped, blocked by publisher (%s): %v", src.Name(), run.Blocked, err)
+			res.Failed = append(res.Failed, src.Name())
+			continue
+		}
 		if err != nil {
 			log.Printf("source %q failed: %v", src.Name(), err)
 			failed[src.Name()] = true
@@ -101,7 +111,8 @@ func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err er
 	sort.Strings(res.Failed)
 
 	// A failed source keeps its upcoming events from the last successful
-	// run instead of vanishing from the calendar.
+	// run instead of vanishing from the calendar. A blocked one does not:
+	// the publisher asked not to be fetched.
 	if len(failed) > 0 && len(events) > 0 {
 		prev, err := writer.LoadPrevious(outPath)
 		if err != nil {
@@ -109,6 +120,9 @@ func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err er
 		}
 		today, _ := model.LocalParts(time.Now())
 		for _, name := range res.Failed {
+			if !failed[name] {
+				continue // blocked: no carry-over
+			}
 			carried := writer.CarryOver(prev, map[string]bool{name: true}, today)
 			for i := range res.PerSource {
 				if res.PerSource[i].Name == name {

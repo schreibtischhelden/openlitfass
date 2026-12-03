@@ -69,6 +69,20 @@ type Config struct {
 	// with many sources or sources that pace their requests
 	// (requestDelaySeconds).
 	FetchTimeoutMinutes int `json:"fetchTimeoutMinutes,omitempty"`
+	// UserAgentContact is added to the User-Agent of every source request,
+	// so site operators can see which instance is fetching, e.g.
+	// "openLitfass/0.9.0 (+https://openlitfass.org; +https://weissens.ee)".
+	// A URL or mailto: address. Defaults to BaseURL.
+	UserAgentContact string `json:"userAgentContact,omitempty"`
+}
+
+// FetchContact is the instance part of the User-Agent: UserAgentContact,
+// else BaseURL.
+func (c Config) FetchContact() string {
+	if s := strings.TrimSpace(c.UserAgentContact); s != "" {
+		return s
+	}
+	return strings.TrimSpace(c.BaseURL)
 }
 
 // DefaultFetchTimeout is the time limit of a fetch run when instance.json
