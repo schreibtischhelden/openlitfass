@@ -157,7 +157,7 @@ func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if !robotsIgnored(req.Context()) {
 		if err := t.robots.check(req.Context(), req.URL); err != nil {
 			if req.Body != nil {
-				req.Body.Close()
+				_ = req.Body.Close()
 			}
 			return nil, err
 		}
@@ -252,12 +252,12 @@ func (c *robotsCache) fetch(ctx context.Context, origin string) (robotsEntry, er
 
 	rctx, cancel := context.WithTimeout(ctx, robotsFetchTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(rctx, http.MethodGet, origin+"/robots.txt", nil)
+	req, err := http.NewRequestWithContext(rctx, http.MethodGet, origin+"/robots.txt", nil) //nolint:gosec // origin is the host of a configured source URL, the request the source is about to make anyway
 	if err != nil {
 		return robotsEntry{}, fmt.Errorf("robots.txt for %s: %w", origin, err)
 	}
 	req.Header.Set("Accept", "text/plain, */*;q=0.5")
-	resp, err := c.client.Do(req)
+	resp, err := c.client.Do(req) //nolint:gosec // see NewRequestWithContext above
 	if err != nil {
 		if ctx.Err() != nil {
 			return robotsEntry{}, fmt.Errorf("robots.txt for %s: %w", origin, ctx.Err())
