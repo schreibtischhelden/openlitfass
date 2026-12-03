@@ -20,6 +20,10 @@ func pagedServer(t *testing.T, dates [][]string) (*httptest.Server, *int) {
 	hits := 0
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			http.NotFound(w, r)
+			return
+		}
 		hits++
 		var p int
 		fmt.Sscanf(r.URL.Path, "/page/%d", &p)

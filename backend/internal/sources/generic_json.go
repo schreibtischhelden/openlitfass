@@ -18,10 +18,6 @@ import (
 // maxPages.
 const defaultMaxPages = 10
 
-// userAgent identifies openLitfass to the sites it fetches from, so
-// operators can see who's calling (and block or contact if needed).
-const userAgent = "openLitfass-fetch/1.0 (event calendar aggregator)"
-
 type JSONSource struct {
 	cfg config.SourceConfig
 }
@@ -95,9 +91,8 @@ func (s *JSONSource) fetchPage(ctx context.Context, url string) (interface{}, []
 	if err != nil {
 		return nil, nil, fmt.Errorf("build request: %w", err)
 	}
-	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "application/json")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, nil, fmt.Errorf("fetch %s: %w", url, err)
 	}

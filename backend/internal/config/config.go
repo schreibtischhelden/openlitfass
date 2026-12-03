@@ -228,6 +228,10 @@ type SourceConfig struct {
 	// varies; turn it on only where the source allows the use. The image is
 	// never copied, only referenced by its URL. Applied in withCommonFilters.
 	Images bool `json:"images,omitempty"`
+	// IgnoreRobots skips the robots.txt check for this source's requests.
+	// Only for publishers who have allowed openLitfass to fetch despite
+	// their robots.txt.
+	IgnoreRobots bool `json:"ignoreRobots,omitempty"`
 
 	// Status is maintained by the pipeline itself (see RecordAttempt) - not
 	// something you write by hand. Absent until the first fetch attempt.

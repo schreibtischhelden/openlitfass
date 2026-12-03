@@ -50,6 +50,10 @@ type Source interface {
 //   - withStatusTracking: writes lastAttempt/lastSuccess/lastError back into
 //     the source's own config file after every attempt (status.go)
 //
+// Every request goes through httpClient (fetcher.go): it sends the
+// openLitfass User-Agent and honours robots.txt, unless the source sets
+// "ignoreRobots" (withIgnoreRobots).
+//
 // For sources that don't fit the generic RSS/JSON model (iCal, HTML
 // scraping, paginated/authenticated APIs, ...), implement Source directly
 // (see example.go for a template) and append the instance below.
@@ -88,6 +92,10 @@ func All(sourcesDir, inboxDir, holidaysFile string) []Source {
 			if isPaced {
 				timeout = 0
 			}
+		}
+		if c.IgnoreRobots {
+			log.Printf("source %q: ignoreRobots set, robots.txt is not checked", c.Name)
+			src = withIgnoreRobots(src)
 		}
 		wrapped := hardenWithin(withCommonFilters(src, c), timeout)
 		if c.Path != "" {
