@@ -45,9 +45,10 @@ const (
 // (or that couldn't be checked because robots.txt was unreachable).
 const BlockRobots = "robots"
 
-// BlockedError means a publisher's opt-out signal stopped a request. The
-// source's events are dropped for that run, without falling back to the
-// previous run's events (see app.Fetch).
+// BlockedError means a publisher's signal stopped a request: an opt-out
+// (the source's events are dropped for that run, without falling back to
+// the previous run's events, see app.Fetch) or a rate limit
+// (BlockRateLimit, temporary, so the previous events are kept).
 type BlockedError struct {
 	Reason string // e.g. BlockRobots
 	URL    string // the request that was not made
@@ -137,35 +138,101 @@ func (s *ignoreRobotsSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	return s.inner.Fetch(withRobotsIgnored(ctx))
 }
 
-// httpClient makes every request of every source, so all of them send
-// the same User-Agent and honour robots.txt - including each redirect
-// hop, which http.Client passes through the transport too.
-var httpClient = &http.Client{Transport: newPoliteTransport(http.DefaultTransport)}
+// polite is the transport of httpClient; StartRun and the request pacing
+// of step sources (pacer) use its per-host state too.
+var polite = newPoliteTransport(http.DefaultTransport)
 
-// politeTransport sets the User-Agent and checks robots.txt before
-// handing a request to base.
+// httpClient makes every request of every source, so all of them send
+// the same User-Agent, honour robots.txt and are throttled per host -
+// including each redirect hop, which http.Client passes through the
+// transport too.
+var httpClient = &http.Client{Transport: polite}
+
+// StartRun marks the start of a fetch run: hosts that rate-limited an
+// earlier run are asked again once their Retry-After has passed.
+func StartRun() { polite.throttle.startRun() }
+
+// politeTransport sets the User-Agent, checks robots.txt and throttles
+// per host (throttle.go) before handing a request to base.
 type politeTransport struct {
-	base   http.RoundTripper
-	robots *robotsCache
+	base     http.RoundTripper
+	robots   *robotsCache
+	throttle *hostThrottle
 }
 
 func newPoliteTransport(base http.RoundTripper) *politeTransport {
-	return &politeTransport{base: base, robots: newRobotsCache(base)}
+	return &politeTransport{base: base, robots: newRobotsCache(base), throttle: newHostThrottle()}
 }
 
+// RoundTrip lets one request per host run at a time: the host's slot is
+// held from the robots.txt check until the response body is closed.
+// Requests start at least the host's robots.txt Crawl-delay apart, and a
+// host that answered 429 (or 503 with Retry-After) gets no further
+// requests this run.
 func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if !robotsIgnored(req.Context()) {
-		if err := t.robots.check(req.Context(), req.URL); err != nil {
-			if req.Body != nil {
-				_ = req.Body.Close()
-			}
-			return nil, err
+	if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+		return t.send(req)
+	}
+	ctx := req.Context()
+	host := strings.ToLower(req.URL.Host)
+	release, err := t.throttle.acquire(ctx, host)
+	if err != nil {
+		return nil, closeRequestBody(req, err)
+	}
+	if err := t.throttle.limitedError(host, req.URL); err != nil {
+		release()
+		return nil, closeRequestBody(req, err)
+	}
+	var interval time.Duration
+	if !robotsIgnored(ctx) {
+		if interval, err = t.robots.check(ctx, req.URL); err != nil {
+			release()
+			return nil, closeRequestBody(req, err)
 		}
 	}
+	if err := t.throttle.wait(ctx, host, interval); err != nil {
+		release()
+		return nil, closeRequestBody(req, err)
+	}
+	resp, err := t.send(req)
+	if err != nil {
+		release()
+		return nil, err
+	}
+	if err := t.throttle.checkResponse(host, req.URL, resp); err != nil {
+		_ = resp.Body.Close()
+		release()
+		return nil, err
+	}
+	resp.Body = &releaseOnClose{ReadCloser: resp.Body, release: release}
+	return resp, nil
+}
+
+func (t *politeTransport) send(req *http.Request) (*http.Response, error) {
 	// A RoundTripper must not modify the caller's request.
 	req = req.Clone(req.Context())
 	req.Header.Set("User-Agent", UserAgent())
 	return t.base.RoundTrip(req)
+}
+
+// readyAt is the earliest time a request to rawURL may start under the
+// host's robots.txt Crawl-delay, as far as robots.txt is already known.
+// A zero time means now.
+func (t *politeTransport) readyAt(ctx context.Context, rawURL string) time.Time {
+	u, err := url.Parse(rawURL)
+	if err != nil || robotsIgnored(ctx) || (u.Scheme != "http" && u.Scheme != "https") {
+		return time.Time{}
+	}
+	return t.throttle.readyAt(strings.ToLower(u.Host), t.robots.cachedCrawlDelay(u.Scheme+"://"+u.Host))
+}
+
+// closeRequestBody closes the body of a request that is not sent, as a
+// RoundTripper must, and returns err.
+func closeRequestBody(req *http.Request, err error) error {
+	if req.Body != nil {
+		_ = req.Body.Close()
+	}
+	return err
 }
 
 // robotsCache keeps one parsed robots.txt per origin (scheme://host:port).
@@ -178,9 +245,10 @@ type robotsCache struct {
 }
 
 type robotsEntry struct {
-	data    *robotstxt.RobotsData // nil: unreachable, everything blocked
-	detail  string                // why data is nil
-	expires time.Time
+	data       *robotstxt.RobotsData // nil: unreachable, everything blocked
+	detail     string                // why data is nil
+	crawlDelay time.Duration         // Crawl-delay for openLitfass, capped
+	expires    time.Time
 }
 
 func newRobotsCache(base http.RoundTripper) *robotsCache {
@@ -199,25 +267,37 @@ func newRobotsCache(base http.RoundTripper) *robotsCache {
 	}
 }
 
-// check returns a *BlockedError if robots.txt forbids u for openLitfass.
-func (c *robotsCache) check(ctx context.Context, u *url.URL) error {
+// check returns a *BlockedError if robots.txt forbids u for openLitfass,
+// else the origin's Crawl-delay for openLitfass (0 if none).
+func (c *robotsCache) check(ctx context.Context, u *url.URL) (time.Duration, error) {
 	if u.Scheme != "http" && u.Scheme != "https" {
-		return nil
+		return 0, nil
 	}
 	origin := u.Scheme + "://" + u.Host
 	entry, err := c.get(ctx, origin)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if entry.data == nil {
-		return &BlockedError{Reason: BlockRobots, URL: u.String(), Detail: entry.detail}
+		return 0, &BlockedError{Reason: BlockRobots, URL: u.String(), Detail: entry.detail}
 	}
 	path := u.RequestURI()
 	if !entry.data.TestAgent(path, productToken) {
-		return &BlockedError{Reason: BlockRobots, URL: u.String(),
+		return 0, &BlockedError{Reason: BlockRobots, URL: u.String(),
 			Detail: fmt.Sprintf("%s/robots.txt disallows %s for %s", origin, path, productToken)}
 	}
-	return nil
+	return entry.crawlDelay, nil
+}
+
+// cachedCrawlDelay is origin's Crawl-delay if its robots.txt is cached,
+// without fetching it.
+func (c *robotsCache) cachedCrawlDelay(origin string) time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if entry, ok := c.origins[origin]; ok && c.now().Before(entry.expires) {
+		return entry.crawlDelay
+	}
+	return 0
 }
 
 func (c *robotsCache) get(ctx context.Context, origin string) (robotsEntry, error) {
@@ -280,7 +360,11 @@ func (c *robotsCache) fetch(ctx context.Context, origin string) (robotsEntry, er
 		if err != nil {
 			return unreachable(fmt.Sprintf("%s/robots.txt could not be parsed (%v), treated as disallow-all", origin, err))
 		}
-		return robotsEntry{data: data, expires: now.Add(robotsTTL)}, nil
+		var delay time.Duration
+		if g := data.FindGroup(productToken); g != nil {
+			delay = capCrawlDelay(origin, g.CrawlDelay)
+		}
+		return robotsEntry{data: data, crawlDelay: delay, expires: now.Add(robotsTTL)}, nil
 	case status >= 300 && status < 500:
 		data, _ := robotstxt.FromStatusAndBytes(http.StatusNotFound, nil)
 		return robotsEntry{data: data, expires: now.Add(robotsTTL)}, nil
