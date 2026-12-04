@@ -51,10 +51,11 @@ type Source interface {
 //     the source's own config file after every attempt (status.go)
 //
 // Every request goes through httpClient (fetcher.go): it sends the
-// openLitfass User-Agent and honours robots.txt, unless the source sets
-// "ignoreRobots" (withIgnoreRobots), and the opt-outs in optout.go: TDM
-// reservations ("ignoreTdm"), noindex/noarchive ("ignoreNoindex") and
-// 401/403 (no override).
+// openLitfass User-Agent, honours robots.txt (unless the source sets
+// "ignoreRobots", withIgnoreRobots) and the opt-outs in optout.go - TDM
+// reservations ("ignoreTdm"), noindex/noarchive ("ignoreNoindex"), 401/403
+// (no override) - and is throttled per host: one request at a time,
+// Crawl-delay, Retry-After (throttle.go).
 //
 // For sources that don't fit the generic RSS/JSON model (iCal, HTML
 // scraping, paginated/authenticated APIs, ...), implement Source directly

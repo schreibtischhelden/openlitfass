@@ -59,23 +59,32 @@ func newStepSource(cfg config.SourceConfig, build func(config.SourceConfig) Sour
 func (s *stepSource) Name() string { return s.cfg.Name }
 
 // pacer spaces the requests of one Fetch at least delay apart (start to
-// start) and gives each its own time limit.
+// start) and gives each its own time limit. If the host's robots.txt
+// Crawl-delay is longer, the pacer waits for that instead, so the wait in
+// politeTransport doesn't eat the request's time limit: the larger of the
+// two wins.
 type pacer struct {
 	delay     time.Duration
 	timeout   time.Duration
 	lastStart time.Time
+	// readyAt is the host's earliest next start (politeTransport.readyAt).
+	readyAt func(ctx context.Context, rawURL string) time.Time
 }
 
-func (p *pacer) do(ctx context.Context, request func(context.Context) error) error {
+// do runs request, which fetches rawURL (placeholders filled in).
+func (p *pacer) do(ctx context.Context, rawURL string, request func(context.Context) error) error {
+	var next time.Time
 	if p.delay > 0 && !p.lastStart.IsZero() {
-		if wait := time.Until(p.lastStart.Add(p.delay)); wait > 0 {
-			t := time.NewTimer(wait)
-			select {
-			case <-ctx.Done():
-				t.Stop()
-				return ctx.Err()
-			case <-t.C:
-			}
+		next = p.lastStart.Add(p.delay)
+	}
+	if p.readyAt != nil {
+		if host := p.readyAt(ctx, rawURL); host.After(next) {
+			next = host
+		}
+	}
+	if wait := time.Until(next); wait > 0 {
+		if err := sleepContext(ctx, wait); err != nil {
+			return err
 		}
 	}
 	p.lastStart = time.Now()
@@ -88,10 +97,11 @@ func (p *pacer) do(ctx context.Context, request func(context.Context) error) err
 }
 
 func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
-	p := &pacer{delay: s.delay, timeout: s.requestTimeout}
+	p := &pacer{delay: s.delay, timeout: s.requestTimeout, readyAt: polite.readyAt}
 	vars := baseVars(s.cfg.DaysAhead, time.Now())
 	for i, st := range s.cfg.Steps {
-		err := p.do(ctx, func(ctx context.Context) error { return runStep(ctx, st, vars) })
+		u, _ := expandURL(st.URL, vars, nil) // only for pacing; runStep reports a bad URL
+		err := p.do(ctx, u, func(ctx context.Context) error { return runStep(ctx, st, vars) })
 		if err != nil {
 			return nil, fmt.Errorf("step %d: %w", i+1, err)
 		}
@@ -119,7 +129,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		var evs []model.Event
 		err := ctx.Err()
 		if err == nil {
-			err = p.do(ctx, func(ctx context.Context) error {
+			err = p.do(ctx, u, func(ctx context.Context) error {
 				var err error
 				evs, err = s.build(c).Fetch(ctx)
 				return err
@@ -128,6 +138,11 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		if err == nil {
 			events = append(events, evs...)
 			continue
+		}
+		if BlockReason(err) != "" {
+			// The publisher opted out or asked to slow down: the whole
+			// source stops, so app.Fetch can report it as blocked.
+			return nil, err
 		}
 		if ctx.Err() != nil {
 			// Out of time: keep what the earlier requests returned.
