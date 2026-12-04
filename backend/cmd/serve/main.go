@@ -10,9 +10,12 @@
 //	      [-static-pages] [-sitemap] [INSTANCE_DIR]
 //
 // Flags fall back to environment variables (see internal/app/env.go):
-// $OL_LISTEN_ADDR, $OL_FETCH_INTERVAL, $OL_METRICS_ADDR, $OL_WEB_DIR,
-// $OL_PUBLIC_DIR, $OL_STATIC_PAGES, $OL_SITEMAP_GENERATOR, $OL_INSTANCE_DIR.
-// -interval 0 only serves (data updated elsewhere, e.g. CI).
+// $OL_LISTEN_ADDR, $OL_METRICS_ADDR, $OL_WEB_DIR, $OL_PUBLIC_DIR,
+// $OL_INSTANCE_DIR. -interval, -static-pages and -sitemap fall back to
+// $OL_FETCH_INTERVAL, $OL_STATIC_PAGES and $OL_SITEMAP_GENERATOR, then to
+// instance.json (fetchIntervalMinutes, staticPages, sitemap); see
+// app.ResolveSettings. -interval 0 only serves (data updated elsewhere,
+// e.g. CI).
 package main
 
 import (
@@ -28,27 +31,41 @@ import (
 )
 
 func main() {
-	env := app.SiteOptionsFromEnv()
 	addr := flag.String("addr", app.EnvOr(app.EnvListenAddr, ":8080"), "listen address")
-	interval := flag.Duration("interval", app.DefaultFetchInterval(), "fetch interval (0 = never fetch)")
+	interval := flag.Duration("interval", 0, "fetch interval, 0 = never fetch (default: $OL_FETCH_INTERVAL, else instance.json fetchIntervalMinutes, else 6h)")
 	webDir := flag.String("web", app.DefaultWebDir(), "core frontend directory")
 	publicDir := flag.String("public", os.Getenv(app.EnvPublicDir), "build directory (default <instance>/.openlitfass-serve)")
 	metricsAddr := flag.String("metrics-addr", os.Getenv(app.EnvMetricsAddr), "separate listen address for /metrics (default: on -addr)")
-	staticPages := flag.Bool("static-pages", env.StaticPages, "static event pages and pre-rendered start page")
-	sitemap := flag.Bool("sitemap", env.Sitemap, "sitemap.xml and robots.txt (needs baseUrl)")
+	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
+	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
 	flag.Parse()
+
+	var flags app.Flags
+	flag.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "interval":
+			flags.FetchInterval = interval
+		case "static-pages":
+			flags.StaticPages = staticPages
+		case "sitemap":
+			flags.Sitemap = sitemap
+		}
+	})
 
 	inst, err := instance.Load(instance.Dir(flag.Args()))
 	if err != nil {
 		log.Fatalf("load instance: %v", err)
 	}
+	settings := app.ResolveSettings(inst.Config, flags)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 
-	opts := app.SiteOptions{StaticPages: *staticPages, Sitemap: *sitemap}
-	s := &app.Server{Instance: inst, WebDir: *webDir, PublicDir: *publicDir, Interval: *interval, MetricsAddr: *metricsAddr, Options: opts}
-	log.Printf("openLitfass %s, instance %q (%s), fetch interval %s, static pages %t, sitemap %t",
-		app.Version, inst.Config.Name, inst.Dir, *interval, opts.StaticPages, opts.Sitemap)
+	s := &app.Server{
+		Instance: inst, WebDir: *webDir, PublicDir: *publicDir, MetricsAddr: *metricsAddr,
+		Interval: settings.FetchInterval.Value, Options: settings.SiteOptions(), FetchSettings: settings.Fetch(),
+	}
+	log.Printf("openLitfass %s, instance %q (%s)", app.Version, inst.Config.Name, inst.Dir)
+	log.Printf("settings: %s", settings)
 	err = s.Run(ctx, *addr)
 	stop()
 	if err != nil {

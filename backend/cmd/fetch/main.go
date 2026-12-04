@@ -5,6 +5,9 @@
 //
 //	go run ./cmd/fetch ../path/to/instance     (or $OL_INSTANCE_DIR, else ".")
 //
+// $OL_FETCH_TIMEOUT, $OL_HTTP_CACHE and $OL_USER_AGENT_CONTACT override
+// the same settings in instance.json (see app.ResolveSettings).
+//
 // Exit code 1 if nothing could be written because sources failed; 0 for a
 // fresh instance without sources.
 package main
@@ -24,8 +27,10 @@ func main() {
 		log.Fatalf("load instance: %v", err)
 	}
 	log.Printf("instance %q (%s), timezone %s", inst.Config.Name, inst.Dir, inst.Config.Timezone)
+	settings := app.ResolveSettings(inst.Config, app.Flags{})
+	log.Printf("settings: %s", settings)
 
-	res, err := app.Fetch(context.Background(), inst)
+	res, err := app.Fetch(context.Background(), inst, settings.Fetch())
 	app.CheckForUpdate(context.Background())
 	if err != nil {
 		log.Fatal(err)
