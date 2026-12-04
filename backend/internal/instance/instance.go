@@ -64,20 +64,35 @@ type Config struct {
 	// page next to the openLitfass tracker. For a GitHub tracker the page
 	// links straight to the bug.yml / feature.yml issue forms. Optional.
 	IssuesURL string `json:"issuesUrl,omitempty"`
+
+	// The settings below can also be set as OL_ environment variables,
+	// which win over instance.json (resolved by app.ResolveSettings).
+
+	// StaticPages renders a page per event (termine/) and pre-renders the
+	// start page. Off by default; OL_STATIC_PAGES overrides it.
+	StaticPages *bool `json:"staticPages,omitempty"`
+	// Sitemap writes sitemap.xml and robots.txt; needs BaseURL. Off by
+	// default; OL_SITEMAP_GENERATOR overrides it.
+	Sitemap *bool `json:"sitemap,omitempty"`
+	// FetchIntervalMinutes is how often serve fetches; 0 only serves (data
+	// updated elsewhere). A pointer, so 0 differs from "not set". Defaults
+	// to 360; OL_FETCH_INTERVAL overrides it.
+	FetchIntervalMinutes *int `json:"fetchIntervalMinutes,omitempty"`
 	// FetchTimeoutMinutes limits one whole fetch run, in which the sources
 	// are fetched one after another. Defaults to 5; raise it for instances
 	// with many sources or sources that pace their requests
-	// (requestDelaySeconds).
+	// (requestDelaySeconds). OL_FETCH_TIMEOUT overrides it.
 	FetchTimeoutMinutes int `json:"fetchTimeoutMinutes,omitempty"`
 	// UserAgentContact is added to the User-Agent of every source request,
 	// so site operators can see which instance is fetching, e.g.
 	// "openLitfass/0.9.0 (+https://openlitfass.org; +https://weissens.ee)".
-	// A URL or mailto: address. Defaults to BaseURL.
+	// A URL or mailto: address. Defaults to BaseURL;
+	// OL_USER_AGENT_CONTACT overrides it.
 	UserAgentContact string `json:"userAgentContact,omitempty"`
 	// HTTPCache keeps source responses in cache/http/ and asks the
 	// servers whether they changed (conditional requests), so unchanged
-	// feeds and pages are not downloaded again. Defaults to true; the
-	// environment variable OL_HTTP_CACHE overrides it.
+	// feeds and pages are not downloaded again. Defaults to true;
+	// OL_HTTP_CACHE overrides it.
 	HTTPCache *bool `json:"httpCache,omitempty"`
 	// ShowVersion shows the running openLitfass version in the footer of
 	// the site ("openLitfass 0.10.0"). Off by default: a public version
@@ -85,31 +100,9 @@ type Config struct {
 	ShowVersion bool `json:"showVersion,omitempty"`
 }
 
-// HTTPCacheEnabled is HTTPCache, true when not set.
-func (c Config) HTTPCacheEnabled() bool {
-	return c.HTTPCache == nil || *c.HTTPCache
-}
-
-// FetchContact is the instance part of the User-Agent: UserAgentContact,
-// else BaseURL.
-func (c Config) FetchContact() string {
-	if s := strings.TrimSpace(c.UserAgentContact); s != "" {
-		return s
-	}
-	return strings.TrimSpace(c.BaseURL)
-}
-
-// DefaultFetchTimeout is the time limit of a fetch run when instance.json
-// sets no fetchTimeoutMinutes.
+// DefaultFetchTimeout is the time limit of a fetch run when neither
+// OL_FETCH_TIMEOUT nor fetchTimeoutMinutes is set.
 const DefaultFetchTimeout = 5 * time.Minute
-
-// FetchTimeout is the time limit of one fetch run.
-func (c Config) FetchTimeout() time.Duration {
-	if c.FetchTimeoutMinutes <= 0 {
-		return DefaultFetchTimeout
-	}
-	return time.Duration(c.FetchTimeoutMinutes) * time.Minute
-}
 
 // Instance is a loaded instance directory.
 type Instance struct {

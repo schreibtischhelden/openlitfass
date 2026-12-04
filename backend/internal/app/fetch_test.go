@@ -51,7 +51,7 @@ func TestFetchDropsSourceBlockedByRobotsTxt(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst)
+	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true})
 
 	// Assert
 	if err != nil {
@@ -115,7 +115,7 @@ func TestFetchKeepsEventsOfRateLimitedSource(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst)
+	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true})
 
 	// Assert
 	if err != nil {
@@ -139,7 +139,7 @@ func TestFetchKeepsEventsOfRateLimitedSource(t *testing.T) {
 func TestMetricsReportBlockedSources(t *testing.T) {
 	// Arrange
 	inst, web := testInstance(t)
-	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: FetchSettings{HTTPCache: true}}
 	s.metrics.lastFetch = &FetchResult{PerSource: []SourceRun{
 		{Name: "open"},
 		{Name: "closed", Blocked: sources.BlockRobots},
@@ -184,7 +184,6 @@ func writeJSONSource(t *testing.T, inst instance.Instance, name, url string) {
 
 func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 	// Arrange: a feed with an ETag; the second run gets 304.
-	t.Setenv(EnvHTTPCache, "")
 	inst, web := testInstance(t)
 	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
 	body := fmt.Sprintf(`[{"id":"e1","title":"Cached","start":"%s 10:00"}]`, future)
@@ -204,12 +203,12 @@ func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 	}))
 	defer srv.Close()
 	writeJSONSource(t, inst, "feed", srv.URL+"/events")
-	if _, err := Fetch(context.Background(), inst); err != nil {
+	if _, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true}); err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst)
+	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true})
 
 	// Assert
 	if err != nil {
@@ -230,41 +229,8 @@ func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 	}
 }
 
-func TestHTTPCacheSwitch(t *testing.T) {
-	on, off := true, false
-	tests := []struct {
-		name     string
-		env      string
-		instance *bool
-		want     bool
-	}{
-		{"default", "", nil, true},
-		{"instance.json off", "", &off, false},
-		{"environment off", "false", nil, false},
-		{"environment overrides instance.json", "false", &on, false},
-		{"environment on overrides instance.json off", "true", &off, true},
-		{"invalid environment falls back to instance.json", "maybe", &off, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			t.Setenv(EnvHTTPCache, tt.env)
-			cfg := instance.Config{HTTPCache: tt.instance}
-
-			// Act
-			got := httpCacheEnabled(cfg)
-
-			// Assert
-			if got != tt.want {
-				t.Errorf("httpCacheEnabled = %t, want %t", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestFetchWithHTTPCacheOffWritesNoCache(t *testing.T) {
 	// Arrange
-	t.Setenv(EnvHTTPCache, "false")
 	inst, _ := testInstance(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("ETag", `"x"`)
@@ -274,20 +240,20 @@ func TestFetchWithHTTPCacheOffWritesNoCache(t *testing.T) {
 	writeJSONSource(t, inst, "feed", srv.URL+"/events")
 
 	// Act
-	if _, err := Fetch(context.Background(), inst); err != nil {
+	if _, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: false}); err != nil {
 		t.Fatal(err)
 	}
 
 	// Assert
 	if _, err := os.Stat(inst.Path("cache")); !os.IsNotExist(err) {
-		t.Errorf("cache/ exists with OL_HTTP_CACHE=false (stat: %v)", err)
+		t.Errorf("cache/ exists with the HTTP cache off (stat: %v)", err)
 	}
 }
 
 func TestMetricsReportHTTPCacheHits(t *testing.T) {
 	// Arrange
 	inst, web := testInstance(t)
-	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: FetchSettings{HTTPCache: true}}
 	s.metrics.lastFetch = &FetchResult{PerSource: []SourceRun{{Name: "feed", CacheHits: 3}}}
 
 	// Act

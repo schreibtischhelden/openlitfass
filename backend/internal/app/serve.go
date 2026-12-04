@@ -40,9 +40,11 @@ type Server struct {
 	// listener instead of next to the site - so metrics don't have to be
 	// public. Empty: /metrics on the main address.
 	MetricsAddr string
-	// Options switches optional parts of the built site on (OL_STATIC_PAGES,
-	// OL_SITEMAP_GENERATOR).
+	// Options switches optional parts of the built site on (see
+	// Settings.SiteOptions).
 	Options SiteOptions
+	// FetchSettings are passed to every fetch run (see Settings.Fetch).
+	FetchSettings FetchSettings
 
 	current atomic.Pointer[string] // live build directory
 
@@ -147,7 +149,7 @@ func (s *Server) cleanupStale(live string) {
 
 // FetchAndRebuild runs one fetch and, if anything was written, a rebuild.
 func (s *Server) FetchAndRebuild(ctx context.Context) {
-	res, err := Fetch(ctx, s.Instance)
+	res, err := Fetch(ctx, s.Instance, s.FetchSettings)
 	s.setStatus(func(st *Status) {
 		now := time.Now()
 		st.LastFetch = &now

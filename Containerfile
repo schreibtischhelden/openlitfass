@@ -47,17 +47,19 @@ LABEL org.opencontainers.image.title="openLitfass" \
 
 # Default: run one instance self-contained - mount the instance directory
 # at /instance; the site is served on 8080 and refreshed every 6 hours
-# (OL_FETCH_INTERVAL). CI workflows call `fetch` / `build-site` explicitly.
+# (OL_FETCH_INTERVAL or instance.json fetchIntervalMinutes). CI workflows call
+# `fetch` / `build-site` explicitly.
 WORKDIR /instance
-ENV OL_FETCH_INTERVAL=6h
 EXPOSE 8080
+# The image sets none of the optional OL_ settings below: an OL_ variable
+# overrides the same setting in instance.json (staticPages, sitemap,
+# httpCache, ...), so a baked-in default would hide it.
 # Optional: OL_METRICS_ADDR=:9090 serves /metrics on its own port (not public).
 # Optional: OL_HTTP_CACHE=false switches off the HTTP cache in
 # /instance/cache/http (overrides instance.json "httpCache").
 # Optional SEO extras, off by default (see https://docs.openlitfass.org/?page=seo):
 # OL_STATIC_PAGES=true (termine/, pre-rendered start page),
 # OL_SITEMAP_GENERATOR=true (sitemap.xml, robots.txt).
-ENV OL_STATIC_PAGES=false OL_SITEMAP_GENERATOR=false
 HEALTHCHECK --interval=1m --timeout=5s --start-period=30s \
   CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1
 # Unprivileged by default, so a container escape does not get root. The

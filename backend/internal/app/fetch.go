@@ -43,8 +43,8 @@ type SourceRun struct {
 
 // openHTTPCache returns the instance's HTTP cache, or nil if it is switched
 // off or its directory can't be created (fetching then works without it).
-func openHTTPCache(inst instance.Instance) *sources.HTTPCache {
-	if !httpCacheEnabled(inst.Config) {
+func openHTTPCache(inst instance.Instance, on bool) *sources.HTTPCache {
+	if !on {
 		log.Printf("http cache: off")
 		return nil
 	}
@@ -68,7 +68,7 @@ func openHTTPCache(inst instance.Instance) *sources.HTTPCache {
 // (broken category registry, write failure). "Nothing to write" is not an
 // error: Written is false then, and Failed tells whether that's because
 // sources failed.
-func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err error) {
+func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) (res FetchResult, err error) {
 	if err := model.SetTimezone(inst.Config.Timezone); err != nil {
 		return res, fmt.Errorf("instance timezone %q: %w", inst.Config.Timezone, err)
 	}
@@ -81,7 +81,7 @@ func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err er
 		return res, fmt.Errorf("load category registry: %w", err)
 	}
 
-	sources.SetUserAgent(Version, inst.Config.FetchContact())
+	sources.SetUserAgent(Version, settings.Contact)
 	sources.StartRun()
 	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile())
 	res.Sources = len(all)
@@ -90,17 +90,17 @@ func Fetch(ctx context.Context, inst instance.Instance) (res FetchResult, err er
 		return res, nil
 	}
 
-	// A backstop for the whole run (instance.json fetchTimeoutMinutes):
+	// A backstop for the whole run (OL_FETCH_TIMEOUT, fetchTimeoutMinutes):
 	// each source already has its own time limit (see sources.harden), and
 	// sources that pace their requests run last (see sources.All), so a
 	// slow source can't eat the budget of the others.
-	ctx, cancel := context.WithTimeout(ctx, inst.Config.FetchTimeout())
+	ctx, cancel := context.WithTimeout(ctx, settings.timeout())
 	defer cancel()
 
 	started := time.Now()
 	defer func() { res.Duration = time.Since(started) }()
 
-	cache := openHTTPCache(inst)
+	cache := openHTTPCache(inst, settings.HTTPCache)
 	sources.SetHTTPCache(cache)
 	defer sources.SetHTTPCache(nil)
 
@@ -246,4 +246,12 @@ func sourceInfos(inst instance.Instance) []writer.SourceInfo {
 	}
 	infos = append(infos, writer.SourceInfo{Name: "inbox", Label: "Von Hand eingetragen"})
 	return infos
+}
+
+// timeout is Timeout, else instance.DefaultFetchTimeout.
+func (s FetchSettings) timeout() time.Duration {
+	if s.Timeout <= 0 {
+		return instance.DefaultFetchTimeout
+	}
+	return s.Timeout
 }

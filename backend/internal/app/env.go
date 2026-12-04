@@ -1,9 +1,12 @@
 package app
 
 import (
+	"errors"
+	"fmt"
 	"log"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"openlitfass/backend/internal/instance"
@@ -13,18 +16,20 @@ import (
 // clash with others in a container or CI job. Optional features are off
 // by default - not every instance wants SEO extras.
 const (
-	EnvInstanceDir     = "OL_INSTANCE_DIR"      // instance directory (default: argument, else .)
-	EnvWebDir          = "OL_WEB_DIR"           // core frontend directory
-	EnvListenAddr      = "OL_LISTEN_ADDR"       // serve: HTTP listen address
-	EnvMetricsAddr     = "OL_METRICS_ADDR"      // serve: separate listen address for /metrics
-	EnvFetchInterval   = "OL_FETCH_INTERVAL"    // serve: fetch interval, 0 = only serve
-	EnvPublicDir       = "OL_PUBLIC_DIR"        // serve: build directory
-	EnvStaticPages     = "OL_STATIC_PAGES"      // static event pages + pre-rendered start page
-	EnvSitemap         = "OL_SITEMAP_GENERATOR" // sitemap.xml + robots.txt
-	EnvHTTPCache       = "OL_HTTP_CACHE"        // fetch: HTTP cache on/off, overrides instance.json httpCache
-	EnvUpdateCheck     = "OL_UPDATE_CHECK"      // serve, fetch: daily update check (log only), default true
-	defaultWebDir      = "/opt/openlitfass/web"
-	defaultFetchPeriod = 6 * time.Hour
+	EnvInstanceDir      = "OL_INSTANCE_DIR"       // instance directory (default: argument, else .)
+	EnvWebDir           = "OL_WEB_DIR"            // core frontend directory
+	EnvListenAddr       = "OL_LISTEN_ADDR"        // serve: HTTP listen address
+	EnvMetricsAddr      = "OL_METRICS_ADDR"       // serve: separate listen address for /metrics
+	EnvFetchInterval    = "OL_FETCH_INTERVAL"     // serve: fetch interval, 0 = only serve; instance.json fetchIntervalMinutes
+	EnvFetchTimeout     = "OL_FETCH_TIMEOUT"      // fetch: time limit of a run; instance.json fetchTimeoutMinutes
+	EnvPublicDir        = "OL_PUBLIC_DIR"         // serve: build directory
+	EnvStaticPages      = "OL_STATIC_PAGES"       // static event pages + pre-rendered start page; instance.json staticPages
+	EnvSitemap          = "OL_SITEMAP_GENERATOR"  // sitemap.xml + robots.txt; instance.json sitemap
+	EnvHTTPCache        = "OL_HTTP_CACHE"         // fetch: HTTP cache on/off; instance.json httpCache
+	EnvUserAgentContact = "OL_USER_AGENT_CONTACT" // fetch: contact in the User-Agent; instance.json userAgentContact
+	EnvUpdateCheck      = "OL_UPDATE_CHECK"       // serve, fetch: daily update check (log only), default true
+	defaultWebDir       = "/opt/openlitfass/web"
+	defaultFetchPeriod  = 6 * time.Hour
 )
 
 // SiteOptions switches optional parts of the built site on.
@@ -38,12 +43,201 @@ type SiteOptions struct {
 	Sitemap bool
 }
 
-// SiteOptionsFromEnv reads OL_STATIC_PAGES and OL_SITEMAP_GENERATOR.
-func SiteOptionsFromEnv() SiteOptions {
-	return SiteOptions{
-		StaticPages: EnvBool(EnvStaticPages, false),
-		Sitemap:     EnvBool(EnvSitemap, false),
+// Setting is the effective value of a setting and where it comes from:
+// "-flag", an OL_ variable, "instance.json <field>" or "default".
+type Setting[T comparable] struct {
+	Value  T
+	Source string
+}
+
+// Settings are the values that can come from a command-line flag, an OL_
+// variable and instance.json. They are resolved once at start-up
+// (ResolveSettings), in this order: flag, OL_ variable, instance.json,
+// default. The environment wins over instance.json so one Compose file can
+// align several instances.
+type Settings struct {
+	StaticPages      Setting[bool]
+	Sitemap          Setting[bool]
+	FetchInterval    Setting[time.Duration]
+	FetchTimeout     Setting[time.Duration]
+	HTTPCache        Setting[bool]
+	UserAgentContact Setting[string]
+}
+
+// Flags are the command-line values of settings; nil when the flag was not
+// given.
+type Flags struct {
+	StaticPages   *bool
+	Sitemap       *bool
+	FetchInterval *time.Duration
+}
+
+// FetchSettings are the settings one fetch run needs.
+type FetchSettings struct {
+	Timeout   time.Duration
+	Contact   string
+	HTTPCache bool
+}
+
+// SiteOptions are the settings of a site build.
+func (s Settings) SiteOptions() SiteOptions {
+	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value}
+}
+
+// Fetch are the settings of a fetch run.
+func (s Settings) Fetch() FetchSettings {
+	return FetchSettings{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value}
+}
+
+// String lists every effective value with its source, for the start-up
+// log line.
+func (s Settings) String() string {
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), user-agent contact %q (%s)",
+		s.StaticPages.Value, s.StaticPages.Source,
+		s.Sitemap.Value, s.Sitemap.Source,
+		s.FetchInterval.Value, s.FetchInterval.Source,
+		s.FetchTimeout.Value, s.FetchTimeout.Source,
+		s.HTTPCache.Value, s.HTTPCache.Source,
+		s.UserAgentContact.Value, s.UserAgentContact.Source)
+}
+
+// ResolveSettings combines flags, the OL_ variables and instance.json.
+// Invalid values are logged and skipped; an OL_ variable that differs from
+// a value set in instance.json is logged as a warning. Call it once per
+// process, so these lines appear once.
+func ResolveSettings(c instance.Config, f Flags) Settings {
+	fileInterval := minutesSetting(c.FetchIntervalMinutes, "fetchIntervalMinutes", 0)
+	var fileTimeout *time.Duration
+	if c.FetchTimeoutMinutes > 0 {
+		fileTimeout = minutesSetting(&c.FetchTimeoutMinutes, "fetchTimeoutMinutes", 1)
 	}
+	var fileContact *string
+	if s := strings.TrimSpace(c.UserAgentContact); s != "" {
+		fileContact = &s
+	}
+	contactDefault := Setting[string]{Value: strings.TrimSpace(c.BaseURL), Source: "instance.json baseUrl"}
+	if contactDefault.Value == "" {
+		contactDefault.Source = "default"
+	}
+	return Settings{
+		StaticPages: layers[bool]{
+			flagName: "static-pages", flag: f.StaticPages,
+			env: EnvStaticPages, parse: parseBool,
+			key: "staticPages", file: c.StaticPages,
+			def: Setting[bool]{Value: false, Source: "default"},
+		}.resolve(),
+		Sitemap: layers[bool]{
+			flagName: "sitemap", flag: f.Sitemap,
+			env: EnvSitemap, parse: parseBool,
+			key: "sitemap", file: c.Sitemap,
+			def: Setting[bool]{Value: false, Source: "default"},
+		}.resolve(),
+		FetchInterval: layers[time.Duration]{
+			flagName: "interval", flag: f.FetchInterval,
+			env: EnvFetchInterval, parse: durationParser(0),
+			key: "fetchIntervalMinutes", file: fileInterval,
+			def: Setting[time.Duration]{Value: defaultFetchPeriod, Source: "default"},
+		}.resolve(),
+		FetchTimeout: layers[time.Duration]{
+			env: EnvFetchTimeout, parse: durationParser(time.Second),
+			key: "fetchTimeoutMinutes", file: fileTimeout,
+			def: Setting[time.Duration]{Value: instance.DefaultFetchTimeout, Source: "default"},
+		}.resolve(),
+		HTTPCache: layers[bool]{
+			env: EnvHTTPCache, parse: parseBool,
+			key: "httpCache", file: c.HTTPCache,
+			def: Setting[bool]{Value: true, Source: "default"},
+		}.resolve(),
+		UserAgentContact: layers[string]{
+			env: EnvUserAgentContact, parse: parseText,
+			key: "userAgentContact", file: fileContact,
+			def: contactDefault,
+		}.resolve(),
+	}
+}
+
+// layers are the places one setting can come from. A flag, if the setting
+// has one, is passed in by the command; nil fields are not set.
+type layers[T comparable] struct {
+	flagName string
+	flag     *T
+	env      string
+	parse    func(string) (T, error)
+	key      string // field in instance.json
+	file     *T
+	def      Setting[T]
+}
+
+func (l layers[T]) resolve() Setting[T] {
+	var fromEnv *T
+	if raw := os.Getenv(l.env); raw != "" {
+		v, err := l.parse(raw)
+		if err != nil {
+			log.Printf("ignoring invalid %s=%q (%v)", l.env, raw, err) //nolint:gosec // %q escapes control characters
+		} else {
+			fromEnv = &v
+		}
+	}
+	var s Setting[T]
+	switch {
+	case l.flag != nil:
+		s = Setting[T]{Value: *l.flag, Source: "-" + l.flagName}
+	case fromEnv != nil:
+		s = Setting[T]{Value: *fromEnv, Source: l.env}
+	case l.file != nil:
+		s = Setting[T]{Value: *l.file, Source: "instance.json " + l.key}
+	default:
+		s = l.def
+	}
+	if fromEnv != nil && l.file != nil && *fromEnv != *l.file {
+		log.Printf("warning: %s=%v and instance.json %s=%v differ; using %v (%s)", l.env, *fromEnv, l.key, *l.file, s.Value, s.Source) //nolint:gosec // values come from the operator's own configuration
+	}
+	return s
+}
+
+// minutesSetting turns a whole-minutes field of instance.json into a
+// duration; nil when the field is not set, and when it is below min (with
+// a log line).
+func minutesSetting(minutes *int, key string, minimum int) *time.Duration {
+	if minutes == nil {
+		return nil
+	}
+	if *minutes < minimum {
+		log.Printf("ignoring invalid instance.json %s=%d (expected at least %d)", key, *minutes, minimum)
+		return nil
+	}
+	d := time.Duration(*minutes) * time.Minute
+	return &d
+}
+
+func parseBool(s string) (bool, error) {
+	b, err := strconv.ParseBool(s)
+	if err != nil {
+		return false, errors.New("expected true or false")
+	}
+	return b, nil
+}
+
+// durationParser parses Go durations ("6h", "30m", "0") of at least
+// minimum.
+func durationParser(minimum time.Duration) func(string) (time.Duration, error) {
+	return func(s string) (time.Duration, error) {
+		d, err := time.ParseDuration(s)
+		if err != nil {
+			return 0, errors.New("expected a duration such as 6h or 30m")
+		}
+		if d < minimum {
+			return 0, fmt.Errorf("expected at least %s", minimum)
+		}
+		return d, nil
+	}
+}
+
+func parseText(s string) (string, error) {
+	if s = strings.TrimSpace(s); s == "" {
+		return "", errors.New("blank")
+	}
+	return s, nil
 }
 
 // EnvOr returns $key, or def if unset or empty.
@@ -61,44 +255,13 @@ func EnvBool(key string, def bool) bool {
 	if v == "" {
 		return def
 	}
-	b, err := strconv.ParseBool(v)
+	b, err := parseBool(v)
 	if err != nil {
-		log.Printf("ignoring invalid %s=%q (expected true or false)", key, v) //nolint:gosec // %q escapes control characters
+		log.Printf("ignoring invalid %s=%q (%v)", key, v, err) //nolint:gosec // %q escapes control characters
 		return def
 	}
 	return b
 }
 
-// httpCacheEnabled is OL_HTTP_CACHE if set, else instance.json httpCache
-// (default true). The environment wins so an operator can switch the
-// cache off without changing the instance; a conflict is logged.
-func httpCacheEnabled(c instance.Config) bool {
-	if os.Getenv(EnvHTTPCache) == "" {
-		return c.HTTPCacheEnabled()
-	}
-	on := EnvBool(EnvHTTPCache, c.HTTPCacheEnabled())
-	if c.HTTPCache != nil && *c.HTTPCache != on {
-		log.Printf("warning: %s=%t overrides instance.json httpCache=%t", EnvHTTPCache, on, *c.HTTPCache)
-	}
-	return on
-}
-
-// EnvDuration parses $key as a Go duration ("6h", "30m", "0").
-func EnvDuration(key string, def time.Duration) time.Duration {
-	v := os.Getenv(key)
-	if v == "" {
-		return def
-	}
-	d, err := time.ParseDuration(v)
-	if err != nil {
-		log.Printf("ignoring invalid %s=%q", key, v) //nolint:gosec // %q escapes control characters
-		return def
-	}
-	return d
-}
-
 // DefaultWebDir is where the container image puts the core frontend.
 func DefaultWebDir() string { return EnvOr(EnvWebDir, defaultWebDir) }
-
-// DefaultFetchInterval is OL_FETCH_INTERVAL, else 6h.
-func DefaultFetchInterval() time.Duration { return EnvDuration(EnvFetchInterval, defaultFetchPeriod) }

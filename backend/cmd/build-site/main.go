@@ -5,11 +5,11 @@
 //
 //	build-site [-web DIR] [-out DIR] [-static-pages] [-sitemap] [INSTANCE_DIR]
 //
-// Flags fall back to environment variables (see internal/app/env.go):
-// -web $OL_WEB_DIR (else /opt/openlitfass/web, where the container image
-// puts it), -static-pages $OL_STATIC_PAGES, -sitemap $OL_SITEMAP_GENERATOR
-// (both off by default), INSTANCE_DIR $OL_INSTANCE_DIR. -out defaults to
-// <instance>/public.
+// -web falls back to $OL_WEB_DIR (else /opt/openlitfass/web, where the
+// container image puts it), INSTANCE_DIR to $OL_INSTANCE_DIR. -static-pages
+// and -sitemap fall back to $OL_STATIC_PAGES and $OL_SITEMAP_GENERATOR, then
+// to instance.json staticPages and sitemap (both off by default; see
+// app.ResolveSettings). -out defaults to <instance>/public.
 package main
 
 import (
@@ -21,22 +21,33 @@ import (
 )
 
 func main() {
-	env := app.SiteOptionsFromEnv()
 	webDir := flag.String("web", app.DefaultWebDir(), "core frontend directory")
 	outDir := flag.String("out", "", "output directory (default <instance>/public)")
-	staticPages := flag.Bool("static-pages", env.StaticPages, "static event pages and pre-rendered start page")
-	sitemap := flag.Bool("sitemap", env.Sitemap, "sitemap.xml and robots.txt (needs baseUrl)")
+	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
+	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
 	flag.Parse()
+
+	var flags app.Flags
+	flag.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "static-pages":
+			flags.StaticPages = staticPages
+		case "sitemap":
+			flags.Sitemap = sitemap
+		}
+	})
 
 	inst, err := instance.Load(instance.Dir(flag.Args()))
 	if err != nil {
 		log.Fatalf("load instance: %v", err)
 	}
+	settings := app.ResolveSettings(inst.Config, flags)
+	log.Printf("settings: %s", settings)
 	out := *outDir
 	if out == "" {
 		out = inst.Path("public")
 	}
-	if err := app.BuildSite(inst, *webDir, out, app.SiteOptions{StaticPages: *staticPages, Sitemap: *sitemap}); err != nil {
+	if err := app.BuildSite(inst, *webDir, out, settings.SiteOptions()); err != nil {
 		log.Fatal(err)
 	}
 }
