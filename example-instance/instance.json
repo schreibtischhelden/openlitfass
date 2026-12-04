@@ -11,5 +11,7 @@
   "imprintUrl": "impressum.html",
   "privacyUrl": "datenschutz.html",
   "submitUrl": "mailto:termine@example.events?subject=Termin%20f%C3%BCr%20example.events",
+  "staticPages": false,
+  "sitemap": false,
   "showVersion": false
 }
