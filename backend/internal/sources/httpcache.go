@@ -29,7 +29,9 @@ import (
 //
 // It sits below the robots.txt check in politeTransport: a request that a
 // publisher's opt-out stops never reaches the cache, so a blocked source
-// is never served from it.
+// is never served from it. The opt-outs a response carries (optout.go)
+// are checked on what the cache returns, so a 304's new headers count, and
+// a blocked response is removed from the cache again.
 
 const (
 	// cacheMaxBody is the largest response body that is stored; larger

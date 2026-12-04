@@ -187,11 +187,11 @@ func runStep(ctx context.Context, st config.Step, vars map[string][]string) erro
 	if err != nil {
 		return err
 	}
-	accept := "text/html, */*;q=0.5"
+	accept, fetchCtx := "text/html, */*;q=0.5", asHTMLPage(ctx)
 	if st.Type == "json" {
-		accept = "application/json"
+		accept, fetchCtx = "application/json", ctx
 	}
-	body, err := fetchBody(ctx, u, accept)
+	body, err := fetchBody(fetchCtx, u, accept)
 	if err != nil {
 		return err
 	}

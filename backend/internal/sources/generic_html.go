@@ -38,7 +38,7 @@ func NewHTMLSource(cfg config.SourceConfig) *HTMLSource {
 func (s *HTMLSource) Name() string { return s.cfg.Name }
 
 func (s *HTMLSource) Fetch(ctx context.Context) ([]model.Event, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.cfg.URL, nil)
+	req, err := http.NewRequestWithContext(asHTMLPage(ctx), http.MethodGet, s.cfg.URL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}

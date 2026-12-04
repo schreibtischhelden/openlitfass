@@ -143,26 +143,30 @@ func (s *ignoreRobotsSource) Fetch(ctx context.Context) ([]model.Event, error) {
 var polite = withHTTPCache(newPoliteTransport(http.DefaultTransport))
 
 // httpClient makes every request of every source, so all of them send
-// the same User-Agent, honour robots.txt and are throttled per host -
-// including each redirect hop, which http.Client passes through the
-// transport too. Below those checks sits the HTTP cache (httpcache.go),
-// so a revalidated response (304) also counts as a request to the host.
+// the same User-Agent, honour robots.txt and the other opt-outs
+// (optout.go) and are throttled per host - including each redirect hop,
+// which http.Client passes through the transport too. Below those checks
+// sits the HTTP cache (httpcache.go), so a revalidated response (304)
+// also counts as a request to the host.
 var httpClient = &http.Client{Transport: polite}
 
 // StartRun marks the start of a fetch run: hosts that rate-limited an
 // earlier run are asked again once their Retry-After has passed.
 func StartRun() { polite.throttle.startRun() }
 
-// politeTransport sets the User-Agent, checks robots.txt and throttles
-// per host (throttle.go) before handing a request to base.
+// politeTransport sets the User-Agent, checks robots.txt and tdmrep.json
+// and throttles per host (throttle.go) before handing a request to base,
+// and checks the opt-outs of the response after (optout.go).
 type politeTransport struct {
 	base     http.RoundTripper
 	robots   *robotsCache
+	tdmrep   *tdmrepCache
 	throttle *hostThrottle
 }
 
 func newPoliteTransport(base http.RoundTripper) *politeTransport {
-	return &politeTransport{base: base, robots: newRobotsCache(base), throttle: newHostThrottle()}
+	robots := newRobotsCache(base)
+	return &politeTransport{base: base, robots: robots, tdmrep: newTDMRepCache(robots.client), throttle: newHostThrottle()}
 }
 
 // RoundTrip lets one request per host run at a time: the host's slot is
@@ -191,6 +195,13 @@ func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			return nil, closeRequestBody(req, err)
 		}
 	}
+	fileTDM := tdmUnset
+	if !tdmIgnored(ctx) {
+		if fileTDM, err = t.tdmrep.reservation(ctx, req.URL); err != nil {
+			release()
+			return nil, closeRequestBody(req, err)
+		}
+	}
 	if err := t.throttle.wait(ctx, host, interval); err != nil {
 		release()
 		return nil, closeRequestBody(req, err)
@@ -202,6 +213,11 @@ func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	if err := t.throttle.checkResponse(host, req.URL, resp); err != nil {
 		_ = resp.Body.Close()
+		release()
+		return nil, err
+	}
+	if resp, err = checkResponse(resp, fileTDM); err != nil {
+		forgetCached(req)
 		release()
 		return nil, err
 	}
