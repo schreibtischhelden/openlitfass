@@ -746,6 +746,7 @@
     if (s.privacyUrl) links.push(siteLink(s.privacyUrl, STR.privacy));
     links.push(`<a href="#ueber">${STR.about}</a>`);
     links.push(`<a href="#einstellungen">${STR.settings}</a>`);
+    if (s.version) links.push(`<span class="site-footer__version">openLitfass ${escapeHtml(s.version)}</span>`);
     el.footer.innerHTML = links.join("");
   }
 

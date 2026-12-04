@@ -87,6 +87,13 @@ func UserAgent() string {
 	return buildUserAgent("", "")
 }
 
+// ProjectUserAgent is the User-Agent without the instance part, for
+// requests to the openLitfass project itself (update check): the project
+// has no need to learn which instance is asking.
+func ProjectUserAgent(version string) string {
+	return buildUserAgent(version, "")
+}
+
 func buildUserAgent(version, contact string) string {
 	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
 	if version == "" {

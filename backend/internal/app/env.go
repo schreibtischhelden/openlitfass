@@ -22,6 +22,7 @@ const (
 	EnvStaticPages     = "OL_STATIC_PAGES"      // static event pages + pre-rendered start page
 	EnvSitemap         = "OL_SITEMAP_GENERATOR" // sitemap.xml + robots.txt
 	EnvHTTPCache       = "OL_HTTP_CACHE"        // fetch: HTTP cache on/off, overrides instance.json httpCache
+	EnvUpdateCheck     = "OL_UPDATE_CHECK"      // serve, fetch: daily update check (log only), default true
 	defaultWebDir      = "/opt/openlitfass/web"
 	defaultFetchPeriod = 6 * time.Hour
 )

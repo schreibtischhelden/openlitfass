@@ -85,6 +85,7 @@ type staticPage struct {
 	Imprint      string             // ImprintURL / PrivacyURL relative to this page
 	Privacy      string
 	Generated    string
+	Version      string // openLitfass version for the footer, "" unless showVersion
 }
 
 // buildStatic writes the static pages (termine/) into out.
@@ -113,6 +114,7 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 	if base.Title == "" {
 		base.Title = base.Name
 	}
+	base.Version = footerVersion(inst.Config)
 	base.Imprint = relToRoot(base.Root, inst.Config.ImprintURL)
 	base.Privacy = relToRoot(base.Root, inst.Config.PrivacyURL)
 
