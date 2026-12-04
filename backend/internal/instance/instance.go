@@ -79,6 +79,10 @@ type Config struct {
 	// feeds and pages are not downloaded again. Defaults to true; the
 	// environment variable OL_HTTP_CACHE overrides it.
 	HTTPCache *bool `json:"httpCache,omitempty"`
+	// ShowVersion shows the running openLitfass version in the footer of
+	// the site ("openLitfass 0.10.0"). Off by default: a public version
+	// number tells everyone which instances run an outdated release.
+	ShowVersion bool `json:"showVersion,omitempty"`
 }
 
 // HTTPCacheEnabled is HTTPCache, true when not set.

@@ -82,6 +82,7 @@ func buildPlacePages(inst instance.Instance, webDir, out string, logo template.H
 	if base.Title == "" {
 		base.Title = base.Name
 	}
+	base.Version = footerVersion(inst.Config)
 	base.Imprint = relToRoot(base.Root, inst.Config.ImprintURL)
 	base.Privacy = relToRoot(base.Root, inst.Config.PrivacyURL)
 

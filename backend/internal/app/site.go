@@ -123,7 +123,7 @@ func BuildSite(inst instance.Instance, webDir, out string, opts SiteOptions) err
 			return err
 		}
 	}
-	if err := writeJSON(filepath.Join(out, "data", "site.json"), inst.Config); err != nil {
+	if err := writeJSON(filepath.Join(out, "data", "site.json"), siteJSON{Config: inst.Config, Version: footerVersion(inst.Config)}); err != nil {
 		return fmt.Errorf("write site.json: %w", err)
 	}
 	if err := writeJSON(filepath.Join(out, "manifest.webmanifest"), manifest(inst.Config, out)); err != nil {
@@ -256,6 +256,22 @@ func renderIndex(webDir string, inst instance.Instance, logo template.HTML, star
 		return err
 	}
 	return f.Close()
+}
+
+// siteJSON is data/site.json: instance.json plus, only with showVersion,
+// the openLitfass version for the app's footer.
+type siteJSON struct {
+	instance.Config
+	Version string `json:"version,omitempty"`
+}
+
+// footerVersion is the version shown in the footer: Version with
+// showVersion, else "" so it appears nowhere on the public site.
+func footerVersion(c instance.Config) string {
+	if !c.ShowVersion {
+		return ""
+	}
+	return strings.TrimPrefix(Version, "v")
 }
 
 func writeJSON(path string, v any) error {

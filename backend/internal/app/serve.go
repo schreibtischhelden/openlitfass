@@ -218,6 +218,10 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 		}()
 	}
 
+	if UpdateCheckEnabled() {
+		go runUpdateChecks(ctx, newUpdateChecker(), updateCheckDelay, updateCheckInterval)
+	}
+
 	if s.Interval > 0 {
 		go func() {
 			for {

@@ -26,6 +26,7 @@ func main() {
 	log.Printf("instance %q (%s), timezone %s", inst.Config.Name, inst.Dir, inst.Config.Timezone)
 
 	res, err := app.Fetch(context.Background(), inst)
+	app.CheckForUpdate(context.Background())
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -10,5 +10,6 @@
   "themeColor": "#2F3E4E",
   "imprintUrl": "impressum.html",
   "privacyUrl": "datenschutz.html",
-  "submitUrl": "mailto:termine@example.events?subject=Termin%20f%C3%BCr%20example.events"
+  "submitUrl": "mailto:termine@example.events?subject=Termin%20f%C3%BCr%20example.events",
+  "showVersion": false
 }
