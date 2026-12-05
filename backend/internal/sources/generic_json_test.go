@@ -116,3 +116,43 @@ func TestJSONKeepsEarlierPagesOnLaterFailure(t *testing.T) {
 		t.Fatalf("want the 2 events of page 1, got %d", len(evs))
 	}
 }
+
+func TestJSONKeepsNumericIDs(t *testing.T) {
+	start := day(1) + " 10:00:00"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/events" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprintf(w, `{"events":[
+			{"id":1234567,"title":"Big","start":%[1]q,"price":12.5},
+			{"id":1234568,"title":"Next","start":%[1]q,"price":0},
+			{"id":-42,"title":"Negative","start":%[1]q}
+		]}`, start)
+	}))
+	t.Cleanup(srv.Close)
+
+	cfg := jsonCfg(srv.URL + "/events")
+	cfg.NextPath = ""
+	cfg.Mapping.Price = mapping.PriceRule{AmountPath: "price"}
+	evs, err := NewJSONSource(cfg).Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 3 {
+		t.Fatalf("got %d events, want 3", len(evs))
+	}
+
+	want := []string{"1234567", "1234568", "-42"}
+	for i, ev := range evs {
+		if ev.Source.SourceID != want[i] {
+			t.Errorf("event %d: sourceId = %q, want %q", i, ev.Source.SourceID, want[i])
+		}
+	}
+	if p := evs[0].Price; p.Free || p.Amount == nil || *p.Amount != 12.5 {
+		t.Errorf("price 12.5 -> %+v", p)
+	}
+	if !evs[1].Price.Free {
+		t.Errorf("price 0 should be free, got %+v", evs[1].Price)
+	}
+}

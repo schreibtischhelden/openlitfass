@@ -7,6 +7,7 @@
 package mapping
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -66,6 +67,9 @@ func Float(node interface{}, path string) float64 {
 	switch t := v.(type) {
 	case float64:
 		return t
+	case json.Number:
+		f, _ := t.Float64()
+		return f
 	case string:
 		// German decimal comma ("19,62") as well as "19.62".
 		f, _ := strconv.ParseFloat(strings.Replace(strings.TrimSpace(t), ",", ".", 1), 64)
@@ -89,6 +93,9 @@ func Bool(node interface{}, path string) bool {
 		return b
 	case float64:
 		return t != 0
+	case json.Number:
+		f, err := t.Float64()
+		return err == nil && f != 0
 	default:
 		return false
 	}

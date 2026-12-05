@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -106,8 +105,8 @@ func (s *JSONSource) fetchPage(ctx context.Context, url string) (interface{}, []
 		return nil, nil, fmt.Errorf("read response: %w", err)
 	}
 
-	var root interface{}
-	if err := json.Unmarshal(body, &root); err != nil {
+	root, err := mapping.DecodeJSON(body)
+	if err != nil {
 		return nil, nil, fmt.Errorf("parse json: %w", err)
 	}
 
