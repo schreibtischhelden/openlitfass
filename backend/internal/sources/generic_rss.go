@@ -72,7 +72,11 @@ func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
+	return parseRSS(body, s.cfg, time.Now().UTC())
+}
 
+// parseRSS maps the items of an RSS feed through cfg.Mapping.
+func parseRSS(body []byte, cfg config.SourceConfig, now time.Time) ([]model.Event, error) {
 	var feed rssFeed
 	if err := xml.Unmarshal(body, &feed); err != nil {
 		return nil, fmt.Errorf("parse rss: %w", err)
@@ -83,11 +87,10 @@ func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	// always set it, but fall back to the zero value defensively rather
 	// than panicking on a config mistake.
 	m := mapping.SourceMapping{}
-	if s.cfg.Mapping != nil {
-		m = *s.cfg.Mapping
+	if cfg.Mapping != nil {
+		m = *cfg.Mapping
 	}
 
-	now := time.Now().UTC()
 	events := make([]model.Event, 0, len(feed.Channel.Items))
 	for _, raw := range feed.Channel.Items {
 		item := make(map[string]interface{}, len(raw.Fields))
@@ -101,7 +104,7 @@ func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 				putRSSValue(item, key+"@"+strings.ToLower(a.Name.Local), a.Value)
 			}
 		}
-		events = append(events, mapping.BuildEvent(item, &m, s.cfg.Name, now))
+		events = append(events, mapping.BuildEvent(item, &m, cfg.Name, now))
 	}
 	return events, nil
 }

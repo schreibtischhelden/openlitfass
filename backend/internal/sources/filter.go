@@ -39,7 +39,30 @@ func (f *filteringSource) Fetch(ctx context.Context) ([]model.Event, error) {
 }
 
 func applyCommonFilters(events []model.Event, cfg config.SourceConfig) []model.Event {
-	today, _ := model.LocalParts(time.Now())
+	return filterEvents(events, cfg, time.Now(), nil)
+}
+
+// Reasons filterEvents reports for a dropped event, named after the rule
+// (and source config field) that dropped it.
+const (
+	DropPast           = "past"
+	DropDaysAhead      = "daysAhead"
+	DropCategoryFilter = "categoryFilter"
+	DropCategories     = "categories"
+	DropInclude        = "include"
+	DropExclude        = "exclude"
+)
+
+// filterEvents is applyCommonFilters with "today" taken from now. dropped,
+// if not nil, is called for every event a rule drops, with the event as
+// far as it was processed and one of the Drop* reasons.
+func filterEvents(events []model.Event, cfg config.SourceConfig, now time.Time, dropped func(model.Event, string)) []model.Event {
+	drop := func(e model.Event, reason string) {
+		if dropped != nil {
+			dropped(e, reason)
+		}
+	}
+	today, _ := model.LocalParts(now)
 
 	var maxDate string
 	if cfg.DaysAhead > 0 {
@@ -66,10 +89,12 @@ func applyCommonFilters(events []model.Event, cfg config.SourceConfig) []model.E
 	kept := make([]model.Event, 0, len(events))
 	for _, e := range events {
 		if e.Date != "" && e.Date < today {
-			continue // already past - always dropped, not configurable
+			drop(e, DropPast) // always dropped, not configurable
+			continue
 		}
 		if maxDate != "" && e.Date > maxDate {
-			continue // beyond the configured daysAhead window
+			drop(e, DropDaysAhead)
+			continue
 		}
 		markCancelledByTitle(&e)
 		e.Image = keptImage(e.Image, cfg.Images)
@@ -77,6 +102,7 @@ func applyCommonFilters(events []model.Event, cfg config.SourceConfig) []model.E
 			e.Place = cfg.Place
 		}
 		if !cats.apply(&e) {
+			drop(e, DropCategoryFilter)
 			continue
 		}
 		for _, r := range categoryRules {
@@ -86,12 +112,15 @@ func applyCommonFilters(events []model.Event, cfg config.SourceConfig) []model.E
 			}
 		}
 		if allowedCategories != nil && !allowedCategories[e.Category] {
+			drop(e, DropCategories)
 			continue
 		}
 		if len(include) > 0 && !anyRuleMatches(include, e) {
+			drop(e, DropInclude)
 			continue
 		}
 		if anyRuleMatches(exclude, e) {
+			drop(e, DropExclude)
 			continue
 		}
 		kept = append(kept, e)

@@ -77,6 +77,28 @@ func loadPreset(name string) (Preset, error) {
 // replace the preset's, objects such as "mapping" or "extract" are merged
 // key by key (encoding/json's behaviour when decoding into a filled value).
 func parseSource(data []byte) (SourceConfig, error) {
+	return parseSourceWith(data, loadPreset)
+}
+
+// ParseSource decodes one source file the way Load does, including the
+// expansion of "preset" (see parseSource). presets replaces the shipped
+// presets (Presets), looked up by Name; nil uses the shipped ones. Unlike
+// Load it does not fill Name or Path.
+func ParseSource(data []byte, presets []Preset) (SourceConfig, error) {
+	if presets == nil {
+		return parseSource(data)
+	}
+	return parseSourceWith(data, func(name string) (Preset, error) {
+		for _, p := range presets {
+			if p.Name == name {
+				return p, nil
+			}
+		}
+		return Preset{}, fmt.Errorf("unknown preset %q", name)
+	})
+}
+
+func parseSourceWith(data []byte, lookup func(name string) (Preset, error)) (SourceConfig, error) {
 	var head struct {
 		Preset string            `json:"preset"`
 		Params map[string]string `json:"params"`
@@ -87,7 +109,7 @@ func parseSource(data []byte) (SourceConfig, error) {
 
 	var c SourceConfig
 	if head.Preset != "" {
-		p, err := loadPreset(head.Preset)
+		p, err := lookup(head.Preset)
 		if err != nil {
 			return c, err
 		}

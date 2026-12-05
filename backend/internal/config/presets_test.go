@@ -89,6 +89,30 @@ func TestParseSourcePresetErrors(t *testing.T) {
 	}
 }
 
+func TestParseSourceWithOwnPresets(t *testing.T) {
+	own := []Preset{{
+		Name:   "infomax",
+		Params: map[string]PresetParam{"host": {Required: true}},
+		Source: json.RawMessage(`{"type": "html", "url": "https://{host}/list"}`),
+	}}
+
+	c, err := ParseSource([]byte(`{"preset": "infomax", "params": {"host": "h.example"}, "daysAhead": 3}`), own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Type != "html" || c.URL != "https://h.example/list" || c.DaysAhead != 3 {
+		t.Errorf("got type %q, url %q, daysAhead %d", c.Type, c.URL, c.DaysAhead)
+	}
+
+	shipped, err := ParseSource([]byte(infomaxSource), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want, _ := parseSource([]byte(infomaxSource)); shipped.Type != want.Type || shipped.Homepage != want.Homepage {
+		t.Errorf("ParseSource(nil) = %+v, want the shipped preset's %+v", shipped, want)
+	}
+}
+
 func TestShippedPresetsAreComplete(t *testing.T) {
 	presets, err := Presets()
 	if err != nil {
