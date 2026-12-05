@@ -215,3 +215,66 @@ func TestPlaceRef(t *testing.T) {
 		t.Errorf("marshal = %s", data)
 	}
 }
+
+func TestDecodeJSONKeepsNumbers(t *testing.T) {
+	v, err := DecodeJSON([]byte(`{"id":1234567,"big":9007199254740993,"price":12.5,"neg":-3,"on":1,"off":0}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	strs := map[string]string{"id": "1234567", "big": "9007199254740993", "price": "12.5", "neg": "-3"}
+	for path, want := range strs {
+		if got := String(v, path); got != want {
+			t.Errorf("String(%s) = %q, want %q", path, got, want)
+		}
+	}
+	floats := map[string]float64{"id": 1234567, "price": 12.5, "neg": -3}
+	for path, want := range floats {
+		if got := Float(v, path); got != want {
+			t.Errorf("Float(%s) = %v, want %v", path, got, want)
+		}
+	}
+	if !Bool(v, "on") || Bool(v, "off") || !Bool(v, "neg") {
+		t.Errorf("Bool: on=%v off=%v neg=%v, want true false true", Bool(v, "on"), Bool(v, "off"), Bool(v, "neg"))
+	}
+}
+
+func TestRulesAcceptJSONNumbers(t *testing.T) {
+	v, err := DecodeJSON([]byte(`{"id":1234567,"price":12.5,"free":0,"zero":0,"kids":1}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := (FieldRule{Path: "id"}).resolveString(v); got != "1234567" {
+		t.Errorf("sourceId = %q, want 1234567", got)
+	}
+	if got := (FieldRule{Template: "ev-{id}"}).resolveString(v); got != "ev-1234567" {
+		t.Errorf("template = %q, want ev-1234567", got)
+	}
+	if p := (PriceRule{AmountPath: "price"}).resolve(v); p.Free || p.Amount == nil || *p.Amount != 12.5 {
+		t.Errorf("price 12.5 -> %+v", p)
+	}
+	if p := (PriceRule{AmountPath: "price", FreePath: "free"}).resolve(v); p.Free || p.Amount == nil || *p.Amount != 12.5 {
+		t.Errorf("price 12.5 with free=0 -> %+v", p)
+	}
+	if p := (PriceRule{AmountPath: "zero"}).resolve(v); !p.Free {
+		t.Errorf("price 0 should be free, got %+v", p)
+	}
+	if !(BoolRule{Path: "kids"}).resolve(v) || (BoolRule{Path: "zero"}).resolve(v) {
+		t.Error("BoolRule: 1 should be true, 0 false")
+	}
+	if !(BoolRule{Path: "id", Equals: "1234567"}).resolve(v) {
+		t.Error("BoolRule equals should match the plain integer")
+	}
+}
+
+func TestDecodeJSONRejectsTrailingData(t *testing.T) {
+	for _, in := range []string{`{"a":1} x`, `{"a":1}{}`, `{"a":`, ``} {
+		if _, err := DecodeJSON([]byte(in)); err == nil {
+			t.Errorf("DecodeJSON(%q) should fail", in)
+		}
+	}
+	if _, err := DecodeJSON([]byte(" [1, 2]\n")); err != nil {
+		t.Errorf("surrounding whitespace should be fine: %v", err)
+	}
+}
