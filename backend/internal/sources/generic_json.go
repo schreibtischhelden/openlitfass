@@ -31,6 +31,12 @@ func (s *JSONSource) Name() string { return s.cfg.Name }
 // Fetch reads cfg.URL and, if cfg.NextPath is set, follows the next-page
 // URLs (see config.SourceConfig.NextPath for when it stops).
 func (s *JSONSource) Fetch(ctx context.Context) ([]model.Event, error) {
+	return s.fetch(ctx, httpClient, time.Now().UTC())
+}
+
+// fetch is Fetch with the client that makes the requests and the time the
+// mapping takes as now (RunSample serves a sample through client).
+func (s *JSONSource) fetch(ctx context.Context, client *http.Client, now time.Time) ([]model.Event, error) {
 	// Mapping is a pointer (see config.SourceConfig doc comment) so "wcs"
 	// sources don't carry an empty mapping block; "rss"/"json" sources
 	// always set it, but fall back to the zero value defensively rather
@@ -49,13 +55,12 @@ func (s *JSONSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	}
 	maxDate := windowEnd(s.cfg.DaysAhead)
 
-	now := time.Now().UTC()
 	var events []model.Event
 	url := s.cfg.URL
 	seen := map[string]bool{}
 	for page := 1; page <= maxPages && url != "" && !seen[url]; page++ {
 		seen[url] = true
-		root, list, err := s.fetchPage(ctx, url)
+		root, list, err := s.fetchPage(ctx, client, url)
 		if err != nil {
 			if page == 1 {
 				return nil, err
@@ -86,13 +91,13 @@ func (s *JSONSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	return events, nil
 }
 
-func (s *JSONSource) fetchPage(ctx context.Context, url string) (interface{}, []interface{}, error) {
+func (s *JSONSource) fetchPage(ctx context.Context, client *http.Client, url string) (interface{}, []interface{}, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := httpClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, nil, fmt.Errorf("fetch %s: %w", url, err)
 	}
