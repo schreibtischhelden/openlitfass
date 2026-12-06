@@ -319,3 +319,69 @@ func TestFetchRefusesPrivateAddressByDefault(t *testing.T) {
 		t.Errorf("internal.json status should name the address and the setting:\n%s", status)
 	}
 }
+
+func TestFetchKeepsRunningWhenASourceIsOverItsLimits(t *testing.T) {
+	// Arrange: with 5 events per source, "flood" answers with more than the
+	// 50 items a source may deliver and has an upcoming event from an
+	// earlier run; "many" has 8 valid events; "open" is an ordinary source.
+	inst, _ := testInstance(t)
+	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/flood":
+			fmt.Fprint(w, "["+strings.Repeat("{},", 60)+"{}]")
+		case "/many":
+			fmt.Fprint(w, "[")
+			for i := 0; i < 8; i++ {
+				fmt.Fprintf(w, `{"id":"m%d","title":"Many %d","start":"%s 1%d:00"},`, i, i, future, i)
+			}
+			fmt.Fprint(w, "{}]")
+		case "/open":
+			fmt.Fprintf(w, `[{"id":"o1","title":"Open","start":"%s 10:00"}]`, future)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	if err := os.MkdirAll(inst.SourcesDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"flood", "many", "open"} {
+		cfg := fmt.Sprintf(`{"type":"json","url":%q,"mapping":{"sourceId":{"path":"id"},"title":{"path":"title"},"start":{"path":"start","format":"2006-01-02 15:04"}}}`, srv.URL+"/"+name)
+		if err := os.WriteFile(filepath.Join(inst.SourcesDir(), name+".json"), []byte(cfg), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(inst.CategoryRegistry(), []byte(`{"fallback":"Sonstiges","categories":[{"name":"Sonstiges","icon":["M0 0"]}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	prev := fmt.Sprintf(`{"events":[{"id":"f1","title":"Flood before","date":%q,"source":"flood","price":{"free":true}}]}`, future)
+	if err := os.WriteFile(inst.EventsOutput(), []byte(prev), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	res, err := Fetch(context.Background(), inst, FetchSettings{AllowPrivateAddresses: true, MaxEventsPerSource: 5})
+
+	// Assert: the flooding source failed and keeps its previous event, the
+	// large one is cut to 5 events, the ordinary one is complete.
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := map[string]SourceRun{}
+	for _, r := range res.PerSource {
+		runs[r.Name] = r
+	}
+	if r := runs["flood"]; r.Err == nil || !strings.Contains(r.Err.Error(), "more than 50 items") || r.Carried != 1 {
+		t.Errorf("flood run = %+v, want the item limit error and one carried event", r)
+	}
+	if r := runs["many"]; r.Err != nil || r.Events != 5 {
+		t.Errorf("many run = %+v, want 5 events", r)
+	}
+	if r := runs["open"]; r.Err != nil || r.Events != 1 {
+		t.Errorf("open run = %+v, want 1 event", r)
+	}
+	if !res.Written || res.Events != 7 {
+		t.Errorf("written %t with %d events, want 7 (5 + 1 + 1 carried)", res.Written, res.Events)
+	}
+}

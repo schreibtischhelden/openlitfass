@@ -76,6 +76,9 @@ func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 
 // parseRSS maps the items of an RSS feed through cfg.Mapping.
 func parseRSS(body []byte, cfg config.SourceConfig, now time.Time) ([]model.Event, error) {
+	if err := checkMarkupSize(body, maxXMLTags); err != nil {
+		return nil, err
+	}
 	var feed rssFeed
 	if err := xml.Unmarshal(body, &feed); err != nil {
 		return nil, fmt.Errorf("parse rss: %w", err)
@@ -90,6 +93,9 @@ func parseRSS(body []byte, cfg config.SourceConfig, now time.Time) ([]model.Even
 		m = *cfg.Mapping
 	}
 
+	if err := checkItemCount(len(feed.Channel.Items)); err != nil {
+		return nil, err
+	}
 	events := make([]model.Event, 0, len(feed.Channel.Items))
 	for _, raw := range feed.Channel.Items {
 		item := make(map[string]interface{}, len(raw.Fields))

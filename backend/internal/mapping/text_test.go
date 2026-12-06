@@ -161,3 +161,20 @@ func TestBuildEventDropsUnsafeURLs(t *testing.T) {
 		t.Errorf("unsafe URLs kept: url %q, image %q", ev.URL, ev.Image)
 	}
 }
+
+func TestCleanTextLooksOnlyAtTheStartOfAHugeValue(t *testing.T) {
+	// Arrange: 4 MiB, cut inside a two-byte character.
+	huge := "ä" + strings.Repeat("xä", 2<<20)
+
+	// Act
+	single := CleanText(huge)
+	multi := CleanMultiline(huge)
+
+	// Assert
+	if len(single) > maxRawFieldBytes || !utf8.ValidString(single) {
+		t.Errorf("CleanText: %d bytes, valid UTF-8: %t", len(single), utf8.ValidString(single))
+	}
+	if n := utf8.RuneCountInString(multi); n > MaxDescriptionRunes+2 || !utf8.ValidString(multi) {
+		t.Errorf("CleanMultiline: %d characters, valid UTF-8: %t", n, utf8.ValidString(multi))
+	}
+}

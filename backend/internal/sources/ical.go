@@ -381,7 +381,13 @@ func shiftUTCTimes(vevents []vevent, shift time.Duration) {
 }
 
 func parseICal(body string, cfg config.SourceConfig, from, to time.Time, now time.Time) ([]model.Event, error) {
+	if err := checkICalSize(body); err != nil {
+		return nil, err
+	}
 	vevents, calTZ := parseCalendar(body)
+	if err := checkItemCount(len(vevents)); err != nil {
+		return nil, err
+	}
 	if cfg.ICalUTCAs != "" {
 		shift, err := parseUTCAs(cfg.ICalUTCAs)
 		if err != nil {
@@ -472,6 +478,12 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, now tim
 				ev.Source.SourceID = uid + "|" + occ.UTC().Format("20060102T150405")
 			}
 			events = append(events, splitDays(ev, occ, length, allDay, from, to)...)
+			// Recurring and multi-day events count with every day they add,
+			// for the calendar as a whole: maxOccurrences only bounds one
+			// event.
+			if err := checkItemCount(len(events)); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return events, nil
