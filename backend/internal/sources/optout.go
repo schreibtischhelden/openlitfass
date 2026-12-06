@@ -365,7 +365,8 @@ func (c *tdmrepCache) reservation(ctx context.Context, u *url.URL) (tdmValue, er
 }
 
 // fetch loads origin/.well-known/tdmrep.json. An error is returned only
-// when the source's own context ended; that is not cached.
+// when the source's own context ended or the address is not public
+// (dialguard.go); that is not cached.
 func (c *tdmrepCache) fetch(ctx context.Context, origin string) (tdmrepEntry, error) {
 	now := c.now()
 	none := func(ttl time.Duration) (tdmrepEntry, error) {
@@ -383,6 +384,9 @@ func (c *tdmrepCache) fetch(ctx context.Context, origin string) (tdmrepEntry, er
 	if err != nil {
 		if ctx.Err() != nil {
 			return tdmrepEntry{}, fmt.Errorf("tdmrep.json for %s: %w", origin, ctx.Err())
+		}
+		if p := privateAddressError(err); p != nil {
+			return tdmrepEntry{}, fmt.Errorf("%s: %w", origin, p)
 		}
 		return none(robotsErrorTTL)
 	}

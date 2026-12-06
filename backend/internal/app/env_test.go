@@ -24,7 +24,7 @@ func captureLog(t *testing.T) *bytes.Buffer {
 // into a test.
 func clearSettingsEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvUserAgentContact} {
+	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvUserAgentContact, EnvAllowPrivate} {
 		t.Setenv(key, "")
 	}
 }
@@ -234,6 +234,38 @@ func TestResolveSettingsHTTPCache(t *testing.T) {
 	}
 }
 
+func TestResolveSettingsAllowPrivateAddresses(t *testing.T) {
+	tests := []struct {
+		name string
+		env  string
+		file *bool
+		want bool
+	}{
+		{"default", "", nil, false},
+		{"instance.json on", "", ptr(true), true},
+		{"environment on", "true", nil, true},
+		{"environment off overrides instance.json on", "false", ptr(true), false},
+		{"environment on overrides instance.json off", "true", ptr(false), true},
+		{"invalid environment falls back to the default", "maybe", nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			clearSettingsEnv(t)
+			captureLog(t)
+			t.Setenv(EnvAllowPrivate, tt.env)
+
+			// Act
+			got := ResolveSettings(instance.Config{AllowPrivateAddresses: tt.file}, Flags{}).Fetch().AllowPrivateAddresses
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("AllowPrivateAddresses = %t, want %t", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestSettingsStringNamesEverySource(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
@@ -252,6 +284,7 @@ func TestSettingsStringNamesEverySource(t *testing.T) {
 		"fetch timeout 5m0s (default)",
 		"http cache true (default)",
 		`user-agent contact "https://example.org" (instance.json baseUrl)`,
+		"private addresses false (default)",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("String() = %s\nmissing %q", got, want)

@@ -16,18 +16,19 @@ import (
 // clash with others in a container or CI job. Optional features are off
 // by default - not every instance wants SEO extras.
 const (
-	EnvInstanceDir      = "OL_INSTANCE_DIR"       // instance directory (default: argument, else .)
-	EnvWebDir           = "OL_WEB_DIR"            // core frontend directory
-	EnvListenAddr       = "OL_LISTEN_ADDR"        // serve: HTTP listen address
-	EnvMetricsAddr      = "OL_METRICS_ADDR"       // serve: listen address for /metrics and the detailed /healthz; unset = off
-	EnvFetchInterval    = "OL_FETCH_INTERVAL"     // serve: fetch interval, 0 = only serve; instance.json fetchIntervalMinutes
-	EnvFetchTimeout     = "OL_FETCH_TIMEOUT"      // fetch: time limit of a run; instance.json fetchTimeoutMinutes
-	EnvPublicDir        = "OL_PUBLIC_DIR"         // serve: build directory
-	EnvStaticPages      = "OL_STATIC_PAGES"       // static event pages + pre-rendered start page; instance.json staticPages
-	EnvSitemap          = "OL_SITEMAP_GENERATOR"  // sitemap.xml + robots.txt; instance.json sitemap
-	EnvHTTPCache        = "OL_HTTP_CACHE"         // fetch: HTTP cache on/off; instance.json httpCache
-	EnvUserAgentContact = "OL_USER_AGENT_CONTACT" // fetch: contact in the User-Agent; instance.json userAgentContact
-	EnvUpdateCheck      = "OL_UPDATE_CHECK"       // serve, fetch: daily update check (log only), default true
+	EnvInstanceDir      = "OL_INSTANCE_DIR"            // instance directory (default: argument, else .)
+	EnvWebDir           = "OL_WEB_DIR"                 // core frontend directory
+	EnvListenAddr       = "OL_LISTEN_ADDR"             // serve: HTTP listen address
+	EnvMetricsAddr      = "OL_METRICS_ADDR"            // serve: listen address for /metrics and the detailed /healthz; unset = off
+	EnvFetchInterval    = "OL_FETCH_INTERVAL"          // serve: fetch interval, 0 = only serve; instance.json fetchIntervalMinutes
+	EnvFetchTimeout     = "OL_FETCH_TIMEOUT"           // fetch: time limit of a run; instance.json fetchTimeoutMinutes
+	EnvPublicDir        = "OL_PUBLIC_DIR"              // serve: build directory
+	EnvStaticPages      = "OL_STATIC_PAGES"            // static event pages + pre-rendered start page; instance.json staticPages
+	EnvSitemap          = "OL_SITEMAP_GENERATOR"       // sitemap.xml + robots.txt; instance.json sitemap
+	EnvHTTPCache        = "OL_HTTP_CACHE"              // fetch: HTTP cache on/off; instance.json httpCache
+	EnvUserAgentContact = "OL_USER_AGENT_CONTACT"      // fetch: contact in the User-Agent; instance.json userAgentContact
+	EnvAllowPrivate     = "OL_ALLOW_PRIVATE_ADDRESSES" // fetch: sources may reach loopback/private addresses; instance.json allowPrivateAddresses
+	EnvUpdateCheck      = "OL_UPDATE_CHECK"            // serve, fetch: daily update check (log only), default true
 	defaultWebDir       = "/opt/openlitfass/web"
 	defaultFetchPeriod  = 6 * time.Hour
 )
@@ -62,6 +63,7 @@ type Settings struct {
 	FetchTimeout     Setting[time.Duration]
 	HTTPCache        Setting[bool]
 	UserAgentContact Setting[string]
+	AllowPrivate     Setting[bool]
 }
 
 // Flags are the command-line values of settings; nil when the flag was not
@@ -77,6 +79,9 @@ type FetchSettings struct {
 	Timeout   time.Duration
 	Contact   string
 	HTTPCache bool
+	// AllowPrivateAddresses lets sources connect to non-public addresses
+	// (sources.SetAllowPrivateAddresses).
+	AllowPrivateAddresses bool
 }
 
 // SiteOptions are the settings of a site build.
@@ -86,19 +91,20 @@ func (s Settings) SiteOptions() SiteOptions {
 
 // Fetch are the settings of a fetch run.
 func (s Settings) Fetch() FetchSettings {
-	return FetchSettings{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value}
+	return FetchSettings{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, AllowPrivateAddresses: s.AllowPrivate.Value}
 }
 
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), user-agent contact %q (%s)",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), user-agent contact %q (%s), private addresses %t (%s)",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.FetchInterval.Value, s.FetchInterval.Source,
 		s.FetchTimeout.Value, s.FetchTimeout.Source,
 		s.HTTPCache.Value, s.HTTPCache.Source,
-		s.UserAgentContact.Value, s.UserAgentContact.Source)
+		s.UserAgentContact.Value, s.UserAgentContact.Source,
+		s.AllowPrivate.Value, s.AllowPrivate.Source)
 }
 
 // ResolveSettings combines flags, the OL_ variables and instance.json.
@@ -152,6 +158,11 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 			env: EnvUserAgentContact, parse: parseText,
 			key: "userAgentContact", file: fileContact,
 			def: contactDefault,
+		}.resolve(),
+		AllowPrivate: layers[bool]{
+			env: EnvAllowPrivate, parse: parseBool,
+			key: "allowPrivateAddresses", file: c.AllowPrivateAddresses,
+			def: Setting[bool]{Value: false, Source: "default"},
 		}.resolve(),
 	}
 }
