@@ -36,9 +36,10 @@ type Server struct {
 	WebDir    string        // core frontend (image: /opt/openlitfass/web)
 	PublicDir string        // where builds go (default <instance>/.openlitfass-serve)
 	Interval  time.Duration // fetch interval; 0 = never fetch, only serve
-	// MetricsAddr, if set (e.g. ":9090"), serves /metrics on a separate
-	// listener instead of next to the site - so metrics don't have to be
-	// public. Empty: /metrics on the main address.
+	// MetricsAddr, if set (e.g. ":9090"), serves /metrics and the full
+	// status (/healthz) on a separate listener. They are never served next
+	// to the site: they show the version, source names and errors, which
+	// must not be public. Empty: neither is served.
 	MetricsAddr string
 	// Options switches optional parts of the built site on (see
 	// Settings.SiteOptions).
@@ -53,7 +54,8 @@ type Server struct {
 	metrics metricsState
 }
 
-// Status is what /healthz reports.
+// Status is what /healthz on the metrics listener reports. The public
+// /healthz only says whether the site is being served (see Handler).
 type Status struct {
 	Instance      string     `json:"instance"`
 	Serving       bool       `json:"serving"`
@@ -208,12 +210,12 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 		}
 	}()
 	var metricsSrv *http.Server
-	if s.MetricsAddr != "" {
-		mux := http.NewServeMux()
-		mux.Handle("/metrics", s.metricsHandler())
-		metricsSrv = &http.Server{Addr: s.MetricsAddr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	if s.MetricsAddr == "" {
+		log.Printf("metrics and detailed status are off (set %s, e.g. :9090, to serve them on their own listener)", EnvMetricsAddr)
+	} else {
+		metricsSrv = &http.Server{Addr: s.MetricsAddr, Handler: s.MetricsHandler(), ReadHeaderTimeout: 10 * time.Second}
 		go func() {
-			log.Printf("metrics on %s/metrics", s.MetricsAddr)
+			log.Printf("metrics on %s/metrics, detailed status on %s/healthz", s.MetricsAddr, s.MetricsAddr)
 			if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- err
 			}
@@ -253,17 +255,39 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	return srv.Shutdown(shutdown)
 }
 
-// Handler serves the live build plus /healthz.
+// writeHealth answers a health check: 200 while a build is live, 503
+// before the first one, with body as JSON.
+func writeHealth(w http.ResponseWriter, serving bool, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	if !serving {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+// MetricsHandler serves /metrics and the full status at /healthz. It
+// belongs on the separate listener (MetricsAddr), never on the public one.
+func (s *Server) MetricsHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/metrics", s.metricsHandler())
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		st := s.Status()
+		writeHealth(w, st.Serving, st)
+	})
+	return mux
+}
+
+// Handler serves the live build plus a minimal /healthz. Anyone can reach
+// it, so /healthz says only whether the site is up; errors, failed sources
+// and metrics stay on the metrics listener.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		st := s.Status()
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		if !st.Serving {
-			w.WriteHeader(http.StatusServiceUnavailable)
-		}
-		_ = json.NewEncoder(w).Encode(st)
+		serving := s.current.Load() != nil
+		writeHealth(w, serving, struct {
+			Serving bool `json:"serving"`
+		}{serving})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		dir := s.current.Load()
@@ -274,9 +298,6 @@ func (s *Server) Handler() http.Handler {
 		setCacheHeaders(w, r.URL.Path)
 		http.FileServer(noListing{http.Dir(*dir)}).ServeHTTP(w, r)
 	})
-	if s.MetricsAddr == "" {
-		mux.Handle("/metrics", s.metricsHandler())
-	}
 	return s.countRequests(mux)
 }
 

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -93,7 +92,7 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		return nil, fmt.Errorf("fetch %s: unexpected status %s", reqURL, resp.Status)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := readBody(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}

@@ -54,7 +54,9 @@ EXPOSE 8080
 # The image sets none of the optional OL_ settings below: an OL_ variable
 # overrides the same setting in instance.json (staticPages, sitemap,
 # httpCache, ...), so a baked-in default would hide it.
-# Optional: OL_METRICS_ADDR=:9090 serves /metrics on its own port (not public).
+# Optional: OL_METRICS_ADDR=:9090 serves /metrics and the detailed /healthz on
+# their own port (do not publish it). Without it neither is served; /healthz
+# on 8080 only says whether the site is up.
 # Optional: OL_HTTP_CACHE=false switches off the HTTP cache in
 # /instance/cache/http (overrides instance.json "httpCache").
 # Optional SEO extras, off by default (see https://docs.openlitfass.org/?page=seo):
