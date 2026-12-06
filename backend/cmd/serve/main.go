@@ -35,7 +35,7 @@ func main() {
 	interval := flag.Duration("interval", 0, "fetch interval, 0 = never fetch (default: $OL_FETCH_INTERVAL, else instance.json fetchIntervalMinutes, else 6h)")
 	webDir := flag.String("web", app.DefaultWebDir(), "core frontend directory")
 	publicDir := flag.String("public", os.Getenv(app.EnvPublicDir), "build directory (default <instance>/.openlitfass-serve)")
-	metricsAddr := flag.String("metrics-addr", os.Getenv(app.EnvMetricsAddr), "separate listen address for /metrics (default: on -addr)")
+	metricsAddr := flag.String("metrics-addr", os.Getenv(app.EnvMetricsAddr), "listen address for /metrics and the detailed /healthz, e.g. :9090 (default: neither is served)")
 	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
 	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
 	flag.Parse()
