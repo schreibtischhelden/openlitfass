@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/categories"
+	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
 )
 
@@ -56,6 +57,45 @@ func validate(events []model.Event) []model.Event {
 		log.Printf("dropping %d event(s) with missing title or invalid date", dropped)
 	}
 	return kept
+}
+
+// sanitise is the last line of defence for everything that ends up in
+// data/events.json, whatever produced it (mapped feeds, ical, wcs, inbox
+// files, events carried over from an earlier run): control characters are
+// removed from the text fields, and a link or image that is not a plain
+// http(s) URL (a link may also be a mailto address) is dropped, so the event
+// falls back to the instance link like one without a URL. Consumers write
+// these values into HTML, JSON-LD and iCalendar files.
+func sanitise(events []model.Event) {
+	dropped := 0
+	safeURL := func(raw string, allowMailto bool) string {
+		u := mapping.SafeURL(raw, allowMailto)
+		if u == "" && strings.TrimSpace(raw) != "" {
+			dropped++
+		}
+		return u
+	}
+	for i := range events {
+		e := &events[i]
+		e.ID = mapping.SingleLine(e.ID)
+		e.Title = mapping.SingleLine(e.Title)
+		e.Description = mapping.MultiLine(e.Description)
+		e.Category = mapping.SingleLine(e.Category)
+		for j := range e.Categories {
+			e.Categories[j] = mapping.SingleLine(e.Categories[j])
+		}
+		e.StartTime = mapping.SingleLine(e.StartTime)
+		e.EndTime = mapping.SingleLine(e.EndTime)
+		e.Location.Name = mapping.SingleLine(e.Location.Name)
+		e.Location.Address = mapping.SingleLine(e.Location.Address)
+		e.Organizer = mapping.SingleLine(e.Organizer)
+		e.Place = mapping.SingleLine(e.Place)
+		e.URL = safeURL(e.URL, true)
+		e.Image = safeURL(e.Image, false)
+	}
+	if dropped > 0 {
+		log.Printf("dropping %d event link(s) or image(s) that are not plain http(s) URLs", dropped)
+	}
 }
 
 var dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -110,7 +150,7 @@ func SortEvents(events []model.Event) {
 	})
 }
 
-// Write assigns stable ids, validates, dedupes, sorts and writes events as
+// Write cleans the events (see sanitise), assigns stable ids, validates, dedupes, sorts and writes events as
 // pretty JSON to path. Parent directories are created as needed. It returns
 // the final, validated/deduped/sorted event list - the same one written to
 // path - so callers can feed the exact same set into WriteCategories
@@ -130,6 +170,7 @@ func SortEvents(events []model.Event) {
 // decides which source's version is kept when the same event arrives from
 // several sources (see MergeAcrossSources).
 func Write(path string, events []model.Event, baseURL string, priority map[string]int) ([]model.Event, error) {
+	sanitise(events)
 	for i := range events {
 		// Sources without their own ids (html pages, feeds without guid):
 		// derive one from what identifies the event, so Dedupe doesn't

@@ -2,8 +2,10 @@ package mapping
 
 import (
 	"html"
+	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -53,7 +55,7 @@ func CleanMultiline(s string) string {
 	if s == "" {
 		return s
 	}
-	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = normaliseLineEnds(s)
 	if looksHTMLRe.MatchString(s) {
 		s = strings.ReplaceAll(s, "\n", " ")
 		s = blockEndRe.ReplaceAllString(s, "\n\n")
@@ -62,6 +64,7 @@ func CleanMultiline(s string) string {
 	s = tagRe.ReplaceAllString(s, " ")
 	s = html.UnescapeString(s)
 	s = stripInvisible(s)
+	s = normaliseLineEnds(s) // an entity can bring in a CR again
 	s = spacesRe.ReplaceAllString(s, " ")
 
 	lines := strings.Split(s, "\n")
@@ -75,11 +78,16 @@ func CleanMultiline(s string) string {
 }
 
 // stripInvisible removes soft hyphens (U+00AD, e.g. "Cali­ga­ri­platz") and
-// zero-width characters that some CMSs insert for hyphenation/layout.
+// zero-width characters that some CMSs insert for hyphenation/layout, and
+// control characters (NUL, ESC, ...). Whitespace control characters (line
+// breaks, tabs) stay; the callers collapse them.
 func stripInvisible(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch r {
 		case 0x00AD, 0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF:
+			return -1
+		}
+		if unicode.IsControl(r) && !unicode.IsSpace(r) {
 			return -1
 		}
 		return r
@@ -98,4 +106,95 @@ func truncateRunes(s string, limit int) string {
 		cut = cut[:i]
 	}
 	return strings.TrimRight(cut, " \n,;:.-–") + " …"
+}
+
+func isLineEnd(r rune) bool {
+	return r == '\r' || r == 0x0085 || r == 0x2028 || r == 0x2029
+}
+
+// normaliseLineEnds turns every line ending other than "\n" (CRLF, a bare
+// CR, NEL, the Unicode line and paragraph separators) into "\n".
+func normaliseLineEnds(s string) string {
+	if strings.IndexFunc(s, isLineEnd) < 0 {
+		return s
+	}
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	return strings.Map(func(r rune) rune {
+		if isLineEnd(r) {
+			return '\n'
+		}
+		return r
+	}, s)
+}
+
+// SingleLine makes s safe for a single-line event field without touching
+// its wording: line endings and other whitespace control characters become
+// a space, every other control character is dropped. It is the minimum that
+// writer.Write guarantees for fields that did not pass through CleanText
+// (inbox files, events carried over from an earlier run): consumers of
+// data/events.json such as the iCalendar export write these values into
+// line-based formats.
+func SingleLine(s string) string {
+	if strings.IndexFunc(s, func(r rune) bool { return unicode.IsControl(r) || isLineEnd(r) }) < 0 {
+		return s
+	}
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case isLineEnd(r), unicode.IsControl(r) && unicode.IsSpace(r):
+			return ' '
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, s)
+	return strings.TrimSpace(s)
+}
+
+// MultiLine is SingleLine for descriptions: "\n" stays, every other line
+// ending becomes "\n".
+func MultiLine(s string) string {
+	if strings.IndexFunc(s, func(r rune) bool { return r != '\n' && (unicode.IsControl(r) || isLineEnd(r)) }) < 0 {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n':
+			return r
+		case unicode.IsControl(r) && unicode.IsSpace(r):
+			return ' '
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, normaliseLineEnds(s))
+}
+
+// SafeURL returns raw, trimmed, if it is an absolute http or https URL with
+// a host (or, with allowMailto, a mailto address) and contains no
+// whitespace or control characters; otherwise "". URLs come from foreign
+// feeds: a "javascript:" or "data:" link, or one carrying a line break,
+// must not reach data/events.json, where the front end, the static pages,
+// the iCalendar export and third parties read it.
+func SafeURL(raw string, allowMailto bool) string {
+	s := strings.TrimSpace(raw)
+	if s == "" || strings.IndexFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+		return ""
+	}
+	u, err := url.Parse(s)
+	if err != nil {
+		return ""
+	}
+	switch u.Scheme {
+	case "http", "https":
+		if u.Host == "" {
+			return ""
+		}
+	case "mailto":
+		if !allowMailto || u.Opaque == "" {
+			return ""
+		}
+	default:
+		return ""
+	}
+	return s
 }

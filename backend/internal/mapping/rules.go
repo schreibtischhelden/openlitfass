@@ -337,15 +337,16 @@ type SourceMapping struct {
 //
 // Text fields are run through CleanText/CleanMultiline (HTML tags and
 // entities, soft hyphens, whitespace) - feeds and CMS APIs routinely ship
-// HTML where the event model expects plain text.
+// HTML where the event model expects plain text. URL and Image are kept only
+// as absolute http(s) URLs (URL also as a mailto address), see SafeURL.
 func BuildEvent(item interface{}, m *SourceMapping, sourceName string, now time.Time) model.Event {
 	ev := model.Event{
 		Title:       CleanText(m.Title.resolveString(item)),
 		Description: CleanMultiline(m.Description.resolveString(item)),
 		Category:    CleanText(m.Category.resolveString(item)),
 		Organizer:   CleanText(m.Organizer.resolveString(item)),
-		URL:         strings.TrimSpace(m.URL.resolveString(item)),
-		Image:       strings.TrimSpace(m.Image.resolveString(item)),
+		URL:         SafeURL(m.URL.resolveString(item), true),
+		Image:       SafeURL(m.Image.resolveString(item), false),
 		Location: model.Location{
 			Name:    CleanText(m.LocationName.resolveString(item)),
 			Address: CleanText(m.LocationAddress.resolveString(item)),

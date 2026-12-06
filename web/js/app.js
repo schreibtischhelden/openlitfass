@@ -1759,23 +1759,54 @@
   }
 
   // ---- iCalendar (.ics) ----
+  // Texte kommen auch aus fremden Feeds: Ein Zeilenende oder Steuerzeichen
+  // darin würde in der .ics-Datei eine eigene Zeile beginnen (zusätzliche
+  // Eigenschaft, Alarm, zweiter Termin). Zeilenenden werden zu \n, alle
+  // anderen Steuerzeichen entfallen.
+  function icsClean(s) {
+    return String(s || "")
+      .replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n")
+      .replace(/\t/g, " ")
+      .replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g, "");
+  }
   function icsEscape(s) {
-    return String(s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/[,;]/g, (c) => "\\" + c);
+    return icsClean(s).replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/[,;]/g, (c) => "\\" + c);
+  }
+  // Für Werte, die in einer Zeile stehen müssen (UID).
+  function icsOneLine(s) {
+    return icsEscape(icsClean(s).replace(/\s+/g, " ").trim());
   }
   function icsDate(date, time) {
-    return date.replace(/-/g, "") + (time ? "T" + time.replace(":", "") + "00" : "");
+    return String(date || "").replace(/\D/g, "") + (time ? "T" + time.replace(":", "") + "00" : "");
+  }
+  function icsTime(time) {
+    return /^\d{2}:\d{2}$/.test(time || "") ? time : "";
+  }
+  // TZID ist ein Parameter, kein Text: nur ein IANA-Zonenname ist erlaubt.
+  function icsTz() {
+    const tz = instanceTz();
+    return /^[A-Za-z0-9_+-]+(\/[A-Za-z0-9_+-]+)*$/.test(tz) ? tz : DEFAULT_TZ;
+  }
+  // Nur eine http(s)-Adresse ohne Leer- und Steuerzeichen, sonst der eigene
+  // Link des Termins.
+  function icsUrl(ev) {
+    const u = String(ev.url || "").trim();
+    const ok = /^https?:\/\//i.test(u) && safeUrl(u) === u && !/[\s\u0000-\u001F\u007F-\u009F]/.test(u);
+    return ok && !isSelfLink(u) ? u : eventLink(ev);
   }
   function downloadIcs(ev) {
-    const tz = instanceTz();
+    const tz = icsTz();
     const host = (state.site.baseUrl || location.host || "openlitfass").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const start = icsTime(ev.startTime);
+    const end = icsTime(ev.endTime);
     const lines = [
       "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//openLitfass//DE", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
-      `UID:${ev.id}@${host}`,
+      `UID:${icsOneLine(`${ev.id}@${host}`)}`,
       `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z")}`
     ];
-    if (ev.startTime) {
-      lines.push(`DTSTART;TZID=${tz}:${icsDate(ev.date, ev.startTime)}`);
-      if (ev.endTime && ev.endTime > ev.startTime) lines.push(`DTEND;TZID=${tz}:${icsDate(ev.date, ev.endTime)}`);
+    if (start) {
+      lines.push(`DTSTART;TZID=${tz}:${icsDate(ev.date, start)}`);
+      if (end && end > start) lines.push(`DTEND;TZID=${tz}:${icsDate(ev.date, end)}`);
     } else {
       lines.push(`DTSTART;VALUE=DATE:${icsDate(ev.date)}`);
       lines.push(`DTEND;VALUE=DATE:${icsDate(iso(addDays(parseDate(ev.date), 1)))}`);
@@ -1785,7 +1816,7 @@
     if (ev.description) lines.push(`DESCRIPTION:${icsEscape(ev.description)}`);
     const loc = ev.location ? [ev.location.name, ev.location.address].filter(Boolean).join(", ") : "";
     if (loc) lines.push(`LOCATION:${icsEscape(loc)}`);
-    lines.push(`URL:${ev.url && !isSelfLink(ev.url) ? ev.url : eventLink(ev)}`);
+    lines.push(`URL:${icsUrl(ev)}`);
     lines.push("END:VEVENT", "END:VCALENDAR");
 
     const blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/calendar;charset=utf-8" });
