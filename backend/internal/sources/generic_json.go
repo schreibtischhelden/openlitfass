@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"time"
@@ -105,7 +104,7 @@ func (s *JSONSource) fetchPage(ctx context.Context, client *http.Client, url str
 		return nil, nil, fmt.Errorf("fetch %s: unexpected status %s", url, resp.Status)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := readBody(resp.Body)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read response: %w", err)
 	}

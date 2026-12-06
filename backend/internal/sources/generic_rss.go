@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -68,7 +67,7 @@ func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		return nil, fmt.Errorf("fetch %s: unexpected status %s", s.cfg.URL, resp.Status)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := readBody(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
