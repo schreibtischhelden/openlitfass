@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"openlitfass/backend/internal/instance"
 )
@@ -104,20 +105,68 @@ func TestServerServesAndSwapsBuilds(t *testing.T) {
 	}
 }
 
-func TestHealthz(t *testing.T) {
+func TestPublicHealthzSaysOnlyWhetherTheSiteIsUp(t *testing.T) {
+	// Arrange: a server whose status holds details an attacker could use.
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+	now := time.Now()
+	s.setStatus(func(st *Status) {
+		st.LastFetch = &now
+		st.LastError = "dial tcp 10.0.0.5:443: refused"
+		st.FailedSources = []string{"brot"}
+	})
 	h := s.Handler()
-	if code := get(t, h, "/healthz").StatusCode; code != http.StatusServiceUnavailable {
-		t.Errorf("healthz before build: %d", code)
-	}
+
+	// Act
+	before := get(t, h, "/healthz")
+	beforeBody, _ := io.ReadAll(before.Body)
 	if err := s.Rebuild(); err != nil {
 		t.Fatal(err)
 	}
-	r := get(t, h, "/healthz")
+	after := get(t, h, "/healthz")
+	afterBody, _ := io.ReadAll(after.Body)
+
+	// Assert
+	if before.StatusCode != http.StatusServiceUnavailable || strings.TrimSpace(string(beforeBody)) != `{"serving":false}` {
+		t.Errorf("before the first build: %d %s", before.StatusCode, beforeBody)
+	}
+	if after.StatusCode != http.StatusOK || strings.TrimSpace(string(afterBody)) != `{"serving":true}` {
+		t.Errorf("after the build: %d %s", after.StatusCode, afterBody)
+	}
+	if cc := after.Header.Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("Cache-Control = %q", cc)
+	}
+}
+
+func TestMetricsListenerHealthzReportsFullStatus(t *testing.T) {
+	// Arrange
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), MetricsAddr: ":0"}
+	s.setStatus(func(st *Status) {
+		st.LastError = "boom"
+		st.FailedSources = []string{"brot"}
+	})
+	h := s.MetricsHandler()
+
+	// Act
+	before := get(t, h, "/healthz")
+	if err := s.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	after := get(t, h, "/healthz")
 	var st Status
-	if err := json.NewDecoder(r.Body).Decode(&st); err != nil || r.StatusCode != 200 || !st.Serving || st.Instance != "test.events" {
-		t.Errorf("healthz: %d %+v %v", r.StatusCode, st, err)
+	err := json.NewDecoder(after.Body).Decode(&st)
+
+	// Assert
+	if before.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("before the first build: %d, want 503", before.StatusCode)
+	}
+	if err != nil || after.StatusCode != http.StatusOK {
+		t.Fatalf("after the build: %d %v", after.StatusCode, err)
+	}
+	if !st.Serving || st.Instance != "test.events" || st.LastError != "boom" ||
+		len(st.FailedSources) != 1 || st.FailedSources[0] != "brot" || st.LastBuild == nil {
+		t.Errorf("status = %+v", st)
 	}
 }
 
@@ -144,7 +193,7 @@ func TestMetrics(t *testing.T) {
 	get(t, h, "/")
 	get(t, h, "/nope")
 
-	r := get(t, h, "/metrics")
+	r := get(t, s.MetricsHandler(), "/metrics")
 	if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/plain; version=0.0.4") {
 		t.Errorf("Content-Type = %q", ct)
 	}
@@ -179,20 +228,29 @@ func TestMetrics(t *testing.T) {
 			t.Errorf("malformed line %q", line)
 		}
 	}
-	// Healthz now knows the event count even without fetching.
+	// The status now knows the event count even without fetching.
 	if st := s.Status(); st.Events != 2 {
-		t.Errorf("healthz events = %d, want 2", st.Events)
+		t.Errorf("status events = %d, want 2", st.Events)
 	}
 }
 
-func TestMetricsSeparateAddrHidesThemFromSite(t *testing.T) {
-	inst, web := testInstance(t)
-	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), MetricsAddr: ":0"}
-	if err := s.Rebuild(); err != nil {
-		t.Fatal(err)
-	}
-	if code := get(t, s.Handler(), "/metrics").StatusCode; code != http.StatusNotFound {
-		t.Errorf("with MetricsAddr, /metrics must not be on the site, got %d", code)
+func TestMetricsAreNeverOnTheSite(t *testing.T) {
+	for _, metricsAddr := range []string{"", ":0"} {
+		// Arrange
+		inst, web := testInstance(t)
+		s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), MetricsAddr: metricsAddr}
+		if err := s.Rebuild(); err != nil {
+			t.Fatal(err)
+		}
+
+		// Act
+		r := get(t, s.Handler(), "/metrics")
+		body, _ := io.ReadAll(r.Body)
+
+		// Assert
+		if r.StatusCode != http.StatusNotFound || strings.Contains(string(body), "openlitfass_") {
+			t.Errorf("MetricsAddr %q: /metrics on the site = %d %s, want 404", metricsAddr, r.StatusCode, body)
+		}
 	}
 }
 

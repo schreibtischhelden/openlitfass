@@ -19,7 +19,7 @@ const (
 	EnvInstanceDir      = "OL_INSTANCE_DIR"       // instance directory (default: argument, else .)
 	EnvWebDir           = "OL_WEB_DIR"            // core frontend directory
 	EnvListenAddr       = "OL_LISTEN_ADDR"        // serve: HTTP listen address
-	EnvMetricsAddr      = "OL_METRICS_ADDR"       // serve: separate listen address for /metrics
+	EnvMetricsAddr      = "OL_METRICS_ADDR"       // serve: listen address for /metrics and the detailed /healthz; unset = off
 	EnvFetchInterval    = "OL_FETCH_INTERVAL"     // serve: fetch interval, 0 = only serve; instance.json fetchIntervalMinutes
 	EnvFetchTimeout     = "OL_FETCH_TIMEOUT"      // fetch: time limit of a run; instance.json fetchTimeoutMinutes
 	EnvPublicDir        = "OL_PUBLIC_DIR"         // serve: build directory
