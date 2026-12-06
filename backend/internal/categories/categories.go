@@ -26,6 +26,7 @@ import (
 	"log"
 	"os"
 	"sort"
+	"strings"
 
 	"openlitfass/backend/internal/model"
 )
@@ -189,9 +190,74 @@ func (c Config) Build(events []model.Event) []Entry {
 	sort.Strings(newOnes)
 
 	for _, name := range newOnes {
-		log.Printf("category %q has no dedicated icon yet, falling back to %q - add it to <instance>/categories.json", name, c.Fallback)
 		entries = append(entries, Entry{Name: name, Icon: c.Registry[c.Fallback]})
+	}
+	if len(newOnes) > 0 {
+		log.Printf("%d categories have no dedicated icon yet, falling back to %q - add them to <instance>/categories.json: %s", len(newOnes), c.Fallback, nameList(newOnes))
 	}
 
 	return entries
+}
+
+// MaxNewPerSource is the number of categories outside the registry that one
+// source may introduce in a run. A source without categoryMap brings the
+// publisher's own names, which is a few dozen at most; without a limit a
+// feed could fill the filter menu and data/categories.json with thousands.
+const MaxNewPerSource = 50
+
+// LimitNew bounds the categories outside the registry that events (the
+// events of one source) introduce: the first limit names stay, an event
+// whose main category is a further one moves to the fallback category, and
+// further names are removed from Event.Categories.
+func (c Config) LimitNew(source string, events []model.Event, limit int) {
+	admitted := map[string]bool{}
+	refused := map[string]bool{}
+	admit := func(name string) bool {
+		if _, known := c.Registry[name]; known || name == "" || admitted[name] {
+			return true
+		}
+		if len(admitted) < limit {
+			admitted[name] = true
+			return true
+		}
+		refused[name] = true
+		return false
+	}
+
+	moved := 0
+	for i := range events {
+		e := &events[i]
+		if !admit(e.Category) {
+			e.Category = c.Fallback
+			moved++
+		}
+		for j, name := range e.Categories {
+			if admit(name) {
+				continue
+			}
+			kept := append([]string(nil), e.Categories[:j]...)
+			for _, rest := range e.Categories[j+1:] {
+				if admit(rest) {
+					kept = append(kept, rest)
+				}
+			}
+			e.Categories = kept
+			if len(kept) == 0 {
+				e.Categories = nil
+			}
+			break
+		}
+	}
+	if len(refused) > 0 {
+		log.Printf("source %q: more than %d categories that are not in <instance>/categories.json; %d further one(s) dropped, %d event(s) moved to %q - map them with categoryMap", source, limit, len(refused), moved, c.Fallback)
+	}
+}
+
+// nameList joins names for a log line, at most maxListed of them.
+func nameList(names []string) string {
+	const maxListed = 20
+	if len(names) <= maxListed {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:maxListed], ", "), len(names)-maxListed)
 }

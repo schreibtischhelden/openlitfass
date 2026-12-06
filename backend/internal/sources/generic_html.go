@@ -100,6 +100,9 @@ func parseHTMLEvents(body string, cfg config.SourceConfig, now time.Time) ([]mod
 		rules = append(rules, ce)
 	}
 
+	if err := checkMarkupSize([]byte(body), maxHTMLTags); err != nil {
+		return nil, err
+	}
 	doc, err := html.Parse(strings.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("parse html: %w", err)
@@ -116,6 +119,10 @@ func parseHTMLEvents(body string, cfg config.SourceConfig, now time.Time) ([]mod
 		// Most likely the site changed its markup - make it visible in the
 		// source's status instead of silently returning nothing.
 		return nil, fmt.Errorf("itemSelector %q matched nothing on %s", cfg.ItemSelector, cfg.URL)
+	}
+
+	if err := checkItemCount(len(items)); err != nil {
+		return nil, err
 	}
 
 	var sections []string

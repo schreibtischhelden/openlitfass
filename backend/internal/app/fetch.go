@@ -83,6 +83,7 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 
 	sources.SetUserAgent(Version, settings.Contact)
 	sources.SetAllowPrivateAddresses(settings.AllowPrivateAddresses)
+	sources.SetMaxEventsPerSource(settings.MaxEventsPerSource)
 	sources.StartRun()
 	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile())
 	res.Sources = len(all)
@@ -138,6 +139,9 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 			log.Printf("source %q: %d events (%d response(s) unchanged, served from the HTTP cache)", src.Name(), len(got), run.CacheHits)
 		} else {
 			log.Printf("source %q: %d events", src.Name(), len(got))
+		}
+		if src.Name() != "inbox" {
+			categoryConfig.LimitNew(src.Name(), got, categories.MaxNewPerSource)
 		}
 		events = append(events, got...)
 	}

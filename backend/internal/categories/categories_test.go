@@ -1,6 +1,8 @@
 package categories
 
 import (
+	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -67,5 +69,62 @@ func TestApplyAttributesFamilyFriendly(t *testing.T) {
 		if events[i].FamilyFriendly != want {
 			t.Errorf("%s: familyFriendly = %v, want %v", events[i].Title, events[i].FamilyFriendly, want)
 		}
+	}
+}
+
+func limitTestConfig() Config {
+	return Config{
+		Registry: map[string][]string{"Musik": {"M0 0"}, "Sonstiges": {"M0 0"}},
+		Order:    []string{"Musik", "Sonstiges"},
+		Fallback: "Sonstiges",
+	}
+}
+
+func TestLimitNewMovesFurtherCategoriesToTheFallback(t *testing.T) {
+	// Arrange: two categories of the registry and four the source brings.
+	events := []model.Event{
+		{Category: "Musik", Categories: []string{"Musik", "Neu 1"}},
+		{Category: "Neu 1"},
+		{Category: "Neu 2", Categories: []string{"Neu 2", "Neu 3", "Musik", "Neu 1"}},
+		{Category: "Neu 3"},
+		{Category: "Neu 4", Categories: []string{"Neu 4"}},
+		{Category: ""},
+	}
+
+	// Act
+	limitTestConfig().LimitNew("test", events, 2)
+
+	// Assert: "Neu 1" and "Neu 2" stay, the others go.
+	var got []string
+	for _, e := range events {
+		got = append(got, e.Category+" ["+strings.Join(e.Categories, ",")+"]")
+	}
+	want := []string{"Musik [Musik,Neu 1]", "Neu 1 []", "Neu 2 [Neu 2,Musik,Neu 1]", "Sonstiges []", "Sonstiges []", " []"}
+	if strings.Join(got, "; ") != strings.Join(want, "; ") {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
+func TestBuildLogsNewCategoriesInOneLine(t *testing.T) {
+	// Arrange
+	var buf strings.Builder
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+	var events []model.Event
+	for i := 0; i < 30; i++ {
+		events = append(events, model.Event{Category: fmt.Sprintf("Neu %02d", i)})
+	}
+
+	// Act
+	entries := limitTestConfig().Build(events)
+
+	// Assert
+	if len(entries) != 32 {
+		t.Errorf("got %d entries, want 2 of the registry and 30 new ones", len(entries))
+	}
+	out := buf.String()
+	if strings.Count(out, "\n") != 1 || !strings.Contains(out, "30 categories") || !strings.Contains(out, "Neu 19 and 10 more") {
+		t.Errorf("want one line that names the first 20 of 30 categories, got:\n%s", out)
 	}
 }

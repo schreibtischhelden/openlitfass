@@ -69,6 +69,9 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, now time.Ti
 			break
 		}
 
+		if err := checkItemCount(len(events) + len(list)); err != nil {
+			return nil, err
+		}
 		beyond := len(list) > 0
 		for _, item := range list {
 			ev := mapping.BuildEvent(item, &m, s.cfg.Name, now)
@@ -109,6 +112,9 @@ func (s *JSONSource) fetchPage(ctx context.Context, client *http.Client, url str
 		return nil, nil, fmt.Errorf("read response: %w", err)
 	}
 
+	if err := checkJSONSize(body); err != nil {
+		return nil, nil, err
+	}
 	root, err := mapping.DecodeJSON(body)
 	if err != nil {
 		return nil, nil, fmt.Errorf("parse json: %w", err)

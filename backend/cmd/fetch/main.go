@@ -5,7 +5,8 @@
 //
 //	go run ./cmd/fetch ../path/to/instance     (or $OL_INSTANCE_DIR, else ".")
 //
-// $OL_FETCH_TIMEOUT, $OL_HTTP_CACHE and $OL_USER_AGENT_CONTACT override
+// $OL_FETCH_TIMEOUT, $OL_HTTP_CACHE, $OL_USER_AGENT_CONTACT,
+// $OL_ALLOW_PRIVATE_ADDRESSES and $OL_MAX_EVENTS_PER_SOURCE override
 // the same settings in instance.json (see app.ResolveSettings).
 //
 // Exit code 1 if nothing could be written because sources failed; 0 for a

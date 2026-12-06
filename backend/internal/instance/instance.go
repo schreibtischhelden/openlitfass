@@ -100,6 +100,12 @@ type Config struct {
 	// redirect or a link in a publisher's feed cannot reach internal
 	// services; OL_ALLOW_PRIVATE_ADDRESSES overrides it.
 	AllowPrivateAddresses *bool `json:"allowPrivateAddresses,omitempty"`
+	// MaxEventsPerSource is the number of events one source may contribute
+	// to a run; a source with more keeps the ones with the earliest dates,
+	// and one that delivers more than ten times as many items fails.
+	// Defaults to 5000 (sources.DefaultMaxEventsPerSource);
+	// OL_MAX_EVENTS_PER_SOURCE overrides it.
+	MaxEventsPerSource int `json:"maxEventsPerSource,omitempty"`
 	// MaxConnections is the number of connections serve holds open at a
 	// time on the site's port. Further visitors wait until one is free;
 	// idle connections are closed to make room. Defaults to 256, which

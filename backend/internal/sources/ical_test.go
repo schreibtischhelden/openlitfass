@@ -354,3 +354,97 @@ func TestUnescapeText(t *testing.T) {
 		}
 	}
 }
+
+// A series with more than maxOccurrences dates behind it must still show
+// the dates inside the window.
+func TestICalOldSeriesStillShowsItsDates(t *testing.T) {
+	tests := []struct {
+		name    string
+		dtstart string
+		rrule   string
+		want    int // events in a window of 90 days from 2026-12-06
+	}{
+		{"daily for two years", "20241206T100000", "FREQ=DAILY", 90},
+		{"daily for thirty years, open end", "19961206T100000", "FREQ=DAILY;UNTIL=99991231T235959Z", 90},
+		{"daily for thirty years, huge count", "19961206T100000", "FREQ=DAILY;COUNT=2000000000", 90},
+		{"every weekday for thirty years", "19961206T100000", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;COUNT=999999999", 90},
+		{"weekly for thirty years", "19961206T100000", "FREQ=WEEKLY", 13},
+		{"every second day since year 1", "00010101T100000", "FREQ=DAILY;INTERVAL=2", 45},
+		{"daily series that ended before the window", "20241206T100000", "FREQ=DAILY;COUNT=700", 0},
+		{"daily series whose count ends inside the window", "20241206T100000", "FREQ=DAILY;COUNT=740", 10},
+		{"weekly series whose count ends inside the window", "20241202T100000", "FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=320", 5},
+	}
+	from, to := icalWindow("2026-12-06", 90)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			body := cal("BEGIN:VEVENT\r\nUID:old\r\nSUMMARY:Reihe\r\nDTSTART;TZID=Europe/Berlin:" + tt.dtstart + "\r\nRRULE:" + tt.rrule + "\r\nEND:VEVENT\r\n")
+
+			// Act
+			evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, time.Now())
+
+			// Assert
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(evs) != tt.want {
+				t.Fatalf("got %d events, want %d", len(evs), tt.want)
+			}
+			if tt.want > 0 && (evs[0].Date < "2026-12-06" || evs[0].Date > "2026-12-12" || evs[0].StartTime != "10:00") {
+				t.Errorf("first event on %s at %s, want the first week of the window at 10:00", evs[0].Date, evs[0].StartTime)
+			}
+		})
+	}
+}
+
+// Skipping ahead to the window must give the same dates as walking through
+// the series from DTSTART.
+func TestExpandRRuleSkipsAheadWithoutChangingTheDates(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Date(2024, 3, 27, 2, 30, 0, 0, berlin) // a Wednesday; 02:30 does not exist on 2024-03-31
+	to := time.Date(2026, 12, 20, 0, 0, 0, 0, berlin)
+	ex := map[int64]bool{time.Date(2026, 11, 4, 2, 30, 0, 0, berlin).Unix(): true}
+	rules := []string{
+		"FREQ=DAILY;INTERVAL=3",
+		"FREQ=DAILY;INTERVAL=3;COUNT=320",
+		"FREQ=WEEKLY",
+		"FREQ=WEEKLY;INTERVAL=2;COUNT=69",
+		"FREQ=WEEKLY;BYDAY=MO,WE,FR",
+		"FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=409",
+		"FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU;COUNT=137",
+		"FREQ=MONTHLY",
+		"FREQ=YEARLY",
+	}
+	for _, rule := range rules {
+		for _, from := range []time.Time{
+			time.Date(2026, 10, 25, 0, 0, 0, 0, berlin), // the night the clocks go back
+			time.Date(2026, 11, 2, 2, 30, 0, 0, berlin),
+			time.Date(2026, 12, 6, 0, 0, 0, 0, berlin),
+		} {
+			t.Run(rule+" from "+from.Format("2006-01-02"), func(t *testing.T) {
+				// Arrange: the whole series, walked through from DTSTART
+				// (fewer than maxOccurrences dates), cut to the window.
+				var want []string
+				for _, occ := range expandRRule(start, rule, ex, start, to) {
+					if !occ.Before(from) {
+						want = append(want, occ.Format(time.RFC3339))
+					}
+				}
+
+				// Act
+				var got []string
+				for _, occ := range expandRRule(start, rule, ex, from, to) {
+					got = append(got, occ.Format(time.RFC3339))
+				}
+
+				// Assert
+				if strings.Join(got, " ") != strings.Join(want, " ") {
+					t.Errorf("got  %v\nwant %v", got, want)
+				}
+			})
+		}
+	}
+}

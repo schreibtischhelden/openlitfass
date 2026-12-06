@@ -65,6 +65,8 @@ EXPOSE 8080
 # Optional: OL_ALLOW_PRIVATE_ADDRESSES=true lets sources connect to
 # loopback, private and link-local addresses (overrides instance.json
 # "allowPrivateAddresses"); off by default.
+# Optional: OL_MAX_EVENTS_PER_SOURCE=5000 is the number of events one source
+# may contribute to a run (overrides instance.json "maxEventsPerSource").
 # Optional SEO extras, off by default (see https://docs.openlitfass.org/?page=seo):
 # OL_STATIC_PAGES=true (termine/, pre-rendered start page),
 # OL_SITEMAP_GENERATOR=true (sitemap.xml, robots.txt).

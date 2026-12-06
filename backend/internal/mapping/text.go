@@ -14,6 +14,24 @@ import (
 // needs enough to decide whether to click through to the source.
 const MaxDescriptionRunes = 1200
 
+// maxRawFieldBytes is how much of a raw field value is cleaned at all. A
+// value of many megabytes would be copied several times on the way to
+// plain text, only to be cut afterwards; no field of an event needs more
+// than this, markup included.
+const maxRawFieldBytes = 256 << 10
+
+// capRaw cuts s to maxRawFieldBytes, at a character boundary.
+func capRaw(s string) string {
+	if len(s) <= maxRawFieldBytes {
+		return s
+	}
+	cut := maxRawFieldBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
+}
+
 var (
 	// In HTML input, the end of a block becomes a paragraph break and <br>
 	// a line break before all tags are stripped, so paragraphs survive (the
@@ -31,7 +49,7 @@ var (
 // plain text: tags removed, entities decoded (&#8211; -> –, &amp; -> &),
 // soft hyphens and zero-width characters dropped, whitespace collapsed to
 // single spaces. Used for every single-line field (title, organizer,
-// location, ...).
+// location, ...). Only the first maxRawFieldBytes of s are looked at.
 //
 // Applied unconditionally to rss/json sources: Event fields are plain text
 // by contract (the frontend inserts them via textContent/escaping), so a
@@ -41,6 +59,7 @@ func CleanText(s string) string {
 	if s == "" {
 		return s
 	}
+	s = capRaw(s)
 	s = tagRe.ReplaceAllString(s, " ")
 	s = html.UnescapeString(s)
 	s = stripInvisible(s)
@@ -55,7 +74,7 @@ func CleanMultiline(s string) string {
 	if s == "" {
 		return s
 	}
-	s = normaliseLineEnds(s)
+	s = normaliseLineEnds(capRaw(s))
 	if looksHTMLRe.MatchString(s) {
 		s = strings.ReplaceAll(s, "\n", " ")
 		s = blockEndRe.ReplaceAllString(s, "\n\n")
@@ -74,7 +93,7 @@ func CleanMultiline(s string) string {
 	s = strings.Join(lines, "\n")
 	s = blankLinesRe.ReplaceAllString(s, "\n\n")
 	s = strings.TrimSpace(s)
-	return truncateRunes(s, MaxDescriptionRunes)
+	return Truncate(s, MaxDescriptionRunes)
 }
 
 // stripInvisible removes soft hyphens (U+00AD, e.g. "Cali­ga­ri­platz") and
@@ -94,9 +113,9 @@ func stripInvisible(s string) string {
 	}, s)
 }
 
-// truncateRunes cuts s to at most max runes, preferring the last word
-// boundary, and appends "…" if anything was cut.
-func truncateRunes(s string, limit int) string {
+// Truncate cuts s to at most limit runes, preferring the last word
+// boundary, and appends " …" if anything was cut.
+func Truncate(s string, limit int) string {
 	if utf8.RuneCountInString(s) <= limit {
 		return s
 	}
