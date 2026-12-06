@@ -34,9 +34,10 @@ import (
 // a blocked response is removed from the cache again.
 
 const (
-	// cacheMaxBody is the largest response body that is stored; larger
-	// responses pass through uncached.
-	cacheMaxBody = 16 << 20
+	// cacheMaxBody is the largest response body that is stored. It equals
+	// maxResponseBody: a larger response passes through uncached and the
+	// source reading it fails on that limit (readBody).
+	cacheMaxBody = maxResponseBody
 	// cacheMaxMeta bounds the metadata line of an entry file.
 	cacheMaxMeta = 64 << 10
 	cacheMagic   = "openlitfass-http-cache 1\n"
