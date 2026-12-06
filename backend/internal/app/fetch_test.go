@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -51,7 +52,7 @@ func TestFetchDropsSourceBlockedByRobotsTxt(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true})
+	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
 
 	// Assert
 	if err != nil {
@@ -115,7 +116,7 @@ func TestFetchKeepsEventsOfRateLimitedSource(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true})
+	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
 
 	// Assert
 	if err != nil {
@@ -139,7 +140,7 @@ func TestFetchKeepsEventsOfRateLimitedSource(t *testing.T) {
 func TestMetricsReportBlockedSources(t *testing.T) {
 	// Arrange
 	inst, web := testInstance(t)
-	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: FetchSettings{HTTPCache: true}}
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}}
 	s.metrics.lastFetch = &FetchResult{PerSource: []SourceRun{
 		{Name: "open"},
 		{Name: "closed", Blocked: sources.BlockRobots},
@@ -203,12 +204,12 @@ func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 	}))
 	defer srv.Close()
 	writeJSONSource(t, inst, "feed", srv.URL+"/events")
-	if _, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true}); err != nil {
+	if _, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}); err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true})
+	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
 
 	// Assert
 	if err != nil {
@@ -240,7 +241,7 @@ func TestFetchWithHTTPCacheOffWritesNoCache(t *testing.T) {
 	writeJSONSource(t, inst, "feed", srv.URL+"/events")
 
 	// Act
-	if _, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: false}); err != nil {
+	if _, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: false, AllowPrivateAddresses: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -253,7 +254,7 @@ func TestFetchWithHTTPCacheOffWritesNoCache(t *testing.T) {
 func TestMetricsReportHTTPCacheHits(t *testing.T) {
 	// Arrange
 	inst, web := testInstance(t)
-	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: FetchSettings{HTTPCache: true}}
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}}
 	s.metrics.lastFetch = &FetchResult{PerSource: []SourceRun{{Name: "feed", CacheHits: 3}}}
 
 	// Act
@@ -263,5 +264,58 @@ func TestMetricsReportHTTPCacheHits(t *testing.T) {
 	// Assert
 	if want := `openlitfass_source_http_cache_hits{source="feed"} 3`; !strings.Contains(b.String(), want+"\n") {
 		t.Errorf("missing %q in:\n%s", want, b.String())
+	}
+}
+
+func TestFetchRefusesPrivateAddressByDefault(t *testing.T) {
+	// Arrange: a source on loopback with an upcoming event from an earlier
+	// run; the settings leave AllowPrivateAddresses at its default.
+	inst, _ := testInstance(t)
+	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		requests.Add(1)
+	}))
+	defer srv.Close()
+	if err := os.MkdirAll(inst.SourcesDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := fmt.Sprintf(`{"type":"json","url":%q,"mapping":{"sourceId":{"path":"id"},"title":{"path":"title"},"start":{"path":"start","format":"2006-01-02 15:04"}}}`, srv.URL+"/internal")
+	if err := os.WriteFile(filepath.Join(inst.SourcesDir(), "internal.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(inst.CategoryRegistry(), []byte(`{"fallback":"Sonstiges","categories":[{"name":"Sonstiges","icon":["M0 0"]}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	prev := fmt.Sprintf(`{"events":[{"id":"i1","title":"Earlier","date":%q,"source":"internal","price":{"free":true}}]}`, future)
+	if err := os.WriteFile(inst.EventsOutput(), []byte(prev), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true})
+
+	// Assert: an ordinary failure - no request, no opt-out, earlier events kept.
+	if err != nil {
+		t.Fatal(err)
+	}
+	if requests.Load() != 0 {
+		t.Errorf("the loopback server got %d requests, want none", requests.Load())
+	}
+	var run *SourceRun
+	for i := range res.PerSource {
+		if res.PerSource[i].Name == "internal" {
+			run = &res.PerSource[i]
+		}
+	}
+	if run == nil || run.Err == nil || run.Blocked != "" {
+		t.Fatalf("internal run = %+v, want a failure that is not a block", run)
+	}
+	if out, _ := os.ReadFile(inst.EventsOutput()); !strings.Contains(string(out), `"Earlier"`) {
+		t.Errorf("events.json should still hold the earlier event:\n%s", out)
+	}
+	status, _ := os.ReadFile(filepath.Join(inst.SourcesDir(), "internal.json"))
+	if !strings.Contains(string(status), "127.0.0.1") || !strings.Contains(string(status), "allowPrivateAddresses") {
+		t.Errorf("internal.json status should name the address and the setting:\n%s", status)
 	}
 }

@@ -59,6 +59,9 @@ EXPOSE 8080
 # on 8080 only says whether the site is up.
 # Optional: OL_HTTP_CACHE=false switches off the HTTP cache in
 # /instance/cache/http (overrides instance.json "httpCache").
+# Optional: OL_ALLOW_PRIVATE_ADDRESSES=true lets sources connect to
+# loopback, private and link-local addresses (overrides instance.json
+# "allowPrivateAddresses"); off by default.
 # Optional SEO extras, off by default (see https://docs.openlitfass.org/?page=seo):
 # OL_STATIC_PAGES=true (termine/, pre-rendered start page),
 # OL_SITEMAP_GENERATOR=true (sitemap.xml, robots.txt).

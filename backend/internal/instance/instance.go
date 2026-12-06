@@ -94,6 +94,12 @@ type Config struct {
 	// feeds and pages are not downloaded again. Defaults to true;
 	// OL_HTTP_CACHE overrides it.
 	HTTPCache *bool `json:"httpCache,omitempty"`
+	// AllowPrivateAddresses lets sources connect to loopback, private and
+	// link-local addresses (127.0.0.1, 10.x, 192.168.x, 169.254.x, …), for
+	// sources in the operator's own network. Off by default, so that a
+	// redirect or a link in a publisher's feed cannot reach internal
+	// services; OL_ALLOW_PRIVATE_ADDRESSES overrides it.
+	AllowPrivateAddresses *bool `json:"allowPrivateAddresses,omitempty"`
 	// ShowVersion shows the running openLitfass version in the footer of
 	// the site ("openLitfass 0.10.0"). Off by default: a public version
 	// number tells everyone which instances run an outdated release.

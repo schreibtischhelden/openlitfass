@@ -82,6 +82,7 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	}
 
 	sources.SetUserAgent(Version, settings.Contact)
+	sources.SetAllowPrivateAddresses(settings.AllowPrivateAddresses)
 	sources.StartRun()
 	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile())
 	res.Sources = len(all)

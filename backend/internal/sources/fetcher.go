@@ -146,8 +146,10 @@ func (s *ignoreRobotsSource) Fetch(ctx context.Context) ([]model.Event, error) {
 }
 
 // polite is the transport of httpClient; StartRun and the request pacing
-// of step sources (pacer) use its per-host state too.
-var polite = withHTTPCache(newPoliteTransport(http.DefaultTransport))
+// of step sources (pacer) use its per-host state too. Its connections go
+// through guardedTransport (dialguard.go), robots.txt and tdmrep.json
+// requests included.
+var polite = withHTTPCache(newPoliteTransport(guardedTransport()))
 
 // httpClient makes every request of every source, so all of them send
 // the same User-Agent, honour robots.txt and the other opt-outs
@@ -346,8 +348,8 @@ func (c *robotsCache) get(ctx context.Context, origin string) (robotsEntry, erro
 // fetch loads origin/robots.txt and applies RFC 9309 section 2.3.1:
 // 2xx is parsed, 4xx (and an unresolved redirect) means no restrictions,
 // 5xx or no answer means everything is disallowed. An error is returned
-// only when the source's own context ended - that says nothing about the
-// site and is not cached.
+// only when the source's own context ended or the address is not public
+// (dialguard.go) - that says nothing about the site and is not cached.
 func (c *robotsCache) fetch(ctx context.Context, origin string) (robotsEntry, error) {
 	now := c.now()
 	unreachable := func(detail string) (robotsEntry, error) {
@@ -365,6 +367,10 @@ func (c *robotsCache) fetch(ctx context.Context, origin string) (robotsEntry, er
 	if err != nil {
 		if ctx.Err() != nil {
 			return robotsEntry{}, fmt.Errorf("robots.txt for %s: %w", origin, ctx.Err())
+		}
+		// Not the site's answer either: the source fails, it is not opted out.
+		if p := privateAddressError(err); p != nil {
+			return robotsEntry{}, fmt.Errorf("%s: %w", origin, p)
 		}
 		return unreachable(fmt.Sprintf("%s/robots.txt unreachable (%v), treated as disallow-all", origin, err))
 	}
