@@ -197,6 +197,16 @@ func (s *Server) WriteMetrics(w io.Writer) {
 		m.val("openlitfass_http_requests_total", []string{"code", c}, float64(reqs[c]))
 	}
 
+	if conns := s.conns.Load(); conns != nil {
+		open, closedIdle := conns.stats()
+		m.head("openlitfass_http_connections", "gauge", "Open connections of the site's listener.")
+		m.val("openlitfass_http_connections", nil, float64(open))
+		m.head("openlitfass_http_connections_limit", "gauge", "Connections the site's listener holds open at a time (maxConnections).")
+		m.val("openlitfass_http_connections_limit", nil, float64(conns.limit))
+		m.head("openlitfass_http_idle_connections_closed_total", "counter", "Idle connections closed to make room for new ones at the connection limit.")
+		m.val("openlitfass_http_idle_connections_closed_total", nil, float64(closedIdle))
+	}
+
 	if last != nil {
 		m.head("openlitfass_fetch_duration_seconds", "gauge", "Duration of the last fetch run.")
 		m.val("openlitfass_fetch_duration_seconds", nil, last.Duration.Seconds())

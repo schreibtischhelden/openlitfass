@@ -24,7 +24,7 @@ func captureLog(t *testing.T) *bytes.Buffer {
 // into a test.
 func clearSettingsEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvUserAgentContact, EnvAllowPrivate} {
+	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvUserAgentContact, EnvAllowPrivate, EnvMaxConnections} {
 		t.Setenv(key, "")
 	}
 }
@@ -285,9 +285,43 @@ func TestSettingsStringNamesEverySource(t *testing.T) {
 		"http cache true (default)",
 		`user-agent contact "https://example.org" (instance.json baseUrl)`,
 		"private addresses false (default)",
+		"connections 256 (default)",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("String() = %s\nmissing %q", got, want)
 		}
+	}
+}
+
+func TestResolveSettingsMaxConnections(t *testing.T) {
+	tests := []struct {
+		name string
+		env  string
+		file int
+		want int
+	}{
+		{"default", "", 0, 256},
+		{"instance.json", "", 100, 100},
+		{"environment", "1000", 0, 1000},
+		{"environment overrides instance.json", "50", 100, 50},
+		{"invalid environment falls back to instance.json", "lots", 100, 100},
+		{"zero in the environment is invalid", "0", 0, 256},
+		{"negative value in instance.json is ignored", "", -5, 256},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			clearSettingsEnv(t)
+			captureLog(t)
+			t.Setenv(EnvMaxConnections, tt.env)
+
+			// Act
+			got := ResolveSettings(instance.Config{MaxConnections: tt.file}, Flags{}).MaxConnections.Value
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("MaxConnections = %d, want %d", got, tt.want)
+			}
+		})
 	}
 }

@@ -57,6 +57,9 @@ EXPOSE 8080
 # Optional: OL_METRICS_ADDR=:9090 serves /metrics and the detailed /healthz on
 # their own port (do not publish it). Without it neither is served; /healthz
 # on 8080 only says whether the site is up.
+# Optional: OL_MAX_CONNECTIONS=256 is the number of connections held open
+# at a time on 8080 (overrides instance.json "maxConnections"); the default
+# suits a container with 300 MiB of memory.
 # Optional: OL_HTTP_CACHE=false switches off the HTTP cache in
 # /instance/cache/http (overrides instance.json "httpCache").
 # Optional: OL_ALLOW_PRIVATE_ADDRESSES=true lets sources connect to

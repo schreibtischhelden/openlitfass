@@ -28,6 +28,7 @@ const (
 	EnvHTTPCache        = "OL_HTTP_CACHE"              // fetch: HTTP cache on/off; instance.json httpCache
 	EnvUserAgentContact = "OL_USER_AGENT_CONTACT"      // fetch: contact in the User-Agent; instance.json userAgentContact
 	EnvAllowPrivate     = "OL_ALLOW_PRIVATE_ADDRESSES" // fetch: sources may reach loopback/private addresses; instance.json allowPrivateAddresses
+	EnvMaxConnections   = "OL_MAX_CONNECTIONS"         // serve: open connections of the site's listener; instance.json maxConnections
 	EnvUpdateCheck      = "OL_UPDATE_CHECK"            // serve, fetch: daily update check (log only), default true
 	defaultWebDir       = "/opt/openlitfass/web"
 	defaultFetchPeriod  = 6 * time.Hour
@@ -64,6 +65,7 @@ type Settings struct {
 	HTTPCache        Setting[bool]
 	UserAgentContact Setting[string]
 	AllowPrivate     Setting[bool]
+	MaxConnections   Setting[int]
 }
 
 // Flags are the command-line values of settings; nil when the flag was not
@@ -97,14 +99,15 @@ func (s Settings) Fetch() FetchSettings {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), user-agent contact %q (%s), private addresses %t (%s)",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), user-agent contact %q (%s), private addresses %t (%s), connections %d (%s)",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.FetchInterval.Value, s.FetchInterval.Source,
 		s.FetchTimeout.Value, s.FetchTimeout.Source,
 		s.HTTPCache.Value, s.HTTPCache.Source,
 		s.UserAgentContact.Value, s.UserAgentContact.Source,
-		s.AllowPrivate.Value, s.AllowPrivate.Source)
+		s.AllowPrivate.Value, s.AllowPrivate.Source,
+		s.MaxConnections.Value, s.MaxConnections.Source)
 }
 
 // ResolveSettings combines flags, the OL_ variables and instance.json.
@@ -120,6 +123,13 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 	var fileContact *string
 	if s := strings.TrimSpace(c.UserAgentContact); s != "" {
 		fileContact = &s
+	}
+	var fileMaxConnections *int
+	switch n := c.MaxConnections; {
+	case n > 0:
+		fileMaxConnections = &n
+	case n < 0:
+		log.Printf("ignoring invalid instance.json maxConnections=%d (expected at least 1)", n)
 	}
 	contactDefault := Setting[string]{Value: strings.TrimSpace(c.BaseURL), Source: "instance.json baseUrl"}
 	if contactDefault.Value == "" {
@@ -163,6 +173,11 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 			env: EnvAllowPrivate, parse: parseBool,
 			key: "allowPrivateAddresses", file: c.AllowPrivateAddresses,
 			def: Setting[bool]{Value: false, Source: "default"},
+		}.resolve(),
+		MaxConnections: layers[int]{
+			env: EnvMaxConnections, parse: parsePositiveInt,
+			key: "maxConnections", file: fileMaxConnections,
+			def: Setting[int]{Value: DefaultMaxConnections, Source: "default"},
 		}.resolve(),
 	}
 }
@@ -227,6 +242,14 @@ func parseBool(s string) (bool, error) {
 		return false, errors.New("expected true or false")
 	}
 	return b, nil
+}
+
+func parsePositiveInt(s string) (int, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 1 {
+		return 0, errors.New("expected a whole number of at least 1")
+	}
+	return n, nil
 }
 
 // durationParser parses Go durations ("6h", "30m", "0") of at least

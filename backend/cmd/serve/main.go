@@ -14,7 +14,8 @@
 // $OL_INSTANCE_DIR. -interval, -static-pages and -sitemap fall back to
 // $OL_FETCH_INTERVAL, $OL_STATIC_PAGES and $OL_SITEMAP_GENERATOR, then to
 // instance.json (fetchIntervalMinutes, staticPages, sitemap); see
-// app.ResolveSettings. -interval 0 only serves (data updated elsewhere,
+// app.ResolveSettings. $OL_MAX_CONNECTIONS (instance.json maxConnections)
+// caps the open connections of the site's port. -interval 0 only serves (data updated elsewhere,
 // e.g. CI).
 package main
 
@@ -63,6 +64,7 @@ func main() {
 	s := &app.Server{
 		Instance: inst, WebDir: *webDir, PublicDir: *publicDir, MetricsAddr: *metricsAddr,
 		Interval: settings.FetchInterval.Value, Options: settings.SiteOptions(), FetchSettings: settings.Fetch(),
+		MaxConnections: settings.MaxConnections.Value,
 	}
 	log.Printf("openLitfass %s, instance %q (%s)", app.Version, inst.Config.Name, inst.Dir)
 	log.Printf("settings: %s", settings)

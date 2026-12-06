@@ -100,6 +100,12 @@ type Config struct {
 	// redirect or a link in a publisher's feed cannot reach internal
 	// services; OL_ALLOW_PRIVATE_ADDRESSES overrides it.
 	AllowPrivateAddresses *bool `json:"allowPrivateAddresses,omitempty"`
+	// MaxConnections is the number of connections serve holds open at a
+	// time on the site's port. Further visitors wait until one is free;
+	// idle connections are closed to make room. Defaults to 256, which
+	// suits a container with 300 MiB of memory; OL_MAX_CONNECTIONS
+	// overrides it.
+	MaxConnections int `json:"maxConnections,omitempty"`
 	// ShowVersion shows the running openLitfass version in the footer of
 	// the site ("openLitfass 0.10.0"). Off by default: a public version
 	// number tells everyone which instances run an outdated release.

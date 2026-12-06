@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log"
 	"mime"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -41,6 +42,10 @@ type Server struct {
 	// to the site: they show the version, source names and errors, which
 	// must not be public. Empty: neither is served.
 	MetricsAddr string
+	// MaxConnections caps the open connections of the public listener (see
+	// connLimiter); 0 means DefaultMaxConnections. The metrics listener has
+	// its own port and is not part of the cap.
+	MaxConnections int
 	// Options switches optional parts of the built site on (see
 	// Settings.SiteOptions).
 	Options SiteOptions
@@ -48,6 +53,7 @@ type Server struct {
 	FetchSettings FetchSettings
 
 	current atomic.Pointer[string] // live build directory
+	conns   atomic.Pointer[connLimiter]
 
 	mu      sync.Mutex
 	status  Status
@@ -197,15 +203,16 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 		log.Printf("initial build from existing data failed: %v", err)
 	}
 
-	srv := &http.Server{
-		Addr:              addr,
-		Handler:           s.Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", addr)
+	if err != nil {
+		return err
 	}
+	srv, limited := s.publicServer(ln)
 	errc := make(chan error, 2)
 	go func() {
-		log.Printf("serving %q on %s", s.Instance.Config.Name, addr)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Printf("serving %q on %s, at most %d connections at a time", s.Instance.Config.Name, addr, s.conns.Load().limit)
+		if err := srv.Serve(limited); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errc <- err
 		}
 	}()
@@ -253,6 +260,19 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 		_ = metricsSrv.Shutdown(shutdown)
 	}
 	return srv.Shutdown(shutdown)
+}
+
+// publicServer returns the server for the site and ln with the connection
+// cap applied; the caller runs Serve with the two.
+func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
+	limiter := newConnLimiter(s.MaxConnections)
+	s.conns.Store(limiter)
+	srv := &http.Server{
+		Handler:           limiter.handler(s.Handler()),
+		ReadHeaderTimeout: 10 * time.Second,
+		ConnState:         limiter.track,
+	}
+	return srv, limiter.listener(ln)
 }
 
 // writeHealth answers a health check: 200 while a build is live, 503
