@@ -49,7 +49,8 @@ func NewICalSource(cfg config.SourceConfig) *ICalSource {
 func (s *ICalSource) Name() string { return s.cfg.Name }
 
 // defaultICalWindowDays bounds RRULE expansion when the source sets no
-// daysAhead; maxOccurrences bounds it in any case.
+// daysAhead; maxOccurrences bounds the occurrences of one event inside the
+// window in any case.
 const (
 	defaultICalWindowDays = 180
 	maxOccurrences        = 500
@@ -453,7 +454,8 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, now tim
 
 		starts := []time.Time{start}
 		if recurring {
-			starts = expandRRule(start, rr.value, exdates(v, calTZ), to)
+			// An occurrence that began before the window can still run into it.
+			starts = expandRRule(start, rr.value, exdates(v, calTZ), from.Add(-max(length, 0)), to)
 		}
 
 		for _, occ := range starts {
@@ -663,11 +665,13 @@ var weekdays = map[string]time.Weekday{
 	"TH": time.Thursday, "FR": time.Friday, "SA": time.Saturday,
 }
 
-// expandRRule returns the occurrence starts of a recurring event before `to`
-// (all of them from DTSTART on, so COUNT is honoured; the caller drops the
-// past ones). Unsupported rule parts make it fall back to the
-// first occurrence only, with a log line.
-func expandRRule(start time.Time, rule string, ex map[int64]bool, to time.Time) []time.Time {
+// expandRRule returns the occurrence starts of a recurring event from
+// `from` on and before `to`. Occurrences before `from` are counted, so
+// COUNT is honoured, but not returned and not held against
+// maxOccurrences: a series that began years ago still shows its dates in
+// the window. Unsupported rule parts make it fall back to the first
+// occurrence only, with a log line.
+func expandRRule(start time.Time, rule string, ex map[int64]bool, from, to time.Time) []time.Time {
 	parts := map[string]string{}
 	for _, kv := range strings.Split(rule, ";") {
 		if k, v, ok := strings.Cut(kv, "="); ok {
@@ -726,31 +730,46 @@ func expandRRule(start time.Time, rule string, ex map[int64]bool, to time.Time) 
 	}
 
 	var out []time.Time
-	emitted := 0
+	emitted := 0 // occurrences from DTSTART on, for COUNT
 	add := func(t time.Time) bool {
-		if !t.Before(until) || emitted >= maxOccurrences || (count >= 0 && emitted >= count) {
+		if !t.Before(until) || len(out) >= maxOccurrences || (count >= 0 && emitted >= count) {
 			return false
 		}
 		if t.Before(start) {
 			return true
 		}
 		emitted++
-		if !ex[t.Unix()] {
+		if !t.Before(from) && !ex[t.Unix()] {
 			out = append(out, t)
 		}
 		return true
 	}
+	// periodsBefore is the number of periods of stepDays days between
+	// DTSTART and the window that need no visit: a daily series from 1990
+	// would otherwise walk through every day since. One period less than
+	// fit, so a shift by daylight saving time cannot skip an occurrence.
+	periodsBefore := func(stepDays int) int {
+		days := (from.Unix() - start.Unix()) / 86400
+		if days <= 0 {
+			return 0
+		}
+		return int(max(days/int64(stepDays)-1, 0))
+	}
 
 	switch freq {
 	case "DAILY":
-		for i := 0; ; i++ {
+		first := periodsBefore(interval)
+		emitted = first
+		for i := first; ; i++ {
 			if !add(start.AddDate(0, 0, i*interval)) {
 				break
 			}
 		}
 	case "WEEKLY":
+		first := periodsBefore(7 * interval)
 		if len(byDay) == 0 {
-			for i := 0; ; i++ {
+			emitted = first
+			for i := first; ; i++ {
 				if !add(start.AddDate(0, 0, 7*i*interval)) {
 					break
 				}
@@ -759,8 +778,17 @@ func expandRRule(start time.Time, rule string, ex map[int64]bool, to time.Time) 
 		}
 		// Start of the week (Monday) containing DTSTART.
 		weekStart := start.AddDate(0, 0, -((int(start.Weekday()) + 6) % 7))
+		if first > 0 {
+			// The first week counts from DTSTART on, the skipped ones in full.
+			for _, wd := range byDay {
+				if !weekStart.AddDate(0, 0, (int(wd)+6)%7).Before(start) {
+					emitted++
+				}
+			}
+			emitted += (first - 1) * len(byDay)
+		}
 	weeks:
-		for w := 0; ; w++ {
+		for w := first; ; w++ {
 			base := weekStart.AddDate(0, 0, 7*w*interval)
 			for _, wd := range byDay {
 				t := base.AddDate(0, 0, (int(wd)+6)%7)
