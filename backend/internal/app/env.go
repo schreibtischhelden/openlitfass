@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/sources"
 )
 
 // Environment variables: all start with OL_ (openLitfass), so they don't
@@ -28,6 +29,7 @@ const (
 	EnvHTTPCache        = "OL_HTTP_CACHE"              // fetch: HTTP cache on/off; instance.json httpCache
 	EnvUserAgentContact = "OL_USER_AGENT_CONTACT"      // fetch: contact in the User-Agent; instance.json userAgentContact
 	EnvAllowPrivate     = "OL_ALLOW_PRIVATE_ADDRESSES" // fetch: sources may reach loopback/private addresses; instance.json allowPrivateAddresses
+	EnvMaxEvents        = "OL_MAX_EVENTS_PER_SOURCE"   // fetch: events one source may contribute to a run; instance.json maxEventsPerSource
 	EnvUpdateCheck      = "OL_UPDATE_CHECK"            // serve, fetch: daily update check (log only), default true
 	defaultWebDir       = "/opt/openlitfass/web"
 	defaultFetchPeriod  = 6 * time.Hour
@@ -64,6 +66,7 @@ type Settings struct {
 	HTTPCache        Setting[bool]
 	UserAgentContact Setting[string]
 	AllowPrivate     Setting[bool]
+	MaxEvents        Setting[int]
 }
 
 // Flags are the command-line values of settings; nil when the flag was not
@@ -82,6 +85,9 @@ type FetchSettings struct {
 	// AllowPrivateAddresses lets sources connect to non-public addresses
 	// (sources.SetAllowPrivateAddresses).
 	AllowPrivateAddresses bool
+	// MaxEventsPerSource is the number of events one source may contribute
+	// (sources.SetMaxEventsPerSource); 0 selects the default.
+	MaxEventsPerSource int
 }
 
 // SiteOptions are the settings of a site build.
@@ -91,20 +97,21 @@ func (s Settings) SiteOptions() SiteOptions {
 
 // Fetch are the settings of a fetch run.
 func (s Settings) Fetch() FetchSettings {
-	return FetchSettings{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, AllowPrivateAddresses: s.AllowPrivate.Value}
+	return FetchSettings{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value}
 }
 
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), user-agent contact %q (%s), private addresses %t (%s)",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s)",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.FetchInterval.Value, s.FetchInterval.Source,
 		s.FetchTimeout.Value, s.FetchTimeout.Source,
 		s.HTTPCache.Value, s.HTTPCache.Source,
 		s.UserAgentContact.Value, s.UserAgentContact.Source,
-		s.AllowPrivate.Value, s.AllowPrivate.Source)
+		s.AllowPrivate.Value, s.AllowPrivate.Source,
+		s.MaxEvents.Value, s.MaxEvents.Source)
 }
 
 // ResolveSettings combines flags, the OL_ variables and instance.json.
@@ -120,6 +127,13 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 	var fileContact *string
 	if s := strings.TrimSpace(c.UserAgentContact); s != "" {
 		fileContact = &s
+	}
+	var fileMaxEvents *int
+	switch n := c.MaxEventsPerSource; {
+	case n > 0:
+		fileMaxEvents = &n
+	case n < 0:
+		log.Printf("ignoring invalid instance.json maxEventsPerSource=%d (expected at least 1)", n)
 	}
 	contactDefault := Setting[string]{Value: strings.TrimSpace(c.BaseURL), Source: "instance.json baseUrl"}
 	if contactDefault.Value == "" {
@@ -163,6 +177,11 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 			env: EnvAllowPrivate, parse: parseBool,
 			key: "allowPrivateAddresses", file: c.AllowPrivateAddresses,
 			def: Setting[bool]{Value: false, Source: "default"},
+		}.resolve(),
+		MaxEvents: layers[int]{
+			env: EnvMaxEvents, parse: parsePositiveInt,
+			key: "maxEventsPerSource", file: fileMaxEvents,
+			def: Setting[int]{Value: sources.DefaultMaxEventsPerSource, Source: "default"},
 		}.resolve(),
 	}
 }
@@ -227,6 +246,14 @@ func parseBool(s string) (bool, error) {
 		return false, errors.New("expected true or false")
 	}
 	return b, nil
+}
+
+func parsePositiveInt(s string) (int, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 1 {
+		return 0, errors.New("expected a whole number of at least 1")
+	}
+	return n, nil
 }
 
 // durationParser parses Go durations ("6h", "30m", "0") of at least

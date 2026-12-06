@@ -1,18 +1,19 @@
 package sources
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"html"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
 )
 
@@ -97,14 +98,35 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 
-	var raw []wcsEvent
-	if err := json.Unmarshal(body, &raw); err != nil {
+	return parseWCS(body, s.cfg, time.Now().UTC())
+}
+
+// parseWCS maps the plugin's answer, a JSON array of events (or null).
+// The array is decoded one event at a time, so an answer with very many
+// entries is counted (checkItemCount) before memory is spent on them, and
+// entries without a usable start take up none.
+func parseWCS(body []byte, cfg config.SourceConfig, now time.Time) ([]model.Event, error) {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	tok, err := dec.Token()
+	if err != nil {
 		return nil, fmt.Errorf("parse response: %w", err)
 	}
+	if tok == nil {
+		return nil, nil
+	}
+	if d, ok := tok.(json.Delim); !ok || d != '[' {
+		return nil, errors.New("parse response: expected an array of events")
+	}
 
-	now := time.Now().UTC()
-	events := make([]model.Event, 0, len(raw))
-	for _, e := range raw {
+	var events []model.Event
+	for n := 1; dec.More(); n++ {
+		if err := checkItemCount(n); err != nil {
+			return nil, err
+		}
+		var e wcsEvent
+		if err := dec.Decode(&e); err != nil {
+			return nil, fmt.Errorf("parse response: %w", err)
+		}
 		// visible == false: a canceled occurrence of a recurring class
 		// (mirrors the source's own meta._wcs_canceled list). Kept and
 		// flagged, see model.Event.Cancelled.
@@ -123,7 +145,7 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		category := ""
 		if len(e.Terms.WcsType) > 0 {
 			category = e.Terms.WcsType[0].Name
-			if mapped, ok := s.cfg.CategoryMap[e.Terms.WcsType[0].Slug]; ok {
+			if mapped, ok := cfg.CategoryMap[e.Terms.WcsType[0].Slug]; ok {
 				category = mapped
 			}
 		}
@@ -132,18 +154,18 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		if len(e.Terms.WcsRoom) > 0 {
 			room = e.Terms.WcsRoom[0].Name
 		}
-		location := wcsLocation(s.cfg.LocationDefault, room)
+		location := wcsLocation(cfg.LocationDefault, room)
 
 		events = append(events, model.Event{
 			Title:       e.Title,
-			Description: stripHTML(e.Excerpt),
+			Description: mapping.CleanMultiline(e.Excerpt),
 			Category:    category,
 			Date:        date,
 			StartTime:   startTime,
 			EndTime:     endTime,
 			Location:    location,
 			Price:       model.Price{Free: true, Amount: nil},
-			Organizer:   s.cfg.Organizer,
+			Organizer:   cfg.Organizer,
 			URL:         e.Permalink,
 			// The plugin's API exposes no per-event signal for either of
 			// these, so both are always false here - a known limitation,
@@ -153,10 +175,10 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 			RegistrationRequired: false,
 			// Per-source, not per-event (see config.SourceConfig.FamilyFriendly
 			// doc comment) - true only if this source's config says so.
-			FamilyFriendly: s.cfg.FamilyFriendly,
+			FamilyFriendly: cfg.FamilyFriendly,
 			Cancelled:      cancelled,
 			Source: model.SourceRef{
-				Name:     s.cfg.Name,
+				Name:     cfg.Name,
 				SourceID: fmt.Sprintf("%d-%d", e.ID, e.Timestamp),
 			},
 			LastSeen: now,
@@ -213,16 +235,4 @@ func parseWCSLocal(s string) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("timestamp too short: %q", s)
 	}
 	return time.ParseInLocation("2006-01-02T15:04:05", s[:19], model.Local)
-}
-
-var htmlTagRe = regexp.MustCompile(`<[^>]*>`)
-
-// stripHTML turns the plugin's rich-text excerpt (WordPress block comments,
-// tags, entities) into plain text for Event.Description, which the frontend
-// renders via .textContent (see web/js/app.js) rather than as HTML.
-func stripHTML(s string) string {
-	s = htmlTagRe.ReplaceAllString(s, " ")
-	s = html.UnescapeString(s)
-	s = strings.Join(strings.Fields(s), " ")
-	return strings.TrimSpace(s)
 }

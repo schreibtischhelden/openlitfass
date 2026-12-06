@@ -74,7 +74,7 @@ func CleanMultiline(s string) string {
 	s = strings.Join(lines, "\n")
 	s = blankLinesRe.ReplaceAllString(s, "\n\n")
 	s = strings.TrimSpace(s)
-	return truncateRunes(s, MaxDescriptionRunes)
+	return Truncate(s, MaxDescriptionRunes)
 }
 
 // stripInvisible removes soft hyphens (U+00AD, e.g. "Cali­ga­ri­platz") and
@@ -94,9 +94,9 @@ func stripInvisible(s string) string {
 	}, s)
 }
 
-// truncateRunes cuts s to at most max runes, preferring the last word
-// boundary, and appends "…" if anything was cut.
-func truncateRunes(s string, limit int) string {
+// Truncate cuts s to at most limit runes, preferring the last word
+// boundary, and appends " …" if anything was cut.
+func Truncate(s string, limit int) string {
 	if utf8.RuneCountInString(s) <= limit {
 		return s
 	}

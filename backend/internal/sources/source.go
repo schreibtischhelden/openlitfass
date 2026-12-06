@@ -39,6 +39,9 @@ type Source interface {
 // nonsense data, and so a broken source is visible without reading CI logs:
 //   - withCommonFilters: daysAhead/categories, always drops past events
 //     (filter.go)
+//   - withLimits: at most MaxEventsPerSource events, no over-long fields
+//     (limits.go, which also lists the limits the fetchers check
+//     themselves)
 //   - withTimeout: a bounded per-source deadline so one slow endpoint can't
 //     starve the others of the run's shared time budget (safety.go).
 //     Sources that pace their requests (requestDelaySeconds) get a limit
@@ -108,7 +111,7 @@ func All(sourcesDir, inboxDir, holidaysFile string) []Source {
 			log.Printf("source %q: ignoreNoindex set, noindex/noarchive is not checked", c.Name)
 			src = withIgnoreNoindex(src)
 		}
-		wrapped := hardenWithin(withCommonFilters(src, c), timeout)
+		wrapped := hardenWithin(withLimits(withCommonFilters(src, c)), timeout)
 		if c.Path != "" {
 			wrapped = withStatusTracking(wrapped, c.Path)
 		}

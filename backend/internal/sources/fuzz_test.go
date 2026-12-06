@@ -197,8 +197,18 @@ func FuzzWCS(f *testing.F) {
 			date, _ := model.LocalParts(tm)
 			checkDate(t, "wcs", date)
 		}
-		if got := stripHTML(excerpt); got != strings.TrimSpace(got) || strings.Contains(got, "  ") {
-			t.Errorf("stripHTML(%q) = %q: untrimmed or double space", excerpt, got)
+		body, err := json.Marshal([]map[string]string{{"title": "Kurs", "start": ts, "excerpt": excerpt}})
+		if err != nil {
+			t.Skip()
+		}
+		events, err := parseWCS(body, config.SourceConfig{Name: "wcs"}, time.Now())
+		if err != nil {
+			t.Fatalf("parseWCS(%s): %v", body, err)
+		}
+		for _, ev := range events {
+			if got := ev.Description; got != strings.TrimSpace(got) || strings.Contains(got, "  ") {
+				t.Errorf("description of %q = %q: untrimmed or double space", excerpt, got)
+			}
 		}
 	})
 }

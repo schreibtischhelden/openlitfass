@@ -135,6 +135,10 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 			})
 		}
 		if err == nil {
+			// The requests of one run count together.
+			if err := checkItemCount(len(events) + len(evs)); err != nil {
+				return nil, err
+			}
 			events = append(events, evs...)
 			continue
 		}
@@ -279,6 +283,9 @@ func (c compiledCollect) finish(raw []string) []string {
 }
 
 func collectHTML(body []byte, pageURL string, rules map[string]config.CollectRule) (map[string][]string, error) {
+	if err := checkMarkupSize(body, maxHTMLTags); err != nil {
+		return nil, err
+	}
 	doc, err := html.Parse(bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("parse html: %w", err)
@@ -316,6 +323,9 @@ func collectHTML(body []byte, pageURL string, rules map[string]config.CollectRul
 }
 
 func collectJSON(body []byte, rules map[string]config.CollectRule) (map[string][]string, error) {
+	if err := checkJSONSize(body); err != nil {
+		return nil, err
+	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber() // keep ids like 21063490 from turning into 2.106349e+07
 	var root interface{}
