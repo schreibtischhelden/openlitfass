@@ -98,11 +98,21 @@ func (p *pacer) do(ctx context.Context, rawURL string, request func(context.Cont
 func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	p := &pacer{delay: s.delay, timeout: s.requestTimeout, readyAt: polite.readyAt}
 	vars := baseVars(s.cfg.DaysAhead, time.Now())
+	// linkFrom is, per collected variable, the URL of the step that
+	// collected it: a variable used as a whole URL (a collected link) must
+	// stay on that step's host (redirect.go).
+	linkFrom := map[string]string{}
 	for i, st := range s.cfg.Steps {
 		u, _ := expandURL(st.URL, vars, nil) // only for pacing; runStep reports a bad URL
-		err := p.do(ctx, u, func(ctx context.Context) error { return runStep(ctx, st, vars) })
+		err := checkCollectedLink(linkFrom[wholePlaceholder(st.URL)], u)
+		if err == nil {
+			err = p.do(ctx, u, func(ctx context.Context) error { return runStep(ctx, st, vars) })
+		}
 		if err != nil {
 			return nil, fmt.Errorf("step %d: %w", i+1, err)
+		}
+		for name := range st.Collect {
+			linkFrom[name] = u
 		}
 	}
 
@@ -119,6 +129,11 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		urls = urls[:maxReq]
 	}
 
+	mainVar := wholePlaceholder(s.cfg.URL)
+	if mainVar == "item" && s.cfg.ForEach != nil {
+		mainVar = s.cfg.ForEach.Var
+	}
+
 	var events []model.Event
 	var firstErr error
 	for i, u := range urls {
@@ -127,6 +142,9 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		c.Steps, c.ForEach = nil, nil
 		var evs []model.Event
 		err := ctx.Err()
+		if err == nil {
+			err = checkCollectedLink(linkFrom[mainVar], u)
+		}
 		if err == nil {
 			err = p.do(ctx, u, func(ctx context.Context) error {
 				var err error
@@ -381,6 +399,25 @@ func jsonValues(node interface{}, path []string) []interface{} {
 }
 
 var urlPlaceholderRe = regexp.MustCompile(`\{([A-Za-z0-9_]+)\}`)
+
+// wholePlaceholder returns the name of the placeholder tmpl consists of
+// entirely ("{item}" gives "item"), else "".
+func wholePlaceholder(tmpl string) string {
+	if m := urlPlaceholderRe.FindStringSubmatch(tmpl); len(m) == 2 && m[0] == tmpl {
+		return m[1]
+	}
+	return ""
+}
+
+// checkCollectedLink returns an *OffHostError if link, a whole URL taken
+// from the page at from, leaves that page's host. An empty from means the
+// URL was not collected.
+func checkCollectedLink(from, link string) error {
+	if from == "" {
+		return nil
+	}
+	return checkFollowUpURL("collected link", from, from, link)
+}
 
 // expandURL replaces {name} by the first value of vars[name] (or by item
 // for {item}). A placeholder that is the whole URL is inserted as it is (a

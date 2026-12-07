@@ -84,9 +84,15 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, now time.Ti
 			break // whole page outside the daysAhead window: stop paginating
 		}
 
+		pageURL := url
 		url = ""
 		if s.cfg.NextPath != "" {
 			url = mapping.String(root, s.cfg.NextPath)
+		}
+		// The response names the next page; it stays on the source's host.
+		if err := checkFollowUpURL("next page", s.cfg.URL, pageURL, url); err != nil {
+			log.Printf("source %q: keeping %d events from %d page(s): %v", s.cfg.Name, len(events), page, err)
+			break
 		}
 	}
 	return events, nil
