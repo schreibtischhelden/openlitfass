@@ -1,12 +1,15 @@
 package sources
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -189,42 +192,167 @@ func TestRobotsTxtRules(t *testing.T) {
 	}
 }
 
-func TestRobotsTxtServerErrorBlocksEverything(t *testing.T) {
-	// Arrange
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/robots.txt" {
+// captureLog collects the log output of the test.
+func captureLog(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+	return &buf
+}
+
+func TestUnreadRobotsTxtDoesNotBlock(t *testing.T) {
+	tests := []struct {
+		name    string
+		robots  http.HandlerFunc
+		wantLog string
+	}{
+		{"503", func(w http.ResponseWriter, _ *http.Request) {
 			http.Error(w, "down", http.StatusServiceUnavailable)
-			return
-		}
-		t.Errorf("request to %s despite robots.txt 503", r.URL.Path)
-	}))
-	defer srv.Close()
-
-	// Act
-	err := politeGet(context.Background(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
-
-	// Assert
-	var blocked *BlockedError
-	if !errors.As(err, &blocked) || blocked.Reason != BlockRobots {
-		t.Fatalf("err = %v, want a robots BlockedError", err)
+		}, "answered 503"},
+		{"500", func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "broken", http.StatusInternalServerError)
+		}, "answered 500"},
+		{"connection dropped", func(http.ResponseWriter, *http.Request) {
+			panic(http.ErrAbortHandler)
+		}, "unreachable"},
+		{"body breaks off", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Length", "1000")
+			_, _ = w.Write([]byte("User-agent: *\nDisallow: /\n"))
+		}, "could not be read"},
 	}
-	if !strings.Contains(blocked.Detail, "503") {
-		t.Errorf("detail %q doesn't name the status", blocked.Detail)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			var reached atomic.Bool
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/robots.txt":
+					tt.robots(w, r)
+				case "/.well-known/tdmrep.json":
+					http.NotFound(w, r)
+				default:
+					reached.Store(true)
+				}
+			}))
+			defer srv.Close()
+			logged := captureLog(t)
+
+			// Act
+			err := politeGet(context.Background(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+
+			// Assert
+			if err != nil || !reached.Load() {
+				t.Fatalf("err = %v, request made = %v; want the request to go through", err, reached.Load())
+			}
+			if got := logged.String(); !strings.Contains(got, srv.URL+"/robots.txt "+tt.wantLog) || !strings.Contains(got, "no restrictions applied") {
+				t.Errorf("log = %q, want a line on robots.txt with %q", got, tt.wantLog)
+			}
+		})
 	}
 }
 
-func TestRobotsTxtUnreachableBlocks(t *testing.T) {
+func TestRobotsTxtTimeoutDoesNotBlock(t *testing.T) {
+	// Arrange: robots.txt never answers; the cache's own client gives up
+	// early instead of after robotsFetchTimeout.
+	release := make(chan struct{})
+	var reached atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+		case "/.well-known/tdmrep.json":
+			http.NotFound(w, r)
+		default:
+			reached.Store(true)
+		}
+	}))
+	defer srv.Close()
+	defer close(release)
+	tr := newPoliteTransport(http.DefaultTransport)
+	tr.robots.client.Timeout = 50 * time.Millisecond
+	logged := captureLog(t)
+
+	// Act
+	err := politeGet(context.Background(), tr, srv.URL+"/events")
+
+	// Assert
+	if err != nil || !reached.Load() {
+		t.Fatalf("err = %v, request made = %v; want the request to go through", err, reached.Load())
+	}
+	if !strings.Contains(logged.String(), "/robots.txt unreachable") {
+		t.Errorf("log = %q, want a line on the unreachable robots.txt", logged.String())
+	}
+}
+
+func TestRobotsTxtHostDownFailsWithoutBlock(t *testing.T) {
 	// Arrange: a host that no longer answers.
 	srv := httptest.NewServer(http.NotFoundHandler())
 	url := srv.URL + "/events"
 	srv.Close()
+	captureLog(t)
 
 	// Act
 	err := politeGet(context.Background(), newPoliteTransport(http.DefaultTransport), url)
 
+	// Assert: the source fails (and keeps its previous events), it is not
+	// opted out.
+	if err == nil || BlockReason(err) != "" {
+		t.Fatalf("err = %v, want a plain connection error", err)
+	}
+}
+
+func TestUnreadRobotsTxtIsLoggedOncePerRunAndRetriedSoon(t *testing.T) {
+	// Arrange: robots.txt answers 500 at first, then disallows everything.
+	var robotsHits atomic.Int32
+	var recovered atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			robotsHits.Add(1)
+			if !recovered.Load() {
+				http.Error(w, "broken", http.StatusInternalServerError)
+				return
+			}
+			_, _ = w.Write([]byte("User-agent: *\nDisallow: /\n"))
+		case "/.well-known/tdmrep.json":
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	tr := newPoliteTransport(http.DefaultTransport)
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	tr.robots.now = func() time.Time { return now }
+	logged := captureLog(t)
+	lines := func() int { return strings.Count(logged.String(), "no restrictions applied") }
+	get := func(path string) error { return politeGet(context.Background(), tr, srv.URL+path) }
+
+	// Act
+	errFirstRun := errors.Join(get("/a"), get("/b"))
+	linesFirstRun, hitsFirstRun := lines(), robotsHits.Load()
+	tr.robots.startRun()
+	errSecondRun := get("/c")
+	linesSecondRun, hitsSecondRun := lines(), robotsHits.Load()
+	recovered.Store(true)
+	now = now.Add(robotsErrorTTL + time.Minute)
+	errAfterTTL := get("/d")
+
 	// Assert
-	if BlockReason(err) != BlockRobots {
-		t.Fatalf("err = %v, want a robots BlockedError", err)
+	if errFirstRun != nil || errSecondRun != nil {
+		t.Fatalf("errors = %v, %v; want none while robots.txt answers 500", errFirstRun, errSecondRun)
+	}
+	if linesFirstRun != 1 || linesSecondRun != 2 {
+		t.Errorf("log lines = %d after the first run, %d after the second; want 1, 2", linesFirstRun, linesSecondRun)
+	}
+	if hitsFirstRun != 1 || hitsSecondRun != 1 {
+		t.Errorf("robots.txt fetched %d and %d times within %v; want 1, 1", hitsFirstRun, hitsSecondRun, robotsErrorTTL)
+	}
+	if BlockReason(errAfterTTL) != BlockRobots {
+		t.Errorf("err after %v = %v, want the recovered robots.txt to block", robotsErrorTTL, errAfterTTL)
 	}
 }
 
