@@ -39,7 +39,8 @@ const (
 	robotsErrorTTL = 15 * time.Minute
 	// robotsFetchTimeout bounds the robots.txt request itself.
 	robotsFetchTimeout = 15 * time.Second
-	// robotsMaxRedirects follows RFC 9309 ("at least five").
+	// robotsMaxRedirects follows RFC 9309 ("at least five"); other than
+	// the RFC allows, a redirect to another host is not followed.
 	robotsMaxRedirects = 5
 )
 
@@ -155,10 +156,11 @@ var polite = withHTTPCache(newPoliteTransport(guardedTransport()))
 // httpClient makes every request of every source, so all of them send
 // the same User-Agent, honour robots.txt and the other opt-outs
 // (optout.go) and are throttled per host - including each redirect hop,
-// which http.Client passes through the transport too. Below those checks
-// sits the HTTP cache (httpcache.go), so a revalidated response (304)
-// also counts as a request to the host.
-var httpClient = &http.Client{Transport: polite}
+// which http.Client passes through the transport too. Redirects stay on
+// the host of the request (redirect.go). Below those checks sits the HTTP
+// cache (httpcache.go), so a revalidated response (304) also counts as a
+// request to the host.
+var httpClient = &http.Client{Transport: polite, CheckRedirect: checkRedirect}
 
 // StartRun marks the start of a fetch run: hosts that rate-limited an
 // earlier run are asked again once their Retry-After has passed.
@@ -287,8 +289,10 @@ func newRobotsCache(base http.RoundTripper) *robotsCache {
 	return &robotsCache{
 		client: &http.Client{
 			Transport: userAgentTransport{base},
-			CheckRedirect: func(_ *http.Request, via []*http.Request) error {
-				if len(via) >= robotsMaxRedirects {
+			// A redirect off the host is not followed either (redirect.go);
+			// the 3xx answer then counts as "no file".
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= robotsMaxRedirects || checkFollowUp("redirect", via[0].URL, via[len(via)-1].URL, req.URL) != nil {
 					return http.ErrUseLastResponse
 				}
 				return nil
