@@ -42,6 +42,12 @@ type Server struct {
 	// to the site: they show the version, source names and errors, which
 	// must not be public. Empty: neither is served.
 	MetricsAddr string
+	// HealthAddr, if set (e.g. "127.0.0.1:8081"), serves the same minimal
+	// /healthz as the site on a listener of its own that is not part of the
+	// connection cap, so a health check from the same machine or container
+	// is answered while the site's listener is full. The image sets it for
+	// its HEALTHCHECK.
+	HealthAddr string
 	// MaxConnections caps the open connections of the public listener (see
 	// connLimiter); 0 means DefaultMaxConnections. The metrics listener has
 	// its own port and is not part of the cap.
@@ -51,6 +57,10 @@ type Server struct {
 	Options SiteOptions
 	// FetchSettings are passed to every fetch run (see Settings.Fetch).
 	FetchSettings FetchSettings
+
+	// limits are the timeouts of the site's listener; the zero value means
+	// defaultServerLimits.
+	limits serverLimits
 
 	current atomic.Pointer[string] // live build directory
 	conns   atomic.Pointer[connLimiter]
@@ -209,7 +219,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 		return err
 	}
 	srv, limited := s.publicServer(ln)
-	errc := make(chan error, 2)
+	errc := make(chan error, 3)
 	go func() {
 		log.Printf("serving %q on %s, at most %d connections at a time", s.Instance.Config.Name, addr, s.conns.Load().limit)
 		if err := srv.Serve(limited); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -220,10 +230,25 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	if s.MetricsAddr == "" {
 		log.Printf("metrics and detailed status are off (set %s, e.g. :9090, to serve them on their own listener)", EnvMetricsAddr)
 	} else {
-		metricsSrv = &http.Server{Addr: s.MetricsAddr, Handler: s.MetricsHandler(), ReadHeaderTimeout: 10 * time.Second}
+		metricsSrv = internalServer(s.MetricsAddr, s.MetricsHandler())
 		go func() {
 			log.Printf("metrics on %s/metrics, detailed status on %s/healthz", s.MetricsAddr, s.MetricsAddr)
 			if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errc <- err
+			}
+		}()
+	}
+
+	var healthSrv *http.Server
+	if s.HealthAddr != "" {
+		healthLn, err := lc.Listen(ctx, "tcp", s.HealthAddr)
+		if err != nil {
+			return err
+		}
+		healthSrv = internalServer(s.HealthAddr, s.HealthHandler())
+		go func() {
+			log.Printf("health check on %s/healthz", s.HealthAddr)
+			if err := healthSrv.Serve(healthLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- err
 			}
 		}()
@@ -259,6 +284,9 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	if metricsSrv != nil {
 		_ = metricsSrv.Shutdown(shutdown)
 	}
+	if healthSrv != nil {
+		_ = healthSrv.Shutdown(shutdown)
+	}
 	return srv.Shutdown(shutdown)
 }
 
@@ -267,11 +295,12 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
 	limiter := newConnLimiter(s.MaxConnections)
 	s.conns.Store(limiter)
-	srv := &http.Server{
-		Handler:           limiter.handler(s.Handler()),
-		ReadHeaderTimeout: 10 * time.Second,
-		ConnState:         limiter.track,
+	limits := s.limits
+	if limits == (serverLimits{}) {
+		limits = defaultServerLimits
 	}
+	srv := limits.server(limiter.handler(s.Handler()))
+	srv.ConnState = limiter.track
 	return srv, limiter.listener(ln)
 }
 
@@ -298,17 +327,29 @@ func (s *Server) MetricsHandler() http.Handler {
 	return mux
 }
 
+// publicHealth answers /healthz the way anyone may see it: only whether
+// the site is up.
+func (s *Server) publicHealth(w http.ResponseWriter, _ *http.Request) {
+	serving := s.current.Load() != nil
+	writeHealth(w, serving, struct {
+		Serving bool `json:"serving"`
+	}{serving})
+}
+
+// HealthHandler serves the minimal /healthz and nothing else, for the
+// listener of HealthAddr.
+func (s *Server) HealthHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/healthz", s.publicHealth)
+	return mux
+}
+
 // Handler serves the live build plus a minimal /healthz. Anyone can reach
 // it, so /healthz says only whether the site is up; errors, failed sources
 // and metrics stay on the metrics listener.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		serving := s.current.Load() != nil
-		writeHealth(w, serving, struct {
-			Serving bool `json:"serving"`
-		}{serving})
-	})
+	mux.HandleFunc("/healthz", s.publicHealth)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		dir := s.current.Load()
 		if dir == nil {

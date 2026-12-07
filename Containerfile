@@ -70,8 +70,14 @@ EXPOSE 8080
 # Optional SEO extras, off by default (see https://docs.openlitfass.org/?page=seo):
 # OL_STATIC_PAGES=true (termine/, pre-rendered start page),
 # OL_SITEMAP_GENERATOR=true (sitemap.xml, robots.txt).
+# The health check has a listener of its own, reachable only from inside the
+# container: the site's port holds a bounded number of connections, and a
+# check that waits behind them would report a busy site as unhealthy. It
+# answers what /healthz on 8080 answers. With OL_HEALTH_ADDR set to nothing
+# the listener is off and the check uses the site's port.
+ENV OL_HEALTH_ADDR=127.0.0.1:8081
 HEALTHCHECK --interval=1m --timeout=5s --start-period=30s \
-  CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1
+  CMD wget -qO- "http://${OL_HEALTH_ADDR:-127.0.0.1:8080}/healthz" >/dev/null || exit 1
 # Unprivileged by default, so a container escape does not get root. The
 # mounted instance directory must be writable by this user, or the container
 # is started with --user (CI workflows pass the runner's own user).

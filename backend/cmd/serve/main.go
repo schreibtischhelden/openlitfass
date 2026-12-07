@@ -6,11 +6,12 @@
 //
 // Usage:
 //
-//	serve [-addr :8080] [-interval 6h] [-metrics-addr :9090] [-web DIR] [-public DIR]
+//	serve [-addr :8080] [-interval 6h] [-metrics-addr :9090] [-health-addr 127.0.0.1:8081]
+//	      [-web DIR] [-public DIR]
 //	      [-static-pages] [-sitemap] [INSTANCE_DIR]
 //
 // Flags fall back to environment variables (see internal/app/env.go):
-// $OL_LISTEN_ADDR, $OL_METRICS_ADDR, $OL_WEB_DIR, $OL_PUBLIC_DIR,
+// $OL_LISTEN_ADDR, $OL_METRICS_ADDR, $OL_HEALTH_ADDR, $OL_WEB_DIR, $OL_PUBLIC_DIR,
 // $OL_INSTANCE_DIR. -interval, -static-pages and -sitemap fall back to
 // $OL_FETCH_INTERVAL, $OL_STATIC_PAGES and $OL_SITEMAP_GENERATOR, then to
 // instance.json (fetchIntervalMinutes, staticPages, sitemap); see
@@ -37,6 +38,7 @@ func main() {
 	webDir := flag.String("web", app.DefaultWebDir(), "core frontend directory")
 	publicDir := flag.String("public", os.Getenv(app.EnvPublicDir), "build directory (default <instance>/.openlitfass-serve)")
 	metricsAddr := flag.String("metrics-addr", os.Getenv(app.EnvMetricsAddr), "listen address for /metrics and the detailed /healthz, e.g. :9090 (default: neither is served)")
+	healthAddr := flag.String("health-addr", os.Getenv(app.EnvHealthAddr), "listen address for a /healthz outside the connection cap, e.g. 127.0.0.1:8081 (default: only the site's own /healthz)")
 	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
 	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
 	flag.Parse()
@@ -62,7 +64,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 
 	s := &app.Server{
-		Instance: inst, WebDir: *webDir, PublicDir: *publicDir, MetricsAddr: *metricsAddr,
+		Instance: inst, WebDir: *webDir, PublicDir: *publicDir, MetricsAddr: *metricsAddr, HealthAddr: *healthAddr,
 		Interval: settings.FetchInterval.Value, Options: settings.SiteOptions(), FetchSettings: settings.Fetch(),
 		MaxConnections: settings.MaxConnections.Value,
 	}
