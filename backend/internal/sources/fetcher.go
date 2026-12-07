@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -31,9 +32,10 @@ const (
 	// robotsTTL is how long a fetched robots.txt is used (RFC 9309: at
 	// most 24 hours).
 	robotsTTL = 24 * time.Hour
-	// robotsErrorTTL is how long an unreachable robots.txt (5xx, network
-	// error) blocks its host before it is tried again, so the requests of
-	// one run don't each retry a failing server.
+	// robotsErrorTTL is how long a robots.txt that could not be read (5xx,
+	// no answer, unreadable or unparsable) counts as "no restrictions"
+	// before it is tried again: short, so a file that comes back is read
+	// soon, yet the requests of one run don't each retry a failing server.
 	robotsErrorTTL = 15 * time.Minute
 	// robotsFetchTimeout bounds the robots.txt request itself.
 	robotsFetchTimeout = 15 * time.Second
@@ -41,8 +43,7 @@ const (
 	robotsMaxRedirects = 5
 )
 
-// BlockRobots is the BlockedError.Reason for a request robots.txt forbids
-// (or that couldn't be checked because robots.txt was unreachable).
+// BlockRobots is the BlockedError.Reason for a request robots.txt forbids.
 const BlockRobots = "robots"
 
 // BlockedError means a publisher's signal stopped a request: an opt-out
@@ -161,7 +162,11 @@ var httpClient = &http.Client{Transport: polite}
 
 // StartRun marks the start of a fetch run: hosts that rate-limited an
 // earlier run are asked again once their Retry-After has passed.
-func StartRun() { polite.throttle.startRun() }
+// A robots.txt that still cannot be read is logged again.
+func StartRun() {
+	polite.throttle.startRun()
+	polite.robots.startRun()
+}
 
 // politeTransport sets the User-Agent, checks robots.txt and tdmrep.json
 // and throttles per host (throttle.go) before handing a request to base,
@@ -268,12 +273,13 @@ type robotsCache struct {
 
 	mu      sync.Mutex
 	origins map[string]robotsEntry
+	logged  map[string]bool // origins whose unread robots.txt this run has logged
 }
 
 type robotsEntry struct {
-	data       *robotstxt.RobotsData // nil: unreachable, everything blocked
-	detail     string                // why data is nil
-	crawlDelay time.Duration         // Crawl-delay for openLitfass, capped
+	data       *robotstxt.RobotsData
+	unread     string        // why robots.txt could not be read; data then allows everything
+	crawlDelay time.Duration // Crawl-delay for openLitfass, capped
 	expires    time.Time
 }
 
@@ -290,6 +296,25 @@ func newRobotsCache(base http.RoundTripper) *robotsCache {
 		},
 		now:     time.Now,
 		origins: map[string]robotsEntry{},
+		logged:  map[string]bool{},
+	}
+}
+
+// startRun begins a fetch run: an origin whose robots.txt cannot be read
+// is logged once per run.
+func (c *robotsCache) startRun() {
+	c.mu.Lock()
+	c.logged = map[string]bool{}
+	c.mu.Unlock()
+}
+
+func (c *robotsCache) logUnread(origin, reason string) {
+	c.mu.Lock()
+	seen := c.logged[origin]
+	c.logged[origin] = true
+	c.mu.Unlock()
+	if !seen {
+		log.Printf("%s/robots.txt %s, no restrictions applied", origin, reason) //nolint:gosec // origin is the host of a configured source URL, reason a status line or a Go error
 	}
 }
 
@@ -304,8 +329,8 @@ func (c *robotsCache) check(ctx context.Context, u *url.URL) (time.Duration, err
 	if err != nil {
 		return 0, err
 	}
-	if entry.data == nil {
-		return 0, &BlockedError{Reason: BlockRobots, URL: u.String(), Detail: entry.detail}
+	if entry.unread != "" {
+		c.logUnread(origin, entry.unread)
 	}
 	path := u.RequestURI()
 	if !entry.data.TestAgent(path, productToken) {
@@ -345,15 +370,24 @@ func (c *robotsCache) get(ctx context.Context, origin string) (robotsEntry, erro
 	return entry, nil
 }
 
-// fetch loads origin/robots.txt and applies RFC 9309 section 2.3.1:
-// 2xx is parsed, 4xx (and an unresolved redirect) means no restrictions,
-// 5xx or no answer means everything is disallowed. An error is returned
-// only when the source's own context ended or the address is not public
-// (dialguard.go) - that says nothing about the site and is not cached.
+// fetch loads origin/robots.txt: 2xx is parsed, 4xx (and an unresolved
+// redirect) means no restrictions, as in RFC 9309 section 2.3.1. 5xx, no
+// answer and a file that cannot be read or parsed mean no restrictions
+// too, for robotsErrorTTL only. That departs from RFC 9309 section
+// 2.3.1.4 ("unreachable" means complete disallow) on purpose: only a file
+// that was read can disallow, else a short outage of robots.txt would
+// take the publisher's events off the calendar (a blocked source keeps
+// none, see app.Fetch). An error is returned only when the source's own
+// context ended or the address is not public (dialguard.go) - that says
+// nothing about the site and is not cached.
 func (c *robotsCache) fetch(ctx context.Context, origin string) (robotsEntry, error) {
 	now := c.now()
-	unreachable := func(detail string) (robotsEntry, error) {
-		return robotsEntry{detail: detail, expires: now.Add(robotsErrorTTL)}, nil
+	allowAll := func() *robotstxt.RobotsData {
+		data, _ := robotstxt.FromStatusAndBytes(http.StatusNotFound, nil)
+		return data
+	}
+	unread := func(reason string) (robotsEntry, error) {
+		return robotsEntry{data: allowAll(), unread: reason, expires: now.Add(robotsErrorTTL)}, nil
 	}
 
 	rctx, cancel := context.WithTimeout(ctx, robotsFetchTimeout)
@@ -372,7 +406,7 @@ func (c *robotsCache) fetch(ctx context.Context, origin string) (robotsEntry, er
 		if p := privateAddressError(err); p != nil {
 			return robotsEntry{}, fmt.Errorf("%s: %w", origin, p)
 		}
-		return unreachable(fmt.Sprintf("%s/robots.txt unreachable (%v), treated as disallow-all", origin, err))
+		return unread(fmt.Sprintf("unreachable (%v)", err))
 	}
 	defer resp.Body.Close()
 
@@ -384,11 +418,11 @@ func (c *robotsCache) fetch(ctx context.Context, origin string) (robotsEntry, er
 			if ctx.Err() != nil {
 				return robotsEntry{}, fmt.Errorf("robots.txt for %s: %w", origin, ctx.Err())
 			}
-			return unreachable(fmt.Sprintf("%s/robots.txt could not be read (%v), treated as disallow-all", origin, err))
+			return unread(fmt.Sprintf("could not be read (%v)", err))
 		}
 		data, err := robotstxt.FromBytes(body)
 		if err != nil {
-			return unreachable(fmt.Sprintf("%s/robots.txt could not be parsed (%v), treated as disallow-all", origin, err))
+			return unread(fmt.Sprintf("could not be parsed (%v)", err))
 		}
 		var delay time.Duration
 		if g := data.FindGroup(productToken); g != nil {
@@ -396,10 +430,9 @@ func (c *robotsCache) fetch(ctx context.Context, origin string) (robotsEntry, er
 		}
 		return robotsEntry{data: data, crawlDelay: delay, expires: now.Add(robotsTTL)}, nil
 	case status >= 300 && status < 500:
-		data, _ := robotstxt.FromStatusAndBytes(http.StatusNotFound, nil)
-		return robotsEntry{data: data, expires: now.Add(robotsTTL)}, nil
+		return robotsEntry{data: allowAll(), expires: now.Add(robotsTTL)}, nil
 	default:
-		return unreachable(fmt.Sprintf("%s/robots.txt answered %s, treated as disallow-all", origin, resp.Status))
+		return unread("answered " + resp.Status)
 	}
 }
 
