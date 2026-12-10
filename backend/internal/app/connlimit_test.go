@@ -74,6 +74,10 @@ func TestConnLimiterClosesTheLongestIdleConnectionAtTheLimit(t *testing.T) {
 		if code, err := request(c, "/", 5*time.Second); err != nil || code != http.StatusOK {
 			t.Fatalf("visitor %d: status %d, err %v", i+1, code, err)
 		}
+		// The server reports a connection idle only after the client has
+		// its response; without waiting, the idle order can differ from
+		// the order of the requests.
+		waitFor(t, fmt.Sprintf("visitor %d to be idle", i+1), func() bool { return idleOrClosed(limiter) == i+1 })
 	}
 	fourth := dial(t, ln)
 	code, err := request(fourth, "/", 5*time.Second)
@@ -195,6 +199,14 @@ func TestServerHoldsNoMoreThanMaxConnectionsAndKeepsMetricsReachable(t *testing.
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("visitor after a connection was freed: status %d", resp.StatusCode)
 	}
+}
+
+// idleOrClosed counts the connections the limiter has seen go idle: those
+// still idle and those it closed to make room.
+func idleOrClosed(l *connLimiter) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.idle.Len() + int(l.closedIdle)
 }
 
 func waitFor(t *testing.T, what string, ok func() bool) {
