@@ -427,6 +427,50 @@ func TestBuildSitePlaceHours(t *testing.T) {
 	}
 }
 
+func TestBuildSitePlaceOrigin(t *testing.T) {
+	// Arrange
+	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
+	root := t.TempDir()
+	instDir := filepath.Join(root, "inst")
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "places.json"), `{
+	  "types":[{"name":"Markt","icon":["M0 0"]}],
+	  "places":[{"id":"markt","name":"Markt","type":"Markt","hours":"Tu,Fr 09:00-18:00",
+	    "description":"Wochenmarkt","url":"https://markt.example.org/",
+	    "origin":{
+	      "hours":{"name":"OpenStreetMap","url":"https://www.openstreetmap.org/way/1","checked":"2026-11-22","unconfirmed":true},
+	      "description":{"name":"Aushang"}}}]}`)
+	inst, err := instance.Load(instDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(root, "out")
+
+	// Act
+	err = BuildSite(inst, webDir, out, SiteOptions{StaticPages: true})
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pj := readFile(t, filepath.Join(out, "data", "places.json")); !strings.Contains(pj, `"name": "Aushang"`) {
+		t.Errorf("data/places.json lacks the origin:\n%s", pj)
+	}
+	page := readFile(t, filepath.Join(out, PlacesDir, "markt.html"))
+	for _, want := range []string{
+		`Unbestätigt</span> · Quelle: <a href="https://www.openstreetmap.org/way/1"`,
+		", geprüft am 22.11.2026",
+		"Beschreibung – Quelle: Aushang",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("markt.html lacks %q:\n%s", want, page)
+		}
+	}
+	if strings.Contains(page, "Website – Quelle") {
+		t.Error("markt.html shows a source for the website, which has none")
+	}
+}
+
 func TestBuildSitePlaceHoursUnknownHolidayList(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
