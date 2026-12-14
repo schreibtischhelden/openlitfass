@@ -128,6 +128,15 @@ func TestSafeURL(t *testing.T) {
 		{"https://a.example/ x", true, ""},
 		{"java\tscript:alert(1)", true, ""},
 		{"https://a.example/%zz", true, ""},
+		{"https://user:pass@example.org/x", true, ""},
+		{"https://weissens.ee@evil.example/", true, ""},
+		{"http://user@example.org/", false, ""},
+		{"https://:pass@example.org/", true, ""},
+		{"https://@example.org/", true, ""},
+		{"HTTPS://u:p@example.org/", false, ""},
+		{"https://example.org/a@b", true, "https://example.org/a@b"},
+		{"https://example.org/?u=a:b@c", true, "https://example.org/?u=a:b@c"},
+		{"https://example.org/#x@y", true, "https://example.org/#x@y"},
 	}
 	for _, tt := range tests {
 		// Act
