@@ -16,7 +16,10 @@
 //	    "openingHours": "…", "season": "…",    // optional, free text
 //	    "hours": "Mo-Fr 10:00-18:00; PH off",  // optional, see ParseHours
 //	    "match": ["Jüdischer Friedhof"],       // optional, see Matches
-//	    "refs": ["osm:way/123", "vow:5809"]    // optional, see Lookup
+//	    "refs": ["osm:way/123", "vow:5809"],   // optional, see Lookup
+//	    "origin": {                            // optional, see Origin
+//	      "hours": { "name": "OpenStreetMap", "url": "https://…", "checked": "2026-11-22", "unconfirmed": true }
+//	    }
 //	  } ],
 //	  "publicHolidays": "feiertage"           // optional, a list in holidays.json, for PH in hours
 //	}
@@ -62,6 +65,9 @@ type Place struct {
 	// Hours are the opening hours in OpenStreetMap opening_hours syntax
 	// (see ParseHours), next to the free-text OpeningHours and Season.
 	Hours string `json:"hours,omitempty"`
+	// Origin gives the source of single details, keyed by their JSON
+	// field name ("hours", "address", …; see originFields).
+	Origin map[string]Origin `json:"origin,omitempty"`
 
 	// Set by Load from Hours, for data/places.json; any value in the
 	// instance file is replaced. They are kept apart from the fields an
@@ -121,6 +127,9 @@ func Load(path string) (*File, error) {
 		}
 		ids[p.ID] = true
 		pl := &f.Places[i]
+		if err := checkOrigin(p); err != nil {
+			return nil, fmt.Errorf("%s: place %q: %w", path, p.ID, err)
+		}
 		pl.HoursRules, pl.HoursView = nil, nil
 		if strings.TrimSpace(pl.Hours) != "" {
 			rules, err := ParseHours(pl.Hours)
