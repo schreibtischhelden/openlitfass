@@ -29,6 +29,11 @@ import (
 // so it works on static hosting such as GitHub Pages. Unlike the app, the
 // page loads no instance script (custom-script.js), stores nothing and
 // registers no service worker: on a third-party site it must not track.
+//
+// With calendar feeds (feeds.go) the footer offers a subscribe link: to the
+// feed of the one category or place the embed is filtered by, else to
+// kalender/alle.ics. embed.js picks the feed and turns the link into
+// webcal://; without JavaScript it points to alle.ics over https.
 
 // EmbedFile is the embeddable page in the output root.
 const EmbedFile = "embed.html"
@@ -68,12 +73,19 @@ type embedPage struct {
 	Icons  []embedIcon
 	More   int    // upcoming events beyond the rendered window or cap
 	AppURL string // the full calendar; event links append #<id>
+	// Feed is the subscribe link's fallback (kalender/alle.ics), "" = no
+	// feeds. FeedCategories maps lower-cased category names to their feed
+	// (JSON, read by embed.js), FeedPlaces is the directory of the place
+	// feeds.
+	Feed           string
+	FeedCategories string
+	FeedPlaces     string
 }
 
 // buildEmbed writes embed.html into out. events are the upcoming events
 // (loadStaticEvents) with their places assigned. A missing template (an
 // older or customised web dir) only skips the page.
-func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent) error {
+func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent, feeds *feedIndex) error {
 	path := filepath.Join(webDir, templatesDir, "embed.html")
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		log.Printf("embed: no template %s, skipped", path)
@@ -89,6 +101,9 @@ func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent
 	}
 	until := time.Now().In(model.Local).AddDate(0, 0, embedDays).Format("2006-01-02")
 	p := embedPage{Config: inst.Config, AppURL: "./"}
+	if err := p.setFeeds(feeds); err != nil {
+		return err
+	}
 	iconIDs := map[string]string{} // category -> symbol id
 	n := 0
 	for _, e := range events {
@@ -155,4 +170,21 @@ func loadCategoryEntries(path string) (map[string]categories.Entry, error) {
 		m[c.Name] = c
 	}
 	return m, nil
+}
+
+func (p *embedPage) setFeeds(f *feedIndex) error {
+	if f == nil {
+		return nil
+	}
+	p.Feed, p.FeedPlaces = f.All, f.Places
+	cats := make(map[string]string, len(f.Categories))
+	for name, path := range f.Categories {
+		cats[strings.ToLower(name)] = path
+	}
+	data, err := json.Marshal(cats)
+	if err != nil {
+		return err
+	}
+	p.FeedCategories = string(data)
+	return nil
 }

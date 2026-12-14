@@ -137,7 +137,7 @@ func BuildSite(inst instance.Instance, webDir, out string, opts SiteOptions) err
 		}
 	}
 	if opts.Embed {
-		if err := buildEmbed(inst, webDir, out, events); err != nil {
+		if err := buildEmbed(inst, webDir, out, events, feeds); err != nil {
 			return fmt.Errorf("embed: %w", err)
 		}
 	}
