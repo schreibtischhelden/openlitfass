@@ -30,10 +30,12 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags="-s -w -X openlitfass/backend/internal/app.Version=$VERSION" \
       -o /out/ ./cmd/fetch ./cmd/build-site ./cmd/serve
 
-# Runtime stage. Deliberately alpine, not scratch: CI "run:" steps and
-# `docker run … sh -c` need a shell. git so a workflow can commit updated
-# data from inside the container; nodejs so JavaScript actions (e.g.
-# actions/checkout) work in Forgejo container jobs.
+# Runtime stage. Deliberately alpine, not scratch: `docker run … sh -c`
+# and the HEALTHCHECK need busybox (sh, wget). Nothing else: no git and no
+# nodejs. The tools never call git, and instance workflows start the image
+# with `docker run` and commit on the runner. Using the image as a job
+# container for JavaScript actions (actions/checkout) needs an image of
+# one's own with git and nodejs on top.
 #
 # No tzdata package needed: internal/model embeds the IANA timezone database
 # at compile time (blank `time/tzdata` import).
@@ -42,7 +44,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 # fixes for its own packages (busybox, OpenSSL, ...) would otherwise only
 # arrive with the next alpine release.
 FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime
-RUN apk upgrade --no-cache && apk add --no-cache ca-certificates git nodejs
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 COPY --from=build /out/fetch /out/build-site /out/serve /usr/local/bin/
 COPY web/ /opt/openlitfass/web/
 ENV OL_WEB_DIR=/opt/openlitfass/web
