@@ -80,10 +80,17 @@
     link.href = new URL(path, location.href).href.replace(/^https?:/i, "webcal:");
   }
 
+  // Gemessen wird der Inhalt (body), nicht das Dokument: scrollHeight ist
+  // nie kleiner als das iframe selbst, eine einmal zu groß gemeldete Höhe
+  // bliebe sonst stehen.
+  let reported = 0;
   function reportHeight() {
     if (window.parent === window) return;
+    const height = Math.ceil(document.body.getBoundingClientRect().height);
+    if (height === reported) return;
+    reported = height;
     // Nur die Höhe, keine Inhalte: daher darf jede einbettende Seite sie lesen.
-    window.parent.postMessage({ type: "openlitfass:height", height: Math.ceil(root.scrollHeight) }, "*");
+    window.parent.postMessage({ type: "openlitfass:height", height }, "*");
   }
 
   filter();
