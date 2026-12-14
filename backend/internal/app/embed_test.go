@@ -1,8 +1,11 @@
 package app
 
 import (
+	"encoding/json"
+	"html"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -200,5 +203,57 @@ func TestResolveSettingsEmbed(t *testing.T) {
 				t.Errorf("SiteOptions().Embed = %t, want %t", got.SiteOptions().Embed, tt.want)
 			}
 		})
+	}
+}
+
+func TestBuildSiteEmbedSubscribeLink(t *testing.T) {
+	// Arrange
+	inst, webDir, out := embedInstance(t)
+
+	// Act
+	err := BuildSite(inst, webDir, out, SiteOptions{Embed: true})
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := readFile(t, filepath.Join(out, EmbedFile))
+	m := regexp.MustCompile(`<a class="embed-subscribe" id="embedSubscribe" href="([^"]*)" data-kategorien="([^"]*)" data-orte="([^"]*)">Alle Termine abonnieren</a>`).FindStringSubmatch(page)
+	if m == nil {
+		t.Fatalf("embed.html lacks the subscribe link")
+	}
+	if m[1] != FeedsDir+"/alle.ics" || m[3] != FeedsDir+"/ort/" {
+		t.Errorf("subscribe link: href %q, data-orte %q", m[1], m[3])
+	}
+	var cats map[string]string
+	if err := json.Unmarshal([]byte(html.UnescapeString(m[2])), &cats); err != nil {
+		t.Fatalf("data-kategorien %q: %v", m[2], err)
+	}
+	if cats["kino"] != FeedsDir+"/kategorie/kino.ics" || cats["kultur"] != FeedsDir+"/kategorie/kultur.ics" {
+		t.Errorf("data-kategorien = %v", cats)
+	}
+	for _, rel := range []string{m[1], cats["kino"], m[3] + "hof.ics"} {
+		if _, err := os.Stat(filepath.Join(out, filepath.FromSlash(rel))); err != nil {
+			t.Errorf("feed %s missing: %v", rel, err)
+		}
+	}
+}
+
+func TestBuildEmbedWithoutFeedsHasNoSubscribeLink(t *testing.T) {
+	// Arrange
+	inst, webDir, out := embedInstance(t)
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	err := buildEmbed(inst, webDir, out, nil, nil)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page := readFile(t, filepath.Join(out, EmbedFile)); strings.Contains(page, "embedSubscribe") {
+		t.Errorf("embed.html offers a subscribe link without feeds")
 	}
 }

@@ -4,7 +4,8 @@
      verfolgt. js/embed.js wendet die Filter aus der URL an (kategorie,
      ort, tage, anzahl) und das Aussehen (design, akzent). Karten-Markup
      wie in list.html, aber kompakt: die Seite kann Hunderte Termine
-     enthalten. */}}<!DOCTYPE html>
+     enthalten. Mit Kalender-Feeds bietet der Fuß einen Abo-Link an,
+     embed.js wählt den passenden Feed. */}}<!DOCTYPE html>
 <html lang="{{.Language}}">
 <head>
 <meta charset="UTF-8">
@@ -28,6 +29,6 @@
 {{end}}</ul></section>
 {{end}}<p class="embed-empty" id="embedEmpty"{{if .Days}} hidden{{end}}>Keine passenden Termine.</p>
 </main>
-<footer class="embed-footer"><a href="{{.AppURL}}" rel="noopener">Alle Termine bei {{.Name}}</a></footer>
+<footer class="embed-footer"><a href="{{.AppURL}}" rel="noopener">Alle Termine bei {{.Name}}</a>{{if .Feed}}<a class="embed-subscribe" id="embedSubscribe" href="{{.Feed}}" data-kategorien="{{.FeedCategories}}" data-orte="{{.FeedPlaces}}">Alle Termine abonnieren</a>{{end}}</footer>
 </body>
 </html>
