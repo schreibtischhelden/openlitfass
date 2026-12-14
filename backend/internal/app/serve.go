@@ -56,6 +56,10 @@ type Server struct {
 	// connLimiter); 0 means DefaultMaxConnections. The metrics listener has
 	// its own port and is not part of the cap.
 	MaxConnections int
+	// MaxConnectionsPerClient caps the connections one public client address
+	// may hold while the public listener is crowded (see connLimiter); 0
+	// means no such limit.
+	MaxConnectionsPerClient int
 	// Options switches optional parts of the built site on (see
 	// Settings.SiteOptions).
 	Options SiteOptions
@@ -295,13 +299,13 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 // publicServer returns the server for the site and ln with the connection
 // cap applied; the caller runs Serve with the two.
 func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
-	limiter := newConnLimiter(s.MaxConnections)
+	limiter := newConnLimiter(s.MaxConnections, s.MaxConnectionsPerClient)
 	s.conns.Store(limiter)
 	limits := s.limits
 	if limits == (serverLimits{}) {
 		limits = defaultServerLimits
 	}
-	srv := limits.server(limiter.handler(s.Handler()))
+	srv := limits.server(limiter.handler(s.Handler()), limiter.crowded)
 	srv.ConnState = limiter.track
 	return srv, limiter.listener(ln)
 }

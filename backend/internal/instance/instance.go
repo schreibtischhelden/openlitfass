@@ -126,6 +126,14 @@ type Config struct {
 	// suits a container with 300 MiB of memory; OL_MAX_CONNECTIONS
 	// overrides it.
 	MaxConnections int `json:"maxConnections,omitempty"`
+	// MaxConnectionsPerClient is the number of connections one public client
+	// address may hold on the site's port while it is crowded (more than
+	// fifteen sixteenths of MaxConnections open); further ones get a 503 at
+	// once instead of waiting. Loopback, private and link-local addresses
+	// (reverse proxies, container networks) are exempt. Defaults to 16; 0
+	// switches the limit off, for instances behind a reverse proxy with a
+	// public address. OL_MAX_CONNECTIONS_PER_CLIENT overrides it.
+	MaxConnectionsPerClient *int `json:"maxConnectionsPerClient,omitempty"`
 	// PublicHealthz serves /healthz on the site's port, saying only
 	// whether the site is up. Defaults to true; switch it off when nothing
 	// outside needs it. The image's HEALTHCHECK uses a listener of its own
