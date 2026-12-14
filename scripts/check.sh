@@ -146,11 +146,18 @@ check_image() {
 }
 
 check_pushed() {
+	# Scan every platform, also after a finding, then fail once.
+	failed=""
 	for platform in ${CHECK_PLATFORMS:-linux/amd64 linux/arm64}; do
 		echo "--- $platform"
 		trivy image --image-src remote --platform "$platform" \
-			--scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$CHECK_IMAGE"
+			--scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$CHECK_IMAGE" ||
+			failed="$failed $platform"
 	done
+	if [ -n "$failed" ]; then
+		echo "fixable CRITICAL/HIGH vulnerabilities on:$failed" >&2
+		return 1
+	fi
 }
 
 check_fuzz() {
