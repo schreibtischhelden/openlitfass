@@ -27,6 +27,10 @@ type serverLimits struct {
 	// writes 32 KiB at a time). A client that stops reading is cut off
 	// this long after the socket buffers are full.
 	stall time.Duration
+	// crowdedStall replaces stall while the listener is crowded (see
+	// connLimiter), so that slots held by clients that do not read are free
+	// again sooner while others wait for one.
+	crowdedStall time.Duration
 	// grace and minRate set the pace of a whole response: after grace, it
 	// must have averaged minRate bytes per second. That bounds what a
 	// client can hold a slot for by reading just fast enough not to stall.
@@ -44,19 +48,21 @@ type serverLimits struct {
 // (64 kbit/s) after the first minute lets that download take up to 35
 // minutes, and a 400 KiB events.json up to 110 s.
 var defaultServerLimits = serverLimits{
-	header:      10 * time.Second,
-	body:        10 * time.Second,
-	idle:        3 * time.Minute,
-	stall:       30 * time.Second,
-	grace:       time.Minute,
-	minRate:     8 << 10,
-	headerBytes: 64 << 10,
+	header:       10 * time.Second,
+	body:         10 * time.Second,
+	idle:         3 * time.Minute,
+	stall:        30 * time.Second,
+	crowdedStall: 5 * time.Second,
+	grace:        time.Minute,
+	minRate:      8 << 10,
+	headerBytes:  64 << 10,
 }
 
 // server returns an http.Server for the site with the limits applied to h.
-func (l serverLimits) server(h http.Handler) *http.Server {
+// crowded, if not nil, reports whether crowdedStall applies.
+func (l serverLimits) server(h http.Handler, crowded func() bool) *http.Server {
 	return &http.Server{
-		Handler:           l.handler(h),
+		Handler:           l.handler(h, crowded),
 		ReadHeaderTimeout: l.header,
 		IdleTimeout:       l.idle,
 		MaxHeaderBytes:    l.headerBytes,
@@ -67,7 +73,7 @@ func (l serverLimits) server(h http.Handler) *http.Server {
 // response. http.Server.ReadTimeout is not used for the body: its deadline
 // stays in force while the handler runs and would cancel the context of a
 // download that takes longer.
-func (l serverLimits) handler(h http.Handler) http.Handler {
+func (l serverLimits) handler(h http.Handler, crowded func() bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rc := http.NewResponseController(w)
 		if r.ContentLength != 0 {
@@ -75,7 +81,7 @@ func (l serverLimits) handler(h http.Handler) http.Handler {
 			// under this deadline.
 			_ = rc.SetReadDeadline(time.Now().Add(l.body))
 		}
-		pw := &pacedWriter{ResponseWriter: w, rc: rc, limits: l, start: time.Now()}
+		pw := &pacedWriter{ResponseWriter: w, rc: rc, limits: l, crowded: crowded, start: time.Now()}
 		pw.extendDeadline()
 		// The server flushes the end of the response after the handler.
 		defer pw.extendDeadline()
@@ -88,10 +94,11 @@ func (l serverLimits) handler(h http.Handler) http.Handler {
 // reading at a usable pace.
 type pacedWriter struct {
 	http.ResponseWriter
-	rc     *http.ResponseController
-	limits serverLimits
-	start  time.Time
-	sent   int64
+	rc      *http.ResponseController
+	limits  serverLimits
+	crowded func() bool
+	start   time.Time
+	sent    int64
 }
 
 func (w *pacedWriter) Write(p []byte) (int, error) {
@@ -101,7 +108,11 @@ func (w *pacedWriter) Write(p []byte) (int, error) {
 }
 
 func (w *pacedWriter) extendDeadline() {
-	deadline := time.Now().Add(w.limits.stall)
+	stall := w.limits.stall
+	if w.crowded != nil && w.limits.crowdedStall > 0 && w.crowded() {
+		stall = min(stall, w.limits.crowdedStall)
+	}
+	deadline := time.Now().Add(stall)
 	earned := time.Duration(float64(w.sent) / float64(w.limits.minRate) * float64(time.Second))
 	if paced := w.start.Add(w.limits.grace + earned); paced.Before(deadline) {
 		deadline = paced

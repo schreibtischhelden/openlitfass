@@ -24,7 +24,7 @@ func captureLog(t *testing.T) *bytes.Buffer {
 // into a test.
 func clearSettingsEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvHTTPCacheMaxMB, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus} {
+	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvHTTPCacheMaxMB, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvMaxConnectionsPerClient, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus} {
 		t.Setenv(key, "")
 	}
 }
@@ -358,6 +358,40 @@ func TestResolveSettingsMaxConnections(t *testing.T) {
 			// Assert
 			if got != tt.want {
 				t.Errorf("MaxConnections = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestResolveSettingsMaxConnectionsPerClient(t *testing.T) {
+	intp := func(n int) *int { return &n }
+	tests := []struct {
+		name string
+		env  string
+		file *int
+		want int
+	}{
+		{"default", "", nil, 16},
+		{"instance.json", "", intp(4), 4},
+		{"zero in instance.json switches the limit off", "", intp(0), 0},
+		{"environment overrides instance.json", "32", intp(4), 32},
+		{"zero in the environment switches the limit off", "0", intp(4), 0},
+		{"invalid environment falls back to instance.json", "many", intp(4), 4},
+		{"negative value in instance.json is ignored", "", intp(-1), 16},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			clearSettingsEnv(t)
+			captureLog(t)
+			t.Setenv(EnvMaxConnectionsPerClient, tt.env)
+
+			// Act
+			got := ResolveSettings(instance.Config{MaxConnectionsPerClient: tt.file}, Flags{}).MaxConnectionsPerClient.Value
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("MaxConnectionsPerClient = %d, want %d", got, tt.want)
 			}
 		})
 	}
