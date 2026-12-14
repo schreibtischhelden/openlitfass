@@ -4,6 +4,9 @@
 <!-- Template: wird von build-site (backend/cmd/build-site) mit den Werten
      aus <instance>/instance.json gerendert, nicht direkt ausliefern. -->
 <meta charset="UTF-8">
+<!-- Content-Security-Policy (csp.go): auch für Hosting ohne eigene Header
+     wie GitHub Pages. Muss vor allen Skripten und Stylesheets stehen. -->
+<meta http-equiv="Content-Security-Policy" content="{{.CSP}}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>{{.Title}}</title>
 {{if .Description}}<meta name="description" content="{{.Description}}">{{end}}
@@ -20,11 +23,9 @@
 {{if .Feeds}}<link rel="alternate" type="text/calendar" title="{{.Name}} (iCalendar)" href="kalender/alle.ics">{{end}}
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 {{if .TouchIcon}}<link rel="apple-touch-icon" href="icon-192.png">{{end}}
-<!-- Gewähltes Farbschema vor dem ersten Zeichnen setzen (kein Aufblitzen).
-     Ohne Wahl gilt die Systemeinstellung (prefers-color-scheme). Liest
-     openlitfass:settings (js/settings.js), bis zum ersten Laden von
-     settings.js auch noch den alten Schlüssel openlitfass:theme. -->
-<script>try{var s=JSON.parse(localStorage.getItem("openlitfass:settings")||"{}"),t=s&&s.theme||localStorage.getItem("openlitfass:theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<!-- Gewähltes Farbschema vor dem ersten Zeichnen setzen (kein Aufblitzen),
+     daher ohne defer. -->
+<script src="js/theme-init.js"></script>
 <link rel="stylesheet" href="css/tokens.css">
 <!-- Instanz-Theme: überschreibt Tokens aus tokens.css. Der Kern liefert
      eine leere Datei, die Instanz ersetzt sie über site/css/theme.css. -->

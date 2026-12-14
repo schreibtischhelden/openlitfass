@@ -9,6 +9,9 @@
 <html lang="{{.Language}}">
 <head>
 <meta charset="UTF-8">
+{{/* Content-Security-Policy wie in index.html (csp.go); frame-ancestors
+     geht nur als Header (serve setzt frame-ancestors *). */}}
+<meta http-equiv="Content-Security-Policy" content="{{.CSP}}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
 <title>Termine – {{.Name}}</title>

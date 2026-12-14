@@ -83,11 +83,13 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             VERSION=${{ steps.meta.outputs.version }}
-          # No layer cache: a cached `apk upgrade` layer would keep the
+          # The Go build comes from the layer cache; the runtime stage is
+          # always built fresh: a cached `apk upgrade` layer would keep the
           # packages of whenever it was first built, and the image pushed
-          # would differ from the one the gate scanned (#163). Slower, but
-          # every push gets current Alpine packages.
-          no-cache: true
+          # would differ from the one the gate scanned (#163).
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          no-cache-filters: runtime
           # SPDX SBOM and SLSA provenance as attestation manifests in the
           # image index, for every platform.
           sbom: true
