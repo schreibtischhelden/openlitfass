@@ -93,6 +93,39 @@ func TestICalTimeForms(t *testing.T) {
 	}
 }
 
+func TestICalGeo(t *testing.T) {
+	// Arrange: one valid GEO, the rest broken in different ways.
+	ev := func(uid, geo string) string {
+		return "BEGIN:VEVENT\r\nUID:" + uid + "\r\nSUMMARY:" + uid + "\r\nDTSTART:20261201T170000Z\r\n" + geo + "END:VEVENT\r\n"
+	}
+	body := cal(
+		ev("ok", "GEO:52.553;13.462\r\n"),
+		ev("none", ""),
+		ev("range", "GEO:95.1;13.4\r\n"),
+		ev("text", "GEO:north;east\r\n"),
+		ev("comma", "GEO:52.5,13.4\r\n"),
+		ev("zero", "GEO:0;0\r\n"),
+	)
+	from, to := icalWindow("2026-11-20", 60)
+
+	// Act
+	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, time.Now())
+
+	// Assert
+	if err != nil || len(evs) != 6 {
+		t.Fatalf("want 6 events, got %d, %v", len(evs), err)
+	}
+	for _, e := range evs {
+		hasGeo := e.Location.Lat != nil && e.Location.Lng != nil
+		if want := e.Source.SourceID == "ok"; hasGeo != want {
+			t.Errorf("%s: coordinates %v, want %v", e.Source.SourceID, hasGeo, want)
+		}
+		if e.Source.SourceID == "ok" && (*e.Location.Lat != 52.553 || *e.Location.Lng != 13.462) {
+			t.Errorf("ok: %v,%v", *e.Location.Lat, *e.Location.Lng)
+		}
+	}
+}
+
 func TestICalRRule(t *testing.T) {
 	body := cal(
 		// Every Tuesday and Thursday 18:00, from 2026-11-03, except 2026-11-26.

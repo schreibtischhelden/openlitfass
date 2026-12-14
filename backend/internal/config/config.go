@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -169,6 +170,12 @@ type SourceConfig struct {
 	// Applied after category mapping.
 	Include []MatchRule `json:"include,omitempty"`
 	Exclude []MatchRule `json:"exclude,omitempty"`
+	// Area keeps only events within a circle around a point, e.g.
+	// "area": {"lat": 52.55, "lng": 13.47, "radiusKm": 2}. An event's
+	// coordinates are its own location.lat/lng, else those of its place in
+	// places.json; events without coordinates are dropped. Applied after
+	// Include/Exclude, by the fetch run (it needs places.json).
+	Area *Area `json:"area,omitempty"`
 
 	// The fields below apply to "wcs" and "ical" sources (WCSTypeIDs: wcs
 	// only; CategoryMap: every type).
@@ -407,4 +414,42 @@ type CategoryRule struct {
 	Field    string `json:"field"`
 	Regex    string `json:"regex"`
 	Category string `json:"category"`
+}
+
+// Area is SourceConfig.Area: a circle of RadiusKm kilometres around the
+// point Lat/Lng.
+type Area struct {
+	Lat      float64 `json:"lat"`
+	Lng      float64 `json:"lng"`
+	RadiusKm float64 `json:"radiusKm"`
+}
+
+// Validate reports an area that can't keep anything sensible.
+func (a *Area) Validate() error {
+	switch {
+	case a.Lat < -90 || a.Lat > 90:
+		return fmt.Errorf("area: lat %v must be between -90 and 90", a.Lat)
+	case a.Lng < -180 || a.Lng > 180:
+		return fmt.Errorf("area: lng %v must be between -180 and 180", a.Lng)
+	case !(a.RadiusKm > 0):
+		return fmt.Errorf("area: radiusKm must be greater than 0")
+	}
+	return nil
+}
+
+// Contains reports whether lat/lng lies within the area.
+func (a *Area) Contains(lat, lng float64) bool {
+	return DistanceKm(a.Lat, a.Lng, lat, lng) <= a.RadiusKm
+}
+
+// DistanceKm is the great-circle distance between two points (haversine,
+// mean earth radius).
+func DistanceKm(lat1, lng1, lat2, lng2 float64) float64 {
+	const earthRadiusKm = 6371.0088
+	rad := math.Pi / 180
+	dLat := (lat2 - lat1) * rad
+	dLng := (lng2 - lng1) * rad
+	h := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(lat1*rad)*math.Cos(lat2*rad)*math.Sin(dLng/2)*math.Sin(dLng/2)
+	return 2 * earthRadiusKm * math.Asin(math.Sqrt(math.Min(1, h)))
 }

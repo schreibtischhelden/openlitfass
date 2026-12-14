@@ -543,6 +543,11 @@ func buildICalEvent(v vevent, cfg config.SourceConfig, start time.Time, length t
 	} else {
 		ev.Location = model.Location{Name: cfg.LocationDefault}
 	}
+	if p, ok := v.first("GEO"); ok {
+		if lat, lng, ok := parseGeo(p.value); ok {
+			ev.Location.Lat, ev.Location.Lng = &lat, &lng
+		}
+	}
 
 	if allDay {
 		ev.Date = start.Format("2006-01-02")
@@ -559,6 +564,27 @@ func buildICalEvent(v vevent, cfg config.SourceConfig, start time.Time, length t
 		}
 	}
 	return ev
+}
+
+// parseGeo reads a GEO value, "lat;lng" in degrees (RFC 5545 3.8.1.6).
+// Values out of range, not numeric or 0;0 (an exporter's placeholder) are
+// not coordinates.
+func parseGeo(s string) (lat, lng float64, ok bool) {
+	latS, lngS, found := strings.Cut(strings.TrimSpace(s), ";")
+	if !found {
+		return 0, 0, false
+	}
+	lat, err1 := strconv.ParseFloat(strings.TrimSpace(latS), 64)
+	lng, err2 := strconv.ParseFloat(strings.TrimSpace(lngS), 64)
+	switch {
+	case err1 != nil || err2 != nil:
+		return 0, 0, false
+	case math.IsNaN(lat) || math.IsNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180:
+		return 0, 0, false
+	case lat == 0 && lng == 0:
+		return 0, 0, false
+	}
+	return lat, lng, true
 }
 
 var uriValueRe = regexp.MustCompile(`(?i)^(mailto|https?|urn|tel|sip):`)
