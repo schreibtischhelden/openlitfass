@@ -14,9 +14,11 @@
 //	    "lat": 52.546, "lon": 13.456,         // optional, for the map link and snippet
 //	    "url": "https://…",                    // optional, own website
 //	    "openingHours": "…", "season": "…",    // optional, free text
+//	    "hours": "Mo-Fr 10:00-18:00; PH off",  // optional, see ParseHours
 //	    "match": ["Jüdischer Friedhof"],       // optional, see Matches
 //	    "refs": ["osm:way/123", "vow:5809"]    // optional, see Lookup
-//	  } ]
+//	  } ],
+//	  "publicHolidays": "feiertage"           // optional, a list in holidays.json, for PH in hours
 //	}
 package places
 
@@ -57,11 +59,27 @@ type Place struct {
 	// directory ("vow:5809", "osm:way/20130679"). Sources refer to a place
 	// by its id or one of these (model.Event.Place, see Lookup).
 	Refs []string `json:"refs,omitempty"`
+	// Hours are the opening hours in OpenStreetMap opening_hours syntax
+	// (see ParseHours), next to the free-text OpeningHours and Season.
+	Hours string `json:"hours,omitempty"`
+
+	// Set by Load from Hours, for data/places.json; any value in the
+	// instance file is replaced. They are kept apart from the fields an
+	// instance writes, so that further information per field (such as
+	// where a value comes from) can be added next to them later.
+	HoursRules []HoursRule   `json:"hoursRules,omitempty"`
+	HoursView  []HoursPeriod `json:"hoursView,omitempty"`
 }
 
 type File struct {
 	Types  []Type  `json:"types"`
 	Places []Place `json:"places"`
+	// PublicHolidays names the day list in <instance>/holidays.json whose
+	// days are the public holidays (PH) of the opening hours.
+	PublicHolidays string `json:"publicHolidays,omitempty"`
+	// HolidayDates are those days (YYYY-MM-DD) in this and the next year,
+	// set by the site build for data/places.json.
+	HolidayDates []string `json:"holidayDates,omitempty"`
 
 	byKey map[string]int // place id or ref -> index in Places, see Lookup
 }
@@ -102,7 +120,20 @@ func Load(path string) (*File, error) {
 			return nil, fmt.Errorf("%s: place %q: type %q is not one of the listed types", path, p.ID, p.Type)
 		}
 		ids[p.ID] = true
+		pl := &f.Places[i]
+		pl.HoursRules, pl.HoursView = nil, nil
+		if strings.TrimSpace(pl.Hours) != "" {
+			rules, err := ParseHours(pl.Hours)
+			if err != nil {
+				return nil, fmt.Errorf("%s: place %q: hours: %w", path, p.ID, err)
+			}
+			if HasPH(rules) && f.PublicHolidays == "" {
+				return nil, fmt.Errorf(`%s: place %q: hours name public holidays (PH), but "publicHolidays" names no day list`, path, p.ID)
+			}
+			pl.HoursRules, pl.HoursView = rules, HoursView(rules)
+		}
 	}
+	f.HolidayDates = nil
 	// A ref must lead to exactly one place, so it may not repeat another
 	// ref or a place id.
 	refs := map[string]string{}

@@ -162,3 +162,30 @@ func (l dayLists) expand(entries []string) ([]dayPattern, error) {
 	}
 	return out, nil
 }
+
+// HolidayDates returns the days of the day list name in holidaysFile
+// (<instance>/holidays.json) from from to to, both included, as
+// YYYY-MM-DD. The list must exist.
+func HolidayDates(holidaysFile, name string, from, to time.Time) ([]string, error) {
+	lists, err := loadDayLists(holidaysFile)
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := lists[name]; !ok {
+		return nil, fmt.Errorf("%s has no day list %q", holidaysFile, name)
+	}
+	patterns, err := lists.expand([]string{name})
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for d := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC); !d.After(to); d = d.AddDate(0, 0, 1) {
+		for _, p := range patterns {
+			if p.matches(d) {
+				out = append(out, d.Format("2006-01-02"))
+				break
+			}
+		}
+	}
+	return out, nil
+}

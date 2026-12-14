@@ -355,6 +355,15 @@ button { font: inherit; }
 .facts li { display: flex; gap: var(--space-2); align-items: flex-start; }
 .facts svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--color-primary-text); margin-top: 1px; }
 .facts small { display: block; color: var(--color-text-muted); }
+/* Öffnungszeiten (places.json "hours"): Status als Text, nicht nur Farbe. */
+.hours-status { display: block; font-weight: 700; }
+.hours-status--open { color: var(--color-primary-text); }
+.hours-status--closed { color: var(--color-text-muted); }
+.hours { border-collapse: collapse; margin-top: var(--space-1, 4px); }
+.hours caption { text-align: left; font-weight: 600; caption-side: top; }
+.hours:not(.is-current) caption { color: var(--color-text-muted); }
+.hours th { text-align: left; font-weight: 400; padding: 0 var(--space-3, 12px) 0 0; white-space: nowrap; vertical-align: top; }
+.hours td { padding: 0; }
 .detail__desc { white-space: pre-line; margin: 0 0 var(--space-4); }
 .detail__source { margin-top: var(--space-4); font-size: 0.8rem; color: var(--color-text-muted); text-align: center; }
 

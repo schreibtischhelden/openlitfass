@@ -91,6 +91,14 @@
     noUpcomingHere: "Zurzeit sind hier keine Termine bekannt.",
     openingHours: "Öffnungszeiten",
     season: "Saison",
+    openNow: "Jetzt geöffnet",
+    closedNow: "Geschlossen",
+    openUntil: (t) => `bis ${t} Uhr`,
+    opensAt: (day, t) => `öffnet ${day} um ${t} Uhr`,
+    today: "heute",
+    tomorrow: "morgen",
+    holidayToday: "heute Feiertag",
+    currentPeriod: "aktuell",
     website: "Website",
     aboutPlace: "Mehr über diesen Ort",
     moreEvents: (n) => `… und ${n} weitere Termine`,
@@ -223,7 +231,7 @@
     generatedAt: null,
     categories: [],
     categoryIcons: new Map(),
-    places: [], placeTypes: [], placeById: new Map(), placeTypeIcons: new Map(),
+    places: [], placeTypes: [], placeById: new Map(), placeTypeIcons: new Map(), holidays: new Set(),
     placeType: "",              // gewählte Ortsart in der Orte-Liste ("" = alle)
     categoryGroup: new Map(),   // Mitglied -> Gruppe (categories.json "group")
     groupMembers: new Map(),    // Gruppe -> [Mitglieder]
@@ -522,6 +530,7 @@
       state.places = places.value.places;
       state.placeById = new Map(state.places.map((p) => [p.id, p]));
       state.placeTypeIcons = new Map(state.placeTypes.map((t) => [t.name, t.icon]));
+      state.holidays = new Set(places.value.holidayDates || []);
       el.navPlaces.hidden = false;
     }
     if (site.status === "fulfilled") state.site = site.value || {};
@@ -1462,10 +1471,103 @@
     });
   }
 
+  // Öffnungszeiten (places.json "hours"): das Backend liefert die Regeln
+  // fertig zerlegt (hoursRules, Semantik wie places/hours.go) und die
+  // Wochenübersicht (hoursView). Hier wird nur "jetzt geöffnet" berechnet,
+  // in der Zeitzone der Instanz (instanceNow), nicht der des Geräts.
+  function hoursRuleOn(r, d, holiday) {
+    if (r.dates && r.dates.length) {
+      const md = (d.getMonth() + 1) * 100 + d.getDate();
+      const y = d.getFullYear();
+      const inDates = r.dates.some((x) => {
+        const wraps = x.from > x.to;
+        if (x.year) {
+          return wraps
+            ? (y === x.year && md >= x.from) || (y === x.year + 1 && md <= x.to)
+            : y === x.year && md >= x.from && md <= x.to;
+        }
+        return wraps ? md >= x.from || md <= x.to : md >= x.from && md <= x.to;
+      });
+      if (!inDates) return false;
+    }
+    if (r.ph && holiday) return true;
+    if (r.days && r.days.length) return r.days.includes((d.getDay() + 6) % 7);
+    return !r.ph;
+  }
+
+  // Öffnungsspannen eines Tages in Minuten ab Mitternacht (Ende > 1440:
+  // über Mitternacht); die letzte passende Regel gilt, "additional" ergänzt.
+  function hoursOn(p, d) {
+    const holiday = state.holidays.has(iso(d));
+    let s = null;
+    for (const r of p.hoursRules || []) {
+      if (!hoursRuleOn(r, d, holiday)) continue;
+      const spans = r.off || r.unknown ? [] : (r.times && r.times.length ? r.times : [{ start: 0, end: 1440 }]);
+      if (r.additional && s && !s.off && !s.unknown) {
+        if (!r.off && !r.unknown) s.spans = s.spans.concat(spans);
+        continue;
+      }
+      s = { spans, off: !!r.off, unknown: !!r.unknown };
+    }
+    return s || { spans: [], off: true, unknown: false };
+  }
+
+  function clockText(m) { return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; }
+
+  // Status für jetzt, oder null, wenn die Zeiten heute unbekannt sind.
+  function hoursStatus(p, now) {
+    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const m = now.getHours() * 60 + now.getMinutes();
+    const iv = [];
+    for (let n = -1; n <= 7; n++) {
+      const s = hoursOn(p, addDays(base, n));
+      if (n === 0 && s.unknown) return null;
+      s.spans.forEach((sp) => iv.push([sp.start + n * 1440, sp.end + n * 1440]));
+    }
+    iv.sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    for (const x of iv) {
+      const last = merged[merged.length - 1];
+      if (last && x[0] <= last[1]) last[1] = Math.max(last[1], x[1]);
+      else merged.push(x.slice());
+    }
+    const dayLabel = (n) => (n === 0 ? STR.today : n === 1 ? STR.tomorrow : WEEKDAYS[addDays(base, n).getDay()]);
+    const cur = merged.find((x) => x[0] <= m && m < x[1]);
+    if (cur) {
+      const end = cur[1];
+      if (end > 7 * 1440) return { open: true, text: STR.openNow };
+      let until;
+      if (end <= 1440) until = end === 1440 ? "24:00" : clockText(end);
+      else if (end < 1440 + 12 * 60) until = clockText(end - 1440);
+      else until = `${dayLabel(Math.floor(end / 1440))} ${clockText(end % 1440)}`;
+      return { open: true, text: `${STR.openNow} · ${STR.openUntil(until)}` };
+    }
+    const next = merged.find((x) => x[0] > m && x[0] < 8 * 1440);
+    if (!next) return { open: false, text: STR.closedNow };
+    return { open: false, text: `${STR.closedNow} · ${STR.opensAt(dayLabel(Math.floor(next[0] / 1440)), clockText(next[0] % 1440))}` };
+  }
+
+  function hoursHtml(p) {
+    const now = instanceNow();
+    const st = p.hoursRules && p.hoursRules.length ? hoursStatus(p, now) : null;
+    const holiday = state.holidays.has(iso(now));
+    const status = st
+      ? `<span class="hours-status hours-status--${st.open ? "open" : "closed"}">${escapeHtml(st.text)}${holiday ? ` (${STR.holidayToday})` : ""}</span>`
+      : "";
+    const periods = p.hoursView.map((h) => {
+      const current = p.hoursView.length > 1 && h.dates && h.dates.length && hoursRuleOn({ dates: h.dates }, now, false);
+      const caption = h.title ? `<caption>${escapeHtml(h.title)}${current ? ` (${STR.currentPeriod})` : ""}</caption>` : "";
+      const rows = h.rows.map((r) => `<tr><th scope="row">${escapeHtml(r.days || "")}</th><td>${escapeHtml(r.times)}</td></tr>`).join("");
+      return `<table class="hours${current ? " is-current" : ""}">${caption}${rows}</table>`;
+    }).join("");
+    return `${STR.openingHours}${status}${periods}`;
+  }
+
   function renderPlace(p) {
     const facts = [];
     if (p.address) facts.push(fact(ICON.pin, `${escapeHtml(p.address)}<small>${extLink(placeMapUrl(p), STR.openMap)}</small>`));
     else facts.push(fact(ICON.pin, extLink(placeMapUrl(p), STR.openMap)));
+    if (p.hoursView && p.hoursView.length) facts.push(fact(ICON.clock, hoursHtml(p)));
     if (p.openingHours) facts.push(fact(ICON.clock, `${STR.openingHours}: ${escapeHtml(p.openingHours)}`));
     if (p.season) facts.push(fact(ICON.calendar, `${STR.season}: ${escapeHtml(p.season)}`));
     const events = upcomingAt(p);

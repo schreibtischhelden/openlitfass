@@ -5,6 +5,9 @@
       <h1 class="detail__title">{{.Name}}</h1>
       <ul class="facts static-facts">
         {{if .Address}}<li><strong>Adresse:</strong> {{.Address}} · <a href="{{.MapURL}}" target="_blank" rel="noopener">Karte öffnen{{template "ext"}}</a></li>{{else}}<li><a href="{{.MapURL}}" target="_blank" rel="noopener">Karte öffnen{{template "ext"}}</a></li>{{end}}
+        {{if .HoursView}}<li><strong>Öffnungszeiten:</strong>{{range .HoursView}}
+          <table class="hours">{{if .Title}}<caption>{{.Title}}</caption>{{end}}{{range .Rows}}<tr><th scope="row">{{.Days}}</th><td>{{.Times}}</td></tr>{{end}}</table>{{end}}
+        </li>{{end}}
         {{if .OpeningHours}}<li><strong>Öffnungszeiten:</strong> {{.OpeningHours}}</li>{{end}}
         {{if .Season}}<li><strong>Saison:</strong> {{.Season}}</li>{{end}}
       </ul>
