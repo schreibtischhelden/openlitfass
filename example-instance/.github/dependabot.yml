@@ -3,12 +3,14 @@
 version: 2
 updates:
   # The openLitfass image (.github/openlitfass/Dockerfile): version tag and
-  # digest. No cooldown: releases carry the security fixes, and you merge
-  # the pull request yourself after reading the release notes.
+  # digest. Proposed 7 days after the release (cooldown, as for the
+  # actions); for a security release, update the FROM line by hand.
   - package-ecosystem: docker
     directory: /.github/openlitfass
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: chore
       include: scope
