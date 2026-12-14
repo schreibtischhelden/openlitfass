@@ -2,7 +2,8 @@
 # third-party app). CI runs on them like on any other pull request.
 #
 # Not covered, updated by hand: the Go release (the `go` line in
-# backend/go.mod) and the tool versions pinned in scripts/check.sh.
+# backend/go.mod) and the tool versions pinned in scripts/check.sh (not the
+# images in scripts/check-tools/Dockerfile, which are covered below).
 #
 # cooldown: a new release is proposed only after 7 days, so a compromised
 # release is usually found and pulled before it reaches us. Security
@@ -20,11 +21,13 @@ updates:
       include: scope
 
   # Base images in Containerfile (golang, alpine), and the openLitfass image
-  # the template workflow runs (example-instance/.github/openlitfass/Dockerfile).
+  # the template workflow runs (example-instance/.github/openlitfass/Dockerfile),
+  # and the check tool images pinned by digest (scripts/check-tools/Dockerfile).
   - package-ecosystem: docker
     directories:
       - /
       - /example-instance/.github/openlitfass
+      - /scripts/check-tools
     schedule:
       interval: weekly
     cooldown:
