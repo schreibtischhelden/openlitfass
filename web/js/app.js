@@ -2094,8 +2094,10 @@
 
   // Nur http(s), mailto und relative Links durchlassen: URLs kommen auch aus
   // fremden Feeds, ein "javascript:"-Link wäre sonst ausführbarer Code.
+  // Auch http(s)-Adressen mit Benutzerangabe ("https://a@b/") werden verworfen.
   function safeUrl(url) {
     const u = String(url || "").trim();
+    if (/^https?:\/\/[^/?#]*@/i.test(u)) return "#";
     if (/^(https?:|mailto:)/i.test(u)) return u;
     if (/^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith("//")) return "#";
     return u;

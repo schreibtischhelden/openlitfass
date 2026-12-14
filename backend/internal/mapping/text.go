@@ -189,8 +189,12 @@ func MultiLine(s string) string {
 }
 
 // SafeURL returns raw, trimmed, if it is an absolute http or https URL with
-// a host (or, with allowMailto, a mailto address) and contains no
-// whitespace or control characters; otherwise "". URLs come from foreign
+// a host and no user information (or, with allowMailto, a mailto address)
+// and contains no whitespace or control characters; otherwise "". A link
+// such as "https://weissens.ee@evil.example/" reads like the instance's own
+// address, and credentials in a feed's link would be published; such a link
+// is dropped rather than stripped, as the rest of it cannot be trusted
+// either. URLs come from foreign
 // feeds: a "javascript:" or "data:" link, or one carrying a line break,
 // must not reach data/events.json, where the front end, the static pages,
 // the iCalendar export and third parties read it.
@@ -205,7 +209,7 @@ func SafeURL(raw string, allowMailto bool) string {
 	}
 	switch u.Scheme {
 	case "http", "https":
-		if u.Host == "" {
+		if u.Host == "" || u.User != nil {
 			return ""
 		}
 	case "mailto":
