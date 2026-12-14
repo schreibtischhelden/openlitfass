@@ -175,6 +175,10 @@ type Options struct {
 	// FuzzyMerge (instance.json "fuzzyMerge") also merges events whose
 	// titles are worded differently (see fuzzyMerge).
 	FuzzyMerge bool
+	// Previous are the events of the last run (LoadPrevious). Their ids
+	// stay valid as aliases of the events that continue them (see
+	// keepPreviousIDs).
+	Previous []model.Event
 }
 
 // Write is WriteWith without the fuzzy merge.
@@ -240,6 +244,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 		}
 	}
 
+	keepPreviousIDs(events, opts.Previous)
 	cleanAliases(events)
 
 	out := Output{
@@ -355,5 +360,44 @@ func cleanAliases(events []model.Event) {
 		}
 		sort.Strings(keep)
 		e.Aliases = keep
+	}
+}
+
+// keepPreviousIDs adds to each event the id and aliases of the event it
+// continues from the previous run (prev, data/events.json), so that no id
+// once published for an upcoming event goes missing when the winner of a
+// fuzzy merge changes - for instance because the winning source no longer
+// lists the event. An event continues a previous one on the same date when
+// its id or one of its aliases was that one's id or one of its aliases.
+// Aliases live as long as their event; cleanAliases drops those that have
+// become another event's own id.
+func keepPreviousIDs(events, prev []model.Event) {
+	if len(prev) == 0 {
+		return
+	}
+	byID := map[string][]int{}
+	for i, p := range prev {
+		for _, id := range append([]string{p.ID}, p.Aliases...) {
+			if id != "" {
+				k := p.Date + "|" + id
+				byID[k] = append(byID[k], i)
+			}
+		}
+	}
+	for i := range events {
+		e := &events[i]
+		seen := map[int]bool{}
+		var add []string
+		for _, id := range append([]string{e.ID}, e.Aliases...) {
+			for _, j := range byID[e.Date+"|"+id] {
+				if seen[j] {
+					continue
+				}
+				seen[j] = true
+				add = append(add, prev[j].ID)
+				add = append(add, prev[j].Aliases...)
+			}
+		}
+		e.Aliases = append(e.Aliases, add...)
 	}
 }

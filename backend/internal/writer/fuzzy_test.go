@@ -238,3 +238,103 @@ func TestTitleWords(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteKeepsIDsWhenTheFuzzyMergeWinnerChanges(t *testing.T) {
+	// Arrange
+	d := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	venue := func() model.Event { return ev("theater", "Sweeney Todd", d, "19:30") }
+	agg := func() model.Event { return ev("kulturkalender", "Sweeney Todd: Kaisersaal-Spezial", d, "19:30") }
+	opts := Options{Priority: map[string]int{"theater": 10}, FuzzyMerge: true}
+	path := filepath.Join(t.TempDir(), "events.json")
+	run := func(prev []model.Event, events ...model.Event) model.Event {
+		t.Helper()
+		opts.Previous = prev
+		got, err := WriteWith(path, events, opts)
+		if err != nil || len(got) != 1 {
+			t.Fatalf("WriteWith: %v, %d events", err, len(got))
+		}
+		return got[0]
+	}
+	venueID, aggID := EventID(MatchKey(venue()), venue().Title), EventID(MatchKey(agg()), agg().Title)
+
+	// Act
+	merged := run(nil, venue(), agg())
+	dropped := run([]model.Event{merged}, agg())
+	back := run([]model.Event{dropped}, venue(), agg())
+
+	// Assert
+	if merged.ID != venueID || strings.Join(merged.Aliases, ",") != aggID {
+		t.Errorf("merged: id %s aliases %v", merged.ID, merged.Aliases)
+	}
+	if dropped.ID != aggID || strings.Join(dropped.Aliases, ",") != venueID {
+		t.Errorf("winner dropped: id %s aliases %v, want %s [%s]", dropped.ID, dropped.Aliases, aggID, venueID)
+	}
+	if back.ID != venueID || strings.Join(back.Aliases, ",") != aggID {
+		t.Errorf("winner back: id %s aliases %v", back.ID, back.Aliases)
+	}
+}
+
+func TestKeepPreviousIDs(t *testing.T) {
+	const d, other = "2026-12-20", "2026-12-21"
+	for _, tc := range []struct {
+		name string
+		prev []model.Event
+		cur  []model.Event
+		want map[string]string // id -> aliases joined
+	}{
+		{
+			name: "no previous run",
+			cur:  []model.Event{{ID: "l", Date: d}},
+			want: map[string]string{"l": ""},
+		},
+		{
+			name: "former main id becomes an alias",
+			prev: []model.Event{{ID: "w", Aliases: []string{"l"}, Date: d}},
+			cur:  []model.Event{{ID: "l", Date: d}},
+			want: map[string]string{"l": "w"},
+		},
+		{
+			name: "aliases of the previous run stay",
+			prev: []model.Event{{ID: "l", Aliases: []string{"w", "z"}, Date: d}},
+			cur:  []model.Event{{ID: "l", Date: d}},
+			want: map[string]string{"l": "w,z"},
+		},
+		{
+			name: "matched through an alias of this run",
+			prev: []model.Event{{ID: "x", Aliases: []string{"y"}, Date: d}},
+			cur:  []model.Event{{ID: "w", Aliases: []string{"y"}, Date: d}},
+			want: map[string]string{"w": "x,y"},
+		},
+		{
+			name: "other date is another event",
+			prev: []model.Event{{ID: "w", Aliases: []string{"l"}, Date: other}},
+			cur:  []model.Event{{ID: "l", Date: d}},
+			want: map[string]string{"l": ""},
+		},
+		{
+			name: "split events keep their own ids",
+			prev: []model.Event{{ID: "w", Aliases: []string{"l"}, Date: d}},
+			cur:  []model.Event{{ID: "w", Date: d}, {ID: "l", Date: d}},
+			want: map[string]string{"w": "", "l": ""},
+		},
+		{
+			name: "unrelated event untouched",
+			prev: []model.Event{{ID: "w", Aliases: []string{"l"}, Date: d}},
+			cur:  []model.Event{{ID: "q", Date: d}},
+			want: map[string]string{"q": ""},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			keepPreviousIDs(tc.cur, tc.prev)
+			cleanAliases(tc.cur)
+
+			// Assert
+			for _, e := range tc.cur {
+				if got := strings.Join(e.Aliases, ","); got != tc.want[e.ID] {
+					t.Errorf("%s: aliases %q, want %q", e.ID, got, tc.want[e.ID])
+				}
+			}
+		})
+	}
+}
