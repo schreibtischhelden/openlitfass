@@ -7,6 +7,7 @@ package config
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"math"
@@ -440,7 +441,7 @@ func (a *Area) Validate() error {
 	case a.Lng < -180 || a.Lng > 180:
 		return fmt.Errorf("area: lng %v must be between -180 and 180", a.Lng)
 	case !(a.RadiusKm > 0):
-		return fmt.Errorf("area: radiusKm must be greater than 0")
+		return errors.New("area: radiusKm must be greater than 0")
 	}
 	return nil
 }
