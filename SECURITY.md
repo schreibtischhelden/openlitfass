@@ -28,5 +28,6 @@ is published and you are credited, unless you prefer otherwise.
 
 Every change runs through static analysis (golangci-lint with gosec,
 CodeQL), the race detector, `govulncheck`, a Trivy scan of the container
-image and an audit of the workflows (actionlint, zizmor). The scans repeat
-weekly. Details: [Checks before pushing](https://docs.openlitfass.org/?page=development#checks-before-pushing).
+image and an audit of the workflows (actionlint, zizmor); these checks must
+pass before a pull request can be merged into `main`, and release tags
+cannot be moved or deleted. The scans repeat weekly. Details: [Checks before pushing](https://docs.openlitfass.org/?page=development#checks-before-pushing).

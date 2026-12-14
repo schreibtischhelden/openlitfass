@@ -2,11 +2,13 @@ package app
 
 import (
 	"container/list"
+	"log"
 	"net"
 	"net/http"
+	"net/netip"
+	"strconv"
 	"sync"
-
-	"golang.org/x/net/netutil"
+	"time"
 )
 
 // DefaultMaxConnections is the number of connections the public listener
@@ -17,6 +19,27 @@ import (
 // to a fetch run and a site build.
 const DefaultMaxConnections = 256
 
+// DefaultMaxConnectionsPerClient is the number of connections one public
+// client address may hold while the listener is crowded unless the
+// instance sets another one (instance.json maxConnectionsPerClient,
+// OL_MAX_CONNECTIONS_PER_CLIENT; 0 switches the limit off). Browsers open
+// up to six connections to a site, so 16 leave room for a few people
+// behind one NAT address even at the busiest moment.
+const DefaultMaxConnectionsPerClient = 16
+
+// minIdleBeforeClose is how long a keep-alive connection must have been
+// idle before the limiter closes it to make room. A client that sends its
+// next request right away would otherwise send it into a connection the
+// server is closing, and lose it; such clients are asked to close their
+// connection with their next response instead.
+const minIdleBeforeClose = time.Second
+
+// refusalLogEvery is the least time between two log lines about
+// connections turned away for perClient. The metric counts every one, but
+// many operators only read the log, and an instance behind a CDN that
+// needs maxConnectionsPerClient 0 shows up here first.
+const refusalLogEvery = time.Minute
+
 // connLimiter caps the open connections of one listener. Without a cap a
 // few thousand connections, idle or slow, are enough to get the process
 // killed for its memory or to use up its file descriptors.
@@ -24,36 +47,191 @@ const DefaultMaxConnections = 256
 // At the cap, further clients wait in the kernel's accept queue. So that
 // they do not wait for connections nobody uses - browsers keep theirs
 // open for minutes - the last sixteenth of the slots is kept for new
-// clients: while more than `soft` connections are open, the limiter closes
-// the connection that has been idle the longest, and responses carry
-// "Connection: close", so a connection is free again after its request.
-// Clients open a new connection for their next request, as after any
-// keep-alive timeout. Connections in the middle of a request are never
-// closed.
+// clients: while more than `soft` connections are open ("crowded"), the
+// limiter closes the connection that has been idle the longest (once it has
+// been idle for minIdle), and responses carry "Connection: close", so a
+// connection is free again after its request. Clients open a new
+// connection for their next request, as after any keep-alive timeout.
+// Connections in the middle of a request are never closed.
+//
+// So that one client cannot take the slots kept for others and leave
+// everyone else in the accept queue, a public address that already holds
+// perClient connections gets no further one while the listener is crowded:
+// the connection is accepted and closed at once with a 503 instead of
+// waiting unseen. Loopback, private and link-local addresses are exempt -
+// behind a reverse proxy every visitor has the proxy's address.
 type connLimiter struct {
-	limit int
-	soft  int // above this many open connections, room is made
+	limit     int
+	soft      int // above this many open connections, room is made
+	perClient int // 0: no limit per address
+	minIdle   time.Duration
+	// exempt reports the addresses perClient does not apply to.
+	exempt func(netip.Addr) bool
 
-	mu     sync.Mutex
-	open   int
-	idle   *list.List                 // net.Conn, longest idle first
-	byConn map[net.Conn]*list.Element // idle connections
-	closed map[net.Conn]bool          // closed here, the server has not noticed yet
-	// closedIdle counts the idle connections closed to make room.
+	mu       sync.Mutex
+	open     int
+	idle     *list.List                 // idleConn, longest idle first
+	byConn   map[net.Conn]*list.Element // idle connections
+	closed   map[net.Conn]bool          // closed here, the server has not noticed yet
+	byClient map[netip.Addr]int         // accepted connections per address, until closed
+	timer    *time.Timer                // pending makeRoom for a connection not idle long enough
+	// closedIdle counts the idle connections closed to make room, refused
+	// the connections turned away for perClient.
 	closedIdle uint64
+	refused    uint64
+	// refusals since the last log line about them, and when that was.
+	unlogged uint64
+	loggedAt time.Time
 }
 
-func newConnLimiter(limit int) *connLimiter {
+type idleConn struct {
+	c     net.Conn
+	since time.Time
+}
+
+func newConnLimiter(limit, perClient int) *connLimiter {
 	if limit < 1 {
 		limit = DefaultMaxConnections
 	}
-	return &connLimiter{limit: limit, soft: limit - max(limit/16, 1), idle: list.New(), byConn: map[net.Conn]*list.Element{}, closed: map[net.Conn]bool{}}
+	return &connLimiter{
+		limit: limit, soft: limit - max(limit/16, 1), perClient: max(perClient, 0),
+		minIdle: minIdleBeforeClose, exempt: notPublic,
+		idle: list.New(), byConn: map[net.Conn]*list.Element{}, closed: map[net.Conn]bool{}, byClient: map[netip.Addr]int{},
+	}
+}
+
+// notPublic reports addresses that are not on the public internet:
+// reverse proxies, container networks and the machine itself.
+func notPublic(a netip.Addr) bool {
+	return a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsUnspecified()
 }
 
 // listener wraps ln so that Accept blocks while limit connections are
-// open.
+// open and turns away connections of addresses over perClient.
 func (l *connLimiter) listener(ln net.Listener) net.Listener {
-	return netutil.LimitListener(ln, l.limit)
+	return &limitListener{Listener: ln, l: l, sem: make(chan struct{}, l.limit), done: make(chan struct{})}
+}
+
+type limitListener struct {
+	net.Listener
+	l         *connLimiter
+	sem       chan struct{}
+	done      chan struct{}
+	closeOnce sync.Once
+}
+
+func (ln *limitListener) Accept() (net.Conn, error) {
+	for {
+		select {
+		case ln.sem <- struct{}{}:
+		case <-ln.done:
+			return nil, net.ErrClosed
+		}
+		c, err := ln.Listener.Accept()
+		if err != nil {
+			<-ln.sem
+			return nil, err
+		}
+		addr, counted, ok := ln.l.admit(c)
+		if !ok {
+			refuse(c)
+			ln.l.logRefusal(addr)
+			<-ln.sem
+			continue
+		}
+		return &limitConn{Conn: c, release: func() {
+			if counted {
+				ln.l.release(addr)
+			}
+			<-ln.sem
+		}}, nil
+	}
+}
+
+func (ln *limitListener) Close() error {
+	ln.closeOnce.Do(func() { close(ln.done) })
+	return ln.Listener.Close()
+}
+
+// refusalBody is the text of the 503 for a connection over perClient.
+const refusalBody = "Zu viele Verbindungen von dieser Adresse. Bitte gleich noch einmal versuchen.\n"
+
+// refusal is the whole answer to a connection over perClient. It is sent
+// before the request is read; the socket buffer of a new connection takes
+// it at once.
+var refusal = []byte("HTTP/1.1 503 Service Unavailable\r\n" +
+	"Retry-After: 5\r\n" +
+	"Content-Type: text/plain; charset=utf-8\r\n" +
+	"Content-Length: " + strconv.Itoa(len(refusalBody)) + "\r\n" +
+	"Connection: close\r\n\r\n" + refusalBody)
+
+func refuse(c net.Conn) {
+	_ = c.SetWriteDeadline(time.Now().Add(time.Second))
+	_, _ = c.Write(refusal)
+	_ = c.Close()
+}
+
+// limitConn gives its slot back when it is closed.
+type limitConn struct {
+	net.Conn
+	once    sync.Once
+	release func()
+}
+
+func (c *limitConn) Close() error {
+	err := c.Conn.Close()
+	c.once.Do(c.release)
+	return err
+}
+
+// admit decides whether c may take a slot (ok) and, if its address is
+// subject to perClient, counts it for that address (counted).
+func (l *connLimiter) admit(c net.Conn) (addr netip.Addr, counted, ok bool) {
+	if l.perClient == 0 {
+		return netip.Addr{}, false, true
+	}
+	ap, err := netip.ParseAddrPort(c.RemoteAddr().String())
+	if err != nil {
+		return netip.Addr{}, false, true
+	}
+	addr = ap.Addr().Unmap()
+	if l.exempt(addr) {
+		return netip.Addr{}, false, true
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.open+1 > l.soft && l.byClient[addr] >= l.perClient {
+		l.refused++
+		l.unlogged++
+		return addr, false, false
+	}
+	l.byClient[addr]++
+	return addr, true, true
+}
+
+// logRefusal writes a log line about connections turned away for
+// perClient, at most once per refusalLogEvery. Only public addresses are
+// ever turned away, so addr is one of those.
+func (l *connLimiter) logRefusal(addr netip.Addr) {
+	l.mu.Lock()
+	now := time.Now()
+	if !l.loggedAt.IsZero() && now.Sub(l.loggedAt) < refusalLogEvery {
+		l.mu.Unlock()
+		return
+	}
+	n := l.unlogged
+	l.unlogged, l.loggedAt = 0, now
+	l.mu.Unlock()
+	log.Printf("connection limit: turned away %d connection(s) with 503 since the last report, the latest from %s, which already held maxConnectionsPerClient (%d) connections while the site's port was crowded; behind Cloudflare, another CDN or a proxy with a public address, set maxConnectionsPerClient to 0", n, addr, l.perClient)
+}
+
+// release uncounts a closed connection of addr.
+func (l *connLimiter) release(addr netip.Addr) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.byClient[addr]--; l.byClient[addr] <= 0 {
+		delete(l.byClient, addr)
+	}
 }
 
 // track is the http.Server.ConnState hook of the server on the limited
@@ -67,7 +245,7 @@ func (l *connLimiter) track(c net.Conn, state http.ConnState) {
 		l.forget(c)
 	case http.StateIdle:
 		if !l.closed[c] {
-			l.byConn[c] = l.idle.PushBack(c)
+			l.byConn[c] = l.idle.PushBack(idleConn{c: c, since: time.Now()})
 		}
 	case http.StateHijacked, http.StateClosed:
 		l.forget(c)
@@ -77,30 +255,61 @@ func (l *connLimiter) track(c net.Conn, state http.ConnState) {
 			l.open--
 		}
 	}
-	var victim net.Conn
-	if l.open > l.soft {
-		if oldest := l.idle.Front(); oldest != nil {
-			victim, _ = oldest.Value.(net.Conn)
-			l.forget(victim)
-			l.closed[victim] = true
-			l.open--
-			l.closedIdle++
-		}
-	}
+	victim := l.makeRoom(time.Now())
 	l.mu.Unlock()
 	if victim != nil {
 		_ = victim.Close() // the server then reports it as StateClosed
 	}
 }
 
+// makeRoom picks the idle connection to close while the listener is
+// crowded and counts it as gone; the caller closes it outside l.mu. If the
+// longest idle connection has not been idle for minIdle yet, it tries
+// again when it has. Callers hold l.mu.
+func (l *connLimiter) makeRoom(now time.Time) net.Conn {
+	if l.open <= l.soft {
+		return nil
+	}
+	oldest := l.idle.Front()
+	if oldest == nil {
+		return nil
+	}
+	ic, _ := oldest.Value.(idleConn)
+	if wait := l.minIdle - now.Sub(ic.since); wait > 0 {
+		if l.timer == nil {
+			l.timer = time.AfterFunc(wait, l.retryMakeRoom)
+		}
+		return nil
+	}
+	l.forget(ic.c)
+	l.closed[ic.c] = true
+	l.open--
+	l.closedIdle++
+	return ic.c
+}
+
+func (l *connLimiter) retryMakeRoom() {
+	l.mu.Lock()
+	l.timer = nil
+	victim := l.makeRoom(time.Now())
+	l.mu.Unlock()
+	if victim != nil {
+		_ = victim.Close()
+	}
+}
+
+// crowded reports whether more than soft connections are open.
+func (l *connLimiter) crowded() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.open > l.soft
+}
+
 // handler wraps h: while the listener is crowded, every response asks the
 // client to close the connection.
 func (l *connLimiter) handler(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		l.mu.Lock()
-		crowded := l.open > l.soft
-		l.mu.Unlock()
-		if crowded {
+		if l.crowded() {
 			w.Header().Set("Connection", "close")
 		}
 		h.ServeHTTP(w, r)
@@ -115,9 +324,10 @@ func (l *connLimiter) forget(c net.Conn) {
 	}
 }
 
-// stats returns the open connections and the idle ones closed so far.
-func (l *connLimiter) stats() (open int, closedIdle uint64) {
+// stats returns the open connections, the idle ones closed so far and the
+// ones refused for perClient.
+func (l *connLimiter) stats() (open int, closedIdle, refused uint64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.open, l.closedIdle
+	return l.open, l.closedIdle, l.refused
 }

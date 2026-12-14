@@ -163,15 +163,19 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	}
 	sort.Strings(res.Failed)
 
+	// The previous run keeps its ids valid (writer.Options.Previous).
+	var prev []model.Event
+	if len(events) > 0 {
+		var err error
+		if prev, err = writer.LoadPrevious(outPath); err != nil {
+			log.Printf("warning: could not read previous %s, failed sources lose their events and earlier ids may stop working this run: %v", outPath, err)
+		}
+	}
 	// A failed source keeps its upcoming events from the last successful
 	// run instead of vanishing from the calendar, also a rate-limited one.
 	// One blocked by an opt-out does not: the publisher asked not to be
 	// fetched.
 	if len(failed) > 0 && len(events) > 0 {
-		prev, err := writer.LoadPrevious(outPath)
-		if err != nil {
-			log.Printf("warning: could not read previous %s, failed sources lose their events this run: %v", outPath, err)
-		}
 		today, _ := model.LocalParts(time.Now())
 		for _, name := range res.Failed {
 			if !failed[name] {
@@ -200,6 +204,7 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 		BaseURL:    inst.Config.BaseURL,
 		Priority:   sourcePriorities(inst),
 		FuzzyMerge: inst.Config.FuzzyMerge,
+		Previous:   prev,
 	})
 	if err != nil {
 		return res, fmt.Errorf("write output: %w", err)

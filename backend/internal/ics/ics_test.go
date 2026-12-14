@@ -1,12 +1,14 @@
 package ics
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
 
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/writer"
 )
 
 var berlin, _ = time.LoadLocation("Europe/Berlin")
@@ -316,4 +318,35 @@ func TestRender_UIDIsStableAcrossFuzzyMergeWinners(t *testing.T) {
 	// Assert
 	has(t, la, "UID:konzert-aaaa@example.org")
 	has(t, lb, "UID:konzert-aaaa@example.org")
+}
+
+func TestRender_UIDSurvivesTheFuzzyMergeWinnerDroppingTheEvent(t *testing.T) {
+	// Arrange: two runs of the writer; in the second the winning source
+	// no longer lists the event.
+	d := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	venue := func() model.Event {
+		return model.Event{Title: "Sweeney Todd", Date: d, StartTime: "19:30", Source: model.SourceRef{Name: "theater", SourceID: "1"}}
+	}
+	agg := func() model.Event {
+		return model.Event{Title: "Sweeney Todd: Kaisersaal-Spezial", Date: d, StartTime: "19:30", Source: model.SourceRef{Name: "kulturkalender", SourceID: "1"}}
+	}
+	opts := writer.Options{Priority: map[string]int{"theater": 10}, FuzzyMerge: true}
+	path := filepath.Join(t.TempDir(), "events.json")
+	first, err := writer.WriteWith(path, []model.Event{venue(), agg()}, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.Previous = first
+	second, err := writer.WriteWith(path, []model.Event{agg()}, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	l1, l2 := unfold(Render(cal(false, first...))), unfold(Render(cal(false, second...)))
+
+	// Assert
+	uid := "UID:" + first[0].ID + "@example.org"
+	has(t, l1, uid)
+	has(t, l2, uid)
 }

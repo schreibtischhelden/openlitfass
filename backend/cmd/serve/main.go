@@ -17,7 +17,8 @@
 // $OL_EMBED, then to instance.json (fetchIntervalMinutes, staticPages,
 // sitemap, embed); see
 // app.ResolveSettings. $OL_MAX_CONNECTIONS (instance.json maxConnections)
-// caps the open connections of the site's port. -interval 0 only serves (data updated elsewhere,
+// caps the open connections of the site's port,
+// (maxConnectionsPerClient) those of one client address while it is crowded. -interval 0 only serves (data updated elsewhere,
 // e.g. CI).
 package main
 
@@ -70,7 +71,8 @@ func main() {
 	s := &app.Server{
 		Instance: inst, WebDir: *webDir, PublicDir: *publicDir, MetricsAddr: *metricsAddr, HealthAddr: *healthAddr,
 		Interval: settings.FetchInterval.Value, Options: settings.SiteOptions(), FetchSettings: settings.Fetch(),
-		MaxConnections: settings.MaxConnections.Value, Disable: settings.Disabled(),
+		MaxConnections: settings.MaxConnections.Value, MaxConnectionsPerClient: settings.MaxConnectionsPerClient.Value,
+		Disable: settings.Disabled(),
 	}
 	log.Printf("openLitfass %s, instance %q (%s)", app.Version, inst.Config.Name, inst.Dir)
 	log.Printf("settings: %s", settings)

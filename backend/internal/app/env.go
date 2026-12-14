@@ -17,29 +17,30 @@ import (
 // clash with others in a container or CI job. Optional features are off
 // by default - not every instance wants SEO extras.
 const (
-	EnvInstanceDir      = "OL_INSTANCE_DIR"            // instance directory (default: argument, else .)
-	EnvWebDir           = "OL_WEB_DIR"                 // core frontend directory
-	EnvListenAddr       = "OL_LISTEN_ADDR"             // serve: HTTP listen address
-	EnvMetricsAddr      = "OL_METRICS_ADDR"            // serve: listen address for /metrics and the detailed /healthz; unset = off
-	EnvHealthAddr       = "OL_HEALTH_ADDR"             // serve: listen address for a /healthz outside the connection cap; unset = off
-	EnvFetchInterval    = "OL_FETCH_INTERVAL"          // serve: fetch interval, 0 = only serve; instance.json fetchIntervalMinutes
-	EnvFetchTimeout     = "OL_FETCH_TIMEOUT"           // fetch: time limit of a run; instance.json fetchTimeoutMinutes
-	EnvPublicDir        = "OL_PUBLIC_DIR"              // serve: build directory
-	EnvStaticPages      = "OL_STATIC_PAGES"            // static event pages + pre-rendered start page; instance.json staticPages
-	EnvSitemap          = "OL_SITEMAP_GENERATOR"       // sitemap.xml + robots.txt; instance.json sitemap
-	EnvEmbed            = "OL_EMBED"                   // embed.html for iframes on other websites; instance.json embed
-	EnvHTTPCache        = "OL_HTTP_CACHE"              // fetch: HTTP cache on/off; instance.json httpCache
-	EnvHTTPCacheMaxMB   = "OL_HTTP_CACHE_MAX_MB"       // fetch: size limit of the HTTP cache in MiB; instance.json httpCacheMaxMB
-	EnvUserAgentContact = "OL_USER_AGENT_CONTACT"      // fetch: contact in the User-Agent; instance.json userAgentContact
-	EnvAllowPrivate     = "OL_ALLOW_PRIVATE_ADDRESSES" // fetch: sources may reach loopback/private addresses; instance.json allowPrivateAddresses
-	EnvMaxEvents        = "OL_MAX_EVENTS_PER_SOURCE"   // fetch: events one source may contribute to a run; instance.json maxEventsPerSource
-	EnvMaxConnections   = "OL_MAX_CONNECTIONS"         // serve: open connections of the site's listener; instance.json maxConnections
-	EnvUpdateCheck      = "OL_UPDATE_CHECK"            // serve, fetch: daily update check (log only), default true
-	EnvPublicHealthz    = "OL_PUBLIC_HEALTHZ"          // serve: /healthz on the site's port; instance.json publicHealthz
-	EnvMetrics          = "OL_METRICS"                 // serve: /metrics on the metrics listener; instance.json metrics
-	EnvDetailedStatus   = "OL_DETAILED_STATUS"         // serve: detailed /healthz on the metrics listener; instance.json detailedStatus
-	defaultWebDir       = "/opt/openlitfass/web"
-	defaultFetchPeriod  = 6 * time.Hour
+	EnvInstanceDir             = "OL_INSTANCE_DIR"               // instance directory (default: argument, else .)
+	EnvWebDir                  = "OL_WEB_DIR"                    // core frontend directory
+	EnvListenAddr              = "OL_LISTEN_ADDR"                // serve: HTTP listen address
+	EnvMetricsAddr             = "OL_METRICS_ADDR"               // serve: listen address for /metrics and the detailed /healthz; unset = off
+	EnvHealthAddr              = "OL_HEALTH_ADDR"                // serve: listen address for a /healthz outside the connection cap; unset = off
+	EnvFetchInterval           = "OL_FETCH_INTERVAL"             // serve: fetch interval, 0 = only serve; instance.json fetchIntervalMinutes
+	EnvFetchTimeout            = "OL_FETCH_TIMEOUT"              // fetch: time limit of a run; instance.json fetchTimeoutMinutes
+	EnvPublicDir               = "OL_PUBLIC_DIR"                 // serve: build directory
+	EnvStaticPages             = "OL_STATIC_PAGES"               // static event pages + pre-rendered start page; instance.json staticPages
+	EnvSitemap                 = "OL_SITEMAP_GENERATOR"          // sitemap.xml + robots.txt; instance.json sitemap
+	EnvEmbed                   = "OL_EMBED"                      // embed.html for iframes on other websites; instance.json embed
+	EnvHTTPCache               = "OL_HTTP_CACHE"                 // fetch: HTTP cache on/off; instance.json httpCache
+	EnvHTTPCacheMaxMB          = "OL_HTTP_CACHE_MAX_MB"          // fetch: size limit of the HTTP cache in MiB; instance.json httpCacheMaxMB
+	EnvUserAgentContact        = "OL_USER_AGENT_CONTACT"         // fetch: contact in the User-Agent; instance.json userAgentContact
+	EnvAllowPrivate            = "OL_ALLOW_PRIVATE_ADDRESSES"    // fetch: sources may reach loopback/private addresses; instance.json allowPrivateAddresses
+	EnvMaxEvents               = "OL_MAX_EVENTS_PER_SOURCE"      // fetch: events one source may contribute to a run; instance.json maxEventsPerSource
+	EnvMaxConnections          = "OL_MAX_CONNECTIONS"            // serve: open connections of the site's listener; instance.json maxConnections
+	EnvMaxConnectionsPerClient = "OL_MAX_CONNECTIONS_PER_CLIENT" // serve: connections of one public address while crowded, 0 = no limit; instance.json maxConnectionsPerClient
+	EnvUpdateCheck             = "OL_UPDATE_CHECK"               // serve, fetch: daily update check (log only), default true
+	EnvPublicHealthz           = "OL_PUBLIC_HEALTHZ"             // serve: /healthz on the site's port; instance.json publicHealthz
+	EnvMetrics                 = "OL_METRICS"                    // serve: /metrics on the metrics listener; instance.json metrics
+	EnvDetailedStatus          = "OL_DETAILED_STATUS"            // serve: detailed /healthz on the metrics listener; instance.json detailedStatus
+	defaultWebDir              = "/opt/openlitfass/web"
+	defaultFetchPeriod         = 6 * time.Hour
 )
 
 // SiteOptions switches optional parts of the built site on.
@@ -69,20 +70,21 @@ type Setting[T comparable] struct {
 // default. The environment wins over instance.json so one Compose file can
 // align several instances.
 type Settings struct {
-	StaticPages      Setting[bool]
-	Sitemap          Setting[bool]
-	Embed            Setting[bool]
-	FetchInterval    Setting[time.Duration]
-	FetchTimeout     Setting[time.Duration]
-	HTTPCache        Setting[bool]
-	HTTPCacheMaxMB   Setting[int]
-	UserAgentContact Setting[string]
-	AllowPrivate     Setting[bool]
-	MaxEvents        Setting[int]
-	MaxConnections   Setting[int]
-	PublicHealthz    Setting[bool]
-	Metrics          Setting[bool]
-	DetailedStatus   Setting[bool]
+	StaticPages             Setting[bool]
+	Sitemap                 Setting[bool]
+	Embed                   Setting[bool]
+	FetchInterval           Setting[time.Duration]
+	FetchTimeout            Setting[time.Duration]
+	HTTPCache               Setting[bool]
+	HTTPCacheMaxMB          Setting[int]
+	UserAgentContact        Setting[string]
+	AllowPrivate            Setting[bool]
+	MaxEvents               Setting[int]
+	MaxConnections          Setting[int]
+	MaxConnectionsPerClient Setting[int]
+	PublicHealthz           Setting[bool]
+	Metrics                 Setting[bool]
+	DetailedStatus          Setting[bool]
 }
 
 // Endpoints names the monitoring endpoints serve leaves out. The zero
@@ -141,7 +143,7 @@ func (s Settings) Disabled() Endpoints {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s)",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s)",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.Embed.Value, s.Embed.Source,
@@ -153,6 +155,7 @@ func (s Settings) String() string {
 		s.AllowPrivate.Value, s.AllowPrivate.Source,
 		s.MaxEvents.Value, s.MaxEvents.Source,
 		s.MaxConnections.Value, s.MaxConnections.Source,
+		s.MaxConnectionsPerClient.Value, s.MaxConnectionsPerClient.Source,
 		s.PublicHealthz.Value, s.PublicHealthz.Source,
 		s.Metrics.Value, s.Metrics.Source,
 		s.DetailedStatus.Value, s.DetailedStatus.Source)
@@ -192,6 +195,13 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 		fileMaxConnections = &n
 	case n < 0:
 		log.Printf("ignoring invalid instance.json maxConnections=%d (expected at least 1)", n)
+	}
+	var fileMaxPerClient *int
+	switch p := c.MaxConnectionsPerClient; {
+	case p != nil && *p >= 0:
+		fileMaxPerClient = p
+	case p != nil:
+		log.Printf("ignoring invalid instance.json maxConnectionsPerClient=%d (expected 0 or more)", *p)
 	}
 	contactDefault := Setting[string]{Value: strings.TrimSpace(c.BaseURL), Source: "instance.json baseUrl"}
 	if contactDefault.Value == "" {
@@ -256,6 +266,11 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 			env: EnvMaxConnections, parse: parsePositiveInt,
 			key: "maxConnections", file: fileMaxConnections,
 			def: Setting[int]{Value: DefaultMaxConnections, Source: "default"},
+		}.resolve(),
+		MaxConnectionsPerClient: layers[int]{
+			env: EnvMaxConnectionsPerClient, parse: parseNonNegativeInt,
+			key: "maxConnectionsPerClient", file: fileMaxPerClient,
+			def: Setting[int]{Value: DefaultMaxConnectionsPerClient, Source: "default"},
 		}.resolve(),
 		PublicHealthz: layers[bool]{
 			env: EnvPublicHealthz, parse: parseBool,
@@ -341,6 +356,14 @@ func parsePositiveInt(s string) (int, error) {
 	n, err := strconv.Atoi(strings.TrimSpace(s))
 	if err != nil || n < 1 {
 		return 0, errors.New("expected a whole number of at least 1")
+	}
+	return n, nil
+}
+
+func parseNonNegativeInt(s string) (int, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 0 {
+		return 0, errors.New("expected a whole number of at least 0")
 	}
 	return n, nil
 }

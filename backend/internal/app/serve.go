@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"openlitfass/backend/internal/instance"
@@ -56,6 +57,10 @@ type Server struct {
 	// connLimiter); 0 means DefaultMaxConnections. The metrics listener has
 	// its own port and is not part of the cap.
 	MaxConnections int
+	// MaxConnectionsPerClient caps the connections one public client address
+	// may hold while the public listener is crowded (see connLimiter); 0
+	// means no such limit.
+	MaxConnectionsPerClient int
 	// Options switches optional parts of the built site on (see
 	// Settings.SiteOptions).
 	Options SiteOptions
@@ -67,6 +72,7 @@ type Server struct {
 	limits serverLimits
 
 	current atomic.Pointer[string] // live build directory
+	policy  atomic.Pointer[string] // ContentPolicy of the live build
 	conns   atomic.Pointer[connLimiter]
 
 	mu      sync.Mutex
@@ -120,6 +126,12 @@ func (s *Server) Rebuild() error {
 		s.mu.Unlock()
 		return err
 	}
+	if err := precompress(dir); err != nil {
+		// The files without a .gz version are served as they are.
+		log.Printf("compress build %s: %v", dir, err)
+	}
+	policy := ContentPolicy(fileExists(filepath.Join(dir, CustomScriptFile)))
+	s.policy.Store(&policy)
 	old := s.current.Swap(&dir)
 	ev := s.loadEventStats()
 	s.mu.Lock()
@@ -295,13 +307,13 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 // publicServer returns the server for the site and ln with the connection
 // cap applied; the caller runs Serve with the two.
 func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
-	limiter := newConnLimiter(s.MaxConnections)
+	limiter := newConnLimiter(s.MaxConnections, s.MaxConnectionsPerClient)
 	s.conns.Store(limiter)
 	limits := s.limits
 	if limits == (serverLimits{}) {
 		limits = defaultServerLimits
 	}
-	srv := limits.server(limiter.handler(s.Handler()))
+	srv := limits.server(limiter.handler(s.Handler()), limiter.crowded)
 	srv.ConnState = limiter.track
 	return srv, limiter.listener(ln)
 }
@@ -398,9 +410,37 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		setCacheHeaders(w, r.URL.Path)
-		http.FileServer(noListing{http.Dir(*dir)}).ServeHTTP(w, r)
+		policy := s.policy.Load()
+		if policy == nil {
+			strict := ContentPolicy(false)
+			policy = &strict
+		}
+		securityHeaders(w, r.URL.Path, *policy)
+		serveFile(w, r, noListing{http.Dir(*dir)})
 	})
-	return s.countRequests(mux)
+	return s.countRequests(checkRequest(mux))
+}
+
+// maxPathLen is far above any path of a build; longer ones are probes.
+const maxPathLen = 2048
+
+// checkRequest answers what the site never serves before it reaches the
+// file system: methods other than GET and HEAD (405) and over-long paths
+// (414; the file system would fail with "file name too long", which
+// http.FileServer turns into 500).
+func checkRequest(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+			return
+		}
+		if len(r.URL.Path) > maxPathLen {
+			http.Error(w, http.StatusText(http.StatusRequestURITooLong), http.StatusRequestURITooLong)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // setCacheHeaders: data, the page itself, the manifest and the service
@@ -414,11 +454,6 @@ func setCacheHeaders(w http.ResponseWriter, p string) {
 	default:
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 	}
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if p == "/"+EmbedFile {
-		// Made to be shown in iframes on any website (see embed.go).
-		w.Header().Set("Content-Security-Policy", "frame-ancestors *")
-	}
 }
 
 // noListing hides directory listings (e.g. /data/) and the build marker.
@@ -429,6 +464,11 @@ func (n noListing) Open(name string) (http.File, error) {
 		return nil, fs.ErrNotExist
 	}
 	f, err := n.fs.Open(name)
+	if errors.Is(err, syscall.ENAMETOOLONG) {
+		// A path segment longer than the file system allows, within
+		// maxPathLen: no such file, not a server error.
+		return nil, fs.ErrNotExist
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -26,6 +26,13 @@ type download struct {
 // channel reports the first response once its handler is done.
 func serveDownload(t *testing.T, limits serverLimits, size int64) (net.Listener, <-chan download) {
 	t.Helper()
+	return serveDownloadCrowded(t, limits, size, nil)
+}
+
+// serveDownloadCrowded is serveDownload with crowded as the listener's
+// crowding report.
+func serveDownloadCrowded(t *testing.T, limits serverLimits, size int64, crowded func() bool) (net.Listener, <-chan download) {
+	t.Helper()
 	done := make(chan download, 1)
 	srv := limits.server(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
@@ -42,7 +49,7 @@ func serveDownload(t *testing.T, limits serverLimits, size int64) (net.Listener,
 		case done <- d:
 		default: // a test that sends several requests does not look at them
 		}
-	}))
+	}), crowded)
 	ln := listenLocal(t)
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
@@ -116,6 +123,31 @@ func TestClientThatNeverReadsItsResponseLosesTheConnection(t *testing.T) {
 	}
 	if d.took > 10*time.Second {
 		t.Errorf("gave up after %s, want about %s", d.took, limits.stall)
+	}
+}
+
+func TestClientThatNeverReadsIsCutOffSoonerWhileCrowded(t *testing.T) {
+	// Arrange: a long stall limit, a short one while crowded, and a crowded
+	// listener.
+	const size = 256 << 20
+	limits := testLimits()
+	limits.stall = time.Minute
+	limits.crowdedStall = 300 * time.Millisecond
+	ln, done := serveDownloadCrowded(t, limits, size, func() bool { return true })
+
+	// Act: the client asks and does not read.
+	c := dial(t, ln)
+	if _, err := fmt.Fprint(c, "GET / HTTP/1.1\r\nHost: test\r\n\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	d := awaitDownload(t, done)
+
+	// Assert: the write was given up after the short limit.
+	if !errors.Is(d.err, os.ErrDeadlineExceeded) {
+		t.Errorf("write error %v, want a deadline", d.err)
+	}
+	if d.took > 10*time.Second {
+		t.Errorf("gave up after %s, want about %s", d.took, limits.crowdedStall)
 	}
 }
 
@@ -311,7 +343,7 @@ func TestSiteCutsOffAClientThatDoesNotReadEventsJSON(t *testing.T) {
 	if _, err := fmt.Fprint(stuck, "GET /data/events.json HTTP/1.1\r\nHost: test\r\n\r\n"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the stuck connection", func() bool { open, _ := s.conns.Load().stats(); return open == 1 })
+	waitFor(t, "the stuck connection", func() bool { open, _, _ := s.conns.Load().stats(); return open == 1 })
 	code, err := request(dial(t, ln), "/healthz", 10*time.Second)
 
 	// Assert: the visitor is served without the stuck client going away.
@@ -339,7 +371,7 @@ func TestHealthListenerAnswersWhileTheSiteIsFull(t *testing.T) {
 	if _, err := fmt.Fprint(dial(t, ln), "GET / HTTP/1.1\r\n"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the stuck connection", func() bool { open, _ := s.conns.Load().stats(); return open == 1 })
+	waitFor(t, "the stuck connection", func() bool { open, _, _ := s.conns.Load().stats(); return open == 1 })
 
 	// Act
 	_, siteErr := request(dial(t, ln), "/healthz", 300*time.Millisecond)
