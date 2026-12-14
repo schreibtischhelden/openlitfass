@@ -6,11 +6,16 @@
 # Build context is the repository root:
 #   docker build -t openlitfass -f Containerfile .
 # CI: .github/workflows/image.yml (multi-arch amd64/arm64, ghcr.io).
+#
+# Both base images are pinned by tag and digest, so a moved tag does not
+# change the build unnoticed. Dependabot (docker, directory /) proposes new
+# digests and tags. By hand: docker buildx imagetools inspect <image>:<tag>
+# and use the Digest of the index.
 
 # The build stage always runs on the build machine's own architecture and
 # cross-compiles for the target (Go needs no emulation for that) - much
 # faster than compiling under QEMU for arm64.
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
 ARG TARGETOS=linux
 ARG TARGETARCH
 ARG VERSION=dev
@@ -25,10 +30,12 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags="-s -w -X openlitfass/backend/internal/app.Version=$VERSION" \
       -o /out/ ./cmd/fetch ./cmd/build-site ./cmd/serve
 
-# Runtime stage. Deliberately alpine, not scratch: CI "run:" steps and
-# `docker run … sh -c` need a shell. git so a workflow can commit updated
-# data from inside the container; nodejs so JavaScript actions (e.g.
-# actions/checkout) work in Forgejo container jobs.
+# Runtime stage. Deliberately alpine, not scratch: `docker run … sh -c`
+# and the HEALTHCHECK need busybox (sh, wget). Nothing else: no git and no
+# nodejs. The tools never call git, and instance workflows start the image
+# with `docker run` and commit on the runner. Using the image as a job
+# container for JavaScript actions (actions/checkout) needs an image of
+# one's own with git and nodejs on top.
 #
 # No tzdata package needed: internal/model embeds the IANA timezone database
 # at compile time (blank `time/tzdata` import).
@@ -36,8 +43,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 # apk upgrade: the base image is rebuilt only now and then, so security
 # fixes for its own packages (busybox, OpenSSL, ...) would otherwise only
 # arrive with the next alpine release.
-FROM alpine:3.25
-RUN apk upgrade --no-cache && apk add --no-cache ca-certificates git nodejs
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 COPY --from=build /out/fetch /out/build-site /out/serve /usr/local/bin/
 COPY web/ /opt/openlitfass/web/
 ENV OL_WEB_DIR=/opt/openlitfass/web
