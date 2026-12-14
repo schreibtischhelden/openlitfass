@@ -8,7 +8,10 @@
      akzent=%23B4532A  (Akzentfarbe, #rgb oder #rrggbb)
    Die Höhe meldet die Seite per postMessage an die einbettende Seite
    ({type: "openlitfass:height", height}), damit diese das iframe anpassen
-   kann. Es wird nichts gespeichert und nichts nachgeladen. */
+   kann.
+   Mit Kalender-Feeds zeigt der Fuß einen Abo-Link: zum Feed der einen
+   gefilterten Kategorie oder des einen Orts, sonst zu allen Terminen.
+   Es wird nichts gespeichert und nichts nachgeladen. */
 (function () {
   "use strict";
 
@@ -57,6 +60,26 @@
     document.getElementById("embedEmpty").hidden = shown > 0;
   }
 
+  function subscribeLink() {
+    const link = document.getElementById("embedSubscribe");
+    if (!link) return;
+    const cats = params.getAll("kategorie").map((c) => c.trim().toLowerCase()).filter(Boolean);
+    const place = (params.get("ort") || "").trim().toLowerCase();
+    let path = "";
+    if (cats.length === 1 && !place) {
+      let byName = {};
+      try { byName = JSON.parse(link.dataset.kategorien || "{}"); } catch (e) { /* kein Feed je Kategorie */ }
+      path = Object.prototype.hasOwnProperty.call(byName, cats[0]) ? byName[cats[0]] : "";
+    } else if (place && !cats.length && link.dataset.orte) {
+      // Nur eine Orts-ID hat einen Feed, ein Teil des Namens nicht.
+      const li = [...document.querySelectorAll("li[data-ort]")].find((el) => el.dataset.ort.toLowerCase() === place);
+      if (li && /^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$/.test(li.dataset.ort)) path = link.dataset.orte + li.dataset.ort + ".ics";
+    }
+    if (path) link.textContent = "Diese Termine abonnieren";
+    else path = link.getAttribute("href");
+    link.href = new URL(path, location.href).href.replace(/^https?:/i, "webcal:");
+  }
+
   function reportHeight() {
     if (window.parent === window) return;
     // Nur die Höhe, keine Inhalte: daher darf jede einbettende Seite sie lesen.
@@ -64,6 +87,7 @@
   }
 
   filter();
+  subscribeLink();
   reportHeight();
   if ("ResizeObserver" in window) new ResizeObserver(reportHeight).observe(document.body);
   else window.addEventListener("resize", reportHeight);
