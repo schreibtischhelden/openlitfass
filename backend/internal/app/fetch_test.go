@@ -1,9 +1,11 @@
 package app
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode"
 
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/sources"
@@ -523,5 +526,67 @@ func TestFetchHangingHostDoesNotStarveTheSourcesBehindIt(t *testing.T) {
 	status, _ := os.ReadFile(filepath.Join(inst.SourcesDir(), "a3.json"))
 	if !strings.Contains(string(status), "skipped") {
 		t.Errorf("a3.json status should record the skip:\n%s", status)
+	}
+}
+
+func TestFetchLogEscapesControlCharactersFromSourceServers(t *testing.T) {
+	// Arrange: a server whose status line carries ESC and CR, for
+	// robots.txt and for the source itself.
+	inst, _ := testInstance(t)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				r := bufio.NewReader(c)
+				for {
+					line, err := r.ReadString('\n')
+					if err != nil || line == "\r\n" {
+						break
+					}
+				}
+				_, _ = c.Write([]byte("HTTP/1.1 500 Oops\x1b[31m\rFAKE\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
+			}(conn)
+		}
+	}()
+	if err := os.MkdirAll(inst.SourcesDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := fmt.Sprintf(`{"type":"json","url":%q,"mapping":{"sourceId":{"path":"id"},"title":{"path":"title"},"start":{"path":"start","format":"2006-01-02 15:04"}}}`, "http://"+ln.Addr().String()+"/events")
+	if err := os.WriteFile(filepath.Join(inst.SourcesDir(), "evil.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(inst.CategoryRegistry(), []byte(`{"fallback":"Sonstiges","categories":[{"name":"Sonstiges","icon":["M0 0"]}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	logged := captureLog(t)
+
+	// Act
+	if _, err := Fetch(context.Background(), inst, FetchSettings{AllowPrivateAddresses: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert
+	got := logged.String()
+	for _, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
+		if strings.ContainsFunc(line, unicode.IsControl) {
+			t.Errorf("log line %q holds raw control characters", line)
+		}
+	}
+	for _, want := range []string{`robots.txt answered 500 Oops\x1b[31m\rFAKE`, `source "evil" failed: `} {
+		if !strings.Contains(got, want) {
+			t.Errorf("log = %q, want %q", got, want)
+		}
+	}
+	if !strings.Contains(got, `unexpected status 500 Oops\x1b[31m\rFAKE`) {
+		t.Errorf("log = %q, want the escaped status line in the source error", got)
 	}
 }

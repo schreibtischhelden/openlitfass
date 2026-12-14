@@ -190,7 +190,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		if firstErr == nil {
 			firstErr = err
 		}
-		log.Printf("source %q: request failed: %v", s.cfg.Name, err)
+		log.Printf("source %q: request failed: %s", s.cfg.Name, LogSafe(err.Error()))
 	}
 	if len(events) == 0 && firstErr != nil {
 		return nil, firstErr
