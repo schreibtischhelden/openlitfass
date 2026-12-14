@@ -114,6 +114,14 @@
     themeDark: "Dunkles Farbschema",
     themeLight: "Helles Farbschema",
     addToCalendar: "In Kalender",
+    subscribe: "Abonnieren",
+    subscribeTitle: "Kalender abonnieren",
+    subscribeIntro: "Die Termine erscheinen in deiner Kalender-App und bleiben dort aktuell.",
+    subscribeAll: "Alle Termine",
+    subscribeOpen: "In Kalender-App öffnen",
+    subscribeCopy: "Link kopieren",
+    subscribeCopyHint: "Für Google Kalender: Link kopieren und dort unter „Per URL hinzufügen“ einfügen.",
+    close: "Schließen",
     share: "Teilen",
     toEvent: "Zur Veranstaltung",
     openMap: "Karte öffnen",
@@ -575,6 +583,11 @@
     buildQuickFilters();
     renderFooter();
     updateSavedCount();
+    const subscribeBtn = $("subscribeBtn");
+    if (subscribeBtn) {
+      subscribeBtn.closest(".fp-group").hidden = !feeds();
+      subscribeBtn.addEventListener("click", () => openSubscribe(subscribeOptions()));
+    }
     bindEvents();
     route();
     setInterval(refreshTimeStates, 60 * 1000);
@@ -1584,6 +1597,7 @@
       (p.description ? `<p class="detail__desc">${linkify(p.description)}</p>` : "") +
       `<div class="btn-row">` +
       `<button type="button" class="btn" id="placeShare">${svg(ICON.share)} ${STR.share}</button>` +
+      (placeFeedPath(p) ? `<button type="button" class="btn" id="placeSubscribe">${svg(ICON.calendarPlus)} ${STR.subscribe}</button>` : "") +
       (p.url ? extLink(p.url, STR.website, "btn btn--primary") : "") +
       `</div>` +
       (otherOrigins ? `<p class="place-origins">${otherOrigins}</p>` : "") +
@@ -1597,6 +1611,7 @@
       else location.hash = "orte";
     });
     $("placeShare").addEventListener("click", () => sharePlace(p));
+    if ($("placeSubscribe")) $("placeSubscribe").addEventListener("click", () => openSubscribe([{ label: p.name, path: placeFeedPath(p) }]));
     mountMaps(el.viewPlace);
     // Termin aus der Ortsseite öffnen: "Zurück" führt wieder hierher.
     el.viewPlace.querySelector(".place-events") && el.viewPlace.querySelector(".place-events").addEventListener("click", (e) => {
@@ -1675,7 +1690,9 @@
       map +
       (ev.description ?`<p class="detail__desc">${linkify(ev.description)}</p>` : "") +
       `<div class="btn-row">` +
-      `<button type="button" class="btn" id="detailIcs">${svg(ICON.calendarPlus)} ${STR.addToCalendar}</button>` +
+      (eventIcsPath(ev)
+        ? `<a class="btn" id="detailIcs" href="${escapeHtml(eventIcsPath(ev))}" download="${escapeHtml(ev.id)}.ics">${svg(ICON.calendarPlus)} ${STR.addToCalendar}</a>`
+        : "") +
       `<button type="button" class="btn" id="detailShare">${svg(ICON.share)} ${STR.share}</button>` +
       `</div>` +
       (external ? `<div class="btn-row" style="margin-top:var(--space-2)">${external}</div>` : "") +
@@ -1691,7 +1708,6 @@
     });
     $("detailPrev").addEventListener("click", () => showNeighbour(-1));
     $("detailNext").addEventListener("click", () => showNeighbour(1));
-    $("detailIcs").addEventListener("click", () => downloadIcs(ev));
     $("detailShare").addEventListener("click", () => shareEvent(ev));
     mountMaps(el.viewDetail);
     el.main.focus({ preventScroll: true });
@@ -1894,74 +1910,69 @@
     }
   }
 
-  // ---- iCalendar (.ics) ----
-  // Texte kommen auch aus fremden Feeds: Ein Zeilenende oder Steuerzeichen
-  // darin würde in der .ics-Datei eine eigene Zeile beginnen (zusätzliche
-  // Eigenschaft, Alarm, zweiter Termin). Zeilenenden werden zu \n, alle
-  // anderen Steuerzeichen entfallen.
-  function icsClean(s) {
-    return String(s || "")
-      .replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n")
-      .replace(/\t/g, " ")
-      .replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g, "");
+  // ---- Kalender (.ics) ----
+  // build-site schreibt die Dateien (kalender/, backend/internal/app/feeds.go)
+  // und listet sie in data/site.json unter "feeds". Ohne Termine gibt es
+  // keine Feeds, dann fehlen die Knöpfe.
+  const FEED_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$/;
+  function feeds() { return (state.site && state.site.feeds) || null; }
+  function eventIcsPath(ev) {
+    const f = feeds();
+    return f && f.events && FEED_ID.test(ev.id || "") ? f.events + ev.id + ".ics" : "";
   }
-  function icsEscape(s) {
-    return icsClean(s).replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/[,;]/g, (c) => "\\" + c);
+  function placeFeedPath(p) {
+    const f = feeds();
+    return f && f.places && FEED_ID.test(p.id || "") ? f.places + p.id + ".ics" : "";
   }
-  // Für Werte, die in einer Zeile stehen müssen (UID).
-  function icsOneLine(s) {
-    return icsEscape(icsClean(s).replace(/\s+/g, " ").trim());
-  }
-  function icsDate(date, time) {
-    return String(date || "").replace(/\D/g, "") + (time ? "T" + time.replace(":", "") + "00" : "");
-  }
-  function icsTime(time) {
-    return /^\d{2}:\d{2}$/.test(time || "") ? time : "";
-  }
-  // TZID ist ein Parameter, kein Text: nur ein IANA-Zonenname ist erlaubt.
-  function icsTz() {
-    const tz = instanceTz();
-    return /^[A-Za-z0-9_+-]+(\/[A-Za-z0-9_+-]+)*$/.test(tz) ? tz : DEFAULT_TZ;
-  }
-  // Nur eine http(s)-Adresse ohne Leer- und Steuerzeichen, sonst der eigene
-  // Link des Termins.
-  function icsUrl(ev) {
-    const u = String(ev.url || "").trim();
-    const ok = /^https?:\/\//i.test(u) && safeUrl(u) === u && !/[\s\u0000-\u001F\u007F-\u009F]/.test(u);
-    return ok && !isSelfLink(u) ? u : eventLink(ev);
-  }
-  function downloadIcs(ev) {
-    const tz = icsTz();
-    const host = (state.site.baseUrl || location.host || "openlitfass").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-    const start = icsTime(ev.startTime);
-    const end = icsTime(ev.endTime);
-    const lines = [
-      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//openLitfass//DE", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
-      `UID:${icsOneLine(`${ev.id}@${host}`)}`,
-      `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z")}`
-    ];
-    if (start) {
-      lines.push(`DTSTART;TZID=${tz}:${icsDate(ev.date, start)}`);
-      if (end && end > start) lines.push(`DTEND;TZID=${tz}:${icsDate(ev.date, end)}`);
-    } else {
-      lines.push(`DTSTART;VALUE=DATE:${icsDate(ev.date)}`);
-      lines.push(`DTEND;VALUE=DATE:${icsDate(iso(addDays(parseDate(ev.date), 1)))}`);
+  // Genau eine gewählte Kategorie: deren Feed zuerst, dann alle Termine.
+  function subscribeOptions() {
+    const f = feeds();
+    if (!f) return [];
+    const opts = [];
+    if (state.categoriesOn.size === 1) {
+      const name = [...state.categoriesOn][0];
+      const path = f.categories && f.categories[name];
+      if (path) opts.push({ label: name, path });
     }
-    lines.push(`SUMMARY:${icsEscape((ev.cancelled ? STR.cancelled + ": " : "") + ev.title)}`);
-    if (ev.cancelled) lines.push("STATUS:CANCELLED");
-    if (ev.description) lines.push(`DESCRIPTION:${icsEscape(ev.description)}`);
-    const loc = ev.location ? [ev.location.name, ev.location.address].filter(Boolean).join(", ") : "";
-    if (loc) lines.push(`LOCATION:${icsEscape(loc)}`);
-    lines.push(`URL:${icsUrl(ev)}`);
-    lines.push("END:VEVENT", "END:VCALENDAR");
-
-    const blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/calendar;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${ev.id}.ics`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    opts.push({ label: STR.subscribeAll, path: f.all });
+    return opts;
+  }
+  function openSubscribe(options) {
+    let dlg = $("subscribeDialog");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "subscribeDialog";
+      dlg.className = "subscribe-dialog";
+      dlg.setAttribute("aria-labelledby", "subscribeHead");
+      document.body.appendChild(dlg);
+      dlg.addEventListener("click", (e) => {
+        if (e.target === dlg) { dlg.close(); return; }
+        const copy = e.target.closest("[data-copy]");
+        if (!copy) return;
+        const url = copy.dataset.copy;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(() => toast(STR.linkCopied), () => toast(url));
+        } else {
+          toast(url);
+        }
+      });
+    }
+    const base = location.href.split("#")[0];
+    dlg.innerHTML =
+      `<h2 id="subscribeHead">${STR.subscribeTitle}</h2>` +
+      `<p class="subscribe-dialog__intro">${STR.subscribeIntro}</p>` +
+      options.map((o) => {
+        const url = new URL(o.path, base).href;
+        const webcal = url.replace(/^https?:/i, "webcal:");
+        return `<section class="subscribe-feed"><h3>${escapeHtml(o.label)}</h3><div class="btn-row">` +
+          `<a class="btn btn--primary" href="${escapeHtml(webcal)}">${svg(ICON.calendarPlus)} ${STR.subscribeOpen}</a>` +
+          `<button type="button" class="btn" data-copy="${escapeHtml(url)}">${svg(ICON.share)} ${STR.subscribeCopy}</button>` +
+          `</div></section>`;
+      }).join("") +
+      `<p class="subscribe-dialog__hint">${STR.subscribeCopyHint}</p>` +
+      `<form method="dialog"><button class="btn">${STR.close}</button></form>`;
+    if (typeof dlg.showModal === "function") dlg.showModal();
+    else dlg.setAttribute("open", "");
   }
 
   // ---- Über ----

@@ -999,3 +999,19 @@ button { font: inherit; }
   :root:not([data-theme="light"]) .map-snippet__tiles img { filter: brightness(0.85) contrast(0.95); }
 }
 [data-theme="dark"] .map-snippet__tiles img { filter: brightness(0.85) contrast(0.95); }
+
+/* ---------- Kalender abonnieren ---------- */
+.subscribe-dialog {
+  width: min(32rem, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.subscribe-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.subscribe-dialog h2 { margin: 0 0 var(--space-2); font-size: 1.15rem; }
+.subscribe-dialog h3 { margin: 0 0 var(--space-2); font-size: 1rem; }
+.subscribe-dialog__intro, .subscribe-dialog__hint { margin: 0 0 var(--space-3); color: var(--color-text-muted); font-size: 0.92rem; }
+.subscribe-feed { margin-bottom: var(--space-3); }
+.subscribe-dialog form { display: flex; justify-content: flex-end; }
