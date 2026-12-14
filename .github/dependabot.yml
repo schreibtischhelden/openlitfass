@@ -19,9 +19,12 @@ updates:
       prefix: chore
       include: scope
 
-  # Base images in Containerfile (golang, alpine).
+  # Base images in Containerfile (golang, alpine), and the openLitfass image
+  # the template workflow runs (example-instance/.github/openlitfass/Dockerfile).
   - package-ecosystem: docker
-    directory: /
+    directories:
+      - /
+      - /example-instance/.github/openlitfass
     schedule:
       interval: weekly
     cooldown:

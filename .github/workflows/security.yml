@@ -3,8 +3,8 @@ name: Security
 # Scans the workflows (actionlint, zizmor) and the container image (Trivy),
 # and runs govulncheck once a week: new vulnerabilities appear in images
 # and Go releases without any change here. image.yml repeats the Trivy scan
-# as a gate before every push to the registry. The weekly run also fuzzes
-# the parsers of untrusted input.
+# as a gate before every push to the registry and scans the pushed image
+# afterwards. The weekly run also fuzzes the parsers of untrusted input.
 #
 # Locally: scripts/check.sh workflows image vuln fuzz
 on:

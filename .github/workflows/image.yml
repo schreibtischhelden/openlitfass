@@ -7,6 +7,13 @@ name: Image
 #
 # Tags: latest (main), sha-<short> (every main build), and v1.2.3 / 1.2
 # for git tags like v1.2.3.
+#
+# Every push carries an SBOM and BuildKit provenance in the image index and
+# a signed build-provenance attestation (Sigstore, stored with the
+# repository and in the registry). Check an image with
+#   gh attestation verify oci://ghcr.io/schreibtischhelden/openlitfass:<tag> \
+#     -R schreibtischhelden/openlitfass
+# (https://docs.openlitfass.org/?page=updating#verifying-an-image).
 on:
   push:
     branches: [main]
@@ -26,7 +33,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write # push to ghcr.io
+      packages: write # push the image and its attestation to ghcr.io
+      id-token: write # OIDC token to sign the attestation (Sigstore)
+      attestations: write # store the attestation with the repository
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,7 +72,8 @@ jobs:
 
       # amd64 for hosted runners/servers, arm64 for small self-hosted boxes
       # (Raspberry Pi & co.).
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: Containerfile
@@ -75,3 +85,26 @@ jobs:
             VERSION=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # SPDX SBOM and SLSA provenance as attestation manifests in the
+          # image index, for every platform.
+          sbom: true
+          provenance: mode=max
+
+      # Signed statement that this workflow built exactly this digest from
+      # this commit; checked with gh attestation verify. The storage record
+      # (Linked Artifacts) would need artifact-metadata: write and is not
+      # needed for verification.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      # The gate above scans a local amd64 build; this scans what was
+      # actually pushed, every platform, by digest. It cannot stop the push
+      # any more, but a finding turns the run red.
+      - name: Trivy scan of the pushed image
+        env:
+          CHECK_IMAGE: ghcr.io/${{ github.repository }}@${{ steps.build.outputs.digest }}
+        run: scripts/check.sh pushed
