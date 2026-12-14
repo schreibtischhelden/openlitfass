@@ -393,3 +393,53 @@ func TestSaturatingKeepAliveClientsLoseNoRequests(t *testing.T) {
 		t.Errorf("%d requests answered, %d lost", ok.Load(), lost.Load())
 	}
 }
+
+func TestPrivateNetworkIsExemptFromThePerClientLimit(t *testing.T) {
+	// Arrange: room for eight connections, two per address while crowded,
+	// with the default exemptions; loopback stands in for a reverse proxy.
+	limiter := newConnLimiter(8, 2)
+	ln := serveLimited(t, limiter)
+
+	// Act: the proxy's address holds every slot with requests that never
+	// finish, and more of its connections wait.
+	for range 12 {
+		if _, err := fmt.Fprint(dialFrom(t, ln, "127.0.0.2"), "GET / HTTP/1.1\r\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitFor(t, "every slot to be taken", func() bool { open, _, _ := limiter.stats(); return open == 8 })
+	time.Sleep(200 * time.Millisecond)
+
+	// Assert: nothing was turned away; the rest waits for a slot as
+	// before the limit existed.
+	if open, _, refused := limiter.stats(); open != 8 || refused != 0 {
+		t.Errorf("open %d, refused %d; want 8 open and none refused", open, refused)
+	}
+}
+
+func TestTurnedAwayConnectionsAreLoggedAtMostOncePerInterval(t *testing.T) {
+	// Arrange
+	logged := captureLog(t)
+	limiter := newConnLimiter(8, 2)
+	addr := netip.MustParseAddr("203.0.113.7")
+
+	// Act: three refusals in quick succession.
+	for range 3 {
+		limiter.mu.Lock()
+		limiter.refused++
+		limiter.unlogged++
+		limiter.mu.Unlock()
+		limiter.logRefusal(addr)
+	}
+
+	// Assert: one line that names the address and the way out.
+	out := logged.String()
+	if n := strings.Count(out, "connection limit:"); n != 1 {
+		t.Fatalf("%d log lines, want 1:\n%s", n, out)
+	}
+	for _, want := range []string{"turned away 1 connection(s)", "203.0.113.7", "maxConnectionsPerClient to 0"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("log lacks %q:\n%s", want, out)
+		}
+	}
+}

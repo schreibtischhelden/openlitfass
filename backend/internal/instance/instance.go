@@ -131,8 +131,9 @@ type Config struct {
 	// fifteen sixteenths of MaxConnections open); further ones get a 503 at
 	// once instead of waiting. Loopback, private and link-local addresses
 	// (reverse proxies, container networks) are exempt. Defaults to 16; 0
-	// switches the limit off, for instances behind a reverse proxy with a
-	// public address. OL_MAX_CONNECTIONS_PER_CLIENT overrides it.
+	// switches the limit off: set it behind Cloudflare, another CDN or a
+	// reverse proxy that reaches serve from a public address, where many
+	// visitors share a few addresses. OL_MAX_CONNECTIONS_PER_CLIENT overrides it.
 	MaxConnectionsPerClient *int `json:"maxConnectionsPerClient,omitempty"`
 	// PublicHealthz serves /healthz on the site's port, saying only
 	// whether the site is up. Defaults to true; switch it off when nothing

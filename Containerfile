@@ -69,8 +69,8 @@ EXPOSE 8080
 # Optional: OL_MAX_CONNECTIONS_PER_CLIENT=16 is the number of connections one
 # public client address may hold while 8080 is crowded; further ones get a
 # 503 at once (overrides instance.json "maxConnectionsPerClient"). Private
-# and loopback addresses are exempt; set 0 behind a proxy with a public
-# address.
+# and loopback addresses are exempt; set 0 behind Cloudflare, another CDN
+# or a proxy with a public address.
 # Optional: OL_HTTP_CACHE=false switches off the HTTP cache in
 # /instance/cache/http (overrides instance.json "httpCache").
 # Optional: OL_ALLOW_PRIVATE_ADDRESSES=true lets sources connect to

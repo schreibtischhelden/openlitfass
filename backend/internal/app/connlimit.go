@@ -2,6 +2,7 @@ package app
 
 import (
 	"container/list"
+	"log"
 	"net"
 	"net/http"
 	"net/netip"
@@ -32,6 +33,12 @@ const DefaultMaxConnectionsPerClient = 16
 // server is closing, and lose it; such clients are asked to close their
 // connection with their next response instead.
 const minIdleBeforeClose = time.Second
+
+// refusalLogEvery is the least time between two log lines about
+// connections turned away for perClient. The metric counts every one, but
+// many operators only read the log, and an instance behind a CDN that
+// needs maxConnectionsPerClient 0 shows up here first.
+const refusalLogEvery = time.Minute
 
 // connLimiter caps the open connections of one listener. Without a cap a
 // few thousand connections, idle or slow, are enough to get the process
@@ -72,6 +79,9 @@ type connLimiter struct {
 	// the connections turned away for perClient.
 	closedIdle uint64
 	refused    uint64
+	// refusals since the last log line about them, and when that was.
+	unlogged uint64
+	loggedAt time.Time
 }
 
 type idleConn struct {
@@ -125,6 +135,7 @@ func (ln *limitListener) Accept() (net.Conn, error) {
 		addr, counted, ok := ln.l.admit(c)
 		if !ok {
 			refuse(c)
+			ln.l.logRefusal(addr)
 			<-ln.sem
 			continue
 		}
@@ -191,10 +202,27 @@ func (l *connLimiter) admit(c net.Conn) (addr netip.Addr, counted, ok bool) {
 	defer l.mu.Unlock()
 	if l.open+1 > l.soft && l.byClient[addr] >= l.perClient {
 		l.refused++
-		return netip.Addr{}, false, false
+		l.unlogged++
+		return addr, false, false
 	}
 	l.byClient[addr]++
 	return addr, true, true
+}
+
+// logRefusal writes a log line about connections turned away for
+// perClient, at most once per refusalLogEvery. Only public addresses are
+// ever turned away, so addr is one of those.
+func (l *connLimiter) logRefusal(addr netip.Addr) {
+	l.mu.Lock()
+	now := time.Now()
+	if !l.loggedAt.IsZero() && now.Sub(l.loggedAt) < refusalLogEvery {
+		l.mu.Unlock()
+		return
+	}
+	n := l.unlogged
+	l.unlogged, l.loggedAt = 0, now
+	l.mu.Unlock()
+	log.Printf("connection limit: turned away %d connection(s) with 503 since the last report, the latest from %s, which already held maxConnectionsPerClient (%d) connections while the site's port was crowded; behind Cloudflare, another CDN or a proxy with a public address, set maxConnectionsPerClient to 0", n, addr, l.perClient)
 }
 
 // release uncounts a closed connection of addr.
