@@ -17,6 +17,7 @@
 <meta property="og:locale" content="de_DE">
 <meta name="twitter:card" content="summary">
 <link rel="manifest" href="manifest.webmanifest">
+{{if .Feeds}}<link rel="alternate" type="text/calendar" title="{{.Name}} (iCalendar)" href="kalender/alle.ics">{{end}}
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 {{if .TouchIcon}}<link rel="apple-touch-icon" href="icon-192.png">{{end}}
 <!-- Gewähltes Farbschema vor dem ersten Zeichnen setzen (kein Aufblitzen).
@@ -78,6 +79,10 @@
         <div class="fp-head"><h2 id="fpAttrHead">Merkmale</h2><span id="attrClearSlot"></span></div>
         <div class="fp-chips" id="quickFilters" role="group" aria-labelledby="fpAttrHead"></div>
       </section>
+      {{if .Feeds}}<section class="fp-group" id="fpSubscribe" aria-labelledby="fpSubHead">
+        <div class="fp-head"><h2 id="fpSubHead">Kalender</h2></div>
+        <button type="button" class="btn btn--small" id="subscribeBtn">Termine abonnieren</button>
+      </section>{{end}}
     </div>
   </div>
 
