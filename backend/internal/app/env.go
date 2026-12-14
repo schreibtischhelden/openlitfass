@@ -27,12 +27,16 @@ const (
 	EnvPublicDir        = "OL_PUBLIC_DIR"              // serve: build directory
 	EnvStaticPages      = "OL_STATIC_PAGES"            // static event pages + pre-rendered start page; instance.json staticPages
 	EnvSitemap          = "OL_SITEMAP_GENERATOR"       // sitemap.xml + robots.txt; instance.json sitemap
+	EnvEmbed            = "OL_EMBED"                   // embed.html for iframes on other websites; instance.json embed
 	EnvHTTPCache        = "OL_HTTP_CACHE"              // fetch: HTTP cache on/off; instance.json httpCache
 	EnvUserAgentContact = "OL_USER_AGENT_CONTACT"      // fetch: contact in the User-Agent; instance.json userAgentContact
 	EnvAllowPrivate     = "OL_ALLOW_PRIVATE_ADDRESSES" // fetch: sources may reach loopback/private addresses; instance.json allowPrivateAddresses
 	EnvMaxEvents        = "OL_MAX_EVENTS_PER_SOURCE"   // fetch: events one source may contribute to a run; instance.json maxEventsPerSource
 	EnvMaxConnections   = "OL_MAX_CONNECTIONS"         // serve: open connections of the site's listener; instance.json maxConnections
 	EnvUpdateCheck      = "OL_UPDATE_CHECK"            // serve, fetch: daily update check (log only), default true
+	EnvPublicHealthz    = "OL_PUBLIC_HEALTHZ"          // serve: /healthz on the site's port; instance.json publicHealthz
+	EnvMetrics          = "OL_METRICS"                 // serve: /metrics on the metrics listener; instance.json metrics
+	EnvDetailedStatus   = "OL_DETAILED_STATUS"         // serve: detailed /healthz on the metrics listener; instance.json detailedStatus
 	defaultWebDir       = "/opt/openlitfass/web"
 	defaultFetchPeriod  = 6 * time.Hour
 )
@@ -46,6 +50,9 @@ type SiteOptions struct {
 	StaticPages bool
 	// Sitemap writes sitemap.xml and robots.txt (needs baseUrl).
 	Sitemap bool
+	// Embed writes embed.html, the event list for iframes on other
+	// websites (see embed.go).
+	Embed bool
 }
 
 // Setting is the effective value of a setting and where it comes from:
@@ -63,6 +70,7 @@ type Setting[T comparable] struct {
 type Settings struct {
 	StaticPages      Setting[bool]
 	Sitemap          Setting[bool]
+	Embed            Setting[bool]
 	FetchInterval    Setting[time.Duration]
 	FetchTimeout     Setting[time.Duration]
 	HTTPCache        Setting[bool]
@@ -70,6 +78,22 @@ type Settings struct {
 	AllowPrivate     Setting[bool]
 	MaxEvents        Setting[int]
 	MaxConnections   Setting[int]
+	PublicHealthz    Setting[bool]
+	Metrics          Setting[bool]
+	DetailedStatus   Setting[bool]
+}
+
+// Endpoints names the monitoring endpoints serve leaves out. The zero
+// value serves all of them, so a Server built without settings behaves as
+// before the switches existed.
+type Endpoints struct {
+	// PublicHealthz leaves /healthz off the site's port; the listener of
+	// HealthAddr still serves it.
+	PublicHealthz bool
+	// Metrics leaves /metrics off the metrics listener.
+	Metrics bool
+	// DetailedStatus leaves the detailed /healthz off the metrics listener.
+	DetailedStatus bool
 }
 
 // Flags are the command-line values of settings; nil when the flag was not
@@ -77,6 +101,7 @@ type Settings struct {
 type Flags struct {
 	StaticPages   *bool
 	Sitemap       *bool
+	Embed         *bool
 	FetchInterval *time.Duration
 }
 
@@ -95,7 +120,7 @@ type FetchSettings struct {
 
 // SiteOptions are the settings of a site build.
 func (s Settings) SiteOptions() SiteOptions {
-	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value}
+	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value, Embed: s.Embed.Value}
 }
 
 // Fetch are the settings of a fetch run.
@@ -103,19 +128,28 @@ func (s Settings) Fetch() FetchSettings {
 	return FetchSettings{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value}
 }
 
+// Disabled are the monitoring endpoints that are switched off.
+func (s Settings) Disabled() Endpoints {
+	return Endpoints{PublicHealthz: !s.PublicHealthz.Value, Metrics: !s.Metrics.Value, DetailedStatus: !s.DetailedStatus.Value}
+}
+
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s)",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s)",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
+		s.Embed.Value, s.Embed.Source,
 		s.FetchInterval.Value, s.FetchInterval.Source,
 		s.FetchTimeout.Value, s.FetchTimeout.Source,
 		s.HTTPCache.Value, s.HTTPCache.Source,
 		s.UserAgentContact.Value, s.UserAgentContact.Source,
 		s.AllowPrivate.Value, s.AllowPrivate.Source,
 		s.MaxEvents.Value, s.MaxEvents.Source,
-		s.MaxConnections.Value, s.MaxConnections.Source)
+		s.MaxConnections.Value, s.MaxConnections.Source,
+		s.PublicHealthz.Value, s.PublicHealthz.Source,
+		s.Metrics.Value, s.Metrics.Source,
+		s.DetailedStatus.Value, s.DetailedStatus.Source)
 }
 
 // ResolveSettings combines flags, the OL_ variables and instance.json.
@@ -163,6 +197,12 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 			key: "sitemap", file: c.Sitemap,
 			def: Setting[bool]{Value: false, Source: "default"},
 		}.resolve(),
+		Embed: layers[bool]{
+			flagName: "embed", flag: f.Embed,
+			env: EnvEmbed, parse: parseBool,
+			key: "embed", file: c.Embed,
+			def: Setting[bool]{Value: false, Source: "default"},
+		}.resolve(),
 		FetchInterval: layers[time.Duration]{
 			flagName: "interval", flag: f.FetchInterval,
 			env: EnvFetchInterval, parse: durationParser(0),
@@ -198,6 +238,21 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 			env: EnvMaxConnections, parse: parsePositiveInt,
 			key: "maxConnections", file: fileMaxConnections,
 			def: Setting[int]{Value: DefaultMaxConnections, Source: "default"},
+		}.resolve(),
+		PublicHealthz: layers[bool]{
+			env: EnvPublicHealthz, parse: parseBool,
+			key: "publicHealthz", file: c.PublicHealthz,
+			def: Setting[bool]{Value: true, Source: "default"},
+		}.resolve(),
+		Metrics: layers[bool]{
+			env: EnvMetrics, parse: parseBool,
+			key: "metrics", file: c.Metrics,
+			def: Setting[bool]{Value: true, Source: "default"},
+		}.resolve(),
+		DetailedStatus: layers[bool]{
+			env: EnvDetailedStatus, parse: parseBool,
+			key: "detailedStatus", file: c.DetailedStatus,
+			def: Setting[bool]{Value: true, Source: "default"},
 		}.resolve(),
 	}
 }

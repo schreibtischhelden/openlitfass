@@ -118,6 +118,12 @@ type Event struct {
 	// when the same event came from several sources and was merged (see
 	// writer.MergeAcrossSources); a single entry otherwise.
 	Sources []string `json:"sources,omitempty"`
+	// Aliases are further ids that lead to this event: the ids events had
+	// on their own before the fuzzy merge (instance.json "fuzzyMerge",
+	// see writer.fuzzyMerge) joined them with this one. The frontend opens
+	// this event for them and moves saved stars over; build-site writes a
+	// forwarding page for each, so earlier links keep working.
+	Aliases []string `json:"aliases,omitempty"`
 
 	// Cross-cutting attributes, not categories: an event can be all, some or
 	// none of these regardless of its Category. Deliberately real bool

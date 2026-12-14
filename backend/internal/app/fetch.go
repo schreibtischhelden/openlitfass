@@ -192,7 +192,11 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	}
 
 	categoryConfig.ApplyAttributes(events)
-	final, err := writer.Write(outPath, events, inst.Config.BaseURL, sourcePriorities(inst))
+	final, err := writer.WriteWith(outPath, events, writer.Options{
+		BaseURL:    inst.Config.BaseURL,
+		Priority:   sourcePriorities(inst),
+		FuzzyMerge: inst.Config.FuzzyMerge,
+	})
 	if err != nil {
 		return res, fmt.Errorf("write output: %w", err)
 	}

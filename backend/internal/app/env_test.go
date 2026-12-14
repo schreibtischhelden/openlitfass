@@ -24,7 +24,7 @@ func captureLog(t *testing.T) *bytes.Buffer {
 // into a test.
 func clearSettingsEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections} {
+	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus} {
 		t.Setenv(key, "")
 	}
 }
@@ -287,6 +287,9 @@ func TestSettingsStringNamesEverySource(t *testing.T) {
 		"private addresses false (default)",
 		"events per source 5000 (default)",
 		"connections 256 (default)",
+		"public healthz true (default)",
+		"metrics true (default)",
+		"detailed status true (default)",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("String() = %s\nmissing %q", got, want)
@@ -357,5 +360,78 @@ func TestResolveSettingsMaxConnections(t *testing.T) {
 				t.Errorf("MaxConnections = %d, want %d", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestResolveSettingsMonitoringEndpoints(t *testing.T) {
+	type endpoint struct {
+		name  string
+		env   string
+		set   func(*instance.Config, *bool)
+		value func(Settings) Setting[bool]
+		off   func(Endpoints) bool
+	}
+	endpoints := []endpoint{
+		{"publicHealthz", EnvPublicHealthz,
+			func(c *instance.Config, b *bool) { c.PublicHealthz = b },
+			func(s Settings) Setting[bool] { return s.PublicHealthz },
+			func(e Endpoints) bool { return e.PublicHealthz }},
+		{"metrics", EnvMetrics,
+			func(c *instance.Config, b *bool) { c.Metrics = b },
+			func(s Settings) Setting[bool] { return s.Metrics },
+			func(e Endpoints) bool { return e.Metrics }},
+		{"detailedStatus", EnvDetailedStatus,
+			func(c *instance.Config, b *bool) { c.DetailedStatus = b },
+			func(s Settings) Setting[bool] { return s.DetailedStatus },
+			func(e Endpoints) bool { return e.DetailedStatus }},
+	}
+	tests := []struct {
+		name       string
+		env        string
+		file       *bool
+		want       bool
+		wantSource string
+		wantWarn   bool
+	}{
+		{"default on", "", nil, true, "default", false},
+		{"instance.json off", "", ptr(false), false, "instance.json ", false},
+		{"environment off", "false", nil, false, "env", false},
+		{"environment on overrides instance.json off", "true", ptr(false), true, "env", true},
+		{"environment off overrides instance.json on", "false", ptr(true), false, "env", true},
+		{"invalid environment falls back to instance.json", "maybe", ptr(false), false, "instance.json ", false},
+	}
+	for _, ep := range endpoints {
+		for _, tt := range tests {
+			t.Run(ep.name+"/"+tt.name, func(t *testing.T) {
+				// Arrange
+				clearSettingsEnv(t)
+				logs := captureLog(t)
+				t.Setenv(ep.env, tt.env)
+				var cfg instance.Config
+				ep.set(&cfg, tt.file)
+				wantSource := tt.wantSource
+				switch wantSource {
+				case "env":
+					wantSource = ep.env
+				case "instance.json ":
+					wantSource += ep.name
+				}
+
+				// Act
+				s := ResolveSettings(cfg, Flags{})
+				got := ep.value(s)
+
+				// Assert
+				if got.Value != tt.want || got.Source != wantSource {
+					t.Errorf("%s = %t (%s), want %t (%s)", ep.name, got.Value, got.Source, tt.want, wantSource)
+				}
+				if off := ep.off(s.Disabled()); off != !tt.want {
+					t.Errorf("Disabled().%s = %t, want %t", ep.name, off, !tt.want)
+				}
+				if warned := strings.Contains(logs.String(), "warning: "+ep.env); warned != tt.wantWarn {
+					t.Errorf("warning logged = %t, want %t; log:\n%s", warned, tt.wantWarn, logs)
+				}
+			})
+		}
 	}
 }

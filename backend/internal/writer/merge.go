@@ -21,9 +21,8 @@ import (
 // merged.
 //
 // Matching is exact on the normalised key: reworded titles ("Kiezchor:
-// Weihnachtskonzert" vs "Weihnachtskonzert des Kiezchors") are not
-// recognised. A fuzzy stage can be added once aggregator sources provide
-// real data to tune it on.
+// Weihnachtskonzert" vs "Weihnachtskonzert des Kiezchors") are only
+// recognised by the opt-in fuzzy stage (see fuzzy.go).
 
 var (
 	bracketHintRe = regexp.MustCompile(`\[[^\]]*\]`)
@@ -151,51 +150,58 @@ func canMerge(cluster []model.Event, e model.Event) bool {
 }
 
 // mergeCluster returns cluster[0] (the winner) with gaps filled from the
-// others. A cancellation reported by any source wins: better to warn than
-// to send people to an event that doesn't happen.
+// others (see fillGaps).
 func mergeCluster(cluster []model.Event) model.Event {
 	m := cluster[0]
 	for _, e := range cluster {
 		m.Sources = append(m.Sources, e.Source.Name)
 	}
 	for _, e := range cluster[1:] {
-		if m.Description == "" {
-			m.Description = e.Description
-		}
-		if m.URL == "" {
-			m.URL = e.URL
-		}
-		if m.Organizer == "" {
-			m.Organizer = e.Organizer
-		}
-		if m.Image == "" {
-			m.Image = e.Image
-		}
-		if m.EndTime == "" {
-			m.EndTime = e.EndTime
-		}
-		if m.Location.Address == "" {
-			m.Location.Address = e.Location.Address
-		}
-		if m.Location.Name == "" {
-			m.Location.Name = e.Location.Name
-		}
-		if m.Place == "" {
-			m.Place = e.Place
-		}
-		if m.Category == "" || m.Category == "Unkategorisiert" {
-			if e.Category != "" {
-				m.Category = e.Category
-				m.Categories = e.Categories
-			}
-		}
-		if !m.Price.Free && m.Price.Amount == nil {
-			m.Price = e.Price
-		}
-		m.TicketRequired = m.TicketRequired || e.TicketRequired
-		m.RegistrationRequired = m.RegistrationRequired || e.RegistrationRequired
-		m.FamilyFriendly = m.FamilyFriendly || e.FamilyFriendly
-		m.Cancelled = m.Cancelled || e.Cancelled
+		fillGaps(&m, e)
+		m.Aliases = append(m.Aliases, e.Aliases...)
 	}
 	return m
+}
+
+// fillGaps fills m's empty fields from e. A cancellation reported by any
+// source wins: better to warn than to send people to an event that
+// doesn't happen.
+func fillGaps(m *model.Event, e model.Event) {
+	if m.Description == "" {
+		m.Description = e.Description
+	}
+	if m.URL == "" {
+		m.URL = e.URL
+	}
+	if m.Organizer == "" {
+		m.Organizer = e.Organizer
+	}
+	if m.Image == "" {
+		m.Image = e.Image
+	}
+	if m.EndTime == "" {
+		m.EndTime = e.EndTime
+	}
+	if m.Location.Address == "" {
+		m.Location.Address = e.Location.Address
+	}
+	if m.Location.Name == "" {
+		m.Location.Name = e.Location.Name
+	}
+	if m.Place == "" {
+		m.Place = e.Place
+	}
+	if m.Category == "" || m.Category == "Unkategorisiert" {
+		if e.Category != "" {
+			m.Category = e.Category
+			m.Categories = e.Categories
+		}
+	}
+	if !m.Price.Free && m.Price.Amount == nil {
+		m.Price = e.Price
+	}
+	m.TicketRequired = m.TicketRequired || e.TicketRequired
+	m.RegistrationRequired = m.RegistrationRequired || e.RegistrationRequired
+	m.FamilyFriendly = m.FamilyFriendly || e.FamilyFriendly
+	m.Cancelled = m.Cancelled || e.Cancelled
 }

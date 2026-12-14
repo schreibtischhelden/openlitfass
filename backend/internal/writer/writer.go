@@ -100,6 +100,10 @@ func sanitise(events []model.Event) {
 
 var dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
+// validAlias matches ids usable as link anchor and file name (the same
+// rule as the static event pages, app.validPageID).
+var validAlias = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$`)
+
 func looksLikeDate(s string) bool {
 	return dateRe.MatchString(s)
 }
@@ -150,7 +154,27 @@ func SortEvents(events []model.Event) {
 	})
 }
 
-// Write cleans the events (see sanitise), assigns stable ids, validates, dedupes, sorts and writes events as
+// Options are the instance settings Write needs.
+type Options struct {
+	// BaseURL (instance.json "baseUrl") is the fallback link for events
+	// whose source provides none: the instance site itself, anchored to
+	// the event id. Empty leaves such events without a URL.
+	BaseURL string
+	// Priority (source name -> "priority" from its source file, higher
+	// wins) decides which source's version is kept when the same event
+	// arrives from several sources (see MergeAcrossSources).
+	Priority map[string]int
+	// FuzzyMerge (instance.json "fuzzyMerge") also merges events whose
+	// titles are worded differently (see fuzzyMerge).
+	FuzzyMerge bool
+}
+
+// Write is WriteWith without the fuzzy merge.
+func Write(path string, events []model.Event, baseURL string, priority map[string]int) ([]model.Event, error) {
+	return WriteWith(path, events, Options{BaseURL: baseURL, Priority: priority})
+}
+
+// WriteWith cleans the events (see sanitise), assigns stable ids, validates, dedupes, sorts and writes events as
 // pretty JSON to path. Parent directories are created as needed. It returns
 // the final, validated/deduped/sorted event list - the same one written to
 // path - so callers can feed the exact same set into WriteCategories
@@ -161,15 +185,8 @@ func SortEvents(events []model.Event) {
 // should never wipe out the last known good data/events.json. Callers
 // should check for this case (see cmd/fetch/main.go) and skip the write
 // entirely rather than treating it as an error.
-//
-// baseURL (instance.json "baseUrl") is the fallback link for events whose
-// source provides none: the instance site itself, anchored to the event id.
-// Empty baseURL leaves such events without a URL.
-//
-// priority (source name -> "priority" from its source file, higher wins)
-// decides which source's version is kept when the same event arrives from
-// several sources (see MergeAcrossSources).
-func Write(path string, events []model.Event, baseURL string, priority map[string]int) ([]model.Event, error) {
+func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, error) {
+	baseURL, priority := opts.BaseURL, opts.Priority
 	sanitise(events)
 	for i := range events {
 		// Sources without their own ids (html pages, feeds without guid):
@@ -188,6 +205,9 @@ func Write(path string, events []model.Event, baseURL string, priority map[strin
 
 	events = Dedupe(events)                       // same source, same item
 	events = MergeAcrossSources(events, priority) // same event, several sources
+	if opts.FuzzyMerge {
+		events = fuzzyMerge(events, priority) // same event, worded differently
+	}
 	SortEvents(events)
 
 	// Public ids from the source-independent match key (see EventID);
@@ -211,6 +231,8 @@ func Write(path string, events []model.Event, baseURL string, priority map[strin
 			e.URL = strings.TrimRight(baseURL, "/") + "/#" + e.ID
 		}
 	}
+
+	cleanAliases(events)
 
 	out := Output{
 		GeneratedAt: time.Now().UTC(),
@@ -300,4 +322,29 @@ func WriteSources(path string, sources []SourceInfo) error {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
+}
+
+// cleanAliases keeps the aliases that can lead to their event: sorted,
+// without duplicates and without ids that are an event's own id (which
+// wins) or not usable in a link or file name.
+func cleanAliases(events []model.Event) {
+	primary := make(map[string]bool, len(events))
+	for _, e := range events {
+		primary[e.ID] = true
+	}
+	claimed := map[string]bool{}
+	for i := range events {
+		e := &events[i]
+		var keep []string
+		for _, a := range e.Aliases {
+			a = mapping.SingleLine(a)
+			if primary[a] || claimed[a] || !validAlias.MatchString(a) {
+				continue
+			}
+			claimed[a] = true
+			keep = append(keep, a)
+		}
+		sort.Strings(keep)
+		e.Aliases = keep
+	}
 }

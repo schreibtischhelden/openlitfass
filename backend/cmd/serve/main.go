@@ -8,13 +8,14 @@
 //
 //	serve [-addr :8080] [-interval 6h] [-metrics-addr :9090] [-health-addr 127.0.0.1:8081]
 //	      [-web DIR] [-public DIR]
-//	      [-static-pages] [-sitemap] [INSTANCE_DIR]
+//	      [-static-pages] [-sitemap] [-embed] [INSTANCE_DIR]
 //
 // Flags fall back to environment variables (see internal/app/env.go):
 // $OL_LISTEN_ADDR, $OL_METRICS_ADDR, $OL_HEALTH_ADDR, $OL_WEB_DIR, $OL_PUBLIC_DIR,
-// $OL_INSTANCE_DIR. -interval, -static-pages and -sitemap fall back to
-// $OL_FETCH_INTERVAL, $OL_STATIC_PAGES and $OL_SITEMAP_GENERATOR, then to
-// instance.json (fetchIntervalMinutes, staticPages, sitemap); see
+// $OL_INSTANCE_DIR. -interval, -static-pages, -sitemap and -embed fall back
+// to $OL_FETCH_INTERVAL, $OL_STATIC_PAGES, $OL_SITEMAP_GENERATOR and
+// $OL_EMBED, then to instance.json (fetchIntervalMinutes, staticPages,
+// sitemap, embed); see
 // app.ResolveSettings. $OL_MAX_CONNECTIONS (instance.json maxConnections)
 // caps the open connections of the site's port. -interval 0 only serves (data updated elsewhere,
 // e.g. CI).
@@ -41,6 +42,7 @@ func main() {
 	healthAddr := flag.String("health-addr", os.Getenv(app.EnvHealthAddr), "listen address for a /healthz outside the connection cap, e.g. 127.0.0.1:8081 (default: only the site's own /healthz)")
 	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
 	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
+	embed := flag.Bool("embed", false, "embed.html for iframes on other websites (default: $OL_EMBED, else instance.json embed)")
 	flag.Parse()
 
 	var flags app.Flags
@@ -52,6 +54,8 @@ func main() {
 			flags.StaticPages = staticPages
 		case "sitemap":
 			flags.Sitemap = sitemap
+		case "embed":
+			flags.Embed = embed
 		}
 	})
 
@@ -66,7 +70,7 @@ func main() {
 	s := &app.Server{
 		Instance: inst, WebDir: *webDir, PublicDir: *publicDir, MetricsAddr: *metricsAddr, HealthAddr: *healthAddr,
 		Interval: settings.FetchInterval.Value, Options: settings.SiteOptions(), FetchSettings: settings.Fetch(),
-		MaxConnections: settings.MaxConnections.Value,
+		MaxConnections: settings.MaxConnections.Value, Disable: settings.Disabled(),
 	}
 	log.Printf("openLitfass %s, instance %q (%s)", app.Version, inst.Config.Name, inst.Dir)
 	log.Printf("settings: %s", settings)

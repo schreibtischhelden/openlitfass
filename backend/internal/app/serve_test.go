@@ -259,3 +259,123 @@ func TestEscapeLabel(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestPublicHealthzCanBeSwitchedOff(t *testing.T) {
+	// Arrange
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), Disable: Endpoints{PublicHealthz: true}}
+	if err := s.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	site := get(t, s.Handler(), "/healthz")
+	siteBody, _ := io.ReadAll(site.Body)
+	health := get(t, s.HealthHandler(), "/healthz")
+
+	// Assert: the site answers like for any missing file; the health
+	// listener, which the image's HEALTHCHECK uses, still answers.
+	if site.StatusCode != http.StatusNotFound || strings.Contains(string(siteBody), "serving") {
+		t.Errorf("/healthz on the site = %d %s, want 404", site.StatusCode, siteBody)
+	}
+	if health.StatusCode != http.StatusOK {
+		t.Errorf("/healthz on the health listener = %d, want 200", health.StatusCode)
+	}
+}
+
+func TestMetricsListenerEndpointsCanBeSwitchedOff(t *testing.T) {
+	tests := []struct {
+		name        string
+		disable     Endpoints
+		wantMetrics int
+		wantHealthz int
+	}{
+		{"both on", Endpoints{}, http.StatusOK, http.StatusOK},
+		{"metrics off", Endpoints{Metrics: true}, http.StatusNotFound, http.StatusOK},
+		{"detailed status off", Endpoints{DetailedStatus: true}, http.StatusOK, http.StatusNotFound},
+		{"public healthz off leaves the metrics listener alone", Endpoints{PublicHealthz: true}, http.StatusOK, http.StatusOK},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			inst, web := testInstance(t)
+			s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), MetricsAddr: ":0", Disable: tt.disable}
+			if err := s.Rebuild(); err != nil {
+				t.Fatal(err)
+			}
+			h := s.MetricsHandler()
+
+			// Act
+			metrics := get(t, h, "/metrics")
+			healthz := get(t, h, "/healthz")
+
+			// Assert
+			if metrics.StatusCode != tt.wantMetrics || healthz.StatusCode != tt.wantHealthz {
+				t.Errorf("/metrics = %d (want %d), /healthz = %d (want %d)", metrics.StatusCode, tt.wantMetrics, healthz.StatusCode, tt.wantHealthz)
+			}
+		})
+	}
+}
+
+func TestMetricsListenerStartsOnlyWithSomethingToServe(t *testing.T) {
+	tests := []struct {
+		name    string
+		addr    string
+		disable Endpoints
+		want    bool
+		wantLog string
+	}{
+		{"no address", "", Endpoints{}, false, "metrics and detailed status are off"},
+		{"both on", ":9090", Endpoints{}, true, "metrics on :9090/metrics, detailed status on :9090/healthz"},
+		{"metrics off", ":9090", Endpoints{Metrics: true}, true, "metrics switched off"},
+		{"detailed status off", ":9090", Endpoints{DetailedStatus: true}, true, "detailed status switched off"},
+		{"both off", ":9090", Endpoints{Metrics: true, DetailedStatus: true}, false, "not listening on :9090"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			logs := captureLog(t)
+			s := &Server{MetricsAddr: tt.addr, Disable: tt.disable}
+
+			// Act
+			on := s.metricsListenerOn()
+			s.logEndpoints()
+
+			// Assert
+			if on != tt.want {
+				t.Errorf("metricsListenerOn() = %t, want %t", on, tt.want)
+			}
+			if !strings.Contains(logs.String(), tt.wantLog) {
+				t.Errorf("log = %s\nmissing %q", logs, tt.wantLog)
+			}
+		})
+	}
+}
+
+func TestLogEndpointsWarnsWhenNoHealthzIsLeft(t *testing.T) {
+	tests := []struct {
+		name       string
+		healthAddr string
+		disable    Endpoints
+		wantWarn   bool
+	}{
+		{"public healthz on", "", Endpoints{}, false},
+		{"public healthz off, health listener on", "127.0.0.1:8081", Endpoints{PublicHealthz: true}, false},
+		{"public healthz off, no health listener", "", Endpoints{PublicHealthz: true}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			logs := captureLog(t)
+			s := &Server{HealthAddr: tt.healthAddr, Disable: tt.disable}
+
+			// Act
+			s.logEndpoints()
+
+			// Assert
+			if warned := strings.Contains(logs.String(), "warning: no /healthz"); warned != tt.wantWarn {
+				t.Errorf("warning = %t, want %t; log:\n%s", warned, tt.wantWarn, logs)
+			}
+		})
+	}
+}

@@ -64,6 +64,12 @@ type Config struct {
 	// page next to the openLitfass tracker. For a GitHub tracker the page
 	// links straight to the bug.yml / feature.yml issue forms. Optional.
 	IssuesURL string `json:"issuesUrl,omitempty"`
+	// FuzzyMerge also merges events from different sources whose titles
+	// are worded differently ("Sweeney Todd" and "Sweeney Todd:
+	// Kaisersaal-Spezial" at the same date and time). Off by default: the
+	// exact match on date, start time and title never merges different
+	// events by mistake. See writer.fuzzyMerge for the rules.
+	FuzzyMerge bool `json:"fuzzyMerge,omitempty"`
 
 	// The settings below can also be set as OL_ environment variables,
 	// which win over instance.json (resolved by app.ResolveSettings).
@@ -74,6 +80,10 @@ type Config struct {
 	// Sitemap writes sitemap.xml and robots.txt; needs BaseURL. Off by
 	// default; OL_SITEMAP_GENERATOR overrides it.
 	Sitemap *bool `json:"sitemap,omitempty"`
+	// Embed writes embed.html, a slim event list that other websites can
+	// show in an iframe (filters as URL parameters). Off by default;
+	// OL_EMBED overrides it.
+	Embed *bool `json:"embed,omitempty"`
 	// FetchIntervalMinutes is how often serve fetches; 0 only serves (data
 	// updated elsewhere). A pointer, so 0 differs from "not set". Defaults
 	// to 360; OL_FETCH_INTERVAL overrides it.
@@ -112,6 +122,19 @@ type Config struct {
 	// suits a container with 300 MiB of memory; OL_MAX_CONNECTIONS
 	// overrides it.
 	MaxConnections int `json:"maxConnections,omitempty"`
+	// PublicHealthz serves /healthz on the site's port, saying only
+	// whether the site is up. Defaults to true; switch it off when nothing
+	// outside needs it. The image's HEALTHCHECK uses a listener of its own
+	// (OL_HEALTH_ADDR) and keeps working. OL_PUBLIC_HEALTHZ overrides it.
+	PublicHealthz *bool `json:"publicHealthz,omitempty"`
+	// Metrics serves /metrics on the metrics listener (OL_METRICS_ADDR;
+	// without it there is no such listener). Defaults to true; OL_METRICS
+	// overrides it.
+	Metrics *bool `json:"metrics,omitempty"`
+	// DetailedStatus serves the detailed /healthz (last fetch, errors,
+	// failed sources) on the metrics listener. Defaults to true;
+	// OL_DETAILED_STATUS overrides it.
+	DetailedStatus *bool `json:"detailedStatus,omitempty"`
 	// ShowVersion shows the running openLitfass version in the footer of
 	// the site ("openLitfass 0.10.0"). Off by default: a public version
 	// number tells everyone which instances run an outdated release.

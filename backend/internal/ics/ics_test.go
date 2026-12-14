@@ -304,3 +304,16 @@ func TestRender_NoCollapseForSingleDownloads(t *testing.T) {
 		t.Errorf("VEVENTs = %d, want 3", n)
 	}
 }
+
+func TestRender_UIDIsStableAcrossFuzzyMergeWinners(t *testing.T) {
+	// Arrange: the same merged event, once won by each source.
+	a := model.Event{ID: "konzert-bbbb", Aliases: []string{"konzert-aaaa"}, Title: "Konzert", Date: "2026-12-20"}
+	b := model.Event{ID: "konzert-aaaa", Aliases: []string{"konzert-bbbb"}, Title: "Konzert", Date: "2026-12-20"}
+
+	// Act
+	la, lb := unfold(Render(cal(false, a))), unfold(Render(cal(false, b)))
+
+	// Assert
+	has(t, la, "UID:konzert-aaaa@example.org")
+	has(t, lb, "UID:konzert-aaaa@example.org")
+}

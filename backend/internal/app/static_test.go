@@ -333,3 +333,48 @@ func TestBuildSitePlaceReferences(t *testing.T) {
 		t.Error("referenced event lacks its place's map snippet")
 	}
 }
+
+func TestBuildSiteWritesAliasPages(t *testing.T) {
+	// Arrange
+	webDir, err := filepath.Abs(filepath.Join("..", "..", "..", "web"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	instDir := filepath.Join(root, "inst")
+	tomorrow := time.Now().In(model.Local).AddDate(0, 0, 1).Format("2006-01-02")
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
+	  {"id":"sweeney-todd-1a2b3c4d","title":"Sweeney Todd","date":"`+tomorrow+`","startTime":"19:30",
+	   "location":{"name":"Theater"},"price":{"free":false,"amount":null},
+	   "aliases":["sweeney-todd-kaisersaal-spezial-5e6f7a8b","index","../boese"]}
+	]}`)
+	inst, err := instance.Load(instDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(root, "out")
+
+	// Act
+	if err := BuildSite(inst, webDir, out, SiteOptions{StaticPages: true, Sitemap: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert
+	page := readFile(t, filepath.Join(out, StaticDir, "sweeney-todd-kaisersaal-spezial-5e6f7a8b.html"))
+	for _, want := range []string{
+		`<meta http-equiv="refresh" content="0; url=sweeney-todd-1a2b3c4d.html">`,
+		`<link rel="canonical" href="https://example.org/termine/sweeney-todd-1a2b3c4d.html">`,
+		`<meta name="robots" content="noindex">`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("alias page lacks %q:\n%s", want, page)
+		}
+	}
+	if list := readFile(t, filepath.Join(out, StaticDir, "index.html")); strings.Contains(list, "refresh") {
+		t.Error("an alias must not overwrite the list page")
+	}
+	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); strings.Contains(sm, "kaisersaal") {
+		t.Errorf("sitemap must list only the event's own page:\n%s", sm)
+	}
+}

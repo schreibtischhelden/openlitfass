@@ -122,7 +122,7 @@ func writeEvent(w *lineWriter, c Calendar, it item, stamp string) {
 	if it.UID != "" {
 		w.prop("UID", escapeText(oneLine(it.UID+"@"+c.Host)))
 	} else {
-		w.prop("UID", escapeText(oneLine(e.ID+"@"+c.Host)))
+		w.prop("UID", escapeText(oneLine(uidOf(e)+"@"+c.Host)))
 	}
 	w.prop("DTSTAMP", stamp)
 	switch {
@@ -178,6 +178,20 @@ func writeEvent(w *lineWriter, c Calendar, it item, stamp string) {
 		w.prop("URL", u)
 	}
 	w.line("END:VEVENT")
+}
+
+// uidOf is the smallest of the event's id and its aliases. After a fuzzy
+// merge the id is that of whichever event won (writer.fuzzyMerge), which
+// can change between runs; the smallest id of the set does not, so
+// subscribed calendars keep the entry.
+func uidOf(e model.Event) string {
+	id := e.ID
+	for _, a := range e.Aliases {
+		if a != "" && a < id {
+			id = a
+		}
+	}
+	return id
 }
 
 // EventURL is the event's own http(s) link if it is safe to put into a

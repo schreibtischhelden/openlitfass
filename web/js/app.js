@@ -219,6 +219,7 @@
   const state = {
     events: [],
     byId: new Map(),
+    aliasOf: new Map(),         // frühere ID -> ID (events.json "aliases")
     generatedAt: null,
     categories: [],
     categoryIcons: new Map(),
@@ -551,6 +552,18 @@
       .slice()
       .sort((a, b) => (a.date + (a.startTime || "")).localeCompare(b.date + (b.startTime || "")));
     state.byId = new Map(state.events.map((ev) => [ev.id, ev]));
+    // Frühere IDs zusammengeführter Termine (events.json "aliases"):
+    // alte Links öffnen den Termin, gemerkte Sterne ziehen um.
+    state.aliasOf = new Map();
+    for (const ev of state.events) {
+      for (const a of ev.aliases || []) if (!state.byId.has(a)) state.aliasOf.set(a, ev.id);
+    }
+    let moved = false;
+    for (const id of [...saved]) {
+      const to = state.aliasOf.get(id);
+      if (to) { saved.delete(id); saved.add(to); moved = true; }
+    }
+    if (moved) writeSaved();
 
     buildCategoryMenu();
     buildDateNav();
@@ -1099,7 +1112,11 @@
 
   // ---- Routing ----
   function route() {
-    const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
+    let hash = decodeURIComponent(location.hash.replace(/^#/, ""));
+    if (state.aliasOf.has(hash)) {
+      hash = state.aliasOf.get(hash);
+      history.replaceState(null, "", "#" + encodeURIComponent(hash));
+    }
     let view = "list";
     // Zeitraum in der Adresse: #tag/2026-11-22, #wochenende/…, #woche/…
     const rangeMatch = hash.match(/^(tag|wochenende|woche)\/(\d{4}-\d{2}-\d{2})$/);
