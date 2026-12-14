@@ -67,6 +67,7 @@ type Server struct {
 	limits serverLimits
 
 	current atomic.Pointer[string] // live build directory
+	policy  atomic.Pointer[string] // ContentPolicy of the live build
 	conns   atomic.Pointer[connLimiter]
 
 	mu      sync.Mutex
@@ -120,6 +121,8 @@ func (s *Server) Rebuild() error {
 		s.mu.Unlock()
 		return err
 	}
+	policy := ContentPolicy(fileExists(filepath.Join(dir, CustomScriptFile)))
+	s.policy.Store(&policy)
 	old := s.current.Swap(&dir)
 	ev := s.loadEventStats()
 	s.mu.Lock()
@@ -398,6 +401,12 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		setCacheHeaders(w, r.URL.Path)
+		policy := s.policy.Load()
+		if policy == nil {
+			strict := ContentPolicy(false)
+			policy = &strict
+		}
+		securityHeaders(w, r.URL.Path, *policy)
 		http.FileServer(noListing{http.Dir(*dir)}).ServeHTTP(w, r)
 	})
 	return s.countRequests(mux)
@@ -413,11 +422,6 @@ func setCacheHeaders(w http.ResponseWriter, p string) {
 		w.Header().Set("Cache-Control", "no-cache")
 	default:
 		w.Header().Set("Cache-Control", "public, max-age=3600")
-	}
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if p == "/"+EmbedFile {
-		// Made to be shown in iframes on any website (see embed.go).
-		w.Header().Set("Content-Security-Policy", "frame-ancestors *")
 	}
 }
 

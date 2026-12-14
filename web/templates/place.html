@@ -32,21 +32,7 @@
       {{if .More}}<p class="static-more">… und {{.More}} weitere Termine</p>{{end}}
       {{end}}
     </article>
-    <!-- Teilen wie auf den Terminseiten (templates/event.html). -->
-    <script>(function () {
-      var b = document.getElementById("staticShare");
-      if (!b || !(navigator.share || navigator.clipboard)) return;
-      var c = document.querySelector("link[rel=canonical]");
-      var url = c ? c.href : location.href;
-      b.hidden = false;
-      b.addEventListener("click", function () {
-        if (navigator.share) {
-          navigator.share({ title: document.title, url: url }).catch(function () {});
-        } else {
-          navigator.clipboard.writeText(url).then(function () { b.textContent = "Link kopiert"; });
-        }
-      });
-    })();</script>
+    <script src="{{$.Root}}js/share.js" defer></script>
     {{if or .Lat .Lon}}<script src="{{$.Root}}js/map.js" defer></script>{{end}}
 {{end}}{{template "bottom" .}}
 {{define "origin"}}{{if .Unconfirmed}}<span class="origin-unconfirmed">Unbestätigt</span> · {{end}}Quelle: {{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{.Name}}{{template "ext"}}</a>{{else}}{{.Name}}{{end}}{{with .CheckedDE}}, geprüft am {{.}}{{end}}{{end}}

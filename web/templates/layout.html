@@ -4,6 +4,8 @@
 <html lang="{{.Language}}">
 <head>
 <meta charset="UTF-8">
+{{/* Content-Security-Policy wie in index.html (csp.go). */}}
+<meta http-equiv="Content-Security-Policy" content="{{.CSP}}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>{{.PageTitle}}</title>
 {{if .MetaDesc}}<meta name="description" content="{{.MetaDesc}}">{{end}}
@@ -24,7 +26,7 @@
 <link rel="icon" href="{{.Root}}favicon.svg" type="image/svg+xml">
 {{/* Farbschema vor dem ersten Zeichnen (wie index.html); settings.js
      zieht alte Einträge um und bindet die Karten an die Einstellung. */}}
-<script>try{var s=JSON.parse(localStorage.getItem("openlitfass:settings")||"{}"),t=s&&s.theme||localStorage.getItem("openlitfass:theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<script src="{{.Root}}js/theme-init.js"></script>
 <script src="{{.Root}}js/settings.js" defer></script>
 <link rel="stylesheet" href="{{.Root}}css/tokens.css">
 <link rel="stylesheet" href="{{.Root}}css/theme.css">
