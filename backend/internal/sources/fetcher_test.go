@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/mapping"
@@ -248,6 +249,104 @@ func TestUnreadRobotsTxtDoesNotBlock(t *testing.T) {
 			}
 			if got := logged.String(); !strings.Contains(got, srv.URL+"/robots.txt "+tt.wantLog) || !strings.Contains(got, "no restrictions applied") {
 				t.Errorf("log = %q, want a line on robots.txt with %q", got, tt.wantLog)
+			}
+		})
+	}
+}
+
+func TestLogSafe(t *testing.T) {
+	tests := []struct {
+		name, in, want string
+	}{
+		{"plain text unchanged", "answered 500 Internal Server Error", "answered 500 Internal Server Error"},
+		{"umlauts and backslash unchanged", `Prüfung C:\pfad`, `Prüfung C:\pfad`},
+		{"empty", "", ""},
+		{"line feed", "valid for evil.example\n2026/12/14 FAKE", `valid for evil.example\n2026/12/14 FAKE`},
+		{"carriage return and escape", "500 Oops\x1b[31m\rFAKE", `500 Oops\x1b[31m\rFAKE`},
+		{"tab and NUL", "a\tb\x00c", `a\tb\x00c`},
+		{"DEL", "a\x7fb", `a\x7fb`},
+		{"NEL", "a\u0085b", `a\u0085b`},
+		{"line separator", "a\u2028b", `a\u2028b`},
+		{"paragraph separator", "a\u2029b", `a\u2029b`},
+		{"invalid UTF-8 unchanged", "a\xffb", "a\xffb"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := LogSafe(tt.in)
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("LogSafe(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLogSafeLeavesNoControlCharacters(t *testing.T) {
+	for r := rune(0); r <= 0x2fff; r++ {
+		// Act
+		got := LogSafe("a" + string(r) + "b")
+
+		// Assert
+		if strings.ContainsFunc(got, isLogBreaking) {
+			t.Errorf("LogSafe(%q) = %q, still holds a control character or line separator", string(r), got)
+		}
+	}
+}
+
+// isLogBreaking reports the runes LogSafe must not let through.
+func isLogBreaking(r rune) bool {
+	return unicode.IsControl(r) || r == '\u2028' || r == '\u2029'
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+func TestUnreadRobotsTxtLogHasNoControlCharacters(t *testing.T) {
+	tests := []struct {
+		name    string
+		robots  func(*http.Request) (*http.Response, error)
+		wantLog string
+	}{
+		{"status line with ESC and CR", func(req *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: 500, Status: "500 Oops\x1b[31m\rFAKE", Body: http.NoBody, Request: req}, nil
+		}, `answered 500 Oops\x1b[31m\rFAKE`},
+		{"transport error with line feed", func(*http.Request) (*http.Response, error) {
+			return nil, errors.New("x509: certificate is valid for evil.example\n2026/12/14 10:00:00 FAKE LOG LINE")
+		}, `evil.example\n2026/12/14 10:00:00 FAKE LOG LINE`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			base := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				switch req.URL.Path {
+				case "/robots.txt":
+					return tt.robots(req)
+				case "/events":
+					return &http.Response{StatusCode: 200, Status: "200 OK", Body: http.NoBody, Request: req}, nil
+				default:
+					return &http.Response{StatusCode: 404, Status: "404 Not Found", Body: http.NoBody, Request: req}, nil
+				}
+			})
+			logged := captureLog(t)
+
+			// Act
+			err := politeGet(context.Background(), newPoliteTransport(base), "http://source.example/events")
+
+			// Assert
+			if err != nil {
+				t.Fatalf("err = %v, want the request to go through", err)
+			}
+			got := logged.String()
+			for _, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
+				if strings.ContainsFunc(line, isLogBreaking) {
+					t.Errorf("log line %q holds raw control characters", line)
+				}
+			}
+			if !strings.Contains(got, tt.wantLog) {
+				t.Errorf("log = %q, want the escaped %q", got, tt.wantLog)
 			}
 		})
 	}

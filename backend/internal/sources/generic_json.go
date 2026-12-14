@@ -65,7 +65,7 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, now time.Ti
 			}
 			// A later page failing shouldn't throw away what we have
 			// (returning an error would - see withCommonFilters/harden).
-			log.Printf("source %q: page %d failed, keeping %d events from earlier pages: %v", s.cfg.Name, page, len(events), err)
+			log.Printf("source %q: page %d failed, keeping %d events from earlier pages: %s", s.cfg.Name, page, len(events), LogSafe(err.Error()))
 			break
 		}
 
@@ -91,7 +91,7 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, now time.Ti
 		}
 		// The response names the next page; it stays on the source's host.
 		if err := checkFollowUpURL("next page", s.cfg.URL, pageURL, url); err != nil {
-			log.Printf("source %q: keeping %d events from %d page(s): %v", s.cfg.Name, len(events), page, err)
+			log.Printf("source %q: keeping %d events from %d page(s): %s", s.cfg.Name, len(events), page, LogSafe(err.Error()))
 			break
 		}
 	}

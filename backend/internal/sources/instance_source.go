@@ -93,10 +93,10 @@ func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		if errors.As(err, &blocked) {
 			return nil, err
 		}
-		log.Printf("source %q: %sdata/site.json: %v (using timezone %s)", s.cfg.Name, base, err, model.DefaultTimezone)
+		log.Printf("source %q: %sdata/site.json: %s (using timezone %s)", s.cfg.Name, base, LogSafe(err.Error()), model.DefaultTimezone)
 	} else if status == http.StatusOK {
 		if err := json.Unmarshal(siteBody, &site); err != nil {
-			log.Printf("source %q: %sdata/site.json: %v (using timezone %s)", s.cfg.Name, base, err, model.DefaultTimezone)
+			log.Printf("source %q: %sdata/site.json: %s (using timezone %s)", s.cfg.Name, base, LogSafe(err.Error()), model.DefaultTimezone)
 		}
 	}
 	if site.BaseURL == "" {
@@ -112,7 +112,7 @@ func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 func (s *InstanceSource) fetchPlaceGeo(ctx context.Context, base string) map[string][2]float64 {
 	body, status, err := s.get(ctx, base+"data/places.json")
 	if err != nil {
-		log.Printf("source %q: %sdata/places.json: %v (events keep only their own coordinates)", s.cfg.Name, base, err)
+		log.Printf("source %q: %sdata/places.json: %s (events keep only their own coordinates)", s.cfg.Name, base, LogSafe(err.Error()))
 		return nil
 	}
 	if status != http.StatusOK {
@@ -124,7 +124,7 @@ func (s *InstanceSource) fetchPlaceGeo(ctx context.Context, base string) map[str
 func parsePlaceGeo(body []byte, name string) map[string][2]float64 {
 	var in remotePlaces
 	if err := json.Unmarshal(body, &in); err != nil {
-		log.Printf("source %q: data/places.json: %v (events keep only their own coordinates)", name, err)
+		log.Printf("source %q: data/places.json: %s (events keep only their own coordinates)", name, LogSafe(err.Error()))
 		return nil
 	}
 	geo := map[string][2]float64{}

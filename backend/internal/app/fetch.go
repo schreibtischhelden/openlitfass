@@ -125,19 +125,19 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 		if run.Blocked == sources.BlockRateLimit {
 			// A temporary condition, not an opt-out: like any failed source
 			// it keeps its previous events.
-			log.Printf("source %q failed, rate-limited by publisher: %v", src.Name(), err)
+			log.Printf("source %q failed, rate-limited by publisher: %s", src.Name(), sources.LogSafe(err.Error()))
 			failed[src.Name()] = true
 			continue
 		}
 		if run.Blocked != "" {
 			// The publisher opted out: drop the source for this run, no
 			// carry-over of its previous events.
-			log.Printf("source %q skipped, blocked by publisher (%s): %v", src.Name(), run.Blocked, err)
+			log.Printf("source %q skipped, blocked by publisher (%s): %s", src.Name(), run.Blocked, sources.LogSafe(err.Error()))
 			res.Failed = append(res.Failed, src.Name())
 			continue
 		}
 		if err != nil {
-			log.Printf("source %q failed: %v", src.Name(), err)
+			log.Printf("source %q failed: %s", src.Name(), sources.LogSafe(err.Error()))
 			failed[src.Name()] = true
 			continue
 		}
