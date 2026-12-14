@@ -48,6 +48,9 @@ type Server struct {
 	// is answered while the site's listener is full. The image sets it for
 	// its HEALTHCHECK.
 	HealthAddr string
+	// Disable switches monitoring endpoints off (see Settings.Disabled).
+	// With both endpoints of the metrics listener off, it is not started.
+	Disable Endpoints
 	// MaxConnections caps the open connections of the public listener (see
 	// connLimiter); 0 means DefaultMaxConnections. The metrics listener has
 	// its own port and is not part of the cap.
@@ -226,13 +229,11 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 			errc <- err
 		}
 	}()
+	s.logEndpoints()
 	var metricsSrv *http.Server
-	if s.MetricsAddr == "" {
-		log.Printf("metrics and detailed status are off (set %s, e.g. :9090, to serve them on their own listener)", EnvMetricsAddr)
-	} else {
+	if s.metricsListenerOn() {
 		metricsSrv = internalServer(s.MetricsAddr, s.MetricsHandler())
 		go func() {
-			log.Printf("metrics on %s/metrics, detailed status on %s/healthz", s.MetricsAddr, s.MetricsAddr)
 			if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- err
 			}
@@ -315,15 +316,51 @@ func writeHealth(w http.ResponseWriter, serving bool, body any) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
-// MetricsHandler serves /metrics and the full status at /healthz. It
-// belongs on the separate listener (MetricsAddr), never on the public one.
+// metricsListenerOn reports whether Run starts the metrics listener: it
+// needs an address and at least one endpoint that is not switched off.
+func (s *Server) metricsListenerOn() bool {
+	return s.MetricsAddr != "" && (!s.Disable.Metrics || !s.Disable.DetailedStatus)
+}
+
+// logEndpoints says at start-up which monitoring endpoints are served
+// where, and warns when no /healthz is left for a health check.
+func (s *Server) logEndpoints() {
+	switch {
+	case s.MetricsAddr == "":
+		log.Printf("metrics and detailed status are off (set %s, e.g. :9090, to serve them on their own listener)", EnvMetricsAddr)
+	case !s.metricsListenerOn():
+		log.Printf("metrics and detailed status are switched off (%s, %s); not listening on %s", EnvMetrics, EnvDetailedStatus, s.MetricsAddr)
+	case s.Disable.Metrics:
+		log.Printf("detailed status on %s/healthz, metrics switched off (%s)", s.MetricsAddr, EnvMetrics)
+	case s.Disable.DetailedStatus:
+		log.Printf("metrics on %s/metrics, detailed status switched off (%s)", s.MetricsAddr, EnvDetailedStatus)
+	default:
+		log.Printf("metrics on %s/metrics, detailed status on %s/healthz", s.MetricsAddr, s.MetricsAddr)
+	}
+	if !s.Disable.PublicHealthz {
+		return
+	}
+	if s.HealthAddr == "" {
+		log.Printf("warning: no /healthz is served: it is switched off on the site's port (%s) and %s is not set; a container HEALTHCHECK will fail", EnvPublicHealthz, EnvHealthAddr)
+	} else {
+		log.Printf("/healthz is switched off on the site's port (%s); only %s serves it", EnvPublicHealthz, s.HealthAddr)
+	}
+}
+
+// MetricsHandler serves /metrics and the full status at /healthz, each
+// unless switched off (Disable). It belongs on the separate listener
+// (MetricsAddr), never on the public one.
 func (s *Server) MetricsHandler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/metrics", s.metricsHandler())
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		st := s.Status()
-		writeHealth(w, st.Serving, st)
-	})
+	if !s.Disable.Metrics {
+		mux.Handle("/metrics", s.metricsHandler())
+	}
+	if !s.Disable.DetailedStatus {
+		mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+			st := s.Status()
+			writeHealth(w, st.Serving, st)
+		})
+	}
 	return mux
 }
 
@@ -346,10 +383,13 @@ func (s *Server) HealthHandler() http.Handler {
 
 // Handler serves the live build plus a minimal /healthz. Anyone can reach
 // it, so /healthz says only whether the site is up; errors, failed sources
-// and metrics stay on the metrics listener.
+// and metrics stay on the metrics listener. With Disable.PublicHealthz,
+// /healthz is an ordinary path of the site (404).
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", s.publicHealth)
+	if !s.Disable.PublicHealthz {
+		mux.HandleFunc("/healthz", s.publicHealth)
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		dir := s.current.Load()
 		if dir == nil {
@@ -374,6 +414,10 @@ func setCacheHeaders(w http.ResponseWriter, p string) {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if p == "/"+EmbedFile {
+		// Made to be shown in iframes on any website (see embed.go).
+		w.Header().Set("Content-Security-Policy", "frame-ancestors *")
+	}
 }
 
 // noListing hides directory listings (e.g. /data/) and the build marker.

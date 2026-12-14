@@ -1,0 +1,12 @@
+/* openLitfass – einbettbare Terminliste (embed.html, js/embed.js)
+   Ergänzt style.css: ohne App-Rahmen, Kopf und Navigation, die Tages-
+   überschriften kleben nicht, die Seite füllt das iframe. */
+.embed-page { margin: 0; background: var(--color-bg); color: var(--color-text); }
+.embed { padding: var(--space-3) var(--space-3) 0; }
+.embed .day-heading { position: static; margin: var(--space-3) 0 var(--space-2); padding: 0; background: none; }
+.embed .day-group:first-of-type .day-heading { margin-top: 0; }
+/* Kategorie-Icons als Verweis auf die Symbole am Seitenanfang. */
+.embed .icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.embed-empty { margin: var(--space-4) 0; color: var(--color-text-muted); text-align: center; }
+.embed-footer { padding: var(--space-3); font-size: 0.82rem; text-align: center; }
+.embed-footer a { color: var(--color-primary-text); }

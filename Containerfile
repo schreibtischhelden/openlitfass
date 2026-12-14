@@ -57,6 +57,12 @@ EXPOSE 8080
 # Optional: OL_METRICS_ADDR=:9090 serves /metrics and the detailed /healthz on
 # their own port (do not publish it). Without it neither is served; /healthz
 # on 8080 only says whether the site is up.
+# Optional: OL_METRICS=false or OL_DETAILED_STATUS=false switches one of the
+# two off on that port (overrides instance.json "metrics" /
+# "detailedStatus"); with both off the port is not opened.
+# Optional: OL_PUBLIC_HEALTHZ=false removes /healthz from 8080 (overrides
+# instance.json "publicHealthz"). The health check below keeps working, as
+# long as OL_HEALTH_ADDR is left as it is.
 # Optional: OL_MAX_CONNECTIONS=256 is the number of connections held open
 # at a time on 8080 (overrides instance.json "maxConnections"); the default
 # suits a container with 300 MiB of memory.
@@ -70,11 +76,15 @@ EXPOSE 8080
 # Optional SEO extras, off by default (see https://docs.openlitfass.org/?page=seo):
 # OL_STATIC_PAGES=true (termine/, pre-rendered start page),
 # OL_SITEMAP_GENERATOR=true (sitemap.xml, robots.txt).
+# Optional: OL_EMBED=true writes embed.html, an event list that other
+# websites can show in an iframe (overrides instance.json "embed"); off by
+# default (see https://docs.openlitfass.org/?page=embed).
 # The health check has a listener of its own, reachable only from inside the
 # container: the site's port holds a bounded number of connections, and a
 # check that waits behind them would report a busy site as unhealthy. It
 # answers what /healthz on 8080 answers. With OL_HEALTH_ADDR set to nothing
-# the listener is off and the check uses the site's port.
+# the listener is off and the check uses the site's port, which then must
+# keep its /healthz (OL_PUBLIC_HEALTHZ not false).
 ENV OL_HEALTH_ADDR=127.0.0.1:8081
 HEALTHCHECK --interval=1m --timeout=5s --start-period=30s \
   CMD wget -qO- "http://${OL_HEALTH_ADDR:-127.0.0.1:8080}/healthz" >/dev/null || exit 1

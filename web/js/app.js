@@ -91,6 +91,18 @@
     noUpcomingHere: "Zurzeit sind hier keine Termine bekannt.",
     openingHours: "Öffnungszeiten",
     season: "Saison",
+    originSource: "Quelle:",
+    originChecked: (d) => `, geprüft am ${d}`,
+    originUnconfirmed: "Unbestätigt",
+    description: "Beschreibung",
+    openNow: "Jetzt geöffnet",
+    closedNow: "Geschlossen",
+    openUntil: (t) => `bis ${t} Uhr`,
+    opensAt: (day, t) => `öffnet ${day} um ${t} Uhr`,
+    today: "heute",
+    tomorrow: "morgen",
+    holidayToday: "heute Feiertag",
+    currentPeriod: "aktuell",
     website: "Website",
     aboutPlace: "Mehr über diesen Ort",
     moreEvents: (n) => `… und ${n} weitere Termine`,
@@ -211,10 +223,11 @@
   const state = {
     events: [],
     byId: new Map(),
+    aliasOf: new Map(),         // frühere ID -> ID (events.json "aliases")
     generatedAt: null,
     categories: [],
     categoryIcons: new Map(),
-    places: [], placeTypes: [], placeById: new Map(), placeTypeIcons: new Map(),
+    places: [], placeTypes: [], placeById: new Map(), placeTypeIcons: new Map(), holidays: new Set(),
     placeType: "",              // gewählte Ortsart in der Orte-Liste ("" = alle)
     categoryGroup: new Map(),   // Mitglied -> Gruppe (categories.json "group")
     groupMembers: new Map(),    // Gruppe -> [Mitglieder]
@@ -513,6 +526,7 @@
       state.places = places.value.places;
       state.placeById = new Map(state.places.map((p) => [p.id, p]));
       state.placeTypeIcons = new Map(state.placeTypes.map((t) => [t.name, t.icon]));
+      state.holidays = new Set(places.value.holidayDates || []);
       el.navPlaces.hidden = false;
     }
     if (site.status === "fulfilled") state.site = site.value || {};
@@ -543,6 +557,18 @@
       .slice()
       .sort((a, b) => (a.date + (a.startTime || "")).localeCompare(b.date + (b.startTime || "")));
     state.byId = new Map(state.events.map((ev) => [ev.id, ev]));
+    // Frühere IDs zusammengeführter Termine (events.json "aliases"):
+    // alte Links öffnen den Termin, gemerkte Sterne ziehen um.
+    state.aliasOf = new Map();
+    for (const ev of state.events) {
+      for (const a of ev.aliases || []) if (!state.byId.has(a)) state.aliasOf.set(a, ev.id);
+    }
+    let moved = false;
+    for (const id of [...saved]) {
+      const to = state.aliasOf.get(id);
+      if (to) { saved.delete(id); saved.add(to); moved = true; }
+    }
+    if (moved) writeSaved();
 
     buildCategoryMenu();
     buildDateNav();
@@ -1086,7 +1112,11 @@
 
   // ---- Routing ----
   function route() {
-    const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
+    let hash = decodeURIComponent(location.hash.replace(/^#/, ""));
+    if (state.aliasOf.has(hash)) {
+      hash = state.aliasOf.get(hash);
+      history.replaceState(null, "", "#" + encodeURIComponent(hash));
+    }
     let view = "list";
     // Zeitraum in der Adresse: #tag/2026-11-22, #wochenende/…, #woche/…
     const rangeMatch = hash.match(/^(tag|wochenende|woche)\/(\d{4}-\d{2}-\d{2})$/);
@@ -1432,12 +1462,117 @@
     });
   }
 
+  // Öffnungszeiten (places.json "hours"): das Backend liefert die Regeln
+  // fertig zerlegt (hoursRules, Semantik wie places/hours.go) und die
+  // Wochenübersicht (hoursView). Hier wird nur "jetzt geöffnet" berechnet,
+  // in der Zeitzone der Instanz (instanceNow), nicht der des Geräts.
+  function hoursRuleOn(r, d, holiday) {
+    if (r.dates && r.dates.length) {
+      const md = (d.getMonth() + 1) * 100 + d.getDate();
+      const y = d.getFullYear();
+      const inDates = r.dates.some((x) => {
+        const wraps = x.from > x.to;
+        if (x.year) {
+          return wraps
+            ? (y === x.year && md >= x.from) || (y === x.year + 1 && md <= x.to)
+            : y === x.year && md >= x.from && md <= x.to;
+        }
+        return wraps ? md >= x.from || md <= x.to : md >= x.from && md <= x.to;
+      });
+      if (!inDates) return false;
+    }
+    if (r.ph && holiday) return true;
+    if (r.days && r.days.length) return r.days.includes((d.getDay() + 6) % 7);
+    return !r.ph;
+  }
+
+  // Öffnungsspannen eines Tages in Minuten ab Mitternacht (Ende > 1440:
+  // über Mitternacht); die letzte passende Regel gilt, "additional" ergänzt.
+  function hoursOn(p, d) {
+    const holiday = state.holidays.has(iso(d));
+    let s = null;
+    for (const r of p.hoursRules || []) {
+      if (!hoursRuleOn(r, d, holiday)) continue;
+      const spans = r.off || r.unknown ? [] : (r.times && r.times.length ? r.times : [{ start: 0, end: 1440 }]);
+      if (r.additional && s && !s.off && !s.unknown) {
+        if (!r.off && !r.unknown) s.spans = s.spans.concat(spans);
+        continue;
+      }
+      s = { spans, off: !!r.off, unknown: !!r.unknown };
+    }
+    return s || { spans: [], off: true, unknown: false };
+  }
+
+  function clockText(m) { return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; }
+
+  // Status für jetzt, oder null, wenn die Zeiten heute unbekannt sind.
+  function hoursStatus(p, now) {
+    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const m = now.getHours() * 60 + now.getMinutes();
+    const iv = [];
+    for (let n = -1; n <= 7; n++) {
+      const s = hoursOn(p, addDays(base, n));
+      if (n === 0 && s.unknown) return null;
+      s.spans.forEach((sp) => iv.push([sp.start + n * 1440, sp.end + n * 1440]));
+    }
+    iv.sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    for (const x of iv) {
+      const last = merged[merged.length - 1];
+      if (last && x[0] <= last[1]) last[1] = Math.max(last[1], x[1]);
+      else merged.push(x.slice());
+    }
+    const dayLabel = (n) => (n === 0 ? STR.today : n === 1 ? STR.tomorrow : WEEKDAYS[addDays(base, n).getDay()]);
+    const cur = merged.find((x) => x[0] <= m && m < x[1]);
+    if (cur) {
+      const end = cur[1];
+      if (end > 7 * 1440) return { open: true, text: STR.openNow };
+      let until;
+      if (end <= 1440) until = end === 1440 ? "24:00" : clockText(end);
+      else if (end < 1440 + 12 * 60) until = clockText(end - 1440);
+      else until = `${dayLabel(Math.floor(end / 1440))} ${clockText(end % 1440)}`;
+      return { open: true, text: `${STR.openNow} · ${STR.openUntil(until)}` };
+    }
+    const next = merged.find((x) => x[0] > m && x[0] < 8 * 1440);
+    if (!next) return { open: false, text: STR.closedNow };
+    return { open: false, text: `${STR.closedNow} · ${STR.opensAt(dayLabel(Math.floor(next[0] / 1440)), clockText(next[0] % 1440))}` };
+  }
+
+  function hoursHtml(p) {
+    const now = instanceNow();
+    const st = p.hoursRules && p.hoursRules.length ? hoursStatus(p, now) : null;
+    const holiday = state.holidays.has(iso(now));
+    const status = st
+      ? `<span class="hours-status hours-status--${st.open ? "open" : "closed"}">${escapeHtml(st.text)}${holiday ? ` (${STR.holidayToday})` : ""}</span>`
+      : "";
+    const periods = p.hoursView.map((h) => {
+      const current = p.hoursView.length > 1 && h.dates && h.dates.length && hoursRuleOn({ dates: h.dates }, now, false);
+      const caption = h.title ? `<caption>${escapeHtml(h.title)}${current ? ` (${STR.currentPeriod})` : ""}</caption>` : "";
+      const rows = h.rows.map((r) => `<tr><th scope="row">${escapeHtml(r.days || "")}</th><td>${escapeHtml(r.times)}</td></tr>`).join("");
+      return `<table class="hours${current ? " is-current" : ""}">${caption}${rows}</table>`;
+    }).join("");
+    return `${STR.openingHours}${status}${periods}`;
+  }
+
+  // Quelle einer Ortsangabe (places.json "origin", geprüft in places/origin.go).
+  function originHtml(p, key, label) {
+    const o = p.origin && p.origin[key];
+    if (!o || !o.name) return "";
+    const name = o.url ? extLink(o.url, escapeHtml(o.name)) : escapeHtml(o.name);
+    const checked = /^\d{4}-\d{2}-\d{2}$/.test(o.checked || "") ? STR.originChecked(o.checked.split("-").reverse().join(".")) : "";
+    return `<small class="place-origin">${label ? `${label} – ` : ""}` +
+      `${o.unconfirmed ? `<span class="origin-unconfirmed">${STR.originUnconfirmed}</span> · ` : ""}` +
+      `${STR.originSource} ${name}${checked}</small>`;
+  }
+
   function renderPlace(p) {
     const facts = [];
-    if (p.address) facts.push(fact(ICON.pin, `${escapeHtml(p.address)}<small>${extLink(placeMapUrl(p), STR.openMap)}</small>`));
+    if (p.address) facts.push(fact(ICON.pin, `${escapeHtml(p.address)}<small>${extLink(placeMapUrl(p), STR.openMap)}</small>${originHtml(p, "address")}`));
     else facts.push(fact(ICON.pin, extLink(placeMapUrl(p), STR.openMap)));
-    if (p.openingHours) facts.push(fact(ICON.clock, `${STR.openingHours}: ${escapeHtml(p.openingHours)}`));
-    if (p.season) facts.push(fact(ICON.calendar, `${STR.season}: ${escapeHtml(p.season)}`));
+    if (p.hoursView && p.hoursView.length) facts.push(fact(ICON.clock, hoursHtml(p) + originHtml(p, "hours")));
+    if (p.openingHours) facts.push(fact(ICON.clock, `${STR.openingHours}: ${escapeHtml(p.openingHours)}${originHtml(p, "openingHours")}`));
+    if (p.season) facts.push(fact(ICON.calendar, `${STR.season}: ${escapeHtml(p.season)}${originHtml(p, "season")}`));
+    const otherOrigins = (p.description ? originHtml(p, "description", STR.description) : "") + (p.url ? originHtml(p, "url", STR.website) : "");
     const events = upcomingAt(p);
     const shown = events.slice(0, 30);
     el.viewPlace.innerHTML =
@@ -1451,6 +1586,7 @@
       `<button type="button" class="btn" id="placeShare">${svg(ICON.share)} ${STR.share}</button>` +
       (p.url ? extLink(p.url, STR.website, "btn btn--primary") : "") +
       `</div>` +
+      (otherOrigins ? `<p class="place-origins">${otherOrigins}</p>` : "") +
       `<h2 class="place-events-heading">${STR.upcomingHere}${events.length ? ` (${events.length})` : ""}</h2>` +
       (shown.length
         ? `<ul class="event-list place-events">${shown.map(cardHtml).join("")}</ul>` +
@@ -1975,8 +2111,10 @@
 
   // Nur http(s), mailto und relative Links durchlassen: URLs kommen auch aus
   // fremden Feeds, ein "javascript:"-Link wäre sonst ausführbarer Code.
+  // Auch http(s)-Adressen mit Benutzerangabe ("https://a@b/") werden verworfen.
   function safeUrl(url) {
     const u = String(url || "").trim();
+    if (/^https?:\/\/[^/?#]*@/i.test(u)) return "#";
     if (/^(https?:|mailto:)/i.test(u)) return u;
     if (/^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith("//")) return "#";
     return u;

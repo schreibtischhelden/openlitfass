@@ -3,13 +3,13 @@
 //
 // Usage:
 //
-//	build-site [-web DIR] [-out DIR] [-static-pages] [-sitemap] [INSTANCE_DIR]
+//	build-site [-web DIR] [-out DIR] [-static-pages] [-sitemap] [-embed] [INSTANCE_DIR]
 //
 // -web falls back to $OL_WEB_DIR (else /opt/openlitfass/web, where the
-// container image puts it), INSTANCE_DIR to $OL_INSTANCE_DIR. -static-pages
-// and -sitemap fall back to $OL_STATIC_PAGES and $OL_SITEMAP_GENERATOR, then
-// to instance.json staticPages and sitemap (both off by default; see
-// app.ResolveSettings). -out defaults to <instance>/public.
+// container image puts it), INSTANCE_DIR to $OL_INSTANCE_DIR. -static-pages,
+// -sitemap and -embed fall back to $OL_STATIC_PAGES, $OL_SITEMAP_GENERATOR
+// and $OL_EMBED, then to instance.json staticPages, sitemap and embed (all
+// off by default; see app.ResolveSettings). -out defaults to <instance>/public.
 package main
 
 import (
@@ -25,6 +25,7 @@ func main() {
 	outDir := flag.String("out", "", "output directory (default <instance>/public)")
 	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
 	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
+	embed := flag.Bool("embed", false, "embed.html for iframes on other websites (default: $OL_EMBED, else instance.json embed)")
 	flag.Parse()
 
 	var flags app.Flags
@@ -34,6 +35,8 @@ func main() {
 			flags.StaticPages = staticPages
 		case "sitemap":
 			flags.Sitemap = sitemap
+		case "embed":
+			flags.Embed = embed
 		}
 	})
 

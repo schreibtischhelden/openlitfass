@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -331,5 +332,157 @@ func TestBuildSitePlaceReferences(t *testing.T) {
 	}
 	if ev := readFile(t, filepath.Join(out, StaticDir, "rad-1.html")); !strings.Contains(ev, `data-lat="52.55" data-lon="13.47"`) {
 		t.Error("referenced event lacks its place's map snippet")
+	}
+}
+
+func TestBuildSiteWritesAliasPages(t *testing.T) {
+	// Arrange
+	webDir, err := filepath.Abs(filepath.Join("..", "..", "..", "web"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	instDir := filepath.Join(root, "inst")
+	tomorrow := time.Now().In(model.Local).AddDate(0, 0, 1).Format("2006-01-02")
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
+	  {"id":"sweeney-todd-1a2b3c4d","title":"Sweeney Todd","date":"`+tomorrow+`","startTime":"19:30",
+	   "location":{"name":"Theater"},"price":{"free":false,"amount":null},
+	   "aliases":["sweeney-todd-kaisersaal-spezial-5e6f7a8b","index","../boese"]}
+	]}`)
+	inst, err := instance.Load(instDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(root, "out")
+
+	// Act
+	if err := BuildSite(inst, webDir, out, SiteOptions{StaticPages: true, Sitemap: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert
+	page := readFile(t, filepath.Join(out, StaticDir, "sweeney-todd-kaisersaal-spezial-5e6f7a8b.html"))
+	for _, want := range []string{
+		`<meta http-equiv="refresh" content="0; url=sweeney-todd-1a2b3c4d.html">`,
+		`<link rel="canonical" href="https://example.org/termine/sweeney-todd-1a2b3c4d.html">`,
+		`<meta name="robots" content="noindex">`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("alias page lacks %q:\n%s", want, page)
+		}
+	}
+	if list := readFile(t, filepath.Join(out, StaticDir, "index.html")); strings.Contains(list, "refresh") {
+		t.Error("an alias must not overwrite the list page")
+	}
+	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); strings.Contains(sm, "kaisersaal") {
+		t.Errorf("sitemap must list only the event's own page:\n%s", sm)
+	}
+}
+
+func TestBuildSitePlaceHours(t *testing.T) {
+	// Arrange
+	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
+	root := t.TempDir()
+	instDir := filepath.Join(root, "inst")
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "holidays.json"), `{"feiertage":["12-25","easter+1"]}`)
+	writeFile(t, filepath.Join(instDir, "places.json"), `{
+	  "types":[{"name":"Kultur","icon":["M0 0"]}],
+	  "publicHolidays":"feiertage",
+	  "places":[
+	    {"id":"hof","name":"Hof","type":"Kultur","hours":"Mo-Fr 10:00-18:00; PH off"},
+	    {"id":"bar","name":"Bar","type":"Kultur","hours":"Tu-Sa 18:00-01:00"}]}`)
+	inst, err := instance.Load(instDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(root, "out")
+
+	// Act
+	err = BuildSite(inst, webDir, out, SiteOptions{StaticPages: true})
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	year := time.Now().In(model.Local).Year()
+	pj := readFile(t, filepath.Join(out, "data", "places.json"))
+	for _, want := range []string{`"hoursRules"`, `"hoursView"`, fmt.Sprintf(`"%d-12-25"`, year), fmt.Sprintf(`"%d-12-25"`, year+1)} {
+		if !strings.Contains(pj, want) {
+			t.Errorf("data/places.json lacks %s:\n%s", want, pj)
+		}
+	}
+	hof := readFile(t, filepath.Join(out, PlacesDir, "hof.html"))
+	for _, want := range []string{"Mo–Fr", "10:00–18:00 Uhr", "Feiertage"} {
+		if !strings.Contains(hof, want) {
+			t.Errorf("hof.html lacks %q", want)
+		}
+	}
+	if strings.Contains(hof, `"openingHours"`) {
+		t.Error("hours with PH must not become schema.org openingHours")
+	}
+	if bar := readFile(t, filepath.Join(out, PlacesDir, "bar.html")); !strings.Contains(bar, `"openingHours":["Tu-Sa 18:00-01:00"]`) {
+		t.Errorf("bar.html lacks the schema.org openingHours:\n%s", bar)
+	}
+}
+
+func TestBuildSitePlaceOrigin(t *testing.T) {
+	// Arrange
+	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
+	root := t.TempDir()
+	instDir := filepath.Join(root, "inst")
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "places.json"), `{
+	  "types":[{"name":"Markt","icon":["M0 0"]}],
+	  "places":[{"id":"markt","name":"Markt","type":"Markt","hours":"Tu,Fr 09:00-18:00",
+	    "description":"Wochenmarkt","url":"https://markt.example.org/",
+	    "origin":{
+	      "hours":{"name":"OpenStreetMap","url":"https://www.openstreetmap.org/way/1","checked":"2026-11-22","unconfirmed":true},
+	      "description":{"name":"Aushang"}}}]}`)
+	inst, err := instance.Load(instDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(root, "out")
+
+	// Act
+	err = BuildSite(inst, webDir, out, SiteOptions{StaticPages: true})
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pj := readFile(t, filepath.Join(out, "data", "places.json")); !strings.Contains(pj, `"name": "Aushang"`) {
+		t.Errorf("data/places.json lacks the origin:\n%s", pj)
+	}
+	page := readFile(t, filepath.Join(out, PlacesDir, "markt.html"))
+	for _, want := range []string{
+		`Unbestätigt</span> · Quelle: <a href="https://www.openstreetmap.org/way/1"`,
+		", geprüft am 22.11.2026",
+		"Beschreibung – Quelle: Aushang",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("markt.html lacks %q:\n%s", want, page)
+		}
+	}
+	if strings.Contains(page, "Website – Quelle") {
+		t.Error("markt.html shows a source for the website, which has none")
+	}
+}
+
+func TestBuildSitePlaceHoursUnknownHolidayList(t *testing.T) {
+	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
+	root := t.TempDir()
+	instDir := filepath.Join(root, "inst")
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez"}`)
+	writeFile(t, filepath.Join(instDir, "places.json"), `{"types":[{"name":"Kultur","icon":["M0 0"]}],
+	  "publicHolidays":"feiertage","places":[{"id":"hof","name":"Hof","type":"Kultur","hours":"PH off"}]}`)
+	inst, err := instance.Load(instDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := BuildSite(inst, webDir, filepath.Join(root, "out"), SiteOptions{}); err == nil || !strings.Contains(err.Error(), "feiertage") {
+		t.Errorf("got %v, want an error about the missing day list", err)
 	}
 }

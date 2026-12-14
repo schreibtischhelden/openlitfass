@@ -25,7 +25,7 @@ type FetchResult struct {
 	Events    int           // events written (0 if nothing was written)
 	Written   bool          // data/*.json were (re)written
 	Duration  time.Duration // whole run
-	PerSource []SourceRun   // one entry per source, in run order
+	PerSource []SourceRun   // one entry per source, in the order of sources.All
 }
 
 // SourceRun is the outcome of one source in one fetch run.
@@ -43,12 +43,12 @@ type SourceRun struct {
 
 // openHTTPCache returns the instance's HTTP cache, or nil if it is switched
 // off or its directory can't be created (fetching then works without it).
-func openHTTPCache(inst instance.Instance, on bool) *sources.HTTPCache {
-	if !on {
+func openHTTPCache(inst instance.Instance, settings FetchSettings) *sources.HTTPCache {
+	if !settings.HTTPCache {
 		log.Printf("http cache: off")
 		return nil
 	}
-	cache, err := sources.OpenHTTPCache(inst.HTTPCacheDir())
+	cache, err := sources.OpenHTTPCache(inst.HTTPCacheDir(), int64(settings.HTTPCacheMaxMB)<<20)
 	if err != nil {
 		log.Printf("warning: fetching without HTTP cache: %v", err)
 		return nil
@@ -93,8 +93,9 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	}
 
 	// A backstop for the whole run (OL_FETCH_TIMEOUT, fetchTimeoutMinutes):
-	// each source already has its own time limit (see sources.harden), and
-	// sources that pace their requests run last (see sources.All), so a
+	// each source already has its own time limit (see sources.harden),
+	// sources that pace their requests run last (see sources.All), and a
+	// slow host holds up only its own sources (see sources.FetchAll), so a
 	// slow source can't eat the budget of the others.
 	ctx, cancel := context.WithTimeout(ctx, settings.timeout())
 	defer cancel()
@@ -102,19 +103,21 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	started := time.Now()
 	defer func() { res.Duration = time.Since(started) }()
 
-	cache := openHTTPCache(inst, settings.HTTPCache)
+	cache := openHTTPCache(inst, settings)
 	sources.SetHTTPCache(cache)
 	defer sources.SetHTTPCache(nil)
 
+	// Several hosts at a time, one source per host at a time; the
+	// outcomes come back in the order of all, so what follows does not
+	// depend on which source finished first.
+	outcomes := sources.FetchAll(ctx, all)
+
 	var events []model.Event
 	failed := map[string]bool{}
-	for _, src := range all {
-		// Every src went through sources.harden(): a panic or a hang inside
-		// one source surfaces as an ordinary error here.
-		t0 := time.Now()
-		sctx, stats := sources.WithFetchStats(ctx)
-		got, err := src.Fetch(sctx)
-		run := SourceRun{Name: src.Name(), Events: len(got), Duration: time.Since(t0), Err: err, Blocked: sources.BlockReason(err), CacheHits: stats.CacheHits()}
+	for i, src := range all {
+		o := outcomes[i]
+		got, err := o.Events, o.Err
+		run := SourceRun{Name: src.Name(), Events: len(got), Duration: o.Duration, Err: err, Blocked: sources.BlockReason(err), CacheHits: o.CacheHits}
 		res.PerSource = append(res.PerSource, run)
 		if run.Blocked == sources.BlockRateLimit {
 			// A temporary condition, not an opt-out: like any failed source
@@ -145,14 +148,8 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 		}
 		events = append(events, got...)
 	}
-	// Only a run in which every source got its turn knows which entries
-	// are still needed.
-	if cache != nil && ctx.Err() == nil {
-		if n, err := cache.Prune(); err != nil {
-			log.Printf("warning: http cache: %v", err)
-		} else if n > 0 {
-			log.Printf("http cache: removed %d unused entries", n)
-		}
+	if cache != nil {
+		pruneHTTPCache(cache, ctx.Err() == nil)
 	}
 	for name := range failed {
 		res.Failed = append(res.Failed, name)
@@ -192,7 +189,11 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	}
 
 	categoryConfig.ApplyAttributes(events)
-	final, err := writer.Write(outPath, events, inst.Config.BaseURL, sourcePriorities(inst))
+	final, err := writer.WriteWith(outPath, events, writer.Options{
+		BaseURL:    inst.Config.BaseURL,
+		Priority:   sourcePriorities(inst),
+		FuzzyMerge: inst.Config.FuzzyMerge,
+	})
 	if err != nil {
 		return res, fmt.Errorf("write output: %w", err)
 	}
@@ -262,4 +263,19 @@ func (s FetchSettings) timeout() time.Duration {
 		return instance.DefaultFetchTimeout
 	}
 	return s.Timeout
+}
+
+// pruneHTTPCache tidies the cache after a run; complete says every source
+// got its turn, so the entries the run did not use are no longer needed.
+func pruneHTTPCache(cache *sources.HTTPCache, complete bool) {
+	res, err := cache.Prune(complete)
+	if err != nil {
+		log.Printf("warning: http cache: %v", err)
+	}
+	if res.Removed > 0 {
+		log.Printf("http cache: removed %d unused or old entries, %d entries (%.1f MiB) left", res.Removed, res.Entries, float64(res.Bytes)/(1<<20))
+	}
+	if res.UsedOverSize > 0 {
+		log.Printf("warning: http cache: the responses of this run alone exceed the size limit; removed %d of them (raise %s or httpCacheMaxMB)", res.UsedOverSize, EnvHTTPCacheMaxMB)
+	}
 }

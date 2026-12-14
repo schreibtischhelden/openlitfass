@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestEasterSunday(t *testing.T) {
@@ -173,5 +174,30 @@ func TestInboxOpenEndedFileStays(t *testing.T) {
 	}
 	if _, err := NewInboxSource(inbox, holidays).Fetch(context.Background()); err == nil {
 		t.Error("a broken holidays.json should fail the source")
+	}
+}
+
+func TestHolidayDates(t *testing.T) {
+	// Arrange
+	path := filepath.Join(t.TempDir(), "holidays.json")
+	if err := os.WriteFile(path, []byte(`{"ostern":["easter-2","easter+1"],"feiertage":["01-01","12-25","ostern"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+
+	// Act
+	got, err := HolidayDates(path, "feiertage", from, to)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"2026-01-01", "2026-04-03", "2026-04-06", "2026-12-25"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if _, err := HolidayDates(path, "ferien", from, to); err == nil {
+		t.Error("an unknown list should be an error")
 	}
 }

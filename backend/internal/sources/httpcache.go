@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,35 +33,52 @@ import (
 // is never served from it. The opt-outs a response carries (optout.go)
 // are checked on what the cache returns, so a 304's new headers count, and
 // a blocked response is removed from the cache again.
+//
+// The modification time of an entry file is the time the entry was last
+// used: a 304 that leaves the entry as it is touches the file. Prune goes
+// by that time.
 
 const (
-	// cacheMaxBody is the largest response body that is stored. It equals
-	// maxResponseBody: a larger response passes through uncached and the
-	// source reading it fails on that limit (readBody).
-	cacheMaxBody = maxResponseBody
+	// cacheMaxBody is the largest response body that is stored. A larger
+	// one passes through uncached: a conditional request saves little next
+	// to the disk space it takes.
+	cacheMaxBody = 4 << 20
 	// cacheMaxMeta bounds the metadata line of an entry file.
 	cacheMaxMeta = 64 << 10
 	cacheMagic   = "openlitfass-http-cache 1\n"
 	cacheExt     = ".entry"
 	cacheTmp     = ".tmp-"
+
+	// DefaultHTTPCacheMaxBytes is the size limit of the cache unless the
+	// instance sets one.
+	DefaultHTTPCacheMaxBytes = 256 << 20
+	// HTTPCacheMaxAge is how long an entry is kept unused while runs end
+	// before every source got its turn.
+	HTTPCacheMaxAge = 7 * 24 * time.Hour
 )
 
-// HTTPCache is the on-disk response cache of one fetch run. Entries the
-// run did not use are removed by Prune, so the cache only ever holds the
-// URLs the instance currently fetches.
+// HTTPCache is the on-disk response cache of one fetch run. Prune removes
+// what the run did not need, so the cache only holds the URLs the instance
+// currently fetches, and keeps it below its size limit.
 type HTTPCache struct {
-	dir string
+	dir      string
+	maxBytes int64
 
 	mu   sync.Mutex
 	used map[string]bool
 }
 
-// OpenHTTPCache creates dir if needed and returns a cache stored there.
-func OpenHTTPCache(dir string) (*HTTPCache, error) {
+// OpenHTTPCache creates dir if needed and returns a cache stored there,
+// which Prune keeps at most maxBytes large (DefaultHTTPCacheMaxBytes if
+// maxBytes is not positive).
+func OpenHTTPCache(dir string, maxBytes int64) (*HTTPCache, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("http cache: %w", err)
 	}
-	return &HTTPCache{dir: dir, used: map[string]bool{}}, nil
+	if maxBytes <= 0 {
+		maxBytes = DefaultHTTPCacheMaxBytes
+	}
+	return &HTTPCache{dir: dir, maxBytes: maxBytes, used: map[string]bool{}}, nil
 }
 
 var currentHTTPCache atomic.Pointer[HTTPCache]
@@ -69,31 +87,98 @@ var currentHTTPCache atomic.Pointer[HTTPCache]
 // off.
 func SetHTTPCache(c *HTTPCache) { currentHTTPCache.Store(c) }
 
-// Prune removes every entry the requests since OpenHTTPCache did not use,
-// and temporary files left by an interrupted write. Call it only after a
-// run in which every source was tried, or entries of sources that did not
-// get their turn would be lost.
-func (c *HTTPCache) Prune() (removed int, err error) {
+// PruneResult says what Prune removed and what is left.
+type PruneResult struct {
+	// Removed counts the entries and temporary files removed.
+	Removed int
+	// OverSize counts the entries among them removed for the size limit
+	// alone; UsedOverSize those of them that this run used.
+	OverSize, UsedOverSize int
+	// Entries and Bytes are what is left.
+	Entries int
+	Bytes   int64
+}
+
+type cacheFile struct {
+	name string
+	used bool
+	size int64
+	mod  time.Time
+}
+
+// Prune removes temporary files left by an interrupted write and the
+// entries that are no longer needed. complete says that every source got
+// its turn in the run: then every entry the run did not use goes. After an
+// incomplete run only unused entries older than HTTPCacheMaxAge go, so the
+// sources that did not get their turn keep theirs. Then, while the cache
+// is larger than its limit, entries go oldest first, the unused ones
+// before those of this run.
+func (c *HTTPCache) Prune(complete bool) (PruneResult, error) {
+	var res PruneResult
 	names, err := os.ReadDir(c.dir)
 	if err != nil {
-		return 0, fmt.Errorf("http cache: %w", err)
+		return res, fmt.Errorf("http cache: %w", err)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var errs []error
+	remove := func(name string) bool {
+		if err := os.Remove(filepath.Join(c.dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, err)
+			return false
+		}
+		res.Removed++
+		return true
+	}
+
+	cutoff := time.Now().Add(-HTTPCacheMaxAge)
+	var kept []cacheFile
 	for _, e := range names {
 		name := e.Name()
 		key, isEntry := strings.CutSuffix(name, cacheExt)
-		if (isEntry && c.used[key]) || (!isEntry && !strings.HasPrefix(name, cacheTmp)) {
+		if !isEntry {
+			if strings.HasPrefix(name, cacheTmp) {
+				remove(name)
+			}
 			continue
 		}
-		if err := os.Remove(filepath.Join(c.dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			errs = append(errs, err)
+		info, err := e.Info()
+		if err != nil {
 			continue
 		}
-		removed++
+		f := cacheFile{name: name, used: c.used[key], size: info.Size(), mod: info.ModTime()}
+		if !f.used && (complete || f.mod.Before(cutoff)) && remove(name) {
+			continue
+		}
+		kept = append(kept, f)
+		res.Bytes += f.size
 	}
-	return removed, errors.Join(errs...)
+
+	slices.SortFunc(kept, func(a, b cacheFile) int {
+		if a.used != b.used {
+			if a.used {
+				return 1
+			}
+			return -1
+		}
+		return a.mod.Compare(b.mod)
+	})
+	res.Entries = len(kept)
+	for _, f := range kept {
+		if res.Bytes <= c.maxBytes {
+			break
+		}
+		if !remove(f.name) {
+			continue
+		}
+		res.OverSize++
+		if f.used {
+			res.UsedOverSize++
+		}
+		res.Entries--
+		res.Bytes -= f.size
+	}
+	return res, errors.Join(errs...)
 }
 
 // cacheMeta is the first line of an entry file; the body follows.
@@ -303,6 +388,10 @@ func (c *HTTPCache) revalidated(key string, entry *cacheEntry, resp *http.Respon
 		if err := c.store(key, entry); err != nil {
 			log.Printf("http cache: %q: %v", resp.Request.URL.Redacted(), err)
 		}
+	} else if now := time.Now(); os.Chtimes(c.path(key), now, now) != nil {
+		// Prune would take the entry for older than it is; it is still
+		// served, and stored anew if it gets removed.
+		log.Printf("http cache: %q: could not mark the entry as used", resp.Request.URL.Redacted())
 	}
 	countCacheHit(resp.Request.Context())
 

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -490,24 +491,45 @@ func TestDropSeen(t *testing.T) {
 		return model.Event{Source: model.SourceRef{SourceID: id}, Date: date, StartTime: start, Title: title}
 	}
 	cases := map[string]struct {
-		pages [][]model.Event
-		want  int
+		pages     [][]model.Event
+		byContent bool
+		want      int
 	}{
 		"same source id in two pages": {
 			[][]model.Event{{ev("a", "2027-01-31", "20:00", "A")}, {ev("a", "2027-01-31", "20:00", "A"), ev("b", "2027-02-02", "", "B")}},
-			2,
+			false, 2,
 		},
 		"without ids, same date, time and title": {
 			[][]model.Event{{ev("", "2027-01-31", "20:00", "A")}, {ev("", "2027-01-31", "20:00", "A")}},
-			1,
+			false, 1,
 		},
 		"without ids, other start time": {
 			[][]model.Event{{ev("", "2027-01-31", "20:00", "A")}, {ev("", "2027-01-31", "21:00", "A")}},
-			2,
+			false, 2,
 		},
 		"an id never matches a derived key": {
 			[][]model.Event{{ev("2027-01-31|20:00|A|", "x", "", "")}, {ev("", "2027-01-31", "20:00", "A")}},
-			2,
+			false, 2,
+		},
+		"other id, same content, ids only": {
+			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("b", "2027-02-04", "19:00", "A")}},
+			false, 2,
+		},
+		"other id, same content in a later page": {
+			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("b", "2027-02-04", "19:00", "A")}, {ev("c", "2027-02-04", "19:00", "A")}},
+			true, 1,
+		},
+		"other id, same content in the same page": {
+			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A"), ev("b", "2027-02-04", "19:00", "A")}},
+			true, 2,
+		},
+		"other id, other start time": {
+			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("b", "2027-02-04", "20:00", "A")}},
+			true, 2,
+		},
+		"with and without id, same content in a later page": {
+			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("", "2027-02-04", "19:00", "A")}},
+			true, 1,
 		},
 	}
 	for name, tc := range cases {
@@ -518,7 +540,7 @@ func TestDropSeen(t *testing.T) {
 
 			// Act
 			for _, page := range tc.pages {
-				got = append(got, dropSeen(page, seen)...)
+				got = append(got, dropSeen(page, seen, tc.byContent)...)
 			}
 
 			// Assert
@@ -581,6 +603,57 @@ func TestStepsMonthPagedICal(t *testing.T) {
 	}
 	if series != 3 || monthTitles != len(months) {
 		t.Errorf("got %d series and %d month events (%v), want 3 and %d", series, monthTitles, got, len(months))
+	}
+}
+
+func TestStepsMonthPagedICalNewUIDPerMonth(t *testing.T) {
+	// Arrange: like WordPress My Calendar, every month page lists a
+	// weekly series under another UID, starting at that month's first
+	// date and with the same RRULE.
+	loc := model.Local
+	now := time.Now().In(loc)
+	first := time.Date(now.Year(), now.Month(), now.Day(), 19, 0, 0, 0, loc).AddDate(0, 0, 1)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/feed/", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		yr, _ := strconv.Atoi(q.Get("yr"))
+		mo, _ := strconv.Atoi(q.Get("month"))
+		start := first
+		for start.Year() < yr || (start.Year() == yr && int(start.Month()) < mo) {
+			start = start.AddDate(0, 0, 7)
+		}
+		w.Header().Set("Content-Type", "text/calendar")
+		fmt.Fprint(w, cal(
+			"BEGIN:VEVENT\r\nUID:"+q.Get("yr")+q.Get("month")+"-97\r\nDTSTART;TZID=Europe/Berlin:"+start.Format("20060102T150405")+"\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Treff\r\nEND:VEVENT\r\n",
+		))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	cfg := stepConfig(t, `{
+  "type": "ical",
+  "url": "`+srv.URL+`/feed/?yr={year}&month={month}",
+  "daysAhead": 70,
+  "forEach": { "var": "months" }
+}`)
+
+	// Act
+	events, err := newStepSource(cfg, newTypedSource).Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert: each date once, and the series reaches past the first month.
+	dates := map[string]int{}
+	for _, e := range events {
+		dates[e.Date]++
+	}
+	for d, n := range dates {
+		if n != 1 {
+			t.Errorf("%s: %d events, want 1", d, n)
+		}
+	}
+	if len(dates) < 9 {
+		t.Errorf("got %d dates (%v), want at least 9 weekly dates in 70 days", len(dates), dates)
 	}
 }
 

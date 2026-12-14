@@ -1,0 +1,33 @@
+{{/* Einbettbare Terminliste (build-site, embed.go): für iframes auf
+     anderen Websites. Bewusst ohne Instanz-Skript (custom-script.js),
+     localStorage und Service Worker, damit sie fremde Besucher nicht
+     verfolgt. js/embed.js wendet die Filter aus der URL an (kategorie,
+     ort, tage, anzahl) und das Aussehen (design, akzent). Karten-Markup
+     wie in list.html, aber kompakt: die Seite kann Hunderte Termine
+     enthalten. */}}<!DOCTYPE html>
+<html lang="{{.Language}}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Termine – {{.Name}}</title>
+<base target="_blank">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/embed.css">
+<script src="js/embed.js" defer></script>
+</head>
+<body class="embed-page">
+{{if .Icons}}<svg hidden aria-hidden="true">{{range .Icons}}<symbol id="{{.ID}}" viewBox="0 0 24 24">{{range .Paths}}<path d="{{.}}"/>{{end}}</symbol>{{end}}</svg>
+{{end}}<main class="embed">
+<h1 class="sr-only">Termine – {{.Name}}</h1>
+{{range .Days}}<section class="day-group" data-date="{{.Date}}"><h2 class="day-heading">{{.Heading}}</h2><ul class="event-list">
+{{range .Events}}<li data-kategorie="{{.Filter}}" data-ort="{{.PlaceID}}" data-ortname="{{.Location.Name}}"><a class="event-card{{if .Cancelled}} event-card--cancelled{{end}}" href="{{$.AppURL}}#{{.ID}}" rel="noopener"><div class="event-card__time">{{if .StartTime}}{{.StartTime}}{{if .EndTime}}<small>– {{.EndTime}}</small>{{end}}{{else}}<small>ganztägig</small>{{end}}</div><div class="event-card__body">{{if .Cancelled}}<span class="cancelled-badge">Abgesagt</span>{{end}}{{if .Category}}<span class="category-label">{{if .IconID}}<svg class="icon"><use href="#{{.IconID}}"/></svg>{{end}}{{.Category}}</span>{{end}}<h3 class="event-card__title">{{.Title}}</h3><p class="event-card__meta">{{if .Location.Name}}<span>{{.Location.Name}}</span>{{end}}{{if .PriceText}}<span>{{.PriceText}}</span>{{end}}</p></div></a></li>
+{{end}}</ul></section>
+{{end}}<p class="embed-empty" id="embedEmpty"{{if .Days}} hidden{{end}}>Keine passenden Termine.</p>
+</main>
+<footer class="embed-footer"><a href="{{.AppURL}}" rel="noopener">Alle Termine bei {{.Name}}</a></footer>
+</body>
+</html>

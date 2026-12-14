@@ -50,7 +50,8 @@ type page struct {
 //     instance.json and the instance logo inlined
 //  5. optional (SiteOptions): static pages for search engines and visitors
 //     without JavaScript (termine/, pre-rendered start page), sitemap.xml
-//     and robots.txt; see static.go
+//     and robots.txt (see static.go), embed.html for iframes on other
+//     websites (see embed.go)
 //  6. data/site.json, manifest.webmanifest, sw.js with a build id
 //
 // out is wiped first, but only if BuildSite created it (BuildMarker) or it
@@ -82,13 +83,15 @@ func BuildSite(inst instance.Instance, webDir, out string, opts SiteOptions) err
 		return fmt.Errorf("favicon: %w", err)
 	}
 	// Optional parts (SiteOptions, off by default): static pages incl. the
-	// pre-rendered start page, and the sitemap.
+	// pre-rendered start page, the sitemap and embed.html.
 	var events []staticEvent
 	var start *startDay
-	if opts.StaticPages {
+	if opts.StaticPages || opts.Embed {
 		if events, err = loadStaticEvents(inst); err != nil {
 			return err
 		}
+	}
+	if opts.StaticPages {
 		start = newStartDay(events)
 	}
 	if err := renderIndex(webDir, inst, logo, start, opts, filepath.Join(out, "index.html")); err != nil {
@@ -119,8 +122,17 @@ func BuildSite(inst instance.Instance, webDir, out string, opts SiteOptions) err
 		}
 	}
 	if opts.Sitemap {
-		if err := buildSitemap(inst, out, events, opts.StaticPages, placeIDs); err != nil {
+		var pages []staticEvent
+		if opts.StaticPages {
+			pages = events
+		}
+		if err := buildSitemap(inst, out, pages, opts.StaticPages, placeIDs); err != nil {
 			return err
+		}
+	}
+	if opts.Embed {
+		if err := buildEmbed(inst, webDir, out, events); err != nil {
+			return fmt.Errorf("embed: %w", err)
 		}
 	}
 	if err := writeJSON(filepath.Join(out, "data", "site.json"), siteJSON{Config: inst.Config, Version: footerVersion(inst.Config)}); err != nil {
