@@ -171,9 +171,11 @@ func TestInstanceSourceFetch(t *testing.T) {
 		paths = append(paths, r.URL.Path)
 		switch r.URL.Path {
 		case "/kiez/data/events.json":
-			fmt.Fprintf(w, `{"format":1,"events":[{"id":"x-1","title":"X","date":%q,"startTime":"18:00","price":{"free":true}}]}`, future)
+			fmt.Fprintf(w, `{"format":1,"events":[{"id":"x-1","title":"X","date":%q,"startTime":"18:00","price":{"free":true},"placeId":"bib"}]}`, future)
 		case "/kiez/data/site.json":
 			fmt.Fprint(w, `{"name":"Kiez","baseUrl":"https://kiez.example","timezone":"Europe/Berlin"}`)
+		case "/kiez/data/places.json":
+			fmt.Fprint(w, `{"types":[],"places":[{"id":"bib","name":"Bibliothek","lat":52.553,"lon":13.462}]}`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -190,6 +192,9 @@ func TestInstanceSourceFetch(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Title != "X" || got[0].URL != "https://kiez.example/#x-1" || !got[0].Imported {
 		t.Fatalf("got %+v", got)
+	}
+	if l := got[0].Location; l.Lat == nil || l.Lng == nil || *l.Lat != 52.553 || *l.Lng != 13.462 {
+		t.Errorf("coordinates of the place not taken over: %+v", l)
 	}
 	joined := strings.Join(paths, " ")
 	if !strings.Contains(joined, "/robots.txt") {
@@ -239,5 +244,47 @@ func TestInstanceSourceFailsWithoutEventsJSON(t *testing.T) {
 func TestInstanceSourceIsRegistered(t *testing.T) {
 	if _, ok := newTypedSource(config.SourceConfig{Type: "openlitfass"}).(*InstanceSource); !ok {
 		t.Fatal(`type "openlitfass" is not wired up in newTypedSource`)
+	}
+}
+
+func TestParseInstanceEventsCoordinates(t *testing.T) {
+	// Arrange: own coordinates win, a known place fills them, an unknown
+	// place or a lone lat leaves the event without.
+	body := `{"format":1,"events":[
+	  {"id":"own","title":"Own","date":"2030-05-01","location":{"name":"A","lat":52.1,"lng":13.1},"placeId":"bib"},
+	  {"id":"place","title":"Place","date":"2030-05-01","location":{"name":"B"},"placeId":"bib"},
+	  {"id":"unknown","title":"Unknown","date":"2030-05-01","location":{"name":"C"},"placeId":"weg"},
+	  {"id":"half","title":"Half","date":"2030-05-01","location":{"name":"D","lat":52.2}}
+	]}`
+	geo := parsePlaceGeo([]byte(`{"places":[{"id":"bib","lat":52.553,"lon":13.462},{"id":"weg","lat":0,"lon":0},{"id":"bad","lat":120,"lon":13}]}`), "nachbar")
+	site := remoteSite{BaseURL: "https://nachbar.example/", placeGeo: geo}
+
+	// Act
+	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "nachbar"}, site)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(geo) != 1 {
+		t.Errorf("only the valid place should be read: %v", geo)
+	}
+	want := map[string]string{"own": "52.1,13.1", "place": "52.553,13.462", "unknown": "", "half": ""}
+	for _, e := range got {
+		have := ""
+		if e.Location.Lat != nil && e.Location.Lng != nil {
+			have = fmt.Sprintf("%v,%v", *e.Location.Lat, *e.Location.Lng)
+		} else if e.Location.Lat != nil || e.Location.Lng != nil {
+			have = "half set"
+		}
+		if have != want[e.Source.SourceID] {
+			t.Errorf("%s: coordinates %q, want %q", e.Source.SourceID, have, want[e.Source.SourceID])
+		}
+	}
+}
+
+func TestParsePlaceGeoToleratesBrokenFile(t *testing.T) {
+	if geo := parsePlaceGeo([]byte(`<html>`), "nachbar"); geo != nil {
+		t.Errorf("broken places.json should give no coordinates, got %v", geo)
 	}
 }

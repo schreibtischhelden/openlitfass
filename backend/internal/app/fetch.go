@@ -112,6 +112,9 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	// depend on which source finished first.
 	outcomes := sources.FetchAll(ctx, all)
 
+	areas := sourceAreas(inst)
+	areaPlaces := loadAreaPlaces(inst, areas)
+
 	var events []model.Event
 	failed := map[string]bool{}
 	for i, src := range all {
@@ -137,6 +140,10 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 			log.Printf("source %q failed: %s", src.Name(), sources.LogSafe(err.Error()))
 			failed[src.Name()] = true
 			continue
+		}
+		if area := areas[src.Name()]; area != nil {
+			got = keepInArea(src.Name(), got, area, areaPlaces)
+			res.PerSource[len(res.PerSource)-1].Events = len(got)
 		}
 		if run.CacheHits > 0 {
 			log.Printf("source %q: %d events (%d response(s) unchanged, served from the HTTP cache)", src.Name(), len(got), run.CacheHits)
