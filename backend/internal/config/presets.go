@@ -124,6 +124,11 @@ func parseSourceWith(data []byte, lookup func(name string) (Preset, error)) (Sou
 	if err := json.Unmarshal(data, &c); err != nil {
 		return c, fmt.Errorf("invalid json: %w", err)
 	}
+	if c.Area != nil {
+		if err := c.Area.Validate(); err != nil {
+			return c, err
+		}
+	}
 	return c, nil
 }
 

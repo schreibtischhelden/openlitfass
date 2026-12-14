@@ -4,7 +4,5 @@
   "url": "https://nachbarkiez.example.org",
   "priority": -1,
   "daysAhead": 60,
-  "include": [
-    { "field": "location", "regex": "\\b1308[68]\\b" }
-  ]
+  "area": { "lat": 52.553, "lng": 13.462, "radiusKm": 2 }
 }

@@ -58,6 +58,19 @@ type remoteEvents struct {
 type remoteSite struct {
 	BaseURL  string `json:"baseUrl"`
 	Timezone string `json:"timezone"`
+	// placeGeo maps the other instance's place ids to their coordinates,
+	// from its data/places.json (see fetchPlaceGeo).
+	placeGeo map[string][2]float64
+}
+
+// remotePlaces is the part of another instance's data/places.json that
+// is read: the coordinates of each place.
+type remotePlaces struct {
+	Places []struct {
+		ID  string  `json:"id"`
+		Lat float64 `json:"lat"`
+		Lon float64 `json:"lon"`
+	} `json:"places"`
 }
 
 func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
@@ -89,7 +102,39 @@ func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if site.BaseURL == "" {
 		site.BaseURL = base
 	}
+	site.placeGeo = s.fetchPlaceGeo(ctx, base)
 	return parseInstanceEvents(body, s.cfg, site)
+}
+
+// fetchPlaceGeo reads the coordinates of the other instance's places, so
+// that its events can carry them (for "area" and the map). Optional like
+// site.json: on any failure the events just have fewer coordinates.
+func (s *InstanceSource) fetchPlaceGeo(ctx context.Context, base string) map[string][2]float64 {
+	body, status, err := s.get(ctx, base+"data/places.json")
+	if err != nil {
+		log.Printf("source %q: %sdata/places.json: %v (events keep only their own coordinates)", s.cfg.Name, base, err)
+		return nil
+	}
+	if status != http.StatusOK {
+		return nil
+	}
+	return parsePlaceGeo(body, s.cfg.Name)
+}
+
+func parsePlaceGeo(body []byte, name string) map[string][2]float64 {
+	var in remotePlaces
+	if err := json.Unmarshal(body, &in); err != nil {
+		log.Printf("source %q: data/places.json: %v (events keep only their own coordinates)", name, err)
+		return nil
+	}
+	geo := map[string][2]float64{}
+	for _, p := range in.Places {
+		if p.ID == "" || (p.Lat == 0 && p.Lon == 0) || p.Lat < -90 || p.Lat > 90 || p.Lon < -180 || p.Lon > 180 {
+			continue
+		}
+		geo[p.ID] = [2]float64{p.Lat, p.Lon}
+	}
+	return geo
 }
 
 func (s *InstanceSource) get(ctx context.Context, rawURL string) ([]byte, int, error) {
@@ -155,6 +200,13 @@ func parseInstanceEvents(body []byte, cfg config.SourceConfig, site remoteSite) 
 		}
 		if e.URL == "" && e.ID != "" {
 			e.URL = link + url.PathEscape(e.ID)
+		}
+		if e.Location.Lat == nil || e.Location.Lng == nil {
+			e.Location.Lat, e.Location.Lng = nil, nil
+			if g, ok := site.placeGeo[e.PlaceID]; ok {
+				lat, lng := g[0], g[1]
+				e.Location.Lat, e.Location.Lng = &lat, &lng
+			}
 		}
 		e.Source = model.SourceRef{Name: cfg.Name, SourceID: e.ID}
 		e.ID = ""
