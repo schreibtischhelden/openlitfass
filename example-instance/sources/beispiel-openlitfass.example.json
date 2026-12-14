@@ -1,0 +1,10 @@
+{
+  "label": "Kalender Nachbarkiez",
+  "type": "openlitfass",
+  "url": "https://nachbarkiez.example.org",
+  "priority": -1,
+  "daysAhead": 60,
+  "include": [
+    { "field": "location", "regex": "\\b1308[68]\\b" }
+  ]
+}

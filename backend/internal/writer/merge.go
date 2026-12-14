@@ -151,7 +151,8 @@ func canMerge(cluster []model.Event, e model.Event) bool {
 }
 
 // mergeCluster returns cluster[0] (the winner) with gaps filled from the
-// others. A cancellation reported by any source wins: better to warn than
+// others. Imported stays only if every source took the event over from
+// another instance. A cancellation reported by any source wins: better to warn than
 // to send people to an event that doesn't happen.
 func mergeCluster(cluster []model.Event) model.Event {
 	m := cluster[0]
@@ -196,6 +197,7 @@ func mergeCluster(cluster []model.Event) model.Event {
 		m.RegistrationRequired = m.RegistrationRequired || e.RegistrationRequired
 		m.FamilyFriendly = m.FamilyFriendly || e.FamilyFriendly
 		m.Cancelled = m.Cancelled || e.Cancelled
+		m.Imported = m.Imported && e.Imported
 	}
 	return m
 }

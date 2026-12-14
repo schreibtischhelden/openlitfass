@@ -156,6 +156,12 @@ type Event struct {
 	// built site.
 	PlaceID string `json:"placeId,omitempty"`
 
+	// Imported marks an event taken over from another openLitfass instance
+	// ("type": "openlitfass") that no source of this instance reports
+	// itself. Such events are not passed on to further instances (see
+	// sources.InstanceSource), so an event travels at most one hop.
+	Imported bool `json:"imported,omitempty"`
+
 	Source   SourceRef `json:"-"`
 	LastSeen time.Time `json:"-"`
 }

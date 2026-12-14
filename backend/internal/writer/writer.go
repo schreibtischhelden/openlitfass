@@ -20,10 +20,17 @@ import (
 	"openlitfass/backend/internal/model"
 )
 
+// Format is the version of the data/events.json format written by this
+// version, read by other instances ("type": "openlitfass"). Raise it only
+// for a change that would make an older reader misread the file; new
+// optional fields don't need it.
+const Format = 1
+
 // Output is the top-level shape of data/events.json. "events" is the only
-// key the frontend reads; generatedAt is additive metadata it's free to
-// ignore.
+// key the frontend reads; format and generatedAt are additive metadata it's
+// free to ignore.
 type Output struct {
+	Format      int           `json:"format"`
 	GeneratedAt time.Time     `json:"generatedAt"`
 	Events      []model.Event `json:"events"`
 }
@@ -213,6 +220,7 @@ func Write(path string, events []model.Event, baseURL string, priority map[strin
 	}
 
 	out := Output{
+		Format:      Format,
 		GeneratedAt: time.Now().UTC(),
 		Events:      events,
 	}

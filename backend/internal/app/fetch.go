@@ -244,6 +244,9 @@ func sourceInfos(inst instance.Instance) []writer.SourceInfo {
 		if info.Label == "" {
 			info.Label = c.Name
 		}
+		if info.Homepage == "" && c.Type == "openlitfass" {
+			info.Homepage = c.URL
+		}
 		if c.Status != nil {
 			info.LastSuccess = c.Status.LastSuccess
 		}
