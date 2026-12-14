@@ -122,7 +122,9 @@ type Event struct {
 	// on their own before the fuzzy merge (instance.json "fuzzyMerge",
 	// see writer.fuzzyMerge) joined them with this one. The frontend opens
 	// this event for them and moves saved stars over; build-site writes a
-	// forwarding page for each, so earlier links keep working.
+	// forwarding page for each, so earlier links keep working. Ids of the
+	// previous run stay (writer.keepPreviousIDs), also when another source
+	// wins the merge.
 	Aliases []string `json:"aliases,omitempty"`
 
 	// Cross-cutting attributes, not categories: an event can be all, some or
