@@ -8,15 +8,13 @@ name: CodeQL
 #
 # Not part of scripts/check.sh: CodeQL needs its own database per language
 # and only reports through code scanning.
+#
+# No paths filter on pull_request: the analyze jobs are required checks on
+# main, and a filtered-out workflow never reports, which blocks the merge.
 on:
   push:
     branches: [main]
   pull_request:
-    paths:
-      - 'backend/**'
-      - 'web/**'
-      - '.github/workflows/**'
-      - 'example-instance/.github/**'
   schedule:
     - cron: '37 5 * * 1' # Mondays, 05:37 UTC: new queries without code changes
   workflow_dispatch: {}

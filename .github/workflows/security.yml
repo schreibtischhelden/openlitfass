@@ -7,15 +7,11 @@ name: Security
 # afterwards. The weekly run also fuzzes the parsers of untrusted input.
 #
 # Locally: scripts/check.sh workflows image vuln fuzz
+#
+# No paths filter on pull_request: workflows and image are required checks
+# on main, and a filtered-out workflow never reports, which blocks the merge.
 on:
   pull_request:
-    paths:
-      - 'backend/**'
-      - 'web/**'
-      - 'Containerfile'
-      - '.github/**'
-      - 'example-instance/.github/**'
-      - 'scripts/check.sh'
   schedule:
     - cron: '17 5 * * 1' # Mondays, 05:17 UTC
   workflow_dispatch: {}
