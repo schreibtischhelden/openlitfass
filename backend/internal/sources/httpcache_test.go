@@ -522,41 +522,11 @@ func TestHTTPCachePrune(t *testing.T) {
 		want     []string
 		wantRes  PruneResult
 	}{
-		{
-			name:    "complete run removes every unused entry", maxBytes: 1 << 20, complete: true,
-			entries: []fakeEntry{{key: "new-unused", size: 10}, {key: "old-used", size: 10, age: 30 * day, used: true}},
-			want:    []string{"old-used"},
-			wantRes: PruneResult{Removed: 1, Entries: 1, Bytes: 10},
-		},
-		{
-			name:    "incomplete run keeps recent unused entries", maxBytes: 1 << 20,
-			entries: []fakeEntry{{key: "recent-unused", size: 10, age: 6 * day}, {key: "used", size: 10, used: true}},
-			want:    []string{"recent-unused", "used"},
-			wantRes: PruneResult{Entries: 2, Bytes: 20},
-		},
-		{
-			name:    "incomplete run removes unused entries older than the age limit", maxBytes: 1 << 20,
-			entries: []fakeEntry{{key: "old-unused", size: 10, age: 8 * day}, {key: "old-used", size: 10, age: 8 * day, used: true}},
-			want:    []string{"old-used"},
-			wantRes: PruneResult{Removed: 1, Entries: 1, Bytes: 10},
-		},
-		{
-			name: "size limit removes unused entries first, oldest first", maxBytes: 2000,
-			entries: []fakeEntry{
-				{key: "a-used-oldest", size: 1000, age: 3 * day, used: true},
-				{key: "b-unused-old", size: 1000, age: 2 * day},
-				{key: "c-unused-new", size: 1000, age: day},
-				{key: "d-used-new", size: 1000, used: true},
-			},
-			want:    []string{"a-used-oldest", "d-used-new"},
-			wantRes: PruneResult{Removed: 2, OverSize: 2, Entries: 2, Bytes: 2000},
-		},
-		{
-			name:    "size limit removes entries of this run when they alone exceed it", maxBytes: 1500,
-			entries: []fakeEntry{{key: "a-used-old", size: 1000, age: time.Hour, used: true}, {key: "b-used-new", size: 1000, used: true}},
-			want:    []string{"b-used-new"},
-			wantRes: PruneResult{Removed: 1, OverSize: 1, UsedOverSize: 1, Entries: 1, Bytes: 1000},
-		},
+		{name: "complete run removes every unused entry", maxBytes: 1 << 20, complete: true, entries: []fakeEntry{{key: "new-unused", size: 10}, {key: "old-used", size: 10, age: 30 * day, used: true}}, want: []string{"old-used"}, wantRes: PruneResult{Removed: 1, Entries: 1, Bytes: 10}},
+		{name: "incomplete run keeps recent unused entries", maxBytes: 1 << 20, entries: []fakeEntry{{key: "recent-unused", size: 10, age: 6 * day}, {key: "used", size: 10, used: true}}, want: []string{"recent-unused", "used"}, wantRes: PruneResult{Entries: 2, Bytes: 20}},
+		{name: "incomplete run removes unused entries older than the age limit", maxBytes: 1 << 20, entries: []fakeEntry{{key: "old-unused", size: 10, age: 8 * day}, {key: "old-used", size: 10, age: 8 * day, used: true}}, want: []string{"old-used"}, wantRes: PruneResult{Removed: 1, Entries: 1, Bytes: 10}},
+		{name: "size limit removes unused entries first, oldest first", maxBytes: 2000, entries: []fakeEntry{{key: "a-used-oldest", size: 1000, age: 3 * day, used: true}, {key: "b-unused-old", size: 1000, age: 2 * day}, {key: "c-unused-new", size: 1000, age: day}, {key: "d-used-new", size: 1000, used: true}}, want: []string{"a-used-oldest", "d-used-new"}, wantRes: PruneResult{Removed: 2, OverSize: 2, Entries: 2, Bytes: 2000}},
+		{name: "size limit removes entries of this run when they alone exceed it", maxBytes: 1500, entries: []fakeEntry{{key: "a-used-old", size: 1000, age: time.Hour, used: true}, {key: "b-used-new", size: 1000, used: true}}, want: []string{"b-used-new"}, wantRes: PruneResult{Removed: 1, OverSize: 1, UsedOverSize: 1, Entries: 1, Bytes: 1000}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
