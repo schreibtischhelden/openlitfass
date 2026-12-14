@@ -14,6 +14,10 @@
 #   scripts/check.sh workflows  actionlint and zizmor on the workflows
 #   scripts/check.sh image      build the image, scan it and the
 #                               Containerfile with Trivy
+#   scripts/check.sh pushed     scan a pushed image with Trivy, every
+#                               platform in CHECK_PLATFORMS (default
+#                               linux/amd64 linux/arm64); CHECK_IMAGE names
+#                               it, e.g. ghcr.io/<owner>/<repo>@sha256:...
 #
 #   scripts/check.sh fuzz       run every fuzz target for FUZZ_TIME each
 #                               (default 30s); FUZZ_TARGET=FuzzParseICal
@@ -148,6 +152,21 @@ check_image() {
 	trivy config --severity CRITICAL,HIGH --exit-code 1 /src/Containerfile
 }
 
+check_pushed() {
+	# Scan every platform, also after a finding, then fail once.
+	failed=""
+	for platform in ${CHECK_PLATFORMS:-linux/amd64 linux/arm64}; do
+		echo "--- $platform"
+		trivy image --image-src remote --platform "$platform" \
+			--scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$CHECK_IMAGE" ||
+			failed="$failed $platform"
+	done
+	if [ -n "$failed" ]; then
+		echo "fixable CRITICAL/HIGH vulnerabilities on:$failed" >&2
+		return 1
+	fi
+}
+
 check_fuzz() {
 	# go test -fuzz takes one target of one package per run.
 	go_run sh -c '
@@ -202,9 +221,9 @@ fi
 
 for step in "$@"; do
 	case $step in
-	fmt | vet | lint | test | smoke | vuln | workflows | image | bench | fuzz) run "$step" ;;
+	fmt | vet | lint | test | smoke | vuln | workflows | image | pushed | bench | fuzz) run "$step" ;;
 	*)
-		echo "unknown check: $step (fmt, vet, lint, test, smoke, vuln, workflows, image, bench, fuzz)" >&2
+		echo "unknown check: $step (fmt, vet, lint, test, smoke, vuln, workflows, image, pushed, bench, fuzz)" >&2
 		exit 2
 		;;
 	esac

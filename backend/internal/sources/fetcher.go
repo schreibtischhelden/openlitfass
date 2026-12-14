@@ -164,8 +164,10 @@ var httpClient = &http.Client{Transport: polite, CheckRedirect: checkRedirect}
 
 // StartRun marks the start of a fetch run: hosts that rate-limited an
 // earlier run are asked again once their Retry-After has passed.
-// A robots.txt that still cannot be read is logged again.
+// A robots.txt that still cannot be read is logged again. Hosts that
+// timed out in an earlier run are tried again (withHostTimeouts).
 func StartRun() {
+	timedOutHosts.reset()
 	polite.throttle.startRun()
 	polite.robots.startRun()
 }

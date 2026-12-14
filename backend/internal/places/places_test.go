@@ -28,11 +28,13 @@ func TestLoadMissingIsNotAnError(t *testing.T) {
 func TestLoadValidates(t *testing.T) {
 	types := `"types":[{"name":"Park","icon":["M0 0"]}]`
 	for name, body := range map[string]string{
-		"bad id":       `{` + types + `,"places":[{"id":"Großer See","name":"x","type":"Park"}]}`,
-		"dup id":       `{` + types + `,"places":[{"id":"a","name":"x","type":"Park"},{"id":"a","name":"y","type":"Park"}]}`,
-		"no name":      `{` + types + `,"places":[{"id":"a","type":"Park"}]}`,
-		"unknown type": `{` + types + `,"places":[{"id":"a","name":"x","type":"Zoo"}]}`,
-		"type no icon": `{"types":[{"name":"Park"}],"places":[]}`,
+		"bad id":            `{` + types + `,"places":[{"id":"Großer See","name":"x","type":"Park"}]}`,
+		"dup id":            `{` + types + `,"places":[{"id":"a","name":"x","type":"Park"},{"id":"a","name":"y","type":"Park"}]}`,
+		"no name":           `{` + types + `,"places":[{"id":"a","type":"Park"}]}`,
+		"unknown type":      `{` + types + `,"places":[{"id":"a","name":"x","type":"Zoo"}]}`,
+		"type no icon":      `{"types":[{"name":"Park"}],"places":[]}`,
+		"url with userinfo": `{` + types + `,"places":[{"id":"a","name":"x","type":"Park","url":"https://weissens.ee@evil.example/"}]}`,
+		"url not http":      `{` + types + `,"places":[{"id":"a","name":"x","type":"Park","url":"javascript:alert(1)"}]}`,
 	} {
 		if _, err := Load(write(t, body)); err == nil {
 			t.Errorf("%s: expected an error", name)

@@ -2,6 +2,7 @@ package mapping
 
 import (
 	"encoding/json"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -80,6 +81,7 @@ func FuzzSanitise(f *testing.F) {
 		"javascript:alert(1)", "JAVASCRIPT:alert(1)", "data:text/html,<script>", "//example.org", "/pfad",
 		"https://a.example/x\r\nX-INJECTED:1", "https://a.example/a b", "java\tscript:x", " https://a.example ",
 		"https://", "https://a.example/%zz", "https://[::1", "mailto:",
+		"https://user:pass@example.org/x", "https://weissens.ee@evil.example/", "https://@example.org/",
 	} {
 		f.Add(s)
 	}
@@ -113,6 +115,9 @@ func checkSafeURL(t *testing.T, got string, mailto bool) {
 	}
 	if hasControl(got, "") || strings.IndexFunc(got, unicode.IsSpace) >= 0 {
 		t.Errorf("SafeURL kept %q: whitespace or control character inside", got)
+	}
+	if u, err := url.Parse(got); err == nil && u.User != nil {
+		t.Errorf("SafeURL kept %q: user information", got)
 	}
 }
 
