@@ -118,6 +118,9 @@
   .instance { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: space-between; }
   .instance h3 { margin: 0 0 4px; font-size: 1.15rem; }
   .instance + .instance { margin-top: 14px; }
+  .story { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
+  .story .card h3 { margin-top: 0; }
+  .byline { color: var(--muted); font-size: .95rem; margin: 18px 0 0; }
   .cta { background: var(--primary); color: #fff; border-radius: 18px; padding: 32px 24px; margin-top: 8px; }
   .cta h2 { color: #fff; }
   .cta p { opacity: .9; max-width: 60ch; margin: 0 0 20px; }
@@ -293,6 +296,7 @@ docker run -d --restart unless-stopped \
       </div>
       <div class="btns" style="margin:0">
         <a class="btn" href="https://hst-mv.de">Open calendar</a>
+        <a class="btn" href="#stories">Read the story</a>
       </div>
     </div>
     <div class="card instance">
@@ -302,8 +306,22 @@ docker run -d --restart unless-stopped \
       </div>
       <div class="btns" style="margin:0">
         <a class="btn" href="https://hgw-mv.de">Open calendar</a>
+        <a class="btn" href="#stories">Read the story</a>
       </div>
     </div>
+  </section>
+
+  <section id="stories">
+    <p class="eyebrow">Stories</p>
+    <h2>Two city calendars for Stralsund and Greifswald</h2>
+    <p class="intro">One person runs <a href="https://hst-mv.de">hst-mv.de</a> and <a href="https://hgw-mv.de">hgw-mv.de</a>: two openLitfass instances with the same setup and different sources, each showing around 400 events for the next six months.</p>
+    <div class="grid story">
+      <div class="card"><h3>Why</h3><p>Event dates in both towns are scattered over the tourism calendar, the theatre, the culture calendar and the pages of small clubs. I wanted one place to see what is on, first of all for myself. A hackspace or a repair café rarely shows up in the big calendars; here it stands next to the theatre programme.</p></div>
+      <div class="card"><h3>Finding sources</h3><p>I started with the pages I already used and looked at what each one offers: an iCal export, a widget with an API behind it, or just an HTML list. Stralsund now reads the tourism calendar, Theater Vorpommern and the Port39 hackspace; Greifswald the Kulturkalender, the same theatre and the hackwald Chaostreff.</p></div>
+      <div class="card"><h3>What worked</h3><p>A new source is one JSON file, including its category mapping. The result is a static site, so hosting is cheap and dull: small containers, the configuration in Git, and a change goes live through a merge request. Features I asked for were in a release two days later.</p></div>
+      <div class="card"><h3>What didn't</h3><p>Real-world exports are messy. A church calendar's iCal export needed lenient parsing, and a WordPress calendar that hands out one month per request, with a new UID for a series every month, took three issues to get right. Reach is modest so far: a couple of dozen visitors a week.</p></div>
+    </div>
+    <p class="byline">Told by <a href="https://github.com/Mawiguk0">Mawiguk0</a>, shortened. <a href="https://github.com/schreibtischhelden/openlitfass/pull/146#issuecomment-7705255474">Read the full story</a>.</p>
   </section>
 
   <section>
