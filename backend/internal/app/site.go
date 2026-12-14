@@ -35,6 +35,7 @@ type page struct {
 	StaticPages  bool   // OL_STATIC_PAGES: termine/ exists
 	TouchIcon    bool   // site/icon-192.png exists (apple-touch-icon)
 	CustomScript bool   // site/custom-script.js exists
+	Feeds        bool   // calendar feeds exist (data/events.json, see feeds.go)
 	// Start is pre-rendered into the list (today's events, else the next
 	// day with events) for crawlers and visitors without JavaScript; the
 	// app replaces it once it has loaded the data. nil = no events.
@@ -52,7 +53,8 @@ type page struct {
 //     without JavaScript (termine/, pre-rendered start page), sitemap.xml
 //     and robots.txt (see static.go), embed.html for iframes on other
 //     websites (see embed.go)
-//  6. data/site.json, manifest.webmanifest, sw.js with a build id
+//  6. calendar feeds and per-event .ics files (kalender/, see feeds.go)
+//  7. data/site.json, manifest.webmanifest, sw.js with a build id
 //
 // out is wiped first, but only if BuildSite created it (BuildMarker) or it
 // is empty/missing.
@@ -107,6 +109,10 @@ func BuildSite(inst instance.Instance, webDir, out string, opts SiteOptions) err
 		return fmt.Errorf("places: %w", err)
 	}
 	withPlaceGeo(events, pl)
+	feeds, err := buildFeeds(inst, out, pl)
+	if err != nil {
+		return fmt.Errorf("calendar feeds: %w", err)
+	}
 	var placeIDs []string
 	if opts.StaticPages {
 		if err := buildStatic(inst, webDir, out, logo, events); err != nil {
@@ -135,7 +141,7 @@ func BuildSite(inst instance.Instance, webDir, out string, opts SiteOptions) err
 			return fmt.Errorf("embed: %w", err)
 		}
 	}
-	if err := writeJSON(filepath.Join(out, "data", "site.json"), siteJSON{Config: inst.Config, Version: footerVersion(inst.Config)}); err != nil {
+	if err := writeJSON(filepath.Join(out, "data", "site.json"), siteJSON{Config: inst.Config, Version: footerVersion(inst.Config), Feeds: feeds}); err != nil {
 		return fmt.Errorf("write site.json: %w", err)
 	}
 	if err := writeJSON(filepath.Join(out, "manifest.webmanifest"), manifest(inst.Config, out)); err != nil {
@@ -263,7 +269,8 @@ func renderIndex(webDir string, inst instance.Instance, logo template.HTML, star
 	}
 	if err := tmpl.Execute(f, page{Config: inst.Config, Logo: logo, SiteURL: strings.TrimRight(inst.Config.BaseURL, "/"), StaticDir: StaticDir, StaticPages: opts.StaticPages, Start: start,
 		TouchIcon:    fileExists(filepath.Join(filepath.Dir(dst), "icon-192.png")),
-		CustomScript: fileExists(filepath.Join(filepath.Dir(dst), CustomScriptFile))}); err != nil {
+		CustomScript: fileExists(filepath.Join(filepath.Dir(dst), CustomScriptFile)),
+		Feeds:        fileExists(filepath.Join(filepath.Dir(dst), "data", "events.json"))}); err != nil {
 		_ = f.Close() // the template error is the one to report
 		return err
 	}
@@ -275,6 +282,8 @@ func renderIndex(webDir string, inst instance.Instance, logo template.HTML, star
 type siteJSON struct {
 	instance.Config
 	Version string `json:"version,omitempty"`
+	// Feeds lists the calendar feeds (see feeds.go).
+	Feeds *feedIndex `json:"feeds,omitempty"`
 }
 
 // footerVersion is the version shown in the footer: Version with

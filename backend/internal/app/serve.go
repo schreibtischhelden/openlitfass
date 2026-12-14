@@ -23,6 +23,7 @@ import (
 // need the right type.
 func init() {
 	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
+	_ = mime.AddExtensionType(".ics", "text/calendar; charset=utf-8")
 }
 
 // Server runs one instance self-contained: it fetches on an interval,
