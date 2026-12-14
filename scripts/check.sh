@@ -34,12 +34,12 @@
 set -eu
 
 # Tool versions. The Go version comes from backend/go.mod. Dependabot does
-# not see these; update them by hand.
+# not see these; update them by hand. The actionlint, zizmor and Trivy images
+# are pinned by digest in scripts/check-tools/Dockerfile instead, which
+# Dependabot updates. By hand: docker buildx imagetools inspect <image>:<tag>
+# and use the Digest of the index.
 GOLANGCI_LINT_VERSION=v2.15.0
 GOVULNCHECK_VERSION=v1.10.0
-ACTIONLINT_VERSION=1.7.12
-ZIZMOR_VERSION=1.33.1
-TRIVY_VERSION=0.76.2
 BENCHSTAT_VERSION=v0.0.0-20261117185222-4febdb082b2c # golang.org/x/perf has no tags
 
 # Image tag for the local scan; CI's image.yml scans its own build.
@@ -51,6 +51,13 @@ export MSYS_NO_PATHCONV=1
 repo=$(cd "$(dirname "$0")/.." && pwd)
 # Docker Desktop on Windows needs C:/... rather than /c/...
 host_repo=$(cd "$repo" && { pwd -W 2>/dev/null || pwd; })
+
+tool_image() {
+	sed -n "s/^FROM \([^ ]*\) AS $1\$/\1/p" "$repo/scripts/check-tools/Dockerfile"
+}
+actionlint_image=$(tool_image actionlint)
+zizmor_image=$(tool_image zizmor)
+trivy_image=$(tool_image trivy)
 
 go_version=$(sed -n 's/^go \([0-9.]*\).*/\1/p' "$repo/backend/go.mod")
 # Debian rather than Alpine: the race detector needs cgo and gcc.
@@ -102,12 +109,12 @@ workflow_files() {
 check_workflows() {
 	# shellcheck disable=SC2046 # word splitting of the file list is wanted
 	docker run --rm -v "$host_repo:/src" -w /src \
-		"rhysd/actionlint:$ACTIONLINT_VERSION" -color $(cd "$repo" && workflow_files)
+		"$actionlint_image" -color $(cd "$repo" && workflow_files)
 	# Without a token zizmor skips the audits that query GitHub.
 	if [ -n "${GH_TOKEN:-}" ]; then
-		set -- -e GH_TOKEN "ghcr.io/zizmorcore/zizmor:$ZIZMOR_VERSION"
+		set -- -e GH_TOKEN "$zizmor_image"
 	else
-		set -- "ghcr.io/zizmorcore/zizmor:$ZIZMOR_VERSION" --offline
+		set -- "$zizmor_image" --offline
 	fi
 	if [ -n "${CHECK_SARIF_DIR:-}" ]; then
 		docker run --rm -v "$host_repo:/src" -w /src "$@" \
@@ -120,9 +127,9 @@ check_workflows() {
 
 trivy() {
 	if [ -n "${CHECK_SARIF_DIR:-}" ]; then
-		set -- -v "$CHECK_SARIF_DIR:/out" "aquasec/trivy:$TRIVY_VERSION" "$@"
+		set -- -v "$CHECK_SARIF_DIR:/out" "$trivy_image" "$@"
 	else
-		set -- "aquasec/trivy:$TRIVY_VERSION" "$@"
+		set -- "$trivy_image" "$@"
 	fi
 	docker run --rm \
 		-v /var/run/docker.sock:/var/run/docker.sock \
