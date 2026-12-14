@@ -91,6 +91,10 @@
     noUpcomingHere: "Zurzeit sind hier keine Termine bekannt.",
     openingHours: "Öffnungszeiten",
     season: "Saison",
+    originSource: "Quelle:",
+    originChecked: (d) => `, geprüft am ${d}`,
+    originUnconfirmed: "Unbestätigt",
+    description: "Beschreibung",
     openNow: "Jetzt geöffnet",
     closedNow: "Geschlossen",
     openUntil: (t) => `bis ${t} Uhr`,
@@ -1563,13 +1567,25 @@
     return `${STR.openingHours}${status}${periods}`;
   }
 
+  // Quelle einer Ortsangabe (places.json "origin", geprüft in places/origin.go).
+  function originHtml(p, key, label) {
+    const o = p.origin && p.origin[key];
+    if (!o || !o.name) return "";
+    const name = o.url ? extLink(o.url, escapeHtml(o.name)) : escapeHtml(o.name);
+    const checked = /^\d{4}-\d{2}-\d{2}$/.test(o.checked || "") ? STR.originChecked(o.checked.split("-").reverse().join(".")) : "";
+    return `<small class="place-origin">${label ? `${label} – ` : ""}` +
+      `${o.unconfirmed ? `<span class="origin-unconfirmed">${STR.originUnconfirmed}</span> · ` : ""}` +
+      `${STR.originSource} ${name}${checked}</small>`;
+  }
+
   function renderPlace(p) {
     const facts = [];
-    if (p.address) facts.push(fact(ICON.pin, `${escapeHtml(p.address)}<small>${extLink(placeMapUrl(p), STR.openMap)}</small>`));
+    if (p.address) facts.push(fact(ICON.pin, `${escapeHtml(p.address)}<small>${extLink(placeMapUrl(p), STR.openMap)}</small>${originHtml(p, "address")}`));
     else facts.push(fact(ICON.pin, extLink(placeMapUrl(p), STR.openMap)));
-    if (p.hoursView && p.hoursView.length) facts.push(fact(ICON.clock, hoursHtml(p)));
-    if (p.openingHours) facts.push(fact(ICON.clock, `${STR.openingHours}: ${escapeHtml(p.openingHours)}`));
-    if (p.season) facts.push(fact(ICON.calendar, `${STR.season}: ${escapeHtml(p.season)}`));
+    if (p.hoursView && p.hoursView.length) facts.push(fact(ICON.clock, hoursHtml(p) + originHtml(p, "hours")));
+    if (p.openingHours) facts.push(fact(ICON.clock, `${STR.openingHours}: ${escapeHtml(p.openingHours)}${originHtml(p, "openingHours")}`));
+    if (p.season) facts.push(fact(ICON.calendar, `${STR.season}: ${escapeHtml(p.season)}${originHtml(p, "season")}`));
+    const otherOrigins = (p.description ? originHtml(p, "description", STR.description) : "") + (p.url ? originHtml(p, "url", STR.website) : "");
     const events = upcomingAt(p);
     const shown = events.slice(0, 30);
     el.viewPlace.innerHTML =
@@ -1584,6 +1600,7 @@
       (placeFeedPath(p) ? `<button type="button" class="btn" id="placeSubscribe">${svg(ICON.calendarPlus)} ${STR.subscribe}</button>` : "") +
       (p.url ? extLink(p.url, STR.website, "btn btn--primary") : "") +
       `</div>` +
+      (otherOrigins ? `<p class="place-origins">${otherOrigins}</p>` : "") +
       `<h2 class="place-events-heading">${STR.upcomingHere}${events.length ? ` (${events.length})` : ""}</h2>` +
       (shown.length
         ? `<ul class="event-list place-events">${shown.map(cardHtml).join("")}</ul>` +
@@ -2105,8 +2122,10 @@
 
   // Nur http(s), mailto und relative Links durchlassen: URLs kommen auch aus
   // fremden Feeds, ein "javascript:"-Link wäre sonst ausführbarer Code.
+  // Auch http(s)-Adressen mit Benutzerangabe ("https://a@b/") werden verworfen.
   function safeUrl(url) {
     const u = String(url || "").trim();
+    if (/^https?:\/\/[^/?#]*@/i.test(u)) return "#";
     if (/^(https?:|mailto:)/i.test(u)) return u;
     if (/^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith("//")) return "#";
     return u;

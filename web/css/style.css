@@ -355,6 +355,9 @@ button { font: inherit; }
 .facts li { display: flex; gap: var(--space-2); align-items: flex-start; }
 .facts svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--color-primary-text); margin-top: 1px; }
 .facts small { display: block; color: var(--color-text-muted); }
+.place-origins { margin: 0 0 var(--space-4); }
+.place-origin { display: block; color: var(--color-text-muted); font-size: 0.85em; }
+.origin-unconfirmed { font-weight: 600; color: var(--color-text); }
 /* Öffnungszeiten (places.json "hours"): Status als Text, nicht nur Farbe. */
 .hours-status { display: block; font-weight: 700; }
 .hours-status--open { color: var(--color-primary-text); }
