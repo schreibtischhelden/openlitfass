@@ -11,6 +11,7 @@ const SHELL = [
   "css/tokens.css",
   "css/theme.css",
   "css/style.css",
+  "js/theme-init.js",
   "js/settings.js",
   "js/map.js",
   "js/image.js",

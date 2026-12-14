@@ -163,11 +163,17 @@ func TestEmbedPageMayBeFramed(t *testing.T) {
 	index := get(t, h, "/")
 
 	// Assert
-	if embed.StatusCode != 200 || embed.Header.Get("Content-Security-Policy") != "frame-ancestors *" {
-		t.Errorf("embed.html: %d, Content-Security-Policy %q", embed.StatusCode, embed.Header.Get("Content-Security-Policy"))
+	if csp := embed.Header.Get("Content-Security-Policy"); embed.StatusCode != 200 || !strings.HasSuffix(csp, "; frame-ancestors *") {
+		t.Errorf("embed.html: %d, Content-Security-Policy %q", embed.StatusCode, csp)
 	}
-	if csp := index.Header.Get("Content-Security-Policy"); csp != "" {
-		t.Errorf("index Content-Security-Policy = %q, want none", csp)
+	if xfo := embed.Header.Get("X-Frame-Options"); xfo != "" {
+		t.Errorf("embed.html X-Frame-Options = %q, want none", xfo)
+	}
+	if csp := index.Header.Get("Content-Security-Policy"); !strings.HasSuffix(csp, "; frame-ancestors 'self'") {
+		t.Errorf("index Content-Security-Policy = %q, want frame-ancestors 'self'", csp)
+	}
+	if xfo := index.Header.Get("X-Frame-Options"); xfo != "SAMEORIGIN" {
+		t.Errorf("index X-Frame-Options = %q, want SAMEORIGIN", xfo)
 	}
 }
 
