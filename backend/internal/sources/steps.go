@@ -140,6 +140,9 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		mainVar = s.cfg.ForEach.Var
 	}
 
+	// Month pages can repeat an event under another id, see dropSeen.
+	byContent := s.cfg.ForEach != nil && s.cfg.ForEach.Var == monthsVar
+
 	var events []model.Event
 	seen := map[string]bool{}
 	var firstErr error
@@ -160,7 +163,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 			})
 		}
 		if err == nil {
-			evs = dropSeen(evs, seen)
+			evs = dropSeen(evs, seen, byContent)
 			// The requests of one run count together.
 			if err := checkItemCount(len(events) + len(evs)); err != nil {
 				return nil, err
@@ -200,19 +203,34 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 // event - a series in every month page of an iCal export, an event that
 // spans two months - and it should count once against the limits. The key
 // is the one writer.Dedupe merges by within a source.
-func dropSeen(evs []model.Event, seen map[string]bool) []model.Event {
+//
+// With byContent an event is also dropped when an earlier request
+// returned one with the same date, start time, title and venue under
+// another id. Some month-paged exports (WordPress My Calendar) give a
+// series a new UID in every month page and repeat its RRULE, so each page
+// expands into the same dates again. Events of one request are never
+// compared by content: two entries a publisher lists side by side stay.
+func dropSeen(evs []model.Event, seen map[string]bool, byContent bool) []model.Event {
 	out := evs[:0]
+	var contents []string
 	for i := range evs {
 		e := &evs[i]
+		content := "\x00" + strings.Join([]string{e.Date, e.StartTime, e.Title, e.Location.Name}, "|")
 		key := e.Source.SourceID
 		if key == "" {
-			key = "\x00" + strings.Join([]string{e.Date, e.StartTime, e.Title, e.Location.Name}, "|")
+			key = content
 		}
-		if seen[key] {
+		if seen[key] || (byContent && seen[content]) {
 			continue
 		}
 		seen[key] = true
+		if byContent && key != content {
+			contents = append(contents, content)
+		}
 		out = append(out, *e)
+	}
+	for _, c := range contents {
+		seen[c] = true
 	}
 	return out
 }
