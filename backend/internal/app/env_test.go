@@ -24,7 +24,7 @@ func captureLog(t *testing.T) *bytes.Buffer {
 // into a test.
 func clearSettingsEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus} {
+	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvHTTPCacheMaxMB, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus} {
 		t.Setenv(key, "")
 	}
 }
@@ -433,5 +433,38 @@ func TestResolveSettingsMonitoringEndpoints(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestResolveSettingsHTTPCacheMaxMB(t *testing.T) {
+	tests := []struct {
+		name string
+		env  string
+		file int
+		want int
+	}{
+		{"default", "", 0, 256},
+		{"instance.json", "", 64, 64},
+		{"environment", "1024", 0, 1024},
+		{"environment overrides instance.json", "32", 64, 32},
+		{"invalid environment falls back to instance.json", "much", 64, 64},
+		{"zero in the environment is invalid", "0", 0, 256},
+		{"negative value in instance.json is ignored", "", -1, 256},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			clearSettingsEnv(t)
+			captureLog(t)
+			t.Setenv(EnvHTTPCacheMaxMB, tt.env)
+
+			// Act
+			got := ResolveSettings(instance.Config{HTTPCacheMaxMB: tt.file}, Flags{}).Fetch().HTTPCacheMaxMB
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("HTTPCacheMaxMB = %d, want %d", got, tt.want)
+			}
+		})
 	}
 }
