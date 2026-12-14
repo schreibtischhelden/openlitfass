@@ -43,12 +43,12 @@ type SourceRun struct {
 
 // openHTTPCache returns the instance's HTTP cache, or nil if it is switched
 // off or its directory can't be created (fetching then works without it).
-func openHTTPCache(inst instance.Instance, on bool) *sources.HTTPCache {
-	if !on {
+func openHTTPCache(inst instance.Instance, settings FetchSettings) *sources.HTTPCache {
+	if !settings.HTTPCache {
 		log.Printf("http cache: off")
 		return nil
 	}
-	cache, err := sources.OpenHTTPCache(inst.HTTPCacheDir())
+	cache, err := sources.OpenHTTPCache(inst.HTTPCacheDir(), int64(settings.HTTPCacheMaxMB)<<20)
 	if err != nil {
 		log.Printf("warning: fetching without HTTP cache: %v", err)
 		return nil
@@ -102,7 +102,7 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	started := time.Now()
 	defer func() { res.Duration = time.Since(started) }()
 
-	cache := openHTTPCache(inst, settings.HTTPCache)
+	cache := openHTTPCache(inst, settings)
 	sources.SetHTTPCache(cache)
 	defer sources.SetHTTPCache(nil)
 
@@ -145,14 +145,8 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 		}
 		events = append(events, got...)
 	}
-	// Only a run in which every source got its turn knows which entries
-	// are still needed.
-	if cache != nil && ctx.Err() == nil {
-		if n, err := cache.Prune(); err != nil {
-			log.Printf("warning: http cache: %v", err)
-		} else if n > 0 {
-			log.Printf("http cache: removed %d unused entries", n)
-		}
+	if cache != nil {
+		pruneHTTPCache(cache, ctx.Err() == nil)
 	}
 	for name := range failed {
 		res.Failed = append(res.Failed, name)
@@ -263,4 +257,19 @@ func (s FetchSettings) timeout() time.Duration {
 		return instance.DefaultFetchTimeout
 	}
 	return s.Timeout
+}
+
+// pruneHTTPCache tidies the cache after a run; complete says every source
+// got its turn, so the entries the run did not use are no longer needed.
+func pruneHTTPCache(cache *sources.HTTPCache, complete bool) {
+	res, err := cache.Prune(complete)
+	if err != nil {
+		log.Printf("warning: http cache: %v", err)
+	}
+	if res.Removed > 0 {
+		log.Printf("http cache: removed %d unused or old entries, %d entries (%.1f MiB) left", res.Removed, res.Entries, float64(res.Bytes)/(1<<20))
+	}
+	if res.UsedOverSize > 0 {
+		log.Printf("warning: http cache: the responses of this run alone exceed the size limit; removed %d of them (raise %s or httpCacheMaxMB)", res.UsedOverSize, EnvHTTPCacheMaxMB)
+	}
 }
