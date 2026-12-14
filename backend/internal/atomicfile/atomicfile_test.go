@@ -89,7 +89,7 @@ func TestWriteFileFailureLeavesOldFileUnchanged(t *testing.T) {
 	boom := errors.New("disk full")
 
 	err := write(path, 0o644, func(f *os.File) error {
-		if _, err := f.Write([]byte(`{"name":"str`)); err != nil {
+		if _, err := f.WriteString(`{"name":"str`); err != nil {
 			return err
 		}
 		return boom

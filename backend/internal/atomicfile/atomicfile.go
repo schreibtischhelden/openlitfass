@@ -24,40 +24,37 @@ func WriteFile(path string, data []byte, perm fs.FileMode) error {
 	})
 }
 
-func write(path string, perm fs.FileMode, fill func(*os.File) error) (err error) {
-	if info, statErr := os.Stat(path); statErr == nil {
+func write(path string, perm fs.FileMode, fill func(*os.File) error) error {
+	if info, err := os.Stat(path); err == nil {
 		perm = info.Mode().Perm()
-	} else if !errors.Is(statErr, fs.ErrNotExist) {
-		return statErr
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 
 	tmp, err := os.CreateTemp(filepath.Dir(path), tmpPattern)
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if err != nil {
-			_ = tmp.Close()
-			_ = os.Remove(tmp.Name())
-		}
-	}()
-
-	if err = fill(tmp); err != nil {
-		return err
-	}
+	err = fill(tmp)
 	// Sync before the rename: without it the rename can reach the disk
 	// before the data, which is the empty-file case this package exists for.
-	if err = tmp.Sync(); err != nil {
-		return err
+	if err == nil {
+		err = tmp.Sync()
 	}
-	if err = tmp.Close(); err != nil {
-		return err
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
 	}
 	// CreateTemp creates the file with 0o600.
-	if err = os.Chmod(tmp.Name(), perm); err != nil {
-		return err
+	if err == nil {
+		err = os.Chmod(tmp.Name(), perm)
 	}
 	// os.Rename replaces an existing target on Windows too (MoveFileEx with
 	// MOVEFILE_REPLACE_EXISTING).
-	return os.Rename(tmp.Name(), path)
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+	}
+	return err
 }
