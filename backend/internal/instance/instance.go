@@ -104,6 +104,10 @@ type Config struct {
 	// feeds and pages are not downloaded again. Defaults to true;
 	// OL_HTTP_CACHE overrides it.
 	HTTPCache *bool `json:"httpCache,omitempty"`
+	// HTTPCacheMaxMB limits the size of cache/http/ in MiB; after every
+	// fetch run the least recently used entries go until it fits. Defaults
+	// to 256; OL_HTTP_CACHE_MAX_MB overrides it.
+	HTTPCacheMaxMB int `json:"httpCacheMaxMB,omitempty"`
 	// AllowPrivateAddresses lets sources connect to loopback, private and
 	// link-local addresses (127.0.0.1, 10.x, 192.168.x, 169.254.x, …), for
 	// sources in the operator's own network. Off by default, so that a
