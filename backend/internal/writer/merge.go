@@ -163,7 +163,8 @@ func mergeCluster(cluster []model.Event) model.Event {
 	return m
 }
 
-// fillGaps fills m's empty fields from e. A cancellation reported by any
+// fillGaps fills m's empty fields from e. Imported stays only if every
+// source took the event over from another instance. A cancellation reported by any
 // source wins: better to warn than to send people to an event that
 // doesn't happen.
 func fillGaps(m *model.Event, e model.Event) {
@@ -204,4 +205,5 @@ func fillGaps(m *model.Event, e model.Event) {
 	m.RegistrationRequired = m.RegistrationRequired || e.RegistrationRequired
 	m.FamilyFriendly = m.FamilyFriendly || e.FamilyFriendly
 	m.Cancelled = m.Cancelled || e.Cancelled
+	m.Imported = m.Imported && e.Imported
 }

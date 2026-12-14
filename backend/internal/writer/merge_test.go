@@ -128,3 +128,24 @@ func TestMergeFillsPlaceReference(t *testing.T) {
 		t.Errorf("merged = %+v", got)
 	}
 }
+
+func TestMergeKeepsImportedOnlyWhenEverySourceImported(t *testing.T) {
+	// Arrange
+	own := ev("venue", "Konzert", "2030-01-01", "20:00")
+	importedA := ev("nachbar", "Konzert", "2030-01-01", "20:00")
+	importedA.Imported = true
+	importedB := ev("andere", "Konzert", "2030-01-01", "20:00")
+	importedB.Imported = true
+
+	// Act
+	mixed := MergeAcrossSources([]model.Event{importedA, own}, map[string]int{"nachbar": 5})
+	onlyImported := MergeAcrossSources([]model.Event{importedA, importedB}, nil)
+
+	// Assert
+	if len(mixed) != 1 || mixed[0].Imported {
+		t.Errorf("an event also reported by an own source is not imported: %+v", mixed)
+	}
+	if len(onlyImported) != 1 || !onlyImported[0].Imported {
+		t.Errorf("an event only taken over from instances stays imported: %+v", onlyImported)
+	}
+}

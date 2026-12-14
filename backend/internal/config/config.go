@@ -61,11 +61,15 @@ type SourceConfig struct {
 	Preset string            `json:"preset,omitempty"`
 	Params map[string]string `json:"params,omitempty"`
 	// Type selects the fetcher: "rss", "json", "ical" (see
-	// internal/sources/ical.go) or "wcs" (WordPress "Weekly
-	// Class Schedule" plugin by CurlyThemes — see internal/sources/wcs.go).
+	// internal/sources/ical.go), "wcs" (WordPress "Weekly
+	// Class Schedule" plugin by CurlyThemes — see internal/sources/wcs.go)
+	// or "openlitfass" (another openLitfass instance, see
+	// internal/sources/instance_source.go).
 	Type string `json:"type,omitempty"`
 	// URL is the feed/API endpoint to fetch. For "wcs" this is the site's
-	// base URL (e.g. "https://example.org"), not the ajax endpoint itself.
+	// base URL (e.g. "https://example.org"), not the ajax endpoint itself;
+	// for "openlitfass" the other instance's site (e.g.
+	// "https://weissens.ee").
 	URL string `json:"url,omitempty"`
 	// Disabled skips this source entirely (no fetch attempt, no status
 	// update) without deleting or renaming the file - useful when a source

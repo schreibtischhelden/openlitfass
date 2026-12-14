@@ -160,6 +160,8 @@ func newTypedSource(c config.SourceConfig) Source {
 		return NewICalSource(c)
 	case "wcs":
 		return NewWCSSource(c)
+	case "openlitfass":
+		return NewInstanceSource(c)
 	}
 	return nil
 }
