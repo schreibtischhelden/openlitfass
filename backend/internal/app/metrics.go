@@ -198,13 +198,15 @@ func (s *Server) WriteMetrics(w io.Writer) {
 	}
 
 	if conns := s.conns.Load(); conns != nil {
-		open, closedIdle := conns.stats()
+		open, closedIdle, refused := conns.stats()
 		m.head("openlitfass_http_connections", "gauge", "Open connections of the site's listener.")
 		m.val("openlitfass_http_connections", nil, float64(open))
 		m.head("openlitfass_http_connections_limit", "gauge", "Connections the site's listener holds open at a time (maxConnections).")
 		m.val("openlitfass_http_connections_limit", nil, float64(conns.limit))
 		m.head("openlitfass_http_idle_connections_closed_total", "counter", "Idle connections closed to make room for new ones at the connection limit.")
 		m.val("openlitfass_http_idle_connections_closed_total", nil, float64(closedIdle))
+		m.head("openlitfass_http_connections_refused_total", "counter", "Connections turned away with a 503 because their client address held maxConnectionsPerClient connections while the listener was crowded.")
+		m.val("openlitfass_http_connections_refused_total", nil, float64(refused))
 	}
 
 	if last != nil {
