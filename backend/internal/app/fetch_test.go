@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -439,5 +440,88 @@ func TestFetchPrunesHTTPCacheAfterARunThatEndsAtTheTimeLimit(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(inst.HTTPCacheDir()); len(entries) != 2 {
 		t.Errorf("cache/http holds %d file(s), want 2 (newer and the feed's)", len(entries))
+	}
+}
+
+func TestFetchHangingHostDoesNotStarveTheSourcesBehindIt(t *testing.T) {
+	// Arrange: the scenario of the denial-of-service test of 2026-12-06 -
+	// four sources on a host that never answers, ahead of two healthy
+	// sources on another host, and a run limit shorter than the hanging
+	// sources' limits added up.
+	inst, _ := testInstance(t)
+	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	var hungRequests atomic.Int32
+	release := make(chan struct{})
+	hung := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" || r.URL.Path == "/.well-known/tdmrep.json" {
+			http.NotFound(w, r)
+			return
+		}
+		hungRequests.Add(1)
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+	defer hung.Close()
+	defer close(release)
+	healthy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" || r.URL.Path == "/.well-known/tdmrep.json" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprintf(w, `[{"id":%q,"title":"Healthy %s","start":"%s 10:00"}]`, r.URL.Path, r.URL.Path, future)
+	}))
+	defer healthy.Close()
+	if err := os.MkdirAll(inst.SourcesDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	urls := map[string]string{
+		"a1": hung.URL + "/a1", "a2": hung.URL + "/a2", "a3": hung.URL + "/a3", "a4": hung.URL + "/a4",
+		"z1": healthy.URL + "/z1", "z2": healthy.URL + "/z2",
+	}
+	for name, url := range urls {
+		cfg := fmt.Sprintf(`{"type":"json","url":%q,"timeoutSeconds":1,"mapping":{"sourceId":{"path":"id"},"title":{"path":"title"},"start":{"path":"start","format":"2006-01-02 15:04"}}}`, url)
+		if err := os.WriteFile(filepath.Join(inst.SourcesDir(), name+".json"), []byte(cfg), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(inst.CategoryRegistry(), []byte(`{"fallback":"Sonstiges","categories":[{"name":"Sonstiges","icon":["M0 0"]}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	res, err := Fetch(context.Background(), inst, FetchSettings{Timeout: 3 * time.Second, HTTPCache: true, AllowPrivateAddresses: true})
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"a1", "a2", "a3", "a4"}; fmt.Sprint(res.Failed) != fmt.Sprint(want) {
+		t.Errorf("failed = %v, want %v", res.Failed, want)
+	}
+	if n := hungRequests.Load(); n != 1 {
+		t.Errorf("the hanging host got %d requests, want 1: after a timeout its other sources are skipped", n)
+	}
+	for _, run := range res.PerSource {
+		var skipped *sources.HostTimeoutError
+		switch run.Name {
+		case "a2", "a3", "a4":
+			if !errors.As(run.Err, &skipped) || skipped.Source != "a1" {
+				t.Errorf("%s: err = %v, want skipped after a1 timed out", run.Name, run.Err)
+			}
+		case "z1", "z2":
+			if run.Err != nil || run.Events != 1 {
+				t.Errorf("%s = %+v, want its event", run.Name, run)
+			}
+		}
+	}
+	out, _ := os.ReadFile(inst.EventsOutput())
+	if !strings.Contains(string(out), "Healthy /z1") || !strings.Contains(string(out), "Healthy /z2") {
+		t.Errorf("events.json should hold the healthy sources' events:\n%s", out)
+	}
+	status, _ := os.ReadFile(filepath.Join(inst.SourcesDir(), "a3.json"))
+	if !strings.Contains(string(status), "skipped") {
+		t.Errorf("a3.json status should record the skip:\n%s", status)
 	}
 }

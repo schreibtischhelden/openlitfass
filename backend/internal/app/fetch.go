@@ -25,7 +25,7 @@ type FetchResult struct {
 	Events    int           // events written (0 if nothing was written)
 	Written   bool          // data/*.json were (re)written
 	Duration  time.Duration // whole run
-	PerSource []SourceRun   // one entry per source, in run order
+	PerSource []SourceRun   // one entry per source, in the order of sources.All
 }
 
 // SourceRun is the outcome of one source in one fetch run.
@@ -93,8 +93,9 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	}
 
 	// A backstop for the whole run (OL_FETCH_TIMEOUT, fetchTimeoutMinutes):
-	// each source already has its own time limit (see sources.harden), and
-	// sources that pace their requests run last (see sources.All), so a
+	// each source already has its own time limit (see sources.harden),
+	// sources that pace their requests run last (see sources.All), and a
+	// slow host holds up only its own sources (see sources.FetchAll), so a
 	// slow source can't eat the budget of the others.
 	ctx, cancel := context.WithTimeout(ctx, settings.timeout())
 	defer cancel()
@@ -106,15 +107,17 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	sources.SetHTTPCache(cache)
 	defer sources.SetHTTPCache(nil)
 
+	// Several hosts at a time, one source per host at a time; the
+	// outcomes come back in the order of all, so what follows does not
+	// depend on which source finished first.
+	outcomes := sources.FetchAll(ctx, all)
+
 	var events []model.Event
 	failed := map[string]bool{}
-	for _, src := range all {
-		// Every src went through sources.harden(): a panic or a hang inside
-		// one source surfaces as an ordinary error here.
-		t0 := time.Now()
-		sctx, stats := sources.WithFetchStats(ctx)
-		got, err := src.Fetch(sctx)
-		run := SourceRun{Name: src.Name(), Events: len(got), Duration: time.Since(t0), Err: err, Blocked: sources.BlockReason(err), CacheHits: stats.CacheHits()}
+	for i, src := range all {
+		o := outcomes[i]
+		got, err := o.Events, o.Err
+		run := SourceRun{Name: src.Name(), Events: len(got), Duration: o.Duration, Err: err, Blocked: sources.BlockReason(err), CacheHits: o.CacheHits}
 		res.PerSource = append(res.PerSource, run)
 		if run.Blocked == sources.BlockRateLimit {
 			// A temporary condition, not an opt-out: like any failed source
