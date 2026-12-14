@@ -18,7 +18,7 @@ func TestParseInstanceEventsTakesOverOwnEventsOnly(t *testing.T) {
 	body := `{"format":1,"events":[
 	  {"id":"lesung-1a2b3c4d","title":"Lesung","date":"2030-05-01","startTime":"19:00","endTime":"21:00",
 	   "category":"Literatur","categories":["Bildung","Literatur"],"location":{"name":"Bibliothek","address":"Musterweg 1, 13086 Berlin"},
-	   "price":{"free":true,"amount":null},"source":"bib","sources":["bib","vhs"],"place":"bib:1","placeId":"bibliothek",
+	   "price":{"free":true,"amount":null},"source":"bib","sources":["bib","vhs"],"aliases":["lesung-alt"],"place":"bib:1","placeId":"bibliothek",
 	   "familyFriendly":true,"cancelled":true},
 	  {"id":"fremd-9f8e7d6c","title":"Fremd","date":"2030-05-02","startTime":"10:00","price":{"free":true},"imported":true}
 	]}`
@@ -52,7 +52,7 @@ func TestParseInstanceEventsTakesOverOwnEventsOnly(t *testing.T) {
 			t.Errorf("%s = %q, want %q", name, c[0], c[1])
 		}
 	}
-	if e.Sources != nil || !e.Imported || !e.FamilyFriendly || !e.Cancelled || !e.Price.Free {
+	if e.Sources != nil || e.Aliases != nil || !e.Imported || !e.FamilyFriendly || !e.Cancelled || !e.Price.Free {
 		t.Errorf("flags not taken over as expected: %+v", e)
 	}
 }

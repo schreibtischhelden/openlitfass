@@ -158,7 +158,7 @@ func parseInstanceEvents(body []byte, cfg config.SourceConfig, site remoteSite) 
 		}
 		e.Source = model.SourceRef{Name: cfg.Name, SourceID: e.ID}
 		e.ID = ""
-		e.SourceName, e.Sources = "", nil
+		e.SourceName, e.Sources, e.Aliases = "", nil, nil
 		e.Place, e.PlaceID = "", ""
 		e.Categories = mainCategoryFirst(e.Category, e.Categories)
 		convertTimezone(&e, from, model.Local)
