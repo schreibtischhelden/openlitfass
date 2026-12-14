@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"openlitfass/backend/internal/instance"
@@ -120,6 +121,10 @@ func (s *Server) Rebuild() error {
 		s.metrics.builds["failed"]++
 		s.mu.Unlock()
 		return err
+	}
+	if err := precompress(dir); err != nil {
+		// The files without a .gz version are served as they are.
+		log.Printf("compress build %s: %v", dir, err)
 	}
 	policy := ContentPolicy(fileExists(filepath.Join(dir, CustomScriptFile)))
 	s.policy.Store(&policy)
@@ -407,9 +412,31 @@ func (s *Server) Handler() http.Handler {
 			policy = &strict
 		}
 		securityHeaders(w, r.URL.Path, *policy)
-		http.FileServer(noListing{http.Dir(*dir)}).ServeHTTP(w, r)
+		serveFile(w, r, noListing{http.Dir(*dir)})
 	})
-	return s.countRequests(mux)
+	return s.countRequests(checkRequest(mux))
+}
+
+// maxPathLen is far above any path of a build; longer ones are probes.
+const maxPathLen = 2048
+
+// checkRequest answers what the site never serves before it reaches the
+// file system: methods other than GET and HEAD (405) and over-long paths
+// (414; the file system would fail with "file name too long", which
+// http.FileServer turns into 500).
+func checkRequest(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+			return
+		}
+		if len(r.URL.Path) > maxPathLen {
+			http.Error(w, http.StatusText(http.StatusRequestURITooLong), http.StatusRequestURITooLong)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // setCacheHeaders: data, the page itself, the manifest and the service
@@ -433,6 +460,11 @@ func (n noListing) Open(name string) (http.File, error) {
 		return nil, fs.ErrNotExist
 	}
 	f, err := n.fs.Open(name)
+	if errors.Is(err, syscall.ENAMETOOLONG) {
+		// A path segment longer than the file system allows, within
+		// maxPathLen: no such file, not a server error.
+		return nil, fs.ErrNotExist
+	}
 	if err != nil {
 		return nil, err
 	}
