@@ -385,3 +385,59 @@ func TestFetchKeepsRunningWhenASourceIsOverItsLimits(t *testing.T) {
 		t.Errorf("written %t with %d events, want 7 (5 + 1 + 1 carried)", res.Written, res.Events)
 	}
 }
+
+func TestFetchPrunesHTTPCacheAfterARunThatEndsAtTheTimeLimit(t *testing.T) {
+	// Arrange: "a-feed" is cached, "z-hang" never answers, so the run ends
+	// at its time limit. The cache already holds two entries of earlier
+	// runs; together with the feed they exceed the 1 MiB limit.
+	inst, _ := testInstance(t)
+	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/feed":
+			w.Header().Set("ETag", `"f1"`)
+			fmt.Fprintf(w, `[{"id":"f1","title":"Feed","start":"%s 10:00"}]`, future)
+		case "/hang":
+			<-r.Context().Done()
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	writeJSONSource(t, inst, "a-feed", srv.URL+"/feed")
+	writeJSONSource(t, inst, "z-hang", srv.URL+"/hang")
+	if err := os.MkdirAll(inst.HTTPCacheDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, age := range map[string]time.Duration{"older": 2 * time.Hour, "newer": time.Hour} {
+		path := filepath.Join(inst.HTTPCacheDir(), name+".entry")
+		if err := os.WriteFile(path, make([]byte, 700<<10), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		mod := time.Now().Add(-age)
+		if err := os.Chtimes(path, mod, mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Act
+	res, err := Fetch(context.Background(), inst, FetchSettings{Timeout: time.Second, HTTPCache: true, HTTPCacheMaxMB: 1, AllowPrivateAddresses: true})
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := map[string]SourceRun{}
+	for _, r := range res.PerSource {
+		runs[r.Name] = r
+	}
+	if runs["a-feed"].Err != nil || runs["z-hang"].Err == nil {
+		t.Fatalf("runs = %+v, want a-feed fetched and z-hang stopped by the time limit", res.PerSource)
+	}
+	if _, err := os.Stat(filepath.Join(inst.HTTPCacheDir(), "older.entry")); !os.IsNotExist(err) {
+		t.Errorf("the oldest entry is still there (stat: %v), want it removed for the size limit", err)
+	}
+	if entries, _ := os.ReadDir(inst.HTTPCacheDir()); len(entries) != 2 {
+		t.Errorf("cache/http holds %d file(s), want 2 (newer and the feed's)", len(entries))
+	}
+}

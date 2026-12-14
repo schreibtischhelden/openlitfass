@@ -29,6 +29,7 @@ const (
 	EnvSitemap          = "OL_SITEMAP_GENERATOR"       // sitemap.xml + robots.txt; instance.json sitemap
 	EnvEmbed            = "OL_EMBED"                   // embed.html for iframes on other websites; instance.json embed
 	EnvHTTPCache        = "OL_HTTP_CACHE"              // fetch: HTTP cache on/off; instance.json httpCache
+	EnvHTTPCacheMaxMB   = "OL_HTTP_CACHE_MAX_MB"       // fetch: size limit of the HTTP cache in MiB; instance.json httpCacheMaxMB
 	EnvUserAgentContact = "OL_USER_AGENT_CONTACT"      // fetch: contact in the User-Agent; instance.json userAgentContact
 	EnvAllowPrivate     = "OL_ALLOW_PRIVATE_ADDRESSES" // fetch: sources may reach loopback/private addresses; instance.json allowPrivateAddresses
 	EnvMaxEvents        = "OL_MAX_EVENTS_PER_SOURCE"   // fetch: events one source may contribute to a run; instance.json maxEventsPerSource
@@ -74,6 +75,7 @@ type Settings struct {
 	FetchInterval    Setting[time.Duration]
 	FetchTimeout     Setting[time.Duration]
 	HTTPCache        Setting[bool]
+	HTTPCacheMaxMB   Setting[int]
 	UserAgentContact Setting[string]
 	AllowPrivate     Setting[bool]
 	MaxEvents        Setting[int]
@@ -110,6 +112,9 @@ type FetchSettings struct {
 	Timeout   time.Duration
 	Contact   string
 	HTTPCache bool
+	// HTTPCacheMaxMB is the size limit of the HTTP cache in MiB; 0 selects
+	// the default.
+	HTTPCacheMaxMB int
 	// AllowPrivateAddresses lets sources connect to non-public addresses
 	// (sources.SetAllowPrivateAddresses).
 	AllowPrivateAddresses bool
@@ -125,7 +130,7 @@ func (s Settings) SiteOptions() SiteOptions {
 
 // Fetch are the settings of a fetch run.
 func (s Settings) Fetch() FetchSettings {
-	return FetchSettings{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value}
+	return FetchSettings{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value}
 }
 
 // Disabled are the monitoring endpoints that are switched off.
@@ -136,13 +141,14 @@ func (s Settings) Disabled() Endpoints {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s)",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s)",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.Embed.Value, s.Embed.Source,
 		s.FetchInterval.Value, s.FetchInterval.Source,
 		s.FetchTimeout.Value, s.FetchTimeout.Source,
 		s.HTTPCache.Value, s.HTTPCache.Source,
+		s.HTTPCacheMaxMB.Value, s.HTTPCacheMaxMB.Source,
 		s.UserAgentContact.Value, s.UserAgentContact.Source,
 		s.AllowPrivate.Value, s.AllowPrivate.Source,
 		s.MaxEvents.Value, s.MaxEvents.Source,
@@ -172,6 +178,13 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 		fileMaxEvents = &n
 	case n < 0:
 		log.Printf("ignoring invalid instance.json maxEventsPerSource=%d (expected at least 1)", n)
+	}
+	var fileHTTPCacheMaxMB *int
+	switch n := c.HTTPCacheMaxMB; {
+	case n > 0:
+		fileHTTPCacheMaxMB = &n
+	case n < 0:
+		log.Printf("ignoring invalid instance.json httpCacheMaxMB=%d (expected at least 1)", n)
 	}
 	var fileMaxConnections *int
 	switch n := c.MaxConnections; {
@@ -218,6 +231,11 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 			env: EnvHTTPCache, parse: parseBool,
 			key: "httpCache", file: c.HTTPCache,
 			def: Setting[bool]{Value: true, Source: "default"},
+		}.resolve(),
+		HTTPCacheMaxMB: layers[int]{
+			env: EnvHTTPCacheMaxMB, parse: parsePositiveInt,
+			key: "httpCacheMaxMB", file: fileHTTPCacheMaxMB,
+			def: Setting[int]{Value: sources.DefaultHTTPCacheMaxBytes >> 20, Source: "default"},
 		}.resolve(),
 		UserAgentContact: layers[string]{
 			env: EnvUserAgentContact, parse: parseText,
