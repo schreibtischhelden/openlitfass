@@ -11,6 +11,10 @@ name: Update events
 # than as a job container: GitHub's JavaScript actions (checkout) don't run
 # inside Alpine containers. The same workflow also works on Forgejo/Gitea
 # runners that provide Docker.
+#
+# The image never sees a token that can write: the checkout keeps no
+# credentials, .git is hidden from the container, and only the push step
+# gets the token.
 on:
   schedule:
     - cron: '0 */6 * * *'   # every 6 hours
@@ -24,22 +28,21 @@ on:
       - 'sources/**'
       - 'inbox/**'
       - 'site/**'
+      - '.github/openlitfass/Dockerfile'
       - '.github/workflows/update-events.yml'
 
 permissions:
-  contents: write
-
-env:
-  # ADJUST: the openLitfass image. Pin a tag (e.g. :sha-abc1234 or :1.0)
-  # instead of :latest for reproducible runs.
-  IMAGE: ghcr.io/schreibtischhelden/openlitfass:latest
+  contents: read
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # commit data/ back
     steps:
-      # Keeps the token in .git/config on purpose: the commit step pushes.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Keeps the HTTP cache (cache/http, see https://docs.openlitfass.org/?page=sources#http-cache)
       # between runs, so unchanged feeds are answered with 304 Not Modified.
@@ -50,13 +53,25 @@ jobs:
           key: openlitfass-http-cache-${{ github.run_id }}
           restore-keys: openlitfass-http-cache-
 
+      # The image is pinned by version and digest in .github/openlitfass/Dockerfile
+      # (updated by Dependabot). Tagged locally as "openlitfass" for the
+      # steps below.
+      - name: Pull the openLitfass image
+        run: |
+          image=$(sed -n 's/^FROM[[:space:]]*//p' .github/openlitfass/Dockerfile)
+          docker pull "$image"
+          docker tag "$image" openlitfass
+
+      # The tmpfs mount hides .git: the container gets the instance files only.
       - name: Fetch events
-        run: docker run --rm -v "$PWD:/instance" -w /instance --user "$(id -u):$(id -g)" "$IMAGE" fetch .
+        run: docker run --rm -v "$PWD:/instance" --mount type=tmpfs,dst=/instance/.git -w /instance --user "$(id -u):$(id -g)" openlitfass fetch .
 
       - name: Build site
-        run: docker run --rm -v "$PWD:/instance" -w /instance --user "$(id -u):$(id -g)" "$IMAGE" build-site -out public .
+        run: docker run --rm -v "$PWD:/instance" --mount type=tmpfs,dst=/instance/.git -w /instance --user "$(id -u):$(id -g)" openlitfass build-site -out public .
 
       - name: Commit and push if changed
+        env:
+          TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -65,5 +80,5 @@ jobs:
             echo "no data changes"
           else
             git commit -m "chore(data): update events data"
-            git push
+            git push "https://x-access-token:${TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${GITHUB_REF_NAME}"
           fi
