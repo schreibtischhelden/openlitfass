@@ -50,8 +50,12 @@ type Source interface {
 //   - withPanicRecovery: a panic inside one source becomes a logged error
 //     for that source instead of crashing the process and losing every
 //     other source's already-fetched results (safety.go)
+//   - withHostTimeouts: once a source of a host ran into its time limit,
+//     the host's further sources fail at once for the rest of the run
+//     (lanes.go)
 //   - withStatusTracking: writes lastAttempt/lastSuccess/lastError back into
 //     the source's own config file after every attempt (status.go)
+//   - withLane: the host lane FetchAll runs the source in (lanes.go)
 //
 // Every request goes through httpClient (fetcher.go): it sends the
 // openLitfass User-Agent, honours robots.txt (unless the source sets
@@ -111,10 +115,12 @@ func All(sourcesDir, inboxDir, holidaysFile string) []Source {
 			log.Printf("source %q: ignoreNoindex set, noindex/noarchive is not checked", c.Name)
 			src = withIgnoreNoindex(src)
 		}
-		wrapped := hardenWithin(withLimits(withCommonFilters(src, c)), timeout)
+		lane := laneKey(c.URL)
+		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c)), timeout), lane)
 		if c.Path != "" {
 			wrapped = withStatusTracking(wrapped, c.Path)
 		}
+		wrapped = withLane(wrapped, lane)
 		if isPaced {
 			paced = append(paced, wrapped)
 		} else {
