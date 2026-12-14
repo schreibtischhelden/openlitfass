@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"openlitfass/backend/internal/atomicfile"
 	"openlitfass/backend/internal/mapping"
 )
 
@@ -299,7 +300,14 @@ func Load(dir string) ([]SourceConfig, error) {
 		path := filepath.Join(dir, name)
 		data, err := os.ReadFile(path)
 		if err != nil {
-			log.Printf("skipping %s: %v", path, err)
+			log.Printf("error: source file %s cannot be read, source skipped: %v", path, err)
+			continue
+		}
+		if len(bytes.TrimSpace(data)) == 0 {
+			// An empty source file is almost always one that a crash cut
+			// off mid-write, not an intentional state: say so plainly, as
+			// every event of that source is missing until it's restored.
+			log.Printf("error: source file %s is empty, source skipped - restore it from a backup or from git", path)
 			continue
 		}
 		c, err := parseSource(data)
@@ -363,7 +371,7 @@ func RecordAttempt(path string, fetchErr error) error {
 	if err := enc.Encode(c); err != nil {
 		return fmt.Errorf("marshal %s: %w", path, err)
 	}
-	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, buf.Bytes(), 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil

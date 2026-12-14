@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"openlitfass/backend/internal/atomicfile"
 	"openlitfass/backend/internal/categories"
 	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
@@ -258,7 +259,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 		}
 	}
 
-	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, append(data, '\n'), 0o644); err != nil {
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	return events, nil
@@ -293,7 +294,7 @@ func WriteCategories(path string, cfg categories.Config, events []model.Event) e
 		}
 	}
 
-	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, append(data, '\n'), 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
@@ -326,7 +327,7 @@ func WriteSources(path string, sources []SourceInfo) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("create output dir: %w", err)
 	}
-	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, append(data, '\n'), 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
