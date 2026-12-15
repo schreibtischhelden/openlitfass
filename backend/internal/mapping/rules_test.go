@@ -278,3 +278,72 @@ func TestDecodeJSONRejectsTrailingData(t *testing.T) {
 		t.Errorf("surrounding whitespace should be fine: %v", err)
 	}
 }
+
+func TestLocationCoords(t *testing.T) {
+	m := &SourceMapping{
+		LocationLat: FieldRule{Path: "geo.lat"},
+		LocationLng: FieldRule{Path: "geo.lng"},
+	}
+	tests := []struct {
+		name     string
+		json     string
+		lat, lng float64
+		ok       bool
+	}{
+		{"numbers", `{"geo":{"lat":52.5534,"lng":13.4675}}`, 52.5534, 13.4675, true},
+		{"strings", `{"geo":{"lat":" 52.5534 ","lng":"13.4675"}}`, 52.5534, 13.4675, true},
+		{"integers and bounds", `{"geo":{"lat":-90,"lng":180}}`, -90, 180, true},
+		{"lat out of range", `{"geo":{"lat":90.5,"lng":13.4}}`, 0, 0, false},
+		{"lng out of range", `{"geo":{"lat":52.5,"lng":-180.1}}`, 0, 0, false},
+		{"not a number", `{"geo":{"lat":"nördlich","lng":"13.4"}}`, 0, 0, false},
+		{"decimal comma", `{"geo":{"lat":"52,5","lng":"13,4"}}`, 0, 0, false},
+		{"hex float", `{"geo":{"lat":"0x1p4","lng":"13.4"}}`, 0, 0, false},
+		{"overflow", `{"geo":{"lat":"1e400","lng":"13.4"}}`, 0, 0, false},
+		{"NaN", `{"geo":{"lat":"NaN","lng":"13.4"}}`, 0, 0, false},
+		{"placeholder 0,0", `{"geo":{"lat":0,"lng":0}}`, 0, 0, false},
+		{"only lat", `{"geo":{"lat":52.5}}`, 0, 0, false},
+		{"missing", `{}`, 0, 0, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			v, err := DecodeJSON([]byte(tc.json))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// Act
+			ev := BuildEvent(v, m, "src", time.Now())
+
+			// Assert
+			gotOK := ev.Location.Lat != nil && ev.Location.Lng != nil
+			if gotOK != tc.ok || (ev.Location.Lat == nil) != (ev.Location.Lng == nil) {
+				t.Fatalf("lat=%v lng=%v, want ok=%v", ev.Location.Lat, ev.Location.Lng, tc.ok)
+			}
+			if tc.ok && (*ev.Location.Lat != tc.lat || *ev.Location.Lng != tc.lng) {
+				t.Errorf("got %v,%v, want %v,%v", *ev.Location.Lat, *ev.Location.Lng, tc.lat, tc.lng)
+			}
+		})
+	}
+}
+
+func TestLocationCoordsRegexAndMarshal(t *testing.T) {
+	// Arrange
+	m := &SourceMapping{
+		LocationLat: FieldRule{Path: "map", Regex: `q=(-?[\d.]+),`},
+		LocationLng: FieldRule{Path: "map", Regex: `q=[-\d.]+,(-?[\d.]+)`},
+	}
+
+	// Act
+	ev := BuildEvent(item(t, `{"map":"https://maps.example/?q=52.55,13.46"}`), m, "src", time.Now())
+	data, err := json.Marshal(m)
+
+	// Assert
+	if ev.Location.Lat == nil || *ev.Location.Lat != 52.55 || ev.Location.Lng == nil || *ev.Location.Lng != 13.46 {
+		t.Errorf("location = %+v", ev.Location)
+	}
+	want := `{"locationLat":{"path":"map","regex":"q=(-?[\\d.]+),"},"locationLng":{"path":"map","regex":"q=[-\\d.]+,(-?[\\d.]+)"}}`
+	if err != nil || string(data) != want {
+		t.Errorf("marshal = %s (%v)\nwant %s", data, err, want)
+	}
+}
