@@ -195,3 +195,45 @@ func TestHTMLSourceSectionSelector(t *testing.T) {
 		}
 	}
 }
+
+func TestHTMLSourceCoordinates(t *testing.T) {
+	// Arrange
+	page := `<html><body>
+	  <article data-lat="52.5534" data-lng="13.4675"><h2>Mit Ort</h2><time>21.11.2026 19:00</time></article>
+	  <article data-lat="95" data-lng="13.4675"><h2>Kaputt</h2><time>22.11.2026 19:00</time></article>
+	</body></html>`
+	var cfg config.SourceConfig
+	if err := json.Unmarshal([]byte(`{
+	  "name": "geo", "type": "html", "url": "https://geo.example/",
+	  "itemSelector": "article",
+	  "extract": {
+	    "title": "h2", "start": "time",
+	    "lat": { "attr": "data-lat" }, "lng": { "attr": "data-lng" }
+	  },
+	  "mapping": {
+	    "title": { "path": "title" },
+	    "start": { "path": "start", "format": "02.01.2006 15:04" },
+	    "locationLat": { "path": "lat" },
+	    "locationLng": { "path": "lng" }
+	  }
+	}`), &cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	evs, err := parseHTMLEvents(page, cfg, time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC))
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 2 {
+		t.Fatalf("got %d events, want 2", len(evs))
+	}
+	if l := evs[0].Location; l.Lat == nil || *l.Lat != 52.5534 || l.Lng == nil || *l.Lng != 13.4675 {
+		t.Errorf("event 0 location = %+v", l)
+	}
+	if l := evs[1].Location; l.Lat != nil || l.Lng != nil {
+		t.Errorf("lat 95 must be dropped, got %+v", l)
+	}
+}

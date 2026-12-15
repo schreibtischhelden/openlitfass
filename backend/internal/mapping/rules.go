@@ -1,6 +1,7 @@
 package mapping
 
 import (
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -307,6 +308,12 @@ type SourceMapping struct {
 	Image           FieldRule `json:"image"`
 	LocationName    FieldRule `json:"locationName"`
 	LocationAddress FieldRule `json:"locationAddress"`
+	// LocationLat and LocationLng resolve the venue's coordinates in decimal
+	// degrees (a JSON number or a string with a decimal point, e.g.
+	// {"path": "venue.geo.lat"}), used by the area filter. Only kept as a
+	// pair within -90..90 / -180..180 and not 0,0 - like iCal GEO.
+	LocationLat FieldRule `json:"locationLat"`
+	LocationLng FieldRule `json:"locationLng"`
 	// PlaceRef resolves the event's place reference (see model.Event.Place),
 	// for sources with several venues, e.g. {"template": "brotfabrik:{venue.id}"}
 	// matched against the refs in places.json.
@@ -364,6 +371,10 @@ func BuildEvent(item interface{}, m *SourceMapping, sourceName string, now time.
 		LastSeen: now,
 	}
 
+	if lat, lng, ok := resolveCoords(item, m.LocationLat, m.LocationLng); ok {
+		ev.Location.Lat, ev.Location.Lng = &lat, &lng
+	}
+
 	if start, hasClock, ok := m.Start.resolveTimeClock(item); ok {
 		date, startTime := model.LocalParts(start)
 		ev.Date = date
@@ -413,6 +424,8 @@ func (m SourceMapping) MarshalJSON() ([]byte, error) { //nolint:gocritic // valu
 		Image                *FieldRule `json:"image,omitempty"`
 		LocationName         *FieldRule `json:"locationName,omitempty"`
 		LocationAddress      *FieldRule `json:"locationAddress,omitempty"`
+		LocationLat          *FieldRule `json:"locationLat,omitempty"`
+		LocationLng          *FieldRule `json:"locationLng,omitempty"`
 		PlaceRef             *FieldRule `json:"placeRef,omitempty"`
 		Start                *FieldRule `json:"start,omitempty"`
 		End                  *FieldRule `json:"end,omitempty"`
@@ -426,8 +439,32 @@ func (m SourceMapping) MarshalJSON() ([]byte, error) { //nolint:gocritic // valu
 		Cancelled            *BoolRule  `json:"cancelled,omitempty"`
 	}{
 		fr(m.SourceID), fr(m.Title), fr(m.Description), fr(m.Category), fr(m.Organizer), fr(m.URL), fr(m.Image),
-		fr(m.LocationName), fr(m.LocationAddress), fr(m.PlaceRef), fr(m.Start), fr(m.End),
+		fr(m.LocationName), fr(m.LocationAddress), fr(m.LocationLat), fr(m.LocationLng), fr(m.PlaceRef), fr(m.Start), fr(m.End),
 		fr(m.Date), fr(m.StartTime), fr(m.EndTime), price,
 		br(m.TicketRequired), br(m.RegistrationRequired), br(m.FamilyFriendly), br(m.Cancelled),
 	})
+}
+
+// resolveCoords reads a coordinate pair. Either value missing, not a plain
+// decimal number, out of range or both 0 (a placeholder) means no
+// coordinates at all - half a pair can't place an event.
+func resolveCoords(item interface{}, latRule, lngRule FieldRule) (lat, lng float64, ok bool) {
+	latS := strings.TrimSpace(latRule.resolveString(item))
+	lngS := strings.TrimSpace(lngRule.resolveString(item))
+	// ParseFloat would also read hex floats ("0x1p4"), which no source
+	// means as degrees.
+	if latS == "" || lngS == "" || strings.ContainsAny(latS+lngS, "xX") {
+		return 0, 0, false
+	}
+	lat, err1 := strconv.ParseFloat(latS, 64)
+	lng, err2 := strconv.ParseFloat(lngS, 64)
+	switch {
+	case err1 != nil || err2 != nil:
+		return 0, 0, false
+	case math.IsNaN(lat) || math.IsNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180:
+		return 0, 0, false
+	case lat == 0 && lng == 0:
+		return 0, 0, false
+	}
+	return lat, lng, true
 }
