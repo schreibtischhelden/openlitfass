@@ -33,9 +33,9 @@ const (
 	// default "noindex" that only keeps the endpoint itself out of search
 	// results. Directives addressed to openLitfass count everywhere.
 	BlockNoindex = "noindex"
-	// BlockAuth: the server answered 401 or 403. openLitfass never sends
-	// credentials or works around an access restriction, and there is no
-	// override.
+	// BlockAuth: the server answered 401 or 403 to a source without
+	// credentials ("authEnv", auth.go). openLitfass never works around an
+	// access restriction, and there is no override.
 	BlockAuth = "auth"
 )
 
@@ -131,6 +131,10 @@ func checkResponse(resp *http.Response, fileTDM tdmValue) (*http.Response, error
 	}
 
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		if c := credentialsFrom(ctx); c != nil {
+			_ = resp.Body.Close()
+			return nil, c.rejected(resp.Request.URL, resp.Status)
+		}
 		return block(BlockAuth, fmt.Sprintf("server answered %s; openLitfass does not fetch restricted content", resp.Status))
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
