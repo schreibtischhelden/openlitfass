@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -254,9 +256,15 @@ type SourceConfig struct {
 	// header, robots meta tag). Only with the publisher's permission.
 	IgnoreNoindex bool `json:"ignoreNoindex,omitempty"`
 	// Permission records why this source may be used: a licence, or who
-	// allowed it and when (e.g. for an ignore* override). Documentation
-	// only; the code does not read it.
+	// allowed it and when (e.g. for an ignore* override or the credentials
+	// of AuthEnv). Documentation only; the code does not read it.
 	Permission string `json:"permission,omitempty"`
+	// AuthEnv names the environment variable holding the credentials the
+	// publisher granted for this source: "basic:<user>:<password>" or
+	// "bearer:<token>". Only the name is configured here - source files
+	// are public. The name must start with AuthEnvPrefix, and the source's
+	// url must use https (see ValidateAuthEnv).
+	AuthEnv string `json:"authEnv,omitempty"`
 
 	// Status is maintained by the pipeline itself (see RecordAttempt) - not
 	// something you write by hand. Absent until the first fetch attempt.
@@ -442,6 +450,32 @@ func (a *Area) Validate() error {
 		return fmt.Errorf("area: lng %v must be between -180 and 180", a.Lng)
 	case !(a.RadiusKm > 0):
 		return errors.New("area: radiusKm must be greater than 0")
+	}
+	return nil
+}
+
+// AuthEnvPrefix starts every SourceConfig.AuthEnv. Source files are
+// public and may come from contributors: the prefix keeps them from
+// pointing a source at any other variable of the environment (a CI token,
+// say) and sending it to their host.
+const AuthEnvPrefix = "OL_AUTH_"
+
+var authEnvName = regexp.MustCompile(`^OL_AUTH_[A-Z0-9_]+$`)
+
+// ValidateAuthEnv checks SourceConfig.AuthEnv against the source's url:
+// an empty name is fine, otherwise the name must be AuthEnvPrefix followed
+// by upper-case letters, digits and underscores, and the url must be an
+// https URL with a host - credentials are never sent in clear text.
+func ValidateAuthEnv(name, rawURL string) error {
+	if name == "" {
+		return nil
+	}
+	if !authEnvName.MatchString(name) {
+		return fmt.Errorf("authEnv %q: must start with %s followed by A-Z, 0-9 or _", name, AuthEnvPrefix)
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+		return fmt.Errorf("authEnv %q: credentials are only sent over https, the source's url must start with https://", name)
 	}
 	return nil
 }

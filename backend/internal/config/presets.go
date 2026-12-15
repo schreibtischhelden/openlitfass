@@ -129,6 +129,9 @@ func parseSourceWith(data []byte, lookup func(name string) (Preset, error)) (Sou
 			return c, err
 		}
 	}
+	if err := ValidateAuthEnv(c.AuthEnv, c.URL); err != nil {
+		return c, err
+	}
 	return c, nil
 }
 

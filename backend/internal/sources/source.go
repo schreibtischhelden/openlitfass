@@ -61,8 +61,9 @@ type Source interface {
 // openLitfass User-Agent, honours robots.txt (unless the source sets
 // "ignoreRobots", withIgnoreRobots) and the opt-outs in optout.go - TDM
 // reservations ("ignoreTdm"), noindex/noarchive ("ignoreNoindex"), 401/403
-// (no override) - and is throttled per host: one request at a time,
-// Crawl-delay, Retry-After (throttle.go).
+// (no override; with "authEnv" credentials, auth.go, a failure instead) -
+// and is throttled per host: one request at a time, Crawl-delay,
+// Retry-After (throttle.go).
 //
 // For sources that don't fit the generic RSS/JSON model (iCal, HTML
 // scraping, paginated/authenticated APIs, ...), implement Source directly
@@ -114,6 +115,10 @@ func All(sourcesDir, inboxDir, holidaysFile string) []Source {
 		if c.IgnoreNoindex {
 			log.Printf("source %q: ignoreNoindex set, noindex/noarchive is not checked", c.Name)
 			src = withIgnoreNoindex(src)
+		}
+		if c.AuthEnv != "" {
+			log.Printf("source %q: authEnv set, credentials from %s are sent to the host of its url", c.Name, c.AuthEnv)
+			src = withAuth(src, c)
 		}
 		lane := laneKey(c.URL)
 		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c)), timeout), lane)
