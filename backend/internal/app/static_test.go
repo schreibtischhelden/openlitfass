@@ -92,6 +92,12 @@ func TestBuildSiteStaticPages(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(out, "templates")); err == nil {
 		t.Error("templates/ must not be copied to the output")
 	}
+	if _, err := os.Stat(filepath.Join(out, "js", "distance.test.js")); err == nil {
+		t.Error("front-end tests must not be copied to the output")
+	}
+	if _, err := os.Stat(filepath.Join(out, "js", "distance.js")); err != nil {
+		t.Errorf("js/distance.js missing from the output: %v", err)
+	}
 
 	sm := readFile(t, filepath.Join(out, "sitemap.xml"))
 	if !strings.Contains(sm, "<loc>https://example.org/termine/lesung-abc123.html</loc>") || !strings.Contains(sm, "<loc>https://example.org/</loc>") {

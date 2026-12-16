@@ -1,13 +1,15 @@
 #!/bin/sh
-# Runs the back-end checks in Docker, so no local Go installation is needed.
+# Runs the checks in Docker, so no local Go or Node installation is needed.
 # CI (.github/workflows/ci.yml) calls the same script, so a green local run
 # means a green CI run.
 #
-#   scripts/check.sh            the back-end checks, in this order:
+#   scripts/check.sh            the default checks, in this order:
 #   scripts/check.sh fmt        gofmt
 #   scripts/check.sh vet        go vet
 #   scripts/check.sh lint       golangci-lint (.golangci.yml)
 #   scripts/check.sh test       go test -race
+#   scripts/check.sh js         front-end unit tests (web/js/*.test.js,
+#                               node --test, no npm packages)
 #   scripts/check.sh smoke      build-site against example-instance/
 #   scripts/check.sh vuln       govulncheck
 #
@@ -62,6 +64,7 @@ tool_image() {
 actionlint_image=$(tool_image actionlint)
 zizmor_image=$(tool_image zizmor)
 trivy_image=$(tool_image trivy)
+node_image=$(tool_image node)
 
 go_version=$(sed -n 's/^go \([0-9.]*\).*/\1/p' "$repo/backend/go.mod")
 # Debian rather than Alpine: the race detector needs cgo and gcc.
@@ -96,6 +99,11 @@ check_lint() {
 
 check_test() {
 	go_run go test -race ./...
+}
+
+check_js() {
+	docker run --rm -v "$host_repo:/src:ro" -w /src "$node_image" \
+		node --test "web/js/*.test.js"
 }
 
 check_smoke() {
@@ -216,14 +224,14 @@ run() {
 }
 
 if [ $# -eq 0 ]; then
-	set -- fmt vet lint test smoke vuln
+	set -- fmt vet lint test js smoke vuln
 fi
 
 for step in "$@"; do
 	case $step in
-	fmt | vet | lint | test | smoke | vuln | workflows | image | pushed | bench | fuzz) run "$step" ;;
+	fmt | vet | lint | test | js | smoke | vuln | workflows | image | pushed | bench | fuzz) run "$step" ;;
 	*)
-		echo "unknown check: $step (fmt, vet, lint, test, smoke, vuln, workflows, image, pushed, bench, fuzz)" >&2
+		echo "unknown check: $step (fmt, vet, lint, test, js, smoke, vuln, workflows, image, pushed, bench, fuzz)" >&2
 		exit 2
 		;;
 	esac
