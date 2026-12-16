@@ -129,8 +129,8 @@ func TestServeSendsSecurityHeaders(t *testing.T) {
 					t.Errorf("%s = %q, want %q", k, got, v)
 				}
 			}
-			if !strings.Contains(r.Header.Get("Permissions-Policy"), "geolocation=()") {
-				t.Errorf("Permissions-Policy = %q", r.Header.Get("Permissions-Policy"))
+			if got := r.Header.Get("Permissions-Policy"); got != "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" {
+				t.Errorf("Permissions-Policy = %q, want geolocation for the site only", got)
 			}
 			if path == "/kalender/alle.ics" && r.Header.Get("Content-Type") != "text/calendar; charset=utf-8" {
 				t.Errorf("Content-Type = %q", r.Header.Get("Content-Type"))

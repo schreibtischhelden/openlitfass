@@ -175,6 +175,12 @@ func TestEmbedPageMayBeFramed(t *testing.T) {
 	if xfo := index.Header.Get("X-Frame-Options"); xfo != "SAMEORIGIN" {
 		t.Errorf("index X-Frame-Options = %q, want SAMEORIGIN", xfo)
 	}
+	if pp := embed.Header.Get("Permissions-Policy"); !strings.Contains(pp, "geolocation=()") {
+		t.Errorf("embed.html Permissions-Policy = %q, want geolocation blocked", pp)
+	}
+	if pp := index.Header.Get("Permissions-Policy"); !strings.Contains(pp, "geolocation=(self)") {
+		t.Errorf("index Permissions-Policy = %q, want geolocation=(self)", pp)
+	}
 }
 
 func TestResolveSettingsEmbed(t *testing.T) {

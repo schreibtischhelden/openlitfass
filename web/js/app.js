@@ -174,7 +174,23 @@
     clearedAll: "Alles gelöscht",
     deleted: "Gelöscht",
     settingSaved: "Gespeichert",
-    imageAlt: (title) => `Bild zu „${title}“`
+    imageAlt: (title) => `Bild zu „${title}“`,
+    near: "In der Nähe",
+    nearRadius: (km) => `${km} km`,
+    nearRadiusLong: (km) => `Bis ${km} km entfernt`,
+    nearSort: "Nach Entfernung",
+    nearSortLong: "Nach Entfernung sortiert",
+    nearPrivacy: "Dein Standort bleibt auf diesem Gerät: Die Entfernung rechnet der Browser aus, nichts wird gesendet oder gespeichert.",
+    nearLocating: "Standort wird bestimmt …",
+    nearDenied: "Der Zugriff auf deinen Standort ist nicht erlaubt. Du kannst ihn in den Einstellungen des Browsers für diese Seite freigeben.",
+    nearUnavailable: "Dein Standort konnte gerade nicht bestimmt werden. Bitte später erneut versuchen.",
+    nearTimeout: "Die Standortbestimmung hat zu lange gedauert. Bitte erneut versuchen.",
+    nearInsecure: "Der Standort ist nur über eine sichere Verbindung (https) verfügbar.",
+    nearUnsupported: "Dieser Browser kann den Standort nicht bestimmen.",
+    nearHidden: (n) => `${n === 1 ? "1 Termin" : `${n} Termine`} ohne Ortsangabe ausgeblendet`,
+    nearOff: "Entfernung aus",
+    distance: "Entfernung",
+    distanceAway: (d) => `${d} entfernt`
   };
 
   const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
@@ -202,7 +218,9 @@
     back: ["M15 6l-6 6l6 6"],
     forward: ["M9 6l6 6l-6 6"],
     filter: ["M4 4h16v2.172a2 2 0 0 1 -.586 1.414l-4.414 4.414v7l-6 2v-8.5l-4.48 -4.928a2 2 0 0 1 -.52 -1.345v-2.227z"],
-    clear: ["M18 6l-12 12", "M6 6l12 12"]
+    clear: ["M18 6l-12 12", "M6 6l12 12"],
+    near: ["M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0", "M12 2l0 2", "M12 20l0 2", "M20 12l2 0", "M2 12l2 0"],
+    sort: ["M3 9l4 -4l4 4m-4 -4v14", "M21 15l-4 4l-4 -4m4 4v-14"]
   };
 
   function svg(paths, cls) {
@@ -250,7 +268,10 @@
     cameFromList: false,
     placeId: "",          // zuletzt geöffnete Ortsseite
     detailId: "",         // Termin in der Detailansicht
-    detailFrom: "list"    // Ansicht, aus der die Detailansicht geöffnet wurde
+    detailFrom: "list",   // Ansicht, aus der die Detailansicht geöffnet wurde
+    // "In der Nähe": origin ist der Standort des Geräts, nur im Speicher
+    // dieser Seite - nie in der Adresse, im localStorage oder in Anfragen.
+    near: { radius: 0, sort: false, origin: null, locating: false, message: "" }
   };
 
   const $ = (id) => document.getElementById(id);
@@ -580,6 +601,7 @@
 
     buildCategoryMenu();
     buildDateNav();
+    buildNearMenu();
     buildQuickFilters();
     renderFooter();
     updateSavedCount();
@@ -666,6 +688,105 @@
     syncFilterButtons();
   }
 
+  // ---- In der Nähe ----
+  // Der Standort wird erst abgefragt, wenn jemand einen Umkreis oder die
+  // Sortierung antippt. Er bleibt im Speicher dieser Seite; die Entfernungen
+  // rechnet js/distance.js im Browser aus. Fehlt das Skript (alte Kopie im
+  // Cache) oder sperrt die Permissions-Policy den Standort (eingebettet in
+  // eine fremde Seite), gibt es den Filter nicht.
+  const DIST = window.openLitfassDistance || null;
+  const GEO_OPTIONS = { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60 * 1000 };
+  let distanceCache = new Map();
+  let locateSeq = 0;
+
+  function geolocationAllowed() {
+    if (!DIST) return false;
+    const policy = document.permissionsPolicy || document.featurePolicy;
+    return !(policy && policy.allowsFeature && !policy.allowsFeature("geolocation"));
+  }
+  function eventCoords(ev) { return DIST.eventCoords(ev, state.placeById); }
+  function distanceTo(ev) {
+    const origin = state.near.origin;
+    if (!origin || !DIST) return null;
+    if (!distanceCache.has(ev.id)) {
+      const c = eventCoords(ev);
+      distanceCache.set(ev.id, c ? DIST.distanceKm(origin, c) : null);
+    }
+    return distanceCache.get(ev.id);
+  }
+  function distanceText(ev) {
+    const d = distanceTo(ev);
+    return d === null ? "" : DIST.formatDistance(d);
+  }
+
+  function buildNearMenu() {
+    const group = $("fpNear");
+    if (!group) return;
+    if (!geolocationAllowed()) { group.hidden = true; return; }
+    $("nearMenu").innerHTML = DIST.RADII_KM.map((km) => filterChip("near", String(km), STR.nearRadius(km), ICON.near)).join("") +
+      filterChip("near", "sort", STR.nearSort, ICON.sort);
+    $("nearClearSlot").innerHTML = resetLink("near", STR.reset);
+    group.hidden = false;
+  }
+  function syncNearMenu() {
+    const menu = $("nearMenu");
+    if (!menu || !menu.firstChild) return;
+    const n = state.near;
+    menu.querySelectorAll("[data-near]").forEach((b) => {
+      const v = b.dataset.near;
+      setPressed(b, v === "sort" ? n.sort : Number(v) === n.radius);
+      b.disabled = n.locating;
+    });
+    menu.setAttribute("aria-busy", String(n.locating));
+    const clear = $("nearClearSlot").querySelector("[data-clear]");
+    if (clear) clear.hidden = !(n.radius || n.sort || n.origin);
+    const hint = $("nearHint");
+    hint.textContent = n.locating ? STR.nearLocating : n.message || STR.nearPrivacy;
+    hint.classList.toggle("is-error", Boolean(n.message) && !n.locating);
+  }
+  // Zurücksetzen vergisst auch den Standort; beim nächsten Antippen wird
+  // er neu bestimmt.
+  function clearNear() {
+    locateSeq++;
+    Object.assign(state.near, { radius: 0, sort: false, origin: null, locating: false, message: "" });
+    distanceCache = new Map();
+  }
+  function toggleNear(value) {
+    const n = state.near;
+    if (n.locating) return;
+    const isOn = value === "sort" ? n.sort : Number(value) === n.radius;
+    const apply = () => {
+      if (value === "sort") n.sort = !isOn;
+      else n.radius = isOn ? 0 : Number(value);
+      afterFilterChange(false);
+    };
+    if (n.origin || isOn) apply();
+    else locate(apply);
+  }
+  function locate(done) {
+    const n = state.near;
+    n.message = "";
+    if (!window.isSecureContext) { n.message = STR.nearInsecure; syncNearMenu(); return; }
+    if (!navigator.geolocation) { n.message = STR.nearUnsupported; syncNearMenu(); return; }
+    const seq = ++locateSeq;
+    n.locating = true;
+    syncNearMenu();
+    navigator.geolocation.getCurrentPosition((pos) => {
+      if (seq !== locateSeq) return;
+      n.locating = false;
+      const origin = DIST.validCoords(pos.coords.latitude, pos.coords.longitude);
+      if (!origin) { n.message = STR.nearUnavailable; syncNearMenu(); return; }
+      n.origin = origin;
+      distanceCache = new Map();
+      done();
+    }, (err) => {
+      if (seq !== locateSeq) return;
+      n.locating = false;
+      n.message = err && err.code === 1 ? STR.nearDenied : err && err.code === 3 ? STR.nearTimeout : STR.nearUnavailable;
+      syncNearMenu();
+    }, GEO_OPTIONS);
+  }
+
   // Werkzeugzeile. Das Datum öffnet die native Datumsauswahl des Browsers
   // (auf dem Handy das gewohnte Datumsrad).
   function buildDateNav() {
@@ -710,6 +831,15 @@
       items.push(`<button type="button" class="active-filter" data-remove-category="${escapeHtml(name)}" ` +
         `title="${escapeHtml(name)} – ${STR.remove}" aria-label="${escapeHtml(name)} – ${STR.remove}">${svg(icon)}</button>`);
     });
+    if (state.near.radius) {
+      const label = STR.nearRadiusLong(state.near.radius);
+      items.push(`<button type="button" class="active-filter" data-remove-near ` +
+        `title="${escapeHtml(label)} – ${STR.remove}" aria-label="${escapeHtml(label)} – ${STR.remove}">${svg(ICON.near)}</button>`);
+    }
+    if (state.near.sort) {
+      items.push(`<button type="button" class="active-filter" data-remove-near-sort ` +
+        `title="${STR.nearSortLong} – ${STR.remove}" aria-label="${STR.nearSortLong} – ${STR.remove}">${svg(ICON.sort)}</button>`);
+    }
     ATTRS.filter((a) => state.attrsOn.has(a.key)).forEach((a) => {
       items.push(`<button type="button" class="active-filter" data-remove-attr="${a.key}" ` +
         `title="${escapeHtml(a.label)} – ${STR.remove}" aria-label="${escapeHtml(a.label)} – ${STR.remove}">${svg(a.icon)}</button>`);
@@ -760,6 +890,7 @@
     const quickClear = $("attrClearSlot").querySelector("[data-clear]");
     if (quickClear) quickClear.hidden = state.attrsOn.size === 0;
     if (el.searchClear) el.searchClear.hidden = !state.search;
+    syncNearMenu();
     syncActiveFilters();
     syncDateNav();
   }
@@ -767,6 +898,7 @@
   function clearRow(row) {
     if (row === "categories") state.categoriesOn.clear();
     if (row === "quick") state.attrsOn.clear();
+    if (row === "near") clearNear();
     if (row === "search") {
       state.search = "";
       el.searchInput.value = "";
@@ -1008,6 +1140,8 @@
       if (rmCat) { state.categoriesOn.delete(rmCat.dataset.removeCategory); afterFilterChange(); return; }
       const rmAttr = e.target.closest("[data-remove-attr]");
       if (rmAttr) { state.attrsOn.delete(rmAttr.dataset.removeAttr); afterFilterChange(); return; }
+      if (e.target.closest("[data-remove-near]")) { state.near.radius = 0; afterFilterChange(); return; }
+      if (e.target.closest("[data-remove-near-sort]")) { state.near.sort = false; afterFilterChange(); return; }
       const toToday = e.target.closest("[data-today]");
       if (toToday && !toToday.disabled) { setRange(state.period, todayISO()); return; }
       const step = e.target.closest("[data-step]");
@@ -1033,6 +1167,7 @@
       const b = e.target.closest(".chip");
       if (!b) return;
       if (b.dataset.period) { setRange(b.dataset.period, currentRange()[0]); return; }
+      if (b.dataset.near) { toggleNear(b.dataset.near); return; }
       if (b.dataset.category) toggleCategory(b.dataset.category);
       if (b.dataset.attr) toggleIn(state.attrsOn, b.dataset.attr);
       afterFilterChange(false);
@@ -1120,6 +1255,7 @@
     el.searchInput.value = "";
     state.categoriesOn.clear();
     state.attrsOn.clear();
+    clearNear();
     afterFilterChange();
   }
 
@@ -1225,6 +1361,8 @@
   // mehr, ist es der erste Termin eines späteren Tages. Steht davor nichts,
   // bleibt die Liste oben.
   function scrollToNow() {
+    // Nach Entfernung sortiert stehen die Karten nicht in zeitlicher Folge.
+    if (state.near.sort && state.near.origin) { window.scrollTo({ top: 0 }); return; }
     const cards = [...el.groups.querySelectorAll(".event-card")];
     const now = instanceNow();
     const cur = now.getHours() * 60 + now.getMinutes();
@@ -1270,12 +1408,17 @@
   // ignoreRange: für die Suche nach dem nächsten Termin außerhalb des
   // gewählten Zeitraums (Leerzustand).
   function filteredEvents(ignoreRange) {
+    return filterEvents(ignoreRange).events;
+  }
+  // noCoords: wie viele Termine der Entfernungsfilter mangels Koordinaten
+  // ausgeblendet hat (Hinweis über der Liste).
+  function filterEvents(ignoreRange) {
     const today = todayISO();
     const savedOnly = state.view === "saved";
     // Die Suche gilt über alle Daten hinweg, nicht nur im Zeitraum.
     const [from, to] = ignoreRange || state.search ? [today, "9999-12-31"] : currentRange();
 
-    return state.events.filter((ev) => {
+    let events = state.events.filter((ev) => {
       if (ev.date < today) return false;
       if (savedOnly) return saved.has(ev.id);
       if (ev.date < from || ev.date > to) return false;
@@ -1292,15 +1435,22 @@
       }
       return true;
     });
+    let noCoords = 0;
+    const near = state.near;
+    if (!savedOnly && near.origin) {
+      if (near.radius) ({ kept: events, noCoords } = DIST.filterByRadius(events, near.origin, near.radius, eventCoords));
+      if (near.sort) events = DIST.sortByDistance(events, distanceTo, (ev) => ev.date);
+    }
+    return { events, noCoords };
   }
 
   function hasActiveFilters() {
-    return state.search || state.categoriesOn.size || state.attrsOn.size;
+    return state.search || state.categoriesOn.size || state.attrsOn.size || state.near.radius || state.near.sort;
   }
 
   function renderList() {
     if (state.view !== "list" && state.view !== "saved") return;
-    const results = filteredEvents();
+    const { events: results, noCoords } = filterEvents();
     const savedView = state.view === "saved";
 
     const cancelledCount = results.filter((ev) => ev.cancelled).length;
@@ -1331,6 +1481,13 @@
       el.resultCount.insertAdjacentHTML("beforeend",
         ` · <button type="button" class="link-btn" id="backToToday">${STR.backToToday}</button>`);
       $("backToToday").addEventListener("click", () => setRange(state.period, todayISO()));
+    }
+    if (noCoords) {
+      if (el.resultCount.hidden) el.resultCount.textContent = "";
+      el.resultCount.hidden = false;
+      el.resultCount.insertAdjacentHTML("beforeend", (el.resultCount.textContent ? " · " : "") + escapeHtml(STR.nearHidden(noCoords)) +
+        ` · <button type="button" class="link-btn" id="nearOff">${STR.nearOff}</button>`);
+      $("nearOff").addEventListener("click", () => { clearNear(); afterFilterChange(); });
     }
 
     el.empty.hidden = results.length > 0;
@@ -1378,6 +1535,8 @@
       : `<small>${STR.allDay}</small>`;
     const meta = [];
     if (ev.location && ev.location.name) meta.push(`<span>${svg(ICON.pin)} ${escapeHtml(ev.location.name)}</span>`);
+    const dist = distanceText(ev);
+    if (dist) meta.push(`<span class="event-distance"><span class="sr-only">${STR.distance}: </span>${escapeHtml(dist)}</span>`);
     const price = priceText(ev);
     if (price) meta.push(`<span>${escapeHtml(price)}</span>`);
     const attrIcons = ATTRS.filter((a) => a.key !== "free" && a.test(ev))
@@ -1632,8 +1791,10 @@
       const q = ev.location.address || ev.location.name;
       const mapUrl = `https://www.openstreetmap.org/search?query=${encodeURIComponent(q)}`;
       const place = placeForEvent(ev);
+      const dist = distanceText(ev);
       facts.push(fact(ICON.pin, `${escapeHtml(ev.location.name || ev.location.address)}` +
         `<small>${ev.location.name && ev.location.address ? escapeHtml(ev.location.address) + " · " : ""}` +
+        `${dist ? `<span class="event-distance">${escapeHtml(STR.distanceAway(dist))}</span> · ` : ""}` +
         `${extLink(mapUrl, STR.openMap)}` +
         `${place ? ` · <a href="#ort/${encodeURIComponent(place.id)}">${STR.aboutPlace}</a>` : ""}</small>`));
       // Koordinaten aus der Quelle, sonst die des erkannten Orts.
