@@ -703,6 +703,9 @@ button { font: inherit; }
 }
 .fp-head .link-btn { font-size: 0.82rem; }
 .fp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fp-hint { margin: var(--space-2) 0 0; font-size: 0.78rem; color: var(--color-text-muted); }
+.fp-hint.is-error { color: var(--color-text); font-weight: 600; }
+.chip:disabled { cursor: progress; opacity: 0.6; }
 
 /* Kopf, Suche, Werkzeugzeile und Filter-Panel haben je Bildschirmgröße
    eine feste Breite, unabhängig von der Ansicht: unter 900 px volle

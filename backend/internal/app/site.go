@@ -42,9 +42,15 @@ type page struct {
 	Start *startDay
 }
 
+// skipWebFile leaves out what is not part of the site: index.html (rendered
+// separately), the templates and the front-end unit tests (*.test.js).
+func skipWebFile(rel string) bool {
+	return rel == "index.html" || strings.HasPrefix(rel, templatesDir+"/") || strings.HasSuffix(rel, ".test.js")
+}
+
 // BuildSite assembles the deployable static site for an instance into out:
 //
-//  1. the core frontend (webDir, everything except index.html)
+//  1. the core frontend (webDir, everything except index.html and tests)
 //  2. overlaid with <instance>/site/ (theme.css, logo.svg, fonts, ...)
 //  3. plus <instance>/data/*.json (written by Fetch)
 //  4. webDir/index.html rendered as a Go html/template with the values from
@@ -62,7 +68,7 @@ func BuildSite(inst instance.Instance, webDir, out string, opts SiteOptions) err
 	if err := prepareOut(out, inst.Dir, webDir); err != nil {
 		return fmt.Errorf("prepare %s: %w", out, err)
 	}
-	if err := copyTree(webDir, out, func(rel string) bool { return rel == "index.html" || strings.HasPrefix(rel, templatesDir+"/") }); err != nil {
+	if err := copyTree(webDir, out, skipWebFile); err != nil {
 		return fmt.Errorf("copy core web: %w", err)
 	}
 	if err := copyTree(inst.SiteDir(), out, nil); err != nil && !errors.Is(err, fs.ErrNotExist) {

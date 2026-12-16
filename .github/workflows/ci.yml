@@ -1,6 +1,7 @@
 name: CI
 
-# Checks the Go backend on every push and pull request. Every step calls
+# Checks the Go backend and the front end's unit tests on every push and
+# pull request. Every step calls
 # scripts/check.sh, which runs the tools in pinned Docker images - the same
 # command works locally, so a green local run means a green CI run.
 # What has been verified beyond CI: https://docs.openlitfass.org/?page=development#verified-against-real-sources
@@ -32,6 +33,10 @@ jobs:
 
       - name: go test -race
         run: scripts/check.sh test
+
+      # Unit tests of the front end's pure functions (node --test).
+      - name: front-end unit tests
+        run: scripts/check.sh js
 
       # Build the example instance site end to end.
       - name: build-site (example-instance)
