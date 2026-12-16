@@ -4,4 +4,4 @@
 # Pinned by version and digest, so every run uses exactly this image even if
 # the tag is moved. Dependabot (.github/dependabot.yml) proposes new
 # releases as pull requests and updates both.
-FROM ghcr.io/schreibtischhelden/openlitfass:0.12.0@sha256:4a815b9c333b6941ab5a47afa19b1b113a36b9e7e829b3ff2fb3c9e1f20dcb2a
+FROM ghcr.io/schreibtischhelden/openlitfass:0.13.0@sha256:5b05a087d0fbefff9ffb891a9ced418286d203c6fa05cb38dc4aebc267a1a561
