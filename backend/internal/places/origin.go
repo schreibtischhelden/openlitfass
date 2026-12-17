@@ -7,8 +7,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // Origin says where one detail of a place comes from, e.g. its opening
@@ -79,7 +79,7 @@ func checkOrigin(p Place) error {
 			return fmt.Errorf("origin %q: name is missing", k)
 		case utf8.RuneCountInString(o.Name) > maxOriginName:
 			return fmt.Errorf("origin %q: name is longer than %d characters", k, maxOriginName)
-		case o.URL != "" && mapping.SafeURL(o.URL, false) == "":
+		case o.URL != "" && textclean.SafeURL(o.URL, false) == "":
 			return fmt.Errorf("origin %q: url %q must be an absolute http or https URL", k, o.URL)
 		}
 		if o.Checked != "" {

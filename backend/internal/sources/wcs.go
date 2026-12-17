@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // WCSSource fetches events from a WordPress site running the "Weekly Class
@@ -158,7 +158,7 @@ func parseWCS(body []byte, cfg config.SourceConfig, now time.Time) ([]model.Even
 
 		events = append(events, model.Event{
 			Title:       e.Title,
-			Description: mapping.CleanMultiline(e.Excerpt),
+			Description: textclean.CleanMultiline(e.Excerpt),
 			Category:    category,
 			Date:        date,
 			StartTime:   startTime,

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // FieldRule describes how to pull one Event field out of a generic item (a
@@ -458,21 +459,22 @@ type SourceMapping struct {
 // or the tag-name map built from an RSS <item>) and produces a model.Event.
 // sourceName becomes Event.Source.Name and feeds the stable id derivation.
 //
-// Text fields are run through CleanText/CleanMultiline (HTML tags and
+// Text fields are run through textclean.CleanText/CleanMultiline (HTML tags and
 // entities, soft hyphens, whitespace) - feeds and CMS APIs routinely ship
 // HTML where the event model expects plain text. URL and Image are kept only
-// as absolute http(s) URLs (URL also as a mailto address), see SafeURL.
+// as absolute http(s) URLs (URL also as a mailto address), see
+// textclean.SafeURL.
 func BuildEvent(item interface{}, m *SourceMapping, sourceName string, now time.Time) model.Event {
 	ev := model.Event{
-		Title:       CleanText(m.Title.resolveString(item)),
-		Description: CleanMultiline(m.Description.resolveString(item)),
-		Category:    CleanText(m.Category.resolveString(item)),
-		Organizer:   CleanText(m.Organizer.resolveString(item)),
-		URL:         SafeURL(m.URL.resolveString(item), true),
-		Image:       SafeURL(m.Image.resolveString(item), false),
+		Title:       textclean.CleanText(m.Title.resolveString(item)),
+		Description: textclean.CleanMultiline(m.Description.resolveString(item)),
+		Category:    textclean.CleanText(m.Category.resolveString(item)),
+		Organizer:   textclean.CleanText(m.Organizer.resolveString(item)),
+		URL:         textclean.SafeURL(m.URL.resolveString(item), true),
+		Image:       textclean.SafeURL(m.Image.resolveString(item), false),
 		Location: model.Location{
-			Name:    CleanText(m.LocationName.resolveString(item)),
-			Address: CleanText(m.LocationAddress.resolveString(item)),
+			Name:    textclean.CleanText(m.LocationName.resolveString(item)),
+			Address: textclean.CleanText(m.LocationAddress.resolveString(item)),
 		},
 		Place:                strings.TrimSpace(m.PlaceRef.resolveString(item)),
 		Price:                m.Price.resolve(item),

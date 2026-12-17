@@ -17,8 +17,8 @@ import (
 
 	"openlitfass/backend/internal/atomicfile"
 	"openlitfass/backend/internal/categories"
-	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // Format is the version of the data/events.json format written by this
@@ -77,7 +77,7 @@ func validate(events []model.Event) []model.Event {
 func sanitise(events []model.Event) {
 	dropped := 0
 	safeURL := func(raw string, allowMailto bool) string {
-		u := mapping.SafeURL(raw, allowMailto)
+		u := textclean.SafeURL(raw, allowMailto)
 		if u == "" && strings.TrimSpace(raw) != "" {
 			dropped++
 		}
@@ -85,19 +85,19 @@ func sanitise(events []model.Event) {
 	}
 	for i := range events {
 		e := &events[i]
-		e.ID = mapping.SingleLine(e.ID)
-		e.Title = mapping.SingleLine(e.Title)
-		e.Description = mapping.MultiLine(e.Description)
-		e.Category = mapping.SingleLine(e.Category)
+		e.ID = textclean.SingleLine(e.ID)
+		e.Title = textclean.SingleLine(e.Title)
+		e.Description = textclean.MultiLine(e.Description)
+		e.Category = textclean.SingleLine(e.Category)
 		for j := range e.Categories {
-			e.Categories[j] = mapping.SingleLine(e.Categories[j])
+			e.Categories[j] = textclean.SingleLine(e.Categories[j])
 		}
-		e.StartTime = mapping.SingleLine(e.StartTime)
-		e.EndTime = mapping.SingleLine(e.EndTime)
-		e.Location.Name = mapping.SingleLine(e.Location.Name)
-		e.Location.Address = mapping.SingleLine(e.Location.Address)
-		e.Organizer = mapping.SingleLine(e.Organizer)
-		e.Place = mapping.SingleLine(e.Place)
+		e.StartTime = textclean.SingleLine(e.StartTime)
+		e.EndTime = textclean.SingleLine(e.EndTime)
+		e.Location.Name = textclean.SingleLine(e.Location.Name)
+		e.Location.Address = textclean.SingleLine(e.Location.Address)
+		e.Organizer = textclean.SingleLine(e.Organizer)
+		e.Place = textclean.SingleLine(e.Place)
 		e.URL = safeURL(e.URL, true)
 		e.Image = safeURL(e.Image, false)
 	}
@@ -351,7 +351,7 @@ func cleanAliases(events []model.Event) {
 		e := &events[i]
 		var keep []string
 		for _, a := range e.Aliases {
-			a = mapping.SingleLine(a)
+			a = textclean.SingleLine(a)
 			if primary[a] || claimed[a] || !validAlias.MatchString(a) {
 				continue
 			}

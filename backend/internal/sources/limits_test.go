@@ -10,6 +10,7 @@ import (
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // lowerEventLimit sets the event limit to n for one test; the item limit
@@ -97,7 +98,7 @@ func TestApplyLimitsCutsOverLongFields(t *testing.T) {
 		limit int
 	}{
 		"title":       {e.Title, maxTitleRunes},
-		"description": {e.Description, mapping.MaxDescriptionRunes},
+		"description": {e.Description, textclean.MaxDescriptionRunes},
 		"category":    {e.Category, maxCategoryRunes},
 		"categories":  {e.Categories[0], maxCategoryRunes},
 		"location":    {e.Location.Name, maxNameRunes},
@@ -120,7 +121,7 @@ func TestApplyLimitsCutsOverLongFields(t *testing.T) {
 
 func TestApplyLimitsLeavesACutDescriptionAlone(t *testing.T) {
 	// Arrange: CleanMultiline cuts at MaxDescriptionRunes and appends " …".
-	desc := mapping.CleanMultiline(strings.Repeat("Wort ", 1000))
+	desc := textclean.CleanMultiline(strings.Repeat("Wort ", 1000))
 	events := []model.Event{{Title: "T", Date: "2026-12-01", Description: desc}}
 
 	// Act

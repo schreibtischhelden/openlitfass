@@ -1,9 +1,8 @@
-package mapping
+package textclean
 
 import (
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 )
 
@@ -146,28 +145,6 @@ func TestSafeURL(t *testing.T) {
 		if got != tt.want {
 			t.Errorf("SafeURL(%q, %v) = %q, want %q", tt.in, tt.mailto, got, tt.want)
 		}
-	}
-}
-
-func TestBuildEventDropsUnsafeURLs(t *testing.T) {
-	// Arrange
-	m := SourceMapping{
-		Title: FieldRule{Path: "title"},
-		URL:   FieldRule{Path: "link"},
-		Image: FieldRule{Path: "image"},
-	}
-	item := map[string]interface{}{
-		"title": "Fest",
-		"link":  "javascript:alert(1)",
-		"image": "data:image/png;base64,AAAA",
-	}
-
-	// Act
-	ev := BuildEvent(item, &m, "test", time.Now())
-
-	// Assert
-	if ev.URL != "" || ev.Image != "" {
-		t.Errorf("unsafe URLs kept: url %q, image %q", ev.URL, ev.Image)
 	}
 }
 

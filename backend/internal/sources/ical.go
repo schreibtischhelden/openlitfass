@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // ICalSource reads an iCalendar (.ics, RFC 5545) feed - the export format
@@ -508,8 +508,8 @@ func exdates(v vevent, calTZ string) map[int64]bool {
 
 func buildICalEvent(v vevent, cfg config.SourceConfig, start time.Time, length time.Duration, allDay bool, now time.Time) model.Event {
 	ev := model.Event{
-		Title:          mapping.CleanText(v.text("SUMMARY")),
-		Description:    mapping.CleanMultiline(v.text("DESCRIPTION")),
+		Title:          textclean.CleanText(v.text("SUMMARY")),
+		Description:    textclean.CleanMultiline(v.text("DESCRIPTION")),
 		URL:            strings.TrimSpace(v.text("URL")),
 		Image:          icalImage(v),
 		Organizer:      cfg.Organizer,
@@ -519,12 +519,12 @@ func buildICalEvent(v vevent, cfg config.SourceConfig, start time.Time, length t
 		LastSeen:       now,
 	}
 	if cats := v.text("CATEGORIES"); cats != "" {
-		ev.Category = mapping.CleanText(strings.SplitN(cats, ",", 2)[0])
+		ev.Category = textclean.CleanText(strings.SplitN(cats, ",", 2)[0])
 	}
 	if org, ok := v.first("ORGANIZER"); ok {
 		if org.params["CN"] != "" {
-			ev.Organizer = mapping.CleanText(org.params["CN"])
-		} else if name := mapping.CleanText(unescapeText(org.value)); name != "" && !uriValueRe.MatchString(name) {
+			ev.Organizer = textclean.CleanText(org.params["CN"])
+		} else if name := textclean.CleanText(unescapeText(org.value)); name != "" && !uriValueRe.MatchString(name) {
 			// Against the spec (ORGANIZER is a mailto: address), but some
 			// exporters write the organiser's name as the value.
 			ev.Organizer = name
@@ -535,8 +535,8 @@ func buildICalEvent(v vevent, cfg config.SourceConfig, start time.Time, length t
 	// separately; plain LOCATION is one free-text string.
 	if apple, ok := v.first("X-APPLE-STRUCTURED-LOCATION"); ok && apple.params["X-TITLE"] != "" {
 		ev.Location = model.Location{
-			Name:    mapping.CleanText(unescapeText(apple.params["X-TITLE"])),
-			Address: mapping.CleanText(unescapeText(apple.params["X-ADDRESS"])),
+			Name:    textclean.CleanText(unescapeText(apple.params["X-TITLE"])),
+			Address: textclean.CleanText(unescapeText(apple.params["X-ADDRESS"])),
 		}
 	} else if loc, ok := icalLocation(v); ok {
 		ev.Location = loc
@@ -600,12 +600,12 @@ func icalLocation(v vevent) (model.Location, bool) {
 	}
 	raws := strings.Split(p.value, "\n")
 	if len(raws) == 1 {
-		name := mapping.CleanText(unescapeText(p.value))
+		name := textclean.CleanText(unescapeText(p.value))
 		return model.Location{Name: name}, name != ""
 	}
 	var parts []string
 	for _, raw := range raws {
-		part := strings.TrimSpace(strings.TrimLeft(mapping.CleanText(unescapeText(raw)), "*•"))
+		part := strings.TrimSpace(strings.TrimLeft(textclean.CleanText(unescapeText(raw)), "*•"))
 		if part != "" {
 			parts = append(parts, part)
 		}
