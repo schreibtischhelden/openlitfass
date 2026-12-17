@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"openlitfass/backend/internal/days"
 	"openlitfass/backend/internal/model"
 )
 
@@ -70,7 +71,7 @@ func (s *InboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 	// A broken holidays.json fails the whole source, so the previous run's
 	// events are carried over instead of recurring events losing their
 	// exceptions.
-	lists, err := loadDayLists(s.holidaysPath)
+	lists, err := days.LoadLists(s.holidaysPath)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +124,7 @@ func (s *InboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 //	  "daysAhead": 60                                // how far ahead to generate (default 60)
 //	}
 //
-// "dates" and "except" take day patterns (see dayPattern) and names of
+// "dates" and "except" take day patterns (see days.Pattern) and names of
 // lists from <instance>/holidays.json. "until" is optional; without it the
 // series is open-ended. "date" is not needed then. Each occurrence gets its
 // own stable ID (<file name>@<date>). The file is deleted once "until" (or
@@ -166,12 +167,12 @@ func parseRepeatRange(from, until string) (repeatRange, error) {
 	if from == "" {
 		return repeatRange{}, errors.New(`repeat: "weekdays" needs "from"`)
 	}
-	if f, err := parseDayPattern(from); err == nil && f.kind == dayYearly {
-		u, err := parseDayPattern(until)
-		if until == "" || err != nil || u.kind != dayYearly {
+	if fromMonth, fromDay, ok := yearlyDay(from); ok {
+		untilMonth, untilDay, ok := yearlyDay(until)
+		if !ok {
 			return repeatRange{}, fmt.Errorf(`repeat: seasonal "from" %q needs "until" as MM-DD too`, from)
 		}
-		return repeatRange{seasonal: true, fromMD: int(f.month)*100 + f.day, untilMD: int(u.month)*100 + u.day}, nil
+		return repeatRange{seasonal: true, fromMD: int(fromMonth)*100 + fromDay, untilMD: int(untilMonth)*100 + untilDay}, nil
 	}
 	var r repeatRange
 	var err error
@@ -184,6 +185,15 @@ func parseRepeatRange(from, until string) (repeatRange, error) {
 		}
 	}
 	return r, nil
+}
+
+// yearlyDay parses s as a day that recurs every year ("04-01").
+func yearlyDay(s string) (month time.Month, day int, ok bool) {
+	p, err := days.ParsePattern(s)
+	if err != nil {
+		return 0, 0, false
+	}
+	return p.MonthDay()
 }
 
 func (r repeatRange) contains(d time.Time) bool {
@@ -200,29 +210,29 @@ func (r repeatRange) contains(d time.Time) bool {
 // occurrences lists the dates of r between today and today+daysAhead, minus
 // r.Except - sorted, and the last date the file is relevant for
 // (neverExpires if it keeps producing dates).
-func (r inboxRepeat) occurrences(today string, lists dayLists) (dates []string, last string, err error) {
-	days := map[time.Weekday]bool{}
+func (r inboxRepeat) occurrences(today string, lists days.Lists) (dates []string, last string, err error) {
+	weekdays := map[time.Weekday]bool{}
 	for _, w := range r.Weekdays {
 		d, ok := weekdayNames[strings.ToLower(strings.TrimSpace(w))]
 		if !ok {
 			return nil, "", fmt.Errorf("repeat: unknown weekday %q (use mo, di, mi, do, fr, sa, so)", w)
 		}
-		days[d] = true
+		weekdays[d] = true
 	}
-	if len(days) == 0 && len(r.Dates) == 0 {
+	if len(weekdays) == 0 && len(r.Dates) == 0 {
 		return nil, "", errors.New(`repeat: needs "weekdays" (with "from") or "dates"`)
 	}
-	extra, err := lists.expand(r.Dates)
+	extra, err := lists.Expand(r.Dates)
 	if err != nil {
 		return nil, "", fmt.Errorf(`repeat: "dates": %w`, err)
 	}
-	except, err := lists.expand(r.Except)
+	except, err := lists.Expand(r.Except)
 	if err != nil {
 		return nil, "", fmt.Errorf(`repeat: "except": %w`, err)
 	}
 
 	var rng repeatRange
-	if len(days) > 0 {
+	if len(weekdays) > 0 {
 		if rng, err = parseRepeatRange(r.From, r.Until); err != nil {
 			return nil, "", err
 		}
@@ -233,10 +243,10 @@ func (r inboxRepeat) occurrences(today string, lists dayLists) (dates []string, 
 		}
 	}
 	for _, p := range extra {
-		if p.kind != dayOnce {
+		if date, once := p.Date(); !once {
 			last = neverExpires
-		} else if s := fmt.Sprintf("%04d-%02d-%02d", p.year, p.month, p.day); s > last {
-			last = s
+		} else if date > last {
+			last = date
 		}
 	}
 
@@ -246,16 +256,16 @@ func (r inboxRepeat) occurrences(today string, lists dayLists) (dates []string, 
 	}
 	start, _ := time.Parse("2006-01-02", today)
 	end := start.AddDate(0, 0, ahead)
-	matchesAny := func(ps []dayPattern, d time.Time) bool {
+	matchesAny := func(ps []days.Pattern, d time.Time) bool {
 		for _, p := range ps {
-			if p.matches(d) {
+			if p.Matches(d) {
 				return true
 			}
 		}
 		return false
 	}
 	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
-		in := (days[d.Weekday()] && rng.contains(d)) || matchesAny(extra, d)
+		in := (weekdays[d.Weekday()] && rng.contains(d)) || matchesAny(extra, d)
 		if in && !matchesAny(except, d) {
 			dates = append(dates, d.Format("2006-01-02"))
 		}
@@ -273,7 +283,7 @@ func (r inboxRepeat) occurrences(today string, lists dayLists) (dates []string, 
 //
 // With "repeat" (see inboxRepeat) the file yields one event per occurrence.
 // last is the date after which the file can be deleted.
-func parseInboxFile(path string, now time.Time, today string, lists dayLists) (evs []model.Event, last string, err error) {
+func parseInboxFile(path string, now time.Time, today string, lists days.Lists) (evs []model.Event, last string, err error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, "", fmt.Errorf("read: %w", err)

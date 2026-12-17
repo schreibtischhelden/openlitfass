@@ -1,4 +1,7 @@
-package sources
+// Package days knows the day patterns of inbox "dates"/"except" lists and the
+// named day lists of <instance>/holidays.json, which the inbox source and
+// the opening hours of places share.
+package days
 
 import (
 	"encoding/json"
@@ -9,14 +12,14 @@ import (
 	"time"
 )
 
-// dayPattern is one entry of an inbox "dates"/"except" list or of a day list
+// Pattern is one entry of an inbox "dates"/"except" list or of a day list
 // in <instance>/holidays.json:
 //
 //	"2027-05-06"   once
 //	"12-25"        every year
 //	"*-01"         every month
 //	"easter+1"     relative to Western Easter Sunday ("easter", "easter-2", ...)
-type dayPattern struct {
+type Pattern struct {
 	kind   dayKind
 	year   int
 	month  time.Month
@@ -33,35 +36,37 @@ const (
 	dayEaster
 )
 
-func parseDayPattern(s string) (dayPattern, error) {
+// ParsePattern parses one day pattern; see Pattern for the forms.
+func ParsePattern(s string) (Pattern, error) {
 	s = strings.TrimSpace(s)
 	if rest, ok := strings.CutPrefix(s, "easter"); ok {
 		if rest == "" {
-			return dayPattern{kind: dayEaster}, nil
+			return Pattern{kind: dayEaster}, nil
 		}
 		if rest[0] == '+' || rest[0] == '-' {
 			if n, err := strconv.Atoi(rest); err == nil {
-				return dayPattern{kind: dayEaster, offset: n}, nil
+				return Pattern{kind: dayEaster, offset: n}, nil
 			}
 		}
-		return dayPattern{}, fmt.Errorf(`invalid day %q (want "easter", "easter+N" or "easter-N")`, s)
+		return Pattern{}, fmt.Errorf(`invalid day %q (want "easter", "easter+N" or "easter-N")`, s)
 	}
 	if t, err := time.Parse("2006-01-02", s); err == nil {
-		return dayPattern{kind: dayOnce, year: t.Year(), month: t.Month(), day: t.Day()}, nil
+		return Pattern{kind: dayOnce, year: t.Year(), month: t.Month(), day: t.Day()}, nil
 	}
 	if d, ok := strings.CutPrefix(s, "*-"); ok {
 		if n, err := strconv.Atoi(d); err == nil && len(d) == 2 && n >= 1 && n <= 31 {
-			return dayPattern{kind: dayMonthly, day: n}, nil
+			return Pattern{kind: dayMonthly, day: n}, nil
 		}
 	}
 	// 2000 is a leap year, so "02-29" is accepted.
 	if t, err := time.Parse("2006-01-02", "2000-"+s); err == nil && len(s) == 5 {
-		return dayPattern{kind: dayYearly, month: t.Month(), day: t.Day()}, nil
+		return Pattern{kind: dayYearly, month: t.Month(), day: t.Day()}, nil
 	}
-	return dayPattern{}, fmt.Errorf(`invalid day %q (want YYYY-MM-DD, MM-DD, *-DD or easter±N)`, s)
+	return Pattern{}, fmt.Errorf(`invalid day %q (want YYYY-MM-DD, MM-DD, *-DD or easter±N)`, s)
 }
 
-func (p dayPattern) matches(t time.Time) bool {
+// Matches reports whether t falls on a day of the pattern.
+func (p Pattern) Matches(t time.Time) bool {
 	switch p.kind {
 	case dayOnce:
 		return t.Year() == p.year && t.Month() == p.month && t.Day() == p.day
@@ -74,6 +79,24 @@ func (p dayPattern) matches(t time.Time) bool {
 		return t.Month() == e.Month() && t.Day() == e.Day()
 	}
 	return false
+}
+
+// Date returns the day of a pattern that names a single date ("2027-05-06")
+// as YYYY-MM-DD; ok is false for every recurring pattern.
+func (p Pattern) Date() (date string, ok bool) {
+	if p.kind != dayOnce {
+		return "", false
+	}
+	return fmt.Sprintf("%04d-%02d-%02d", p.year, p.month, p.day), true
+}
+
+// MonthDay returns month and day of a pattern that recurs every year
+// ("12-25"); ok is false for every other pattern.
+func (p Pattern) MonthDay() (month time.Month, day int, ok bool) {
+	if p.kind != dayYearly {
+		return 0, 0, false
+	}
+	return p.month, p.day, true
 }
 
 // easterSunday returns Western (Gregorian) Easter Sunday of year, using the
@@ -93,14 +116,14 @@ func easterSunday(year int) time.Time {
 	return time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
 }
 
-// dayLists are the named lists of <instance>/holidays.json, for example
+// Lists are the named lists of <instance>/holidays.json, for example
 // {"ostern": ["easter-2", "easter", "easter+1"], "feiertage": ["01-01", "ostern"]}.
 // The instance maintains them itself; openLitfass knows no holidays of its
 // own, only how to compute Easter.
-type dayLists map[string][]string
+type Lists map[string][]string
 
-// loadDayLists reads path. A missing file yields no lists, not an error.
-func loadDayLists(path string) (dayLists, error) {
+// LoadLists reads path. A missing file yields no lists, not an error.
+func LoadLists(path string) (Lists, error) {
 	if path == "" {
 		return nil, nil
 	}
@@ -111,29 +134,29 @@ func loadDayLists(path string) (dayLists, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
-	var lists dayLists
+	var lists Lists
 	if err := json.Unmarshal(data, &lists); err != nil {
 		return nil, fmt.Errorf("%s: invalid json: %w", path, err)
 	}
 	for name := range lists {
-		if _, err := parseDayPattern(name); err == nil {
+		if _, err := ParsePattern(name); err == nil {
 			return nil, fmt.Errorf("%s: list name %q looks like a day, pick another name", path, name)
 		}
 	}
 	// Resolve every list once, so a typo or a cycle shows up even if no
 	// inbox file uses that list yet.
 	for name := range lists {
-		if _, err := lists.expand([]string{name}); err != nil {
+		if _, err := lists.Expand([]string{name}); err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 	}
 	return lists, nil
 }
 
-// expand turns entries (day patterns and list names, lists may contain other
+// Expand turns entries (day patterns and list names, lists may contain other
 // lists) into day patterns.
-func (l dayLists) expand(entries []string) ([]dayPattern, error) {
-	var out []dayPattern
+func (l Lists) Expand(entries []string) ([]Pattern, error) {
+	var out []Pattern
 	var walk func(entries []string, path []string) error
 	walk = func(entries []string, path []string) error {
 		for _, e := range entries {
@@ -149,7 +172,7 @@ func (l dayLists) expand(entries []string) ([]dayPattern, error) {
 				}
 				continue
 			}
-			p, err := parseDayPattern(name)
+			p, err := ParsePattern(name)
 			if err != nil {
 				return fmt.Errorf("%w, and no day list of that name in holidays.json", err)
 			}
@@ -167,21 +190,21 @@ func (l dayLists) expand(entries []string) ([]dayPattern, error) {
 // (<instance>/holidays.json) from from to to, both included, as
 // YYYY-MM-DD. The list must exist.
 func HolidayDates(holidaysFile, name string, from, to time.Time) ([]string, error) {
-	lists, err := loadDayLists(holidaysFile)
+	lists, err := LoadLists(holidaysFile)
 	if err != nil {
 		return nil, err
 	}
 	if _, ok := lists[name]; !ok {
 		return nil, fmt.Errorf("%s has no day list %q", holidaysFile, name)
 	}
-	patterns, err := lists.expand([]string{name})
+	patterns, err := lists.Expand([]string{name})
 	if err != nil {
 		return nil, err
 	}
 	var out []string
 	for d := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC); !d.After(to); d = d.AddDate(0, 0, 1) {
 		for _, p := range patterns {
-			if p.matches(d) {
+			if p.Matches(d) {
 				out = append(out, d.Format("2006-01-02"))
 				break
 			}
