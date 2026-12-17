@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"openlitfass/backend/internal/days"
 )
 
 func TestInboxRepeatOccurrences(t *testing.T) {
@@ -106,5 +108,116 @@ func TestInboxPriceNormalized(t *testing.T) {
 	p := ev.Price
 	if p.Free || p.Amount != nil || p.Door != nil || p.Advance == nil || *p.Advance != 11.34 {
 		t.Errorf("price = %+v, want only advance 11.34", p)
+	}
+}
+
+var testLists = days.Lists{
+	"ostern":    {"easter-2", "easter", "easter+1"},
+	"feiertage": {"12-25", "12-26", "ostern"},
+}
+
+func TestInboxRepeatPatterns(t *testing.T) {
+	for name, tc := range map[string]struct {
+		r     inboxRepeat
+		today string
+		want  []string
+		last  string
+	}{
+		"open end, yearly and monthly exceptions": {
+			r:     inboxRepeat{Weekdays: []string{"di", "fr"}, From: "2026-11-01", Except: []string{"feiertage", "*-22"}, DaysAhead: 10},
+			today: "2026-12-20", // Tue 22 (*-22), Fri 25 (12-25), Tue 29
+			want:  []string{"2026-12-29"},
+			last:  neverExpires,
+		},
+		"easter days left out": {
+			r:     inboxRepeat{Weekdays: []string{"mo", "fr"}, From: "2027-01-01", Until: "2027-12-31", Except: []string{"ostern"}, DaysAhead: 10},
+			today: "2027-03-20", // Mon 22, Good Friday 26, Easter Monday 29
+			want:  []string{"2027-03-22"},
+			last:  "2027-12-31",
+		},
+		"holidays added to weekends": {
+			r:     inboxRepeat{Weekdays: []string{"sa", "so"}, From: "2026-10-01", Until: "2027-09-30", Dates: []string{"feiertage"}, DaysAhead: 10},
+			today: "2026-12-20",
+			want:  []string{"2026-12-20", "2026-12-25", "2026-12-26", "2026-12-27"},
+			last:  neverExpires, // "feiertage" recurs every year
+		},
+		"season across the turn of the year": {
+			r:     inboxRepeat{Weekdays: []string{"sa"}, From: "10-01", Until: "03-31", DaysAhead: 14},
+			today: "2027-03-27",
+			want:  []string{"2027-03-27"},
+			last:  neverExpires,
+		},
+		"season within a year": {
+			r:     inboxRepeat{Weekdays: []string{"sa"}, From: "04-01", Until: "09-30", DaysAhead: 14},
+			today: "2027-03-27",
+			want:  []string{"2027-04-03", "2027-04-10"},
+			last:  neverExpires,
+		},
+		"single dates only": {
+			r:     inboxRepeat{Dates: []string{"2026-12-24", "2027-01-10"}, DaysAhead: 10},
+			today: "2026-12-20",
+			want:  []string{"2026-12-24"},
+			last:  "2027-01-10",
+		},
+	} {
+		got, last, err := tc.r.occurrences(tc.today, testLists)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: dates = %v, want %v", name, got, tc.want)
+		}
+		if last != tc.last {
+			t.Errorf("%s: last = %s, want %s", name, last, tc.last)
+		}
+	}
+}
+
+func TestInboxRepeatPatternErrors(t *testing.T) {
+	for name, r := range map[string]inboxRepeat{
+		"unknown list":         {Dates: []string{"ferien"}},
+		"season without until": {Weekdays: []string{"sa"}, From: "04-01"},
+		"season mixed":         {Weekdays: []string{"sa"}, From: "04-01", Until: "2027-09-30"},
+		"bad until":            {Weekdays: []string{"sa"}, From: "2027-04-01", Until: "30.09."},
+	} {
+		if _, _, err := r.occurrences("2026-11-21", testLists); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}
+
+func TestInboxOpenEndedFileStays(t *testing.T) {
+	root := t.TempDir()
+	inbox := filepath.Join(root, "inbox")
+	if err := os.Mkdir(inbox, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	holidays := filepath.Join(root, "holidays.json")
+	if err := os.WriteFile(holidays, []byte(`{"feiertage": ["12-25", "easter"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Started long ago, no "until": must neither expire nor be removed.
+	file := `{ "title": "Markt", "repeat": { "weekdays": ["mo","di","mi","do","fr","sa","so"], "from": "2000-01-01", "except": ["feiertage"], "daysAhead": 3 } }`
+	if err := os.WriteFile(filepath.Join(inbox, "markt.json"), []byte(file), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	evs, err := NewInboxSource(inbox, holidays).Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) < 2 {
+		t.Errorf("got %d events, want at least 2 of 4 days", len(evs))
+	}
+	if _, err := os.Stat(filepath.Join(inbox, "markt.json")); err != nil {
+		t.Error("open-ended repeat file must stay")
+	}
+
+	if err := os.WriteFile(holidays, []byte(`{"feiertage": ["weihnachten"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewInboxSource(inbox, holidays).Fetch(context.Background()); err == nil {
+		t.Error("a broken holidays.json should fail the source")
 	}
 }

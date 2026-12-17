@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
+	"openlitfass/backend/internal/days"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/places"
-	"openlitfass/backend/internal/sources"
 	"openlitfass/backend/internal/writer"
 )
 
@@ -51,7 +51,7 @@ func writePlaces(inst instance.Instance, out string) (*places.File, error) {
 		// This and the next year: the site is rebuilt at least daily, and
 		// "opens on …" looks a week ahead at most.
 		y := time.Now().In(model.Local).Year()
-		pl.HolidayDates, err = sources.HolidayDates(inst.HolidaysFile(), pl.PublicHolidays,
+		pl.HolidayDates, err = days.HolidayDates(inst.HolidaysFile(), pl.PublicHolidays,
 			time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(y+1, 12, 31, 0, 0, 0, 0, time.UTC))
 		if err != nil {
 			return nil, fmt.Errorf("%s: publicHolidays: %w", places.FileName, err)
