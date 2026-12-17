@@ -1,7 +1,7 @@
 {{template "top" .}}{{with .Event}}
     <article class="view detail">
       <p class="static-back"><a href="../termine/">‹ Alle Termine</a></p>
-      {{if .Cancelled}}<div class="cancelled-notice" role="status"><strong>Abgesagt</strong> Dieser Termin findet nicht statt.</div>{{end}}
+      {{if .Postponed}}<div class="cancelled-notice" role="status"><strong>Verschoben</strong> Dieser Termin findet nicht an diesem Tag statt.</div>{{else if .Cancelled}}<div class="cancelled-notice" role="status"><strong>Abgesagt</strong> Dieser Termin findet nicht statt.</div>{{else if .SoldOut}}<p class="soldout-notice" role="status"><span class="soldout-badge">Ausverkauft</span> Laut Veranstalter sind keine Plätze mehr frei.</p>{{end}}
       {{if .Category}}<p class="category-label">{{.Category}}</p>{{end}}
       <h1 class="detail__title{{if .Cancelled}} is-cancelled{{end}}">{{.Title}}</h1>
       {{/* Bild von der Quelle: nur mit JavaScript und je nach Einstellung

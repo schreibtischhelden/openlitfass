@@ -268,8 +268,8 @@ func (r inboxRepeat) occurrences(today string, lists dayLists) (dates []string, 
 // category, date/startTime/endTime as plain "YYYY-MM-DD"/"HH:MM" strings -
 // no timezone conversion, since a human is typing instance-local wall-clock
 // time directly - location, price, organizer, url, ticketRequired,
-// registrationRequired, familyFriendly). id/source/lastSeen are ignored if
-// present and always set here.
+// registrationRequired, familyFriendly, cancelled, postponed, soldOut).
+// id/source/lastSeen are ignored if present and always set here.
 //
 // With "repeat" (see inboxRepeat) the file yields one event per occurrence.
 // last is the date after which the file can be deleted.
@@ -330,6 +330,9 @@ func parseInboxEvent(data []byte, path string, now time.Time, needDate bool) (mo
 	}
 	if _, ok := raw["price"]; !ok {
 		ev.Price = model.Price{Free: true, Amount: nil}
+	}
+	if ev.Postponed {
+		ev.Cancelled = true
 	}
 
 	if strings.TrimSpace(ev.Title) == "" {

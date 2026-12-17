@@ -350,3 +350,46 @@ func TestRender_UIDSurvivesTheFuzzyMergeWinnerDroppingTheEvent(t *testing.T) {
 	has(t, l1, uid)
 	has(t, l2, uid)
 }
+
+func TestRender_Postponed(t *testing.T) {
+	e := model.Event{ID: "lesung-1", Title: "Lesung", Date: "2026-12-20", Cancelled: true, Postponed: true}
+
+	lines := unfold(Render(cal(true, e)))
+
+	has(t, lines, "SUMMARY:Verschoben: Lesung")
+	has(t, lines, "STATUS:CANCELLED")
+}
+
+func TestRender_SoldOutNote(t *testing.T) {
+	// Arrange
+	soldOut := model.Event{ID: "konzert-1", Title: "Konzert", Date: "2026-12-20", Description: "Mit Band.", SoldOut: true}
+	noText := model.Event{ID: "konzert-2", Title: "Konzert 2", Date: "2026-12-21", SoldOut: true}
+	cancelled := model.Event{ID: "konzert-3", Title: "Konzert 3", Date: "2026-12-22", SoldOut: true, Cancelled: true}
+
+	// Act
+	lines := unfold(Render(cal(false, soldOut, noText, cancelled)))
+
+	// Assert
+	has(t, lines, `DESCRIPTION:Ausverkauft.\n\nMit Band.`)
+	has(t, lines, "DESCRIPTION:Ausverkauft.")
+	has(t, lines, "SUMMARY:Konzert")
+	if n := count(lines, "DESCRIPTION"); n != 2 {
+		t.Errorf("DESCRIPTION lines = %d, want 2 (no note for the cancelled one)", n)
+	}
+}
+
+func TestCollapse_SoldOutDaysFormOwnSeries(t *testing.T) {
+	// Arrange
+	ev := daily("Show", "20:00", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19")
+	for i := range ev[:3] {
+		ev[i].SoldOut = true
+	}
+
+	// Act
+	items := collapse(ev)
+
+	// Assert
+	if len(items) != 2 || !items[0].SoldOut || items[1].SoldOut {
+		t.Errorf("want a sold-out and an open series, got %+v", items)
+	}
+}

@@ -22,6 +22,13 @@ import (
 // CancelledPrefix starts the summary of a cancelled event, as in the app.
 const CancelledPrefix = "Abgesagt: "
 
+// PostponedPrefix replaces CancelledPrefix for a postponed event.
+const PostponedPrefix = "Verschoben: "
+
+// SoldOutNote starts the description of a sold-out event: iCalendar has
+// no status for it.
+const SoldOutNote = "Ausverkauft."
+
 // RefreshInterval is how often calendar apps are asked to reload a feed.
 const RefreshInterval = "PT6H"
 
@@ -158,15 +165,22 @@ func writeEvent(w *lineWriter, c Calendar, it item, stamp string) {
 		}
 	}
 	summary := e.Title
-	if e.Cancelled {
+	switch {
+	case e.Postponed:
+		summary = PostponedPrefix + summary
+	case e.Cancelled:
 		summary = CancelledPrefix + summary
 	}
 	w.prop("SUMMARY", escapeText(summary))
 	if e.Cancelled {
 		w.line("STATUS:CANCELLED")
 	}
-	if e.Description != "" {
-		w.prop("DESCRIPTION", escapeText(e.Description))
+	desc := e.Description
+	if e.SoldOut && !e.Cancelled {
+		desc = strings.TrimSpace(SoldOutNote + "\n\n" + desc)
+	}
+	if desc != "" {
+		w.prop("DESCRIPTION", escapeText(desc))
 	}
 	if loc := joinNonEmpty(", ", e.Location.Name, e.Location.Address); loc != "" {
 		w.prop("LOCATION", escapeText(loc))
