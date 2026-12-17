@@ -24,28 +24,11 @@ import (
 // Weihnachtskonzert" vs "Weihnachtskonzert des Kiezchors") are only
 // recognised by the opt-in fuzzy stage (see fuzzy.go).
 
-var (
-	bracketHintRe = regexp.MustCompile(`\[[^\]]*\]`)
-	nonWordRe     = regexp.MustCompile(`[^a-z0-9]+`)
-	zipRe         = regexp.MustCompile(`\b\d{5}\b`)
-	foldReplacer  = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss", "é", "e", "è", "e", "á", "a", "à", "a", "ó", "o", "í", "i")
-)
-
-// NormalizeTitle reduces a title to what identifies the event for matching:
-// lower case, umlauts folded, hints in square brackets ("[AUSVERKAUFT!]",
-// "[ZUSATZTERMIN]") dropped, punctuation and quotes removed. Only used for
-// matching - the displayed title stays exactly as the source wrote it.
-func NormalizeTitle(title string) string {
-	s := strings.ToLower(title)
-	s = bracketHintRe.ReplaceAllString(s, " ")
-	s = foldReplacer.Replace(s)
-	s = nonWordRe.ReplaceAllString(s, " ")
-	return strings.Join(strings.Fields(s), " ")
-}
+var zipRe = regexp.MustCompile(`\b\d{5}\b`)
 
 // MatchKey is the source-independent identity of an event.
 func MatchKey(e model.Event) string {
-	return e.Date + "|" + e.StartTime + "|" + NormalizeTitle(e.Title)
+	return e.Date + "|" + e.StartTime + "|" + model.NormalizeTitle(e.Title)
 }
 
 // zipOf returns the first 5-digit postcode in the event's address or place
@@ -63,7 +46,7 @@ func zipOf(e model.Event) string {
 // from a second source, so shared links and saved stars keep working.
 func EventID(key, title string) string {
 	sum := sha256.Sum256([]byte(key))
-	words := strings.Fields(NormalizeTitle(title))
+	words := strings.Fields(model.NormalizeTitle(title))
 	if len(words) > 5 {
 		words = words[:5]
 	}

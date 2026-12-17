@@ -53,11 +53,11 @@ func setOf(words ...string) map[string]bool {
 }
 
 // titleWords returns the significant words of a title in order: normalised
-// (NormalizeTitle), without stop words and generic words, with a plural or
+// (model.NormalizeTitle), without stop words and generic words, with a plural or
 // genitive "s" dropped from longer words ("Kiezchors" -> "kiezchor").
 func titleWords(title string) []string {
 	var out []string
-	for _, w := range strings.Fields(NormalizeTitle(title)) {
+	for _, w := range strings.Fields(model.NormalizeTitle(title)) {
 		if stopWords[w] || genericWords[w] {
 			continue
 		}
@@ -115,7 +115,7 @@ func sameLocation(a, b model.Event) bool {
 	if a.Place != "" && a.Place == b.Place {
 		return true
 	}
-	na, nb := NormalizeTitle(a.Location.Name), NormalizeTitle(b.Location.Name)
+	na, nb := model.NormalizeTitle(a.Location.Name), model.NormalizeTitle(b.Location.Name)
 	if len(na) > len(nb) {
 		na, nb = nb, na
 	}
