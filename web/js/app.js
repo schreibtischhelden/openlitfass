@@ -72,6 +72,10 @@
     resultCancelled: (n) => ` · davon ${n} abgesagt`,
     cancelled: "Abgesagt",
     cancelledNotice: "Laut Veranstalter findet dieser Termin nicht statt.",
+    postponed: "Verschoben",
+    postponedNotice: "Laut Veranstalter findet dieser Termin nicht an diesem Tag statt.",
+    soldOut: "Ausverkauft",
+    soldOutNotice: "Laut Veranstalter sind keine Plätze mehr frei.",
     savedHeading: "Gemerkt",
     emptyNoData: ["Gerade stehen keine Termine an.", "Schau bald wieder vorbei."],
     emptyFiltered: ["Keine Termine für diese Auswahl.", ""],
@@ -1546,9 +1550,10 @@
     // Abgesagte Termine bleiben in der Liste (wer hingehen wollte, soll es
     // erfahren), sind aber deutlich gekennzeichnet: Etikett + durchgestrichener
     // Titel + gedämpfte Karte. Das Etikett ist Text, nicht nur Farbe.
+    // Ausverkauft nur, solange der Termin stattfindet.
     const cancelled = ev.cancelled
-      ? `<span class="cancelled-badge">${STR.cancelled}</span>`
-      : "";
+      ? `<span class="cancelled-badge">${cancelLabel(ev)}</span>`
+      : ev.soldOut ? `<span class="soldout-badge">${STR.soldOut}</span>` : "";
     // Abgesagt schlägt den Zeitstatus: keine "Läuft"-/"Beendet"-Färbung und
     // kein Etikett.
     const ts = ev.cancelled ? "" : timeState(ev);
@@ -1842,8 +1847,10 @@
       `aria-label="${isSaved ? STR.unsave : STR.save}" title="${isSaved ? STR.unsave : STR.save}">${svg(ICON.star)}</button>` +
       `</div></div>` +
       (ev.cancelled
-        ? `<div class="cancelled-notice" role="status"><strong>${STR.cancelled}</strong> ${STR.cancelledNotice}</div>`
-        : "") +
+        ? `<div class="cancelled-notice" role="status"><strong>${cancelLabel(ev)}</strong> ${ev.postponed ? STR.postponedNotice : STR.cancelledNotice}</div>`
+        : ev.soldOut
+          ? `<p class="soldout-notice" role="status"><span class="soldout-badge">${STR.soldOut}</span> ${STR.soldOutNotice}</p>`
+          : "") +
       categoryLabelHtml(ev.category) +
       `<h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}">${escapeHtml(ev.title)}</h1>` +
       imageHtml(ev) +
@@ -2051,8 +2058,14 @@
     return location.href.split("#")[0] + "#" + encodeURIComponent(ev.id);
   }
 
+  // Verschoben ist eine Absage für diesen Tag (postponed kommt immer mit
+  // cancelled), nur anders benannt.
+  function cancelLabel(ev) {
+    return ev.postponed ? STR.postponed : STR.cancelled;
+  }
+
   function shareEvent(ev) {
-    const text = `${ev.cancelled ? STR.cancelled + ": " : ""}${ev.title} · ${dayHeading(ev.date)}${ev.startTime ? ", " + ev.startTime : ""}`;
+    const text = `${ev.cancelled ? cancelLabel(ev) + ": " : ev.soldOut ? STR.soldOut + ": " : ""}${ev.title} · ${dayHeading(ev.date)}${ev.startTime ? ", " + ev.startTime : ""}`;
     shareLink(ev.title, text, eventLink(ev));
   }
   function sharePlace(p) {

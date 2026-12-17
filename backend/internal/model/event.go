@@ -152,6 +152,18 @@ type Event struct {
 	// rule, the inbox) or by the title heuristic in withCommonFilters
 	// ("Abgesagt: …").
 	Cancelled bool `json:"cancelled"`
+	// Postponed refines Cancelled: the source reports the event as moved
+	// to a date that is not this one ("verschoben"). A postponed event is
+	// always also Cancelled (sources.withCommonFilters makes sure), so
+	// filters, iCal (STATUS:CANCELLED) and consumers that only know
+	// "cancelled" keep treating the slot as not taking place; the front
+	// end says "verschoben" instead of "abgesagt", JSON-LD uses
+	// EventPostponed. The new date, if known, is usually a separate event.
+	Postponed bool `json:"postponed,omitempty"`
+	// SoldOut marks an event the source reports as sold out. It stays
+	// listed (shown as "ausverkauft"); JSON-LD sets offers.availability
+	// to SoldOut. Set by a mapping rule or the inbox, never from the title.
+	SoldOut bool `json:"soldOut,omitempty"`
 
 	// Place refers to the place the event belongs to: a place id or one of
 	// a place's refs in <instance>/places.json (e.g. "vow:5809"). Set by the

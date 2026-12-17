@@ -205,5 +205,7 @@ func fillGaps(m *model.Event, e model.Event) {
 	m.RegistrationRequired = m.RegistrationRequired || e.RegistrationRequired
 	m.FamilyFriendly = m.FamilyFriendly || e.FamilyFriendly
 	m.Cancelled = m.Cancelled || e.Cancelled
+	m.Postponed = m.Postponed || e.Postponed
+	m.SoldOut = m.SoldOut || e.SoldOut
 	m.Imported = m.Imported && e.Imported
 }

@@ -40,6 +40,8 @@ func TestMergeAcrossSources(t *testing.T) {
 	price := 18.0
 	agg.Price = model.Price{Amount: &price}
 	agg.Cancelled = true
+	agg.Postponed = true
+	agg.SoldOut = true
 
 	other := ev("brotfabrik", "Übergang", d, "20:00") // same time, different event
 
@@ -62,6 +64,9 @@ func TestMergeAcrossSources(t *testing.T) {
 	}
 	if !m.Cancelled {
 		t.Error("a cancellation from any source should win")
+	}
+	if !m.Postponed || !m.SoldOut {
+		t.Error("postponed and sold out from any source should win")
 	}
 	if len(out[1].Sources) != 1 || out[1].Sources[0] != "brotfabrik" {
 		t.Errorf("unmerged event should list its own source: %v", out[1].Sources)

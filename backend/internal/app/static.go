@@ -295,8 +295,13 @@ func newStaticEvent(e model.Event) staticEvent {
 		parts = append(parts, e.Location.Name)
 	}
 	sum := strings.Join(parts, " · ")
-	if e.Cancelled {
+	switch {
+	case e.Postponed:
+		sum = "Verschoben: " + sum
+	case e.Cancelled:
 		sum = "Abgesagt: " + sum
+	case e.SoldOut:
+		sum = "Ausverkauft: " + sum
 	}
 	if d := strings.Join(strings.Fields(e.Description), " "); d != "" {
 		sum += ". " + truncate(d, 150)
@@ -349,7 +354,10 @@ func isoDateTime(date, clock string) string {
 // eventJSONLD is the schema.org Event shown to search engines.
 func eventJSONLD(e staticEvent, canonical string) map[string]any {
 	status := "https://schema.org/EventScheduled"
-	if e.Cancelled {
+	switch {
+	case e.Postponed:
+		status = "https://schema.org/EventPostponed"
+	case e.Cancelled:
 		status = "https://schema.org/EventCancelled"
 	}
 	ld := map[string]any{
@@ -387,14 +395,33 @@ func eventJSONLD(e staticEvent, canonical string) map[string]any {
 	}
 	if e.Price.Free {
 		ld["isAccessibleForFree"] = true
-	} else if e.Price.Amount != nil {
-		offer := map[string]any{"@type": "Offer", "price": *e.Price.Amount, "priceCurrency": "EUR"}
-		if e.URL != "" {
-			offer["url"] = e.URL
-		}
+	}
+	if offer := offerJSONLD(e); offer != nil {
 		ld["offers"] = offer
 	}
 	return ld
+}
+
+// offerJSONLD is the schema.org Offer of an event with a known price or
+// sold out, nil otherwise. A sold-out event gets an Offer even without a
+// price: availability is what it has to say.
+func offerJSONLD(e staticEvent) map[string]any {
+	priced := !e.Price.Free && e.Price.Amount != nil
+	if !priced && !e.SoldOut {
+		return nil
+	}
+	offer := map[string]any{"@type": "Offer"}
+	if priced {
+		offer["price"] = *e.Price.Amount
+		offer["priceCurrency"] = "EUR"
+	}
+	if e.SoldOut {
+		offer["availability"] = "https://schema.org/SoldOut"
+	}
+	if e.URL != "" {
+		offer["url"] = e.URL
+	}
+	return offer
 }
 
 // The sitemap is plain sitemaps.org XML without a stylesheet: browsers show

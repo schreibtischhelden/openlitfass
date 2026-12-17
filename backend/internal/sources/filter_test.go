@@ -2,6 +2,7 @@ package sources
 
 import (
 	"testing"
+	"time"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/model"
@@ -86,5 +87,42 @@ func TestCommonFiltersSourcePlace(t *testing.T) {
 	// Assert
 	if got[0].Place != "brotfabrik" || got[1].Place != "brotfabrik:7" {
 		t.Errorf("places = %q, %q", got[0].Place, got[1].Place)
+	}
+}
+
+func TestMarkCancelledByTitlePostponed(t *testing.T) {
+	tests := []struct {
+		title     string
+		postponed bool
+	}{
+		{"Neu-Zeit: Dr. Neu trifft Gabriele Gysi [VERSCHOBEN!]", true},
+		{"Lesung (verschoben)", true},
+		{"VERSCHOBEN - Sommerfest", true},
+		{"Postponed: Jazz Night", true},
+		{"ABGESAGT: Lesung im Hof", false},
+		{"Das verschobene Fest", false},
+	}
+	for _, tt := range tests {
+		e := model.Event{Title: tt.title}
+
+		markCancelledByTitle(&e)
+
+		if e.Postponed != tt.postponed {
+			t.Errorf("%q -> postponed=%v, want %v", tt.title, e.Postponed, tt.postponed)
+		}
+		if e.Postponed && !e.Cancelled {
+			t.Errorf("%q: postponed without cancelled", tt.title)
+		}
+	}
+}
+
+func TestFilterEventsPostponedImpliesCancelled(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, model.Local)
+	events := []model.Event{{Title: "Konzert", Date: "2026-12-20", Postponed: true}}
+
+	kept := filterEvents(events, config.SourceConfig{Name: "s"}, now, nil)
+
+	if len(kept) != 1 || !kept[0].Cancelled {
+		t.Errorf("postponed event should be kept and cancelled: %+v", kept)
 	}
 }

@@ -492,3 +492,40 @@ func TestBuildSitePlaceHoursUnknownHolidayList(t *testing.T) {
 		t.Errorf("got %v, want an error about the missing day list", err)
 	}
 }
+
+func TestEventJSONLDStatusAndAvailability(t *testing.T) {
+	price := 12.5
+	tests := []struct {
+		name         string
+		ev           model.Event
+		status       string
+		availability string // "" = no offers
+	}{
+		{"scheduled without price", model.Event{Title: "a", Date: "2026-12-20"}, "EventScheduled", ""},
+		{"sold out with price", model.Event{Title: "b", Date: "2026-12-20", SoldOut: true, Price: model.Price{Amount: &price}}, "EventScheduled", "https://schema.org/SoldOut"},
+		{"sold out without price", model.Event{Title: "c", Date: "2026-12-20", SoldOut: true}, "EventScheduled", "https://schema.org/SoldOut"},
+		{"cancelled", model.Event{Title: "d", Date: "2026-12-20", Cancelled: true}, "EventCancelled", ""},
+		{"postponed", model.Event{Title: "e", Date: "2026-12-20", Cancelled: true, Postponed: true}, "EventPostponed", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			ld := eventJSONLD(staticEvent{Event: tt.ev}, "")
+
+			// Assert
+			if ld["eventStatus"] != "https://schema.org/"+tt.status {
+				t.Errorf("eventStatus = %v, want %s", ld["eventStatus"], tt.status)
+			}
+			offer, _ := ld["offers"].(map[string]any)
+			if tt.availability == "" {
+				if offer != nil && offer["availability"] != nil {
+					t.Errorf("unexpected availability: %v", offer)
+				}
+				return
+			}
+			if offer == nil || offer["availability"] != tt.availability {
+				t.Errorf("offers = %v, want availability %s", offer, tt.availability)
+			}
+		})
+	}
+}

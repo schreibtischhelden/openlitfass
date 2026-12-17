@@ -2,6 +2,7 @@ package ics
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 
 	"openlitfass/backend/internal/model"
@@ -82,5 +83,5 @@ func seriesKey(e model.Event) string {
 	if place == "" {
 		place = strings.ToLower(strings.Join(strings.Fields(e.Location.Name), " "))
 	}
-	return strings.Join([]string{writer.NormalizeTitle(e.Title), place, clock(e.StartTime), clock(e.EndTime)}, "|")
+	return strings.Join([]string{writer.NormalizeTitle(e.Title), place, clock(e.StartTime), clock(e.EndTime), strconv.FormatBool(e.SoldOut)}, "|")
 }

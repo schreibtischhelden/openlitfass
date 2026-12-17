@@ -97,6 +97,9 @@ func filterEvents(events []model.Event, cfg config.SourceConfig, now time.Time, 
 			continue
 		}
 		markCancelledByTitle(&e)
+		if e.Postponed {
+			e.Cancelled = true
+		}
 		e.Image = keptImage(e.Image, cfg.Images)
 		if e.Place == "" {
 			e.Place = cfg.Place
@@ -262,12 +265,13 @@ func (sc sourceCategories) apply(e *model.Event) bool {
 // organisers commonly write them into the title instead of a status field:
 // "ABGESAGT: Lesung", "+++ Entfällt +++ Konzert", "Konzert (abgesagt)",
 // "Konzert – ABGESAGT", "Neu-Zeit [VERSCHOBEN!]". A postponed event counts
-// as cancelled for this slot - the new date is usually listed separately.
+// as cancelled for this slot - the new date is usually listed separately -
+// and is also flagged as postponed.
 // A word alone at the start is not enough ("Abgesagt – ein Theaterstück"
 // could be a title), it needs a separator or brackets.
 //
 // The title itself is never changed: we take over what the organiser
-// wrote and only derive the cancelled flag. Other title hints
+// wrote and only derive the cancelled (and postponed) flag. Other title hints
 // ("ausverkauft", "Zusatztermin", "Terminverschiebung") are deliberately
 // not interpreted.
 var (
@@ -275,14 +279,19 @@ var (
 	cancelPrefixRe     = regexp.MustCompile(`(?i)^\s*(?:\+{2,3}\s*` + cancelWords + `!?\s*\+{2,3}|[\[(]\s*` + cancelWords + `!?\s*[\])]|` + cancelWords + `\s*[:!])`)
 	cancelSuffixRe     = regexp.MustCompile(`(?i)(?:[\[(]\s*` + cancelWords + `!?\s*[\])]|[-–—:]\s*` + cancelWords + `!?|\+{2,3}\s*` + cancelWords + `!?\s*\+{2,3})\s*$`)
 	cancelUpperStartRe = regexp.MustCompile(`^\s*(?:ABGESAGT|ENTFÄLLT|FÄLLT AUS|VERSCHOBEN|CANCELLED|CANCELED|POSTPONED)\s+[-–—]?\s*\S`)
+	postponeWordRe     = regexp.MustCompile(`(?i)verschoben|postponed`)
 )
 
 // markCancelledByTitle sets e.Cancelled if the title carries one of the
-// markers above. The title stays exactly as the source wrote it.
+// markers above, and e.Postponed if that marker is "verschoben" or
+// "postponed". The title stays exactly as the source wrote it.
 func markCancelledByTitle(e *model.Event) {
 	for _, re := range []*regexp.Regexp{cancelPrefixRe, cancelSuffixRe, cancelUpperStartRe} {
-		if re.MatchString(e.Title) {
+		if m := re.FindString(e.Title); m != "" {
 			e.Cancelled = true
+			if postponeWordRe.MatchString(m) {
+				e.Postponed = true
+			}
 			return
 		}
 	}

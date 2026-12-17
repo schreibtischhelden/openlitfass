@@ -526,6 +526,24 @@ button { font: inherit; }
 }
 [data-theme="dark"] .cancelled-notice { background: #3a1d1a; color: #f5dfdd; }
 
+/* ---------- Ausverkaufte Termine ----------
+   Finden statt, nur ohne Karten: Etikett in Warnfarbe, Karte bleibt sonst
+   unverändert. */
+.soldout-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-warnung-500, #C98A2E);
+  color: var(--color-warnung-text-on-500, #1C1C1B);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.soldout-notice { margin: 0 0 var(--space-3); }
+
 /* ---------- Datumsleiste: [‹] [Datum 📅] [›] [Tag|WE|Woche] ----------
    Bleibt beim Scrollen oben (unter dem Kategorie-Menü). Eine Zeile bis
    herunter auf 320 px: Pfeile und Zeitraum-Umschalter haben feste Breiten,

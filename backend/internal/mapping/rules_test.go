@@ -347,3 +347,52 @@ func TestLocationCoordsRegexAndMarshal(t *testing.T) {
 		t.Errorf("marshal = %s (%v)\nwant %s", data, err, want)
 	}
 }
+
+func TestBuildEventStatusRules(t *testing.T) {
+	// Arrange: peteredel.de marks each card with data-status.
+	m := SourceMapping{
+		Title:     FieldRule{Path: "t"},
+		SoldOut:   BoolRule{Path: "status", Equals: "ausverkauft"},
+		Postponed: BoolRule{Path: "status", Equals: "verschoben"},
+	}
+	tests := []struct {
+		in                            string
+		soldOut, postponed, cancelled bool
+	}{
+		{`{"t":"a","status":"ausverkauft"}`, true, false, false},
+		{`{"t":"b","status":"tickets-verfuegbar"}`, false, false, false},
+		{`{"t":"c","status":"verschoben"}`, false, true, true},
+		{`{"t":"d"}`, false, false, false},
+	}
+	for _, tt := range tests {
+		// Act
+		ev := BuildEvent(item(t, tt.in), &m, "s", time.Now())
+
+		// Assert
+		if ev.SoldOut != tt.soldOut || ev.Postponed != tt.postponed || ev.Cancelled != tt.cancelled {
+			t.Errorf("%s -> soldOut=%v postponed=%v cancelled=%v, want %v %v %v",
+				tt.in, ev.SoldOut, ev.Postponed, ev.Cancelled, tt.soldOut, tt.postponed, tt.cancelled)
+		}
+	}
+}
+
+func TestSourceMappingMarshalStatusRules(t *testing.T) {
+	m := SourceMapping{
+		SoldOut:   BoolRule{Path: "status", Equals: "ausverkauft"},
+		Postponed: BoolRule{Path: "status", Equals: "verschoben"},
+	}
+
+	b, err := json.Marshal(m)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"postponed":{"path":"status","equals":"verschoben"},"soldOut":{"path":"status","equals":"ausverkauft"}}`
+	if string(b) != want {
+		t.Errorf("got %s\nwant %s", b, want)
+	}
+	var back SourceMapping
+	if err := json.Unmarshal(b, &back); err != nil || back != m {
+		t.Errorf("round trip mismatch: %+v (%v)", back, err)
+	}
+}

@@ -336,6 +336,13 @@ type SourceMapping struct {
 	// Cancelled marks events the source reports as called off (see
 	// model.Event.Cancelled), e.g. {"path": "status", "equals": "cancelled"}.
 	Cancelled BoolRule `json:"cancelled"`
+	// Postponed marks events the source reports as moved to another date,
+	// e.g. {"path": "status", "equals": "verschoben"}. A postponed event is
+	// also cancelled for this date (see model.Event.Postponed).
+	Postponed BoolRule `json:"postponed"`
+	// SoldOut marks events the source reports as sold out (see
+	// model.Event.SoldOut), e.g. {"path": "status", "equals": "ausverkauft"}.
+	SoldOut BoolRule `json:"soldOut"`
 }
 
 // BuildEvent applies m to a single generic item (an unmarshalled JSON node,
@@ -363,7 +370,9 @@ func BuildEvent(item interface{}, m *SourceMapping, sourceName string, now time.
 		TicketRequired:       m.TicketRequired.resolve(item),
 		RegistrationRequired: m.RegistrationRequired.resolve(item),
 		FamilyFriendly:       m.FamilyFriendly.resolve(item),
-		Cancelled:            m.Cancelled.resolve(item),
+		Cancelled:            m.Cancelled.resolve(item) || m.Postponed.resolve(item),
+		Postponed:            m.Postponed.resolve(item),
+		SoldOut:              m.SoldOut.resolve(item),
 		Source: model.SourceRef{
 			Name:     sourceName,
 			SourceID: m.SourceID.resolveString(item),
@@ -437,11 +446,13 @@ func (m SourceMapping) MarshalJSON() ([]byte, error) { //nolint:gocritic // valu
 		RegistrationRequired *BoolRule  `json:"registrationRequired,omitempty"`
 		FamilyFriendly       *BoolRule  `json:"familyFriendly,omitempty"`
 		Cancelled            *BoolRule  `json:"cancelled,omitempty"`
+		Postponed            *BoolRule  `json:"postponed,omitempty"`
+		SoldOut              *BoolRule  `json:"soldOut,omitempty"`
 	}{
 		fr(m.SourceID), fr(m.Title), fr(m.Description), fr(m.Category), fr(m.Organizer), fr(m.URL), fr(m.Image),
 		fr(m.LocationName), fr(m.LocationAddress), fr(m.LocationLat), fr(m.LocationLng), fr(m.PlaceRef), fr(m.Start), fr(m.End),
 		fr(m.Date), fr(m.StartTime), fr(m.EndTime), price,
-		br(m.TicketRequired), br(m.RegistrationRequired), br(m.FamilyFriendly), br(m.Cancelled),
+		br(m.TicketRequired), br(m.RegistrationRequired), br(m.FamilyFriendly), br(m.Cancelled), br(m.Postponed), br(m.SoldOut),
 	})
 }
 
