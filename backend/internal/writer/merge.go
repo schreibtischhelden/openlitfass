@@ -198,7 +198,7 @@ func fillGaps(m *model.Event, e model.Event) {
 			m.Categories = e.Categories
 		}
 	}
-	if !m.Price.Free && m.Price.Amount == nil {
+	if !m.Price.Known() {
 		m.Price = e.Price
 	}
 	m.TicketRequired = m.TicketRequired || e.TicketRequired

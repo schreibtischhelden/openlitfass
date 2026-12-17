@@ -278,12 +278,7 @@ func newStaticEvent(e model.Event) staticEvent {
 	default:
 		se.TimeText = "ganztägig"
 	}
-	if e.Price.Free {
-		se.PriceText = "kostenlos"
-	} else if e.Price.Amount != nil {
-		se.PriceText = strings.Replace(strconv.FormatFloat(*e.Price.Amount, 'f', 2, 64), ".", ",", 1) + " €"
-		se.PriceText = strings.Replace(se.PriceText, ",00 €", " €", 1)
-	}
+	se.PriceText = priceTextDE(e.Price)
 	if e.Location.Lat != nil && e.Location.Lng != nil {
 		se.Lat, se.Lon = e.Location.Lat, e.Location.Lng
 	}
@@ -308,6 +303,32 @@ func newStaticEvent(e model.Event) staticEvent {
 	}
 	se.Summary = sum
 	return se
+}
+
+// priceTextDE is the German price line of the static pages, like priceText
+// in web/js/app.js: "kostenlos", "12 €", "VVK 11,34 € · AK 15 €", or ""
+// when the price is unknown.
+func priceTextDE(p model.Price) string {
+	euro := func(v float64) string {
+		s := strings.Replace(strconv.FormatFloat(v, 'f', 2, 64), ".", ",", 1)
+		return strings.TrimSuffix(s, ",00") + " €"
+	}
+	switch {
+	case p.Free:
+		return "kostenlos"
+	case p.Labelled():
+		var parts []string
+		if p.Advance != nil {
+			parts = append(parts, "VVK "+euro(*p.Advance))
+		}
+		if p.Door != nil {
+			parts = append(parts, "AK "+euro(*p.Door))
+		}
+		return strings.Join(parts, " · ")
+	case p.Amount != nil:
+		return euro(*p.Amount)
+	}
+	return ""
 }
 
 func groupDays(events []staticEvent) []staticDay {
@@ -396,32 +417,65 @@ func eventJSONLD(e staticEvent, canonical string) map[string]any {
 	if e.Price.Free {
 		ld["isAccessibleForFree"] = true
 	}
-	if offer := offerJSONLD(e); offer != nil {
+	if offer := offersJSONLD(e); offer != nil {
 		ld["offers"] = offer
 	}
 	return ld
 }
 
-// offerJSONLD is the schema.org Offer of an event with a known price or
-// sold out, nil otherwise. A sold-out event gets an Offer even without a
-// price: availability is what it has to say.
-func offerJSONLD(e staticEvent) map[string]any {
-	priced := !e.Price.Free && e.Price.Amount != nil
-	if !priced && !e.SoldOut {
+// offersJSONLD is the schema.org Offer of an event: one per known price,
+// named "Vorverkauf" and "Abendkasse" for the labelled ones; a sold-out
+// event gets an Offer even without a price, since availability is what it
+// has to say. One Offer stays a plain object, as before advance and door
+// prices; two become a list. nil when there is nothing to offer.
+func offersJSONLD(e staticEvent) any {
+	type priced struct {
+		name   string
+		amount float64
+	}
+	var prices []priced
+	switch p := e.Price; {
+	case p.Free:
+	case p.Labelled():
+		if p.Advance != nil {
+			prices = append(prices, priced{"Vorverkauf", *p.Advance})
+		}
+		if p.Door != nil {
+			prices = append(prices, priced{"Abendkasse", *p.Door})
+		}
+	case p.Amount != nil:
+		prices = append(prices, priced{"", *p.Amount})
+	}
+	if len(prices) == 0 && !e.SoldOut {
 		return nil
 	}
-	offer := map[string]any{"@type": "Offer"}
-	if priced {
-		offer["price"] = *e.Price.Amount
-		offer["priceCurrency"] = "EUR"
+	offer := func() map[string]any {
+		o := map[string]any{"@type": "Offer"}
+		if e.SoldOut {
+			o["availability"] = "https://schema.org/SoldOut"
+		}
+		if e.URL != "" {
+			o["url"] = e.URL
+		}
+		return o
 	}
-	if e.SoldOut {
-		offer["availability"] = "https://schema.org/SoldOut"
+	if len(prices) == 0 {
+		return offer()
 	}
-	if e.URL != "" {
-		offer["url"] = e.URL
+	offers := make([]map[string]any, 0, len(prices))
+	for _, p := range prices {
+		o := offer()
+		if p.name != "" {
+			o["name"] = p.name
+		}
+		o["price"] = p.amount
+		o["priceCurrency"] = "EUR"
+		offers = append(offers, o)
 	}
-	return offer
+	if len(offers) == 1 {
+		return offers[0]
+	}
+	return offers
 }
 
 // The sitemap is plain sitemaps.org XML without a stylesheet: browsers show

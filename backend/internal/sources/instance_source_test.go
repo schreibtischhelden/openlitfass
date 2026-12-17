@@ -288,3 +288,22 @@ func TestParsePlaceGeoToleratesBrokenFile(t *testing.T) {
 		t.Errorf("broken places.json should give no coordinates, got %v", geo)
 	}
 }
+
+func TestParseInstanceEventsReadsAdvanceAndDoor(t *testing.T) {
+	// Arrange
+	body := `{"format":1,"events":[{"id":"k-1","title":"Konzert","date":"2030-05-01","startTime":"20:00",
+	  "price":{"free":false,"amount":null,"advance":11.34,"door":15}}]}`
+	cfg := config.SourceConfig{Name: "nachbar", URL: "https://nachbar.example"}
+
+	// Act
+	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"})
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := got[0].Price
+	if p.Free || p.Amount != nil || p.Advance == nil || *p.Advance != 11.34 || p.Door == nil || *p.Door != 15 {
+		t.Errorf("price = %+v, want advance 11.34 and door 15", p)
+	}
+}
