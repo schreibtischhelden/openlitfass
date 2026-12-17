@@ -213,6 +213,7 @@ func parseInstanceEvents(body []byte, cfg config.SourceConfig, site remoteSite) 
 		e.SourceName, e.Sources, e.Aliases = "", nil, nil
 		e.Place, e.PlaceID = "", ""
 		e.Categories = mainCategoryFirst(e.Category, e.Categories)
+		e.Price = e.Price.Normalize()
 		convertTimezone(&e, from, model.Local)
 		e.Imported = true
 		out = append(out, e)

@@ -331,6 +331,7 @@ func parseInboxEvent(data []byte, path string, now time.Time, needDate bool) (mo
 	if _, ok := raw["price"]; !ok {
 		ev.Price = model.Price{Free: true, Amount: nil}
 	}
+	ev.Price = ev.Price.Normalize()
 	if ev.Postponed {
 		ev.Cancelled = true
 	}

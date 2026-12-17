@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -95,8 +96,10 @@ func TestBuildSiteStaticPages(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(out, "js", "distance.test.js")); err == nil {
 		t.Error("front-end tests must not be copied to the output")
 	}
-	if _, err := os.Stat(filepath.Join(out, "js", "distance.js")); err != nil {
-		t.Errorf("js/distance.js missing from the output: %v", err)
+	for _, js := range []string{"distance.js", "price.js"} {
+		if _, err := os.Stat(filepath.Join(out, "js", js)); err != nil {
+			t.Errorf("js/%s missing from the output: %v", js, err)
+		}
 	}
 
 	sm := readFile(t, filepath.Join(out, "sitemap.xml"))
@@ -525,6 +528,57 @@ func TestEventJSONLDStatusAndAvailability(t *testing.T) {
 			}
 			if offer == nil || offer["availability"] != tt.availability {
 				t.Errorf("offers = %v, want availability %s", offer, tt.availability)
+			}
+		})
+	}
+}
+
+func TestPriceTextAndOffers(t *testing.T) {
+	f := func(v float64) *float64 { return &v }
+	tests := []struct {
+		name      string
+		price     model.Price
+		soldOut   bool
+		wantText  string
+		wantOffer string // JSON of ld["offers"], "" = none
+	}{
+		{"unknown", model.Price{}, false, "", ""},
+		{"free", model.Price{Free: true}, false, "kostenlos", ""},
+		{"amount", model.Price{Amount: f(12)}, false, "12 €", `{"@type":"Offer","price":12,"priceCurrency":"EUR","url":"https://x.example/e"}`},
+		{"advance", model.Price{Advance: f(11.34)}, false, "VVK 11,34 €", `{"@type":"Offer","name":"Vorverkauf","price":11.34,"priceCurrency":"EUR","url":"https://x.example/e"}`},
+		{"door", model.Price{Door: f(15)}, false, "AK 15 €", `{"@type":"Offer","name":"Abendkasse","price":15,"priceCurrency":"EUR","url":"https://x.example/e"}`},
+		{
+			"advance and door, sold out", model.Price{Advance: f(11.34), Door: f(15)}, true, "VVK 11,34 € · AK 15 €",
+			`[{"@type":"Offer","availability":"https://schema.org/SoldOut","name":"Vorverkauf","price":11.34,"priceCurrency":"EUR","url":"https://x.example/e"},` +
+				`{"@type":"Offer","availability":"https://schema.org/SoldOut","name":"Abendkasse","price":15,"priceCurrency":"EUR","url":"https://x.example/e"}]`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			ev := model.Event{Title: "a", Date: "2026-12-20", URL: "https://x.example/e", Price: tt.price, SoldOut: tt.soldOut}
+
+			// Act
+			se := newStaticEvent(ev)
+			ld := eventJSONLD(se, "")
+
+			// Assert
+			if se.PriceText != tt.wantText {
+				t.Errorf("PriceText = %q, want %q", se.PriceText, tt.wantText)
+			}
+			got := ""
+			if o, ok := ld["offers"]; ok {
+				b, err := json.Marshal(o)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got = string(b)
+			}
+			if got != tt.wantOffer {
+				t.Errorf("offers = %s, want %s", got, tt.wantOffer)
+			}
+			if free := ld["isAccessibleForFree"] == true; free != tt.price.Free {
+				t.Errorf("isAccessibleForFree = %v, want %v", free, tt.price.Free)
 			}
 		})
 	}

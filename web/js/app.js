@@ -530,12 +530,11 @@
   }
 
   // ---- Preis ----
-  const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  // js/price.js; fehlt das Skript (alte Kopie im Cache), lieber kein Preis
+  // als ein falsch beschrifteter.
+  const PRICE = window.openLitfassPrice || null;
   function priceText(ev) {
-    if (!ev.price) return "";
-    if (ev.price.free) return STR.free;
-    if (typeof ev.price.amount === "number") return euro.format(ev.price.amount);
-    return "";
+    return PRICE ? PRICE.priceText(ev.price, STR.free) : "";
   }
 
   // ---- Laden ----

@@ -66,11 +66,57 @@ type Location struct {
 	Lng     *float64 `json:"lng,omitempty"`
 }
 
-// Price describes ticket cost. Amount is in euros; Free events should still
-// set Amount to nil explicitly (it marshals to JSON null).
+// Price describes ticket cost in euros. An event has one of:
+//   - nothing (Free false, every amount nil): the price is unknown;
+//   - Free: known to be free, every amount nil;
+//   - Amount: one price whose kind the source doesn't say ("Preis");
+//   - Advance and/or Door: the advance-sale (Vorverkauf) and box-office
+//     (Abendkasse) price.
+//
+// Amount and Advance/Door don't mix: labelled prices win (see Normalize and
+// mapping.PriceRule). Amount marshals to JSON null when unset, as it always
+// has; Advance and Door are left out.
 type Price struct {
-	Free   bool     `json:"free"`
-	Amount *float64 `json:"amount"`
+	Free    bool     `json:"free"`
+	Amount  *float64 `json:"amount"`
+	Advance *float64 `json:"advance,omitempty"`
+	Door    *float64 `json:"door,omitempty"`
+}
+
+// Labelled reports whether the advance or the door price is set.
+func (p Price) Labelled() bool { return p.Advance != nil || p.Door != nil }
+
+// Known reports whether anything is known about the price.
+func (p Price) Known() bool { return p.Free || p.Amount != nil || p.Labelled() }
+
+// Normalize applies the price rules to a price that didn't come through a
+// mapping (an inbox file, another instance's events.json): free clears the
+// amounts, labelled prices win over Amount, a labelled price of 0 or less
+// next to a positive one means "not given" (peteredel.de shows
+// "Abendkasse 0.00 €" next to the advance price), and labelled prices that
+// are all 0 mean free.
+func (p Price) Normalize() Price {
+	if p.Free {
+		return Price{Free: true}
+	}
+	if !p.Labelled() {
+		return p
+	}
+	p.Amount = nil
+	positive := func(v *float64) bool { return v != nil && *v > 0 }
+	if positive(p.Advance) || positive(p.Door) {
+		if !positive(p.Advance) {
+			p.Advance = nil
+		}
+		if !positive(p.Door) {
+			p.Door = nil
+		}
+		return p
+	}
+	if (p.Advance != nil && *p.Advance == 0) || (p.Door != nil && *p.Door == 0) {
+		return Price{Free: true}
+	}
+	return Price{}
 }
 
 // SourceRef identifies which fetcher produced an event and the event's id

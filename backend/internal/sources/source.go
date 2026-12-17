@@ -104,6 +104,9 @@ func All(sourcesDir, inboxDir, holidaysFile string) []Source {
 				timeout = 0
 			}
 		}
+		if c.Mapping != nil && c.Mapping.Price.MixesKinds() {
+			log.Printf("source %q: price maps amountPath and advancePath/doorPath, using only the advance and door prices", c.Name)
+		}
 		if c.IgnoreRobots {
 			log.Printf("source %q: ignoreRobots set, robots.txt is not checked", c.Name)
 			src = withIgnoreRobots(src)

@@ -91,3 +91,20 @@ func TestInboxRepeatFile(t *testing.T) {
 		t.Error("running repeat file must stay")
 	}
 }
+
+func TestInboxPriceNormalized(t *testing.T) {
+	// Arrange: an inbox file that sets both kinds and a door price of 0.
+	data := []byte(`{"title":"Konzert","date":"2030-05-01","price":{"amount":9,"advance":11.34,"door":0}}`)
+
+	// Act
+	ev, err := parseInboxEvent(data, "konzert.json", time.Date(2030, 4, 1, 0, 0, 0, 0, time.UTC), true)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := ev.Price
+	if p.Free || p.Amount != nil || p.Door != nil || p.Advance == nil || *p.Advance != 11.34 {
+		t.Errorf("price = %+v, want only advance 11.34", p)
+	}
+}
