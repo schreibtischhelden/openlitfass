@@ -112,7 +112,7 @@ func buildUserAgent(version, contact string) string {
 // control characters, no parentheses or separators that would end it.
 func sanitizeComment(s string) string {
 	return strings.TrimSpace(strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f || r == '(' || r == ')' || r == ';' {
+		if isControl(r) || r == '(' || r == ')' || r == ';' {
 			return -1
 		}
 		return r
