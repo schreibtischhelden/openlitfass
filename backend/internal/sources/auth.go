@@ -118,6 +118,10 @@ func parseCredentials(value string) (string, error) {
 	return "", errors.New("unknown scheme: write basic:<user>:<password> or bearer:<token>")
 }
 
+// isControl reports the characters this package keeps out of an HTTP header
+// value: the ASCII control characters. That is narrower on purpose than
+// unicode.IsControl, which textclean uses for event text: the C1 range is
+// legal in a header value, and a password may contain it.
 func isControl(r rune) bool { return r < 0x20 || r == 0x7f }
 
 // withAuth runs inner with the credentials of the variable c.AuthEnv.

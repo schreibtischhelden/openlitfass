@@ -35,8 +35,8 @@ import (
 	"sort"
 	"strings"
 
-	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // FileName is the places file in the instance directory.
@@ -123,7 +123,7 @@ func Load(path string) (*File, error) {
 			return nil, fmt.Errorf("%s: place id %q is used twice", path, p.ID)
 		case strings.TrimSpace(p.Name) == "":
 			return nil, fmt.Errorf("%s: place %q has no name", path, p.ID)
-		case p.URL != "" && mapping.SafeURL(p.URL, false) == "":
+		case p.URL != "" && textclean.SafeURL(p.URL, false) == "":
 			return nil, fmt.Errorf("%s: place %q: url must be a plain http(s) address without user information", path, p.ID)
 		case !types[p.Type]:
 			return nil, fmt.Errorf("%s: place %q: type %q is not one of the listed types", path, p.ID, p.Type)

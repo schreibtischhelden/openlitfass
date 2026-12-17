@@ -539,6 +539,9 @@ func firstNonEmpty(s ...string) string {
 	return ""
 }
 
+// truncate cuts like textclean.Truncate, but only at a space and without
+// trimming punctuation before the " …". It stays as it is so that the
+// meta descriptions of pages already built do not change.
 func truncate(s string, n int) string {
 	r := []rune(s)
 	if len(r) <= n {

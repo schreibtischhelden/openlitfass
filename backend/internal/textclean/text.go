@@ -1,4 +1,9 @@
-package mapping
+// Package textclean turns text and links from foreign feeds, APIs and
+// hand-written files into plain values that are safe to store and publish:
+// HTML and entities removed, control characters and odd line endings
+// handled, URLs limited to http(s) and mailto. Escaping for the log is a
+// different job, see sources.LogSafe.
+package textclean
 
 import (
 	"html"

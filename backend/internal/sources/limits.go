@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"unicode/utf8"
 
-	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // The response limit (readBody) bounds what is read from a source, not what
@@ -53,7 +53,7 @@ const (
 )
 
 // Field lengths in characters. Descriptions have
-// mapping.MaxDescriptionRunes.
+// textclean.MaxDescriptionRunes.
 const (
 	maxTitleRunes    = 300
 	maxNameRunes     = 200 // location name, organiser, place reference
@@ -232,7 +232,7 @@ func limitFields(e *model.Event) bool {
 		if len(*s) <= limit || utf8.RuneCountInString(*s) <= limit {
 			return
 		}
-		*s = mapping.Truncate(*s, limit)
+		*s = textclean.Truncate(*s, limit)
 		changed = true
 	}
 	drop := func(s *string, limit int) {
@@ -243,7 +243,7 @@ func limitFields(e *model.Event) bool {
 	}
 	text(&e.Title, maxTitleRunes)
 	// CleanMultiline cuts at MaxDescriptionRunes and appends " …".
-	text(&e.Description, mapping.MaxDescriptionRunes+2)
+	text(&e.Description, textclean.MaxDescriptionRunes+2)
 	text(&e.Category, maxCategoryRunes)
 	if len(e.Categories) > maxCategoriesPerEvent {
 		e.Categories = e.Categories[:maxCategoriesPerEvent]

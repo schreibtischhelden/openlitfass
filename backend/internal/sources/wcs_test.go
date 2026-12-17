@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 
 	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/mapping"
+	"openlitfass/backend/internal/textclean"
 )
 
 func TestParseWCSCutsLongExcerpt(t *testing.T) {
@@ -26,8 +26,8 @@ func TestParseWCSCutsLongExcerpt(t *testing.T) {
 		t.Fatalf("got %d events, want 1", len(events))
 	}
 	desc := events[0].Description
-	if n := utf8.RuneCountInString(desc); n > mapping.MaxDescriptionRunes+2 {
-		t.Errorf("description has %d characters, want at most %d", n, mapping.MaxDescriptionRunes+2)
+	if n := utf8.RuneCountInString(desc); n > textclean.MaxDescriptionRunes+2 {
+		t.Errorf("description has %d characters, want at most %d", n, textclean.MaxDescriptionRunes+2)
 	}
 	if !strings.HasPrefix(desc, "Ein langer Kurstext.") || !strings.HasSuffix(desc, "…") {
 		t.Errorf("description = %.40q … %q, want the cut plain text", desc, desc[len(desc)-10:])

@@ -396,3 +396,25 @@ func TestSourceMappingMarshalStatusRules(t *testing.T) {
 		t.Errorf("round trip mismatch: %+v (%v)", back, err)
 	}
 }
+
+func TestBuildEventDropsUnsafeURLs(t *testing.T) {
+	// Arrange
+	m := SourceMapping{
+		Title: FieldRule{Path: "title"},
+		URL:   FieldRule{Path: "link"},
+		Image: FieldRule{Path: "image"},
+	}
+	item := map[string]interface{}{
+		"title": "Fest",
+		"link":  "javascript:alert(1)",
+		"image": "data:image/png;base64,AAAA",
+	}
+
+	// Act
+	ev := BuildEvent(item, &m, "test", time.Now())
+
+	// Assert
+	if ev.URL != "" || ev.Image != "" {
+		t.Errorf("unsafe URLs kept: url %q, image %q", ev.URL, ev.Image)
+	}
+}
