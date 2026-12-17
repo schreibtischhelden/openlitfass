@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"openlitfass/backend/internal/model"
-	"openlitfass/backend/internal/writer"
 )
 
 // minSeries is the fewest days that become a series.
@@ -83,5 +82,5 @@ func seriesKey(e model.Event) string {
 	if place == "" {
 		place = strings.ToLower(strings.Join(strings.Fields(e.Location.Name), " "))
 	}
-	return strings.Join([]string{writer.NormalizeTitle(e.Title), place, clock(e.StartTime), clock(e.EndTime), strconv.FormatBool(e.SoldOut)}, "|")
+	return strings.Join([]string{model.NormalizeTitle(e.Title), place, clock(e.StartTime), clock(e.EndTime), strconv.FormatBool(e.SoldOut)}, "|")
 }

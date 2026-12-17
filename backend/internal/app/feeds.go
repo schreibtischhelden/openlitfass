@@ -187,7 +187,7 @@ func groupOf(cats []categoryEntry, name string) string {
 // categorySlug is the file name of a category feed: "Natur & Umwelt" ->
 // "natur-umwelt".
 func categorySlug(name string) string {
-	return strings.ReplaceAll(writer.NormalizeTitle(name), " ", "-")
+	return strings.ReplaceAll(model.NormalizeTitle(name), " ", "-")
 }
 
 func uniqueSlug(slug string, used map[string]bool) string {
