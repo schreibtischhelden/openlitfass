@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // CancelledPrefix starts the summary of a cancelled event, as in the app.
@@ -211,25 +212,13 @@ func uidOf(e model.Event) string {
 // EventURL is the event's own http(s) link if it is safe to put into a
 // URI property, else its page in the app (siteURL/#id), else "".
 func EventURL(e model.Event, siteURL string) string {
-	if u := strings.TrimSpace(e.URL); safeURL(u) {
+	if u := textclean.SafeURL(e.URL, false); u != "" {
 		return u
 	}
 	if siteURL == "" {
 		return ""
 	}
 	return siteURL + "/#" + url.PathEscape(e.ID)
-}
-
-func safeURL(u string) bool {
-	if u == "" || strings.ContainsFunc(u, func(r rune) bool { return r <= ' ' || r == 0x7f || (r >= 0x80 && r <= 0x9f) || !utf8.ValidRune(r) }) {
-		return false
-	}
-	p, err := url.Parse(u)
-	if err != nil || p.Host == "" {
-		return false
-	}
-	s := strings.ToLower(p.Scheme)
-	return s == "http" || s == "https"
 }
 
 // item is one VEVENT: a single event, or a daily series / date span made
@@ -243,23 +232,11 @@ type item struct {
 
 // Text values come from foreign feeds too: a line end or control
 // character in them would start a line of its own in the file (an extra
-// property, an alarm, a second event). Line ends become \n, every other
-// control character is dropped.
-var lineEnds = regexp.MustCompile("\r\n?|[\u0085  ]")
-
+// property, an alarm, a second event). Line ends become \n and every other
+// control character goes, as in data/events.json (textclean.MultiLine);
+// invalid UTF-8 is dropped as well, which a calendar file must not contain.
 func cleanText(s string) string {
-	s = strings.ToValidUTF8(s, "")
-	s = lineEnds.ReplaceAllString(s, "\n")
-	s = strings.ReplaceAll(s, "\t", " ")
-	return strings.Map(func(r rune) rune {
-		if r == '\n' {
-			return r
-		}
-		if r < 0x20 || (r >= 0x7f && r <= 0x9f) {
-			return -1
-		}
-		return r
-	}, s)
+	return textclean.MultiLine(strings.ToValidUTF8(s, ""))
 }
 
 var textEscaper = strings.NewReplacer(`\`, `\\`, "\n", `\n`, ",", `\,`, ";", `\;`)
