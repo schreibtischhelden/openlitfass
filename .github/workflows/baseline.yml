@@ -1,0 +1,14 @@
+name: Baseline
+on:
+  pull_request:
+  push: { branches: [main] }
+permissions: { contents: read }
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: schreibtischhelden/.github, ref: df34303ffc4636c5d1c45297f1090ce5a09c8588, path: .baseline-checker, persist-credentials: false }
+      - run: bash .baseline-checker/baseline/check-baseline.sh --org-defaults .
