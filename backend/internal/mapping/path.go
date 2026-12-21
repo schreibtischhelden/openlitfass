@@ -100,3 +100,33 @@ func Bool(node interface{}, path string) bool {
 		return false
 	}
 }
+
+// Values resolves a dot-path where "*" stands for every array element;
+// a path ending on an array yields its elements.
+func Values(node interface{}, path []string) []interface{} {
+	if node == nil {
+		return nil
+	}
+	if len(path) == 0 {
+		if list, ok := node.([]interface{}); ok {
+			return list
+		}
+		return []interface{}{node}
+	}
+	if path[0] == "*" {
+		list, ok := node.([]interface{})
+		if !ok {
+			return nil
+		}
+		var out []interface{}
+		for _, el := range list {
+			out = append(out, Values(el, path[1:])...)
+		}
+		return out
+	}
+	v, ok := Get(node, path[0])
+	if !ok {
+		return nil
+	}
+	return Values(v, path[1:])
+}

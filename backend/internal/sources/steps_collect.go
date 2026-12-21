@@ -116,7 +116,7 @@ func collectJSON(body []byte, rules map[string]config.CollectRule) (map[string][
 			return nil, err
 		}
 		var raw []string
-		for _, v := range jsonValues(root, strings.Split(r.Path, ".")) {
+		for _, v := range mapping.Values(root, strings.Split(r.Path, ".")) {
 			raw = append(raw, mapping.String(v, ""))
 		}
 		out[name] = cc.finish(raw)

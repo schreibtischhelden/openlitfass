@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
 )
 
@@ -278,34 +277,4 @@ func fetchBody(ctx context.Context, u, accept string) ([]byte, error) {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 	return body, nil
-}
-
-// jsonValues resolves a dot-path where "*" stands for every array element;
-// a path ending on an array yields its elements.
-func jsonValues(node interface{}, path []string) []interface{} {
-	if node == nil {
-		return nil
-	}
-	if len(path) == 0 {
-		if list, ok := node.([]interface{}); ok {
-			return list
-		}
-		return []interface{}{node}
-	}
-	if path[0] == "*" {
-		list, ok := node.([]interface{})
-		if !ok {
-			return nil
-		}
-		var out []interface{}
-		for _, el := range list {
-			out = append(out, jsonValues(el, path[1:])...)
-		}
-		return out
-	}
-	v, ok := mapping.Get(node, path[0])
-	if !ok {
-		return nil
-	}
-	return jsonValues(v, path[1:])
 }
