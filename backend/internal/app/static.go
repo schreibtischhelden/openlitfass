@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"html/template"
@@ -12,7 +11,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -42,11 +40,6 @@ const templatesDir = "templates"
 // produces such slugs; anything else (hand-written inbox IDs) is skipped
 // instead of escaped, so a page name can never leave StaticDir.
 var validPageID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$`)
-
-var (
-	weekdaysDE = []string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"}
-	monthsDE   = []string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"}
-)
 
 type staticEvent struct {
 	model.Event
@@ -152,30 +145,6 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 	}
 
 	log.Printf("static pages: %d events", len(events))
-	return nil
-}
-
-// buildSitemap writes sitemap.xml and, unless the instance brings its own
-// (site/robots.txt), a robots.txt pointing to it. Sitemaps need absolute
-// URLs, so without baseUrl nothing is written. events are the static event
-// pages to list (nil when static pages are off: only the start page).
-func buildSitemap(inst instance.Instance, out string, events []staticEvent, withPages bool, placeIDs []string) error {
-	siteURL := strings.TrimRight(inst.Config.BaseURL, "/")
-	if siteURL == "" {
-		log.Printf("sitemap: no baseUrl in instance.json, skipped")
-		return nil
-	}
-	if err := writeSitemap(filepath.Join(out, "sitemap.xml"), siteURL, events, withPages, placeIDs); err != nil {
-		return fmt.Errorf("sitemap.xml: %w", err)
-	}
-	robots := filepath.Join(out, "robots.txt")
-	if _, err := os.Stat(robots); errors.Is(err, fs.ErrNotExist) {
-		body := "User-agent: *\nAllow: /\n\nSitemap: " + siteURL + "/sitemap.xml\n"
-		if err := os.WriteFile(robots, []byte(body), 0o644); err != nil {
-			return err
-		}
-	}
-	log.Printf("sitemap: %d event pages", len(events))
 	return nil
 }
 
@@ -305,32 +274,6 @@ func newStaticEvent(e model.Event) staticEvent {
 	return se
 }
 
-// priceTextDE is the German price line of the static pages, like priceText
-// in web/js/app.js: "kostenlos", "12 €", "VVK 11,34 € · AK 15 €", or ""
-// when the price is unknown.
-func priceTextDE(p model.Price) string {
-	euro := func(v float64) string {
-		s := strings.Replace(strconv.FormatFloat(v, 'f', 2, 64), ".", ",", 1)
-		return strings.TrimSuffix(s, ",00") + " €"
-	}
-	switch {
-	case p.Free:
-		return "kostenlos"
-	case p.Labelled():
-		var parts []string
-		if p.Advance != nil {
-			parts = append(parts, "VVK "+euro(*p.Advance))
-		}
-		if p.Door != nil {
-			parts = append(parts, "AK "+euro(*p.Door))
-		}
-		return strings.Join(parts, " · ")
-	case p.Amount != nil:
-		return euro(*p.Amount)
-	}
-	return ""
-}
-
 func groupDays(events []staticEvent) []staticDay {
 	var days []staticDay
 	for _, e := range events {
@@ -340,184 +283,6 @@ func groupDays(events []staticEvent) []staticDay {
 		days[len(days)-1].Events = append(days[len(days)-1].Events, e)
 	}
 	return days
-}
-
-// shortDateDE: "Sa 21.11."
-func shortDateDE(date string) string {
-	t, err := time.Parse("2006-01-02", date)
-	if err != nil {
-		return date
-	}
-	return fmt.Sprintf("%s %d.%d.", weekdaysDE[t.Weekday()][:2], t.Day(), int(t.Month()))
-}
-
-func longDateDE(date string) string {
-	t, err := time.Parse("2006-01-02", date)
-	if err != nil {
-		return date
-	}
-	return fmt.Sprintf("%s, %d. %s %d", weekdaysDE[t.Weekday()], t.Day(), monthsDE[t.Month()-1], t.Year())
-}
-
-// isoDateTime renders date + clock as ISO 8601 with the instance's UTC
-// offset ("2026-11-21T19:00:00+01:00"), or the bare date without a time.
-func isoDateTime(date, clock string) string {
-	if clock == "" {
-		return date
-	}
-	t, err := time.ParseInLocation("2006-01-02 15:04", date+" "+clock, model.Local)
-	if err != nil {
-		return date
-	}
-	return t.Format(time.RFC3339)
-}
-
-// eventJSONLD is the schema.org Event shown to search engines.
-func eventJSONLD(e staticEvent, canonical string) map[string]any {
-	status := "https://schema.org/EventScheduled"
-	switch {
-	case e.Postponed:
-		status = "https://schema.org/EventPostponed"
-	case e.Cancelled:
-		status = "https://schema.org/EventCancelled"
-	}
-	ld := map[string]any{
-		"@context":            "https://schema.org",
-		"@type":               "Event",
-		"name":                e.Title,
-		"startDate":           isoDateTime(e.Date, e.StartTime),
-		"eventStatus":         status,
-		"eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-	}
-	if e.EndTime != "" && e.EndTime > e.StartTime {
-		ld["endDate"] = isoDateTime(e.Date, e.EndTime)
-	}
-	if e.Description != "" {
-		ld["description"] = e.Description
-	}
-	if canonical != "" {
-		ld["url"] = canonical
-	}
-	if e.Location.Name != "" || e.Location.Address != "" {
-		place := map[string]any{"@type": "Place", "name": firstNonEmpty(e.Location.Name, e.Location.Address)}
-		if e.Location.Address != "" {
-			place["address"] = e.Location.Address
-		}
-		if e.Location.Lat != nil && e.Location.Lng != nil {
-			place["geo"] = map[string]any{"@type": "GeoCoordinates", "latitude": *e.Location.Lat, "longitude": *e.Location.Lng}
-		}
-		ld["location"] = place
-	}
-	if e.Organizer != "" {
-		ld["organizer"] = map[string]any{"@type": "Organization", "name": e.Organizer}
-	}
-	if e.Image != "" {
-		ld["image"] = e.Image
-	}
-	if e.Price.Free {
-		ld["isAccessibleForFree"] = true
-	}
-	if offer := offersJSONLD(e); offer != nil {
-		ld["offers"] = offer
-	}
-	return ld
-}
-
-// offersJSONLD is the schema.org Offer of an event: one per known price,
-// named "Vorverkauf" and "Abendkasse" for the labelled ones; a sold-out
-// event gets an Offer even without a price, since availability is what it
-// has to say. One Offer stays a plain object, as before advance and door
-// prices; two become a list. nil when there is nothing to offer.
-func offersJSONLD(e staticEvent) any {
-	type priced struct {
-		name   string
-		amount float64
-	}
-	var prices []priced
-	switch p := e.Price; {
-	case p.Free:
-	case p.Labelled():
-		if p.Advance != nil {
-			prices = append(prices, priced{"Vorverkauf", *p.Advance})
-		}
-		if p.Door != nil {
-			prices = append(prices, priced{"Abendkasse", *p.Door})
-		}
-	case p.Amount != nil:
-		prices = append(prices, priced{"", *p.Amount})
-	}
-	if len(prices) == 0 && !e.SoldOut {
-		return nil
-	}
-	offer := func() map[string]any {
-		o := map[string]any{"@type": "Offer"}
-		if e.SoldOut {
-			o["availability"] = "https://schema.org/SoldOut"
-		}
-		if e.URL != "" {
-			o["url"] = e.URL
-		}
-		return o
-	}
-	if len(prices) == 0 {
-		return offer()
-	}
-	offers := make([]map[string]any, 0, len(prices))
-	for _, p := range prices {
-		o := offer()
-		if p.name != "" {
-			o["name"] = p.name
-		}
-		o["price"] = p.amount
-		o["priceCurrency"] = "EUR"
-		offers = append(offers, o)
-	}
-	if len(offers) == 1 {
-		return offers[0]
-	}
-	return offers
-}
-
-// The sitemap is plain sitemaps.org XML without a stylesheet: browsers show
-// their XML tree view (Firefox replaces it with the stylesheet's output, or
-// with bare text when XSLT is blocked, and browsers are dropping XSLT). A
-// readable list for people is termine/. An XSL version (with event details
-// in an own namespace) is in the git history (commit ab98aff), for a later
-// JavaScript-only variant (e.g. via an XSLT polyfill).
-
-type sitemapURL struct {
-	Loc     string `xml:"loc"`
-	LastMod string `xml:"lastmod,omitempty"`
-}
-
-type sitemapSet struct {
-	XMLName xml.Name     `xml:"urlset"`
-	XMLNS   string       `xml:"xmlns,attr"`
-	URLs    []sitemapURL `xml:"url"`
-}
-
-func writeSitemap(path, siteURL string, events []staticEvent, withPages bool, placeIDs []string) error {
-	today := time.Now().In(model.Local).Format("2006-01-02")
-	set := sitemapSet{XMLNS: "http://www.sitemaps.org/schemas/sitemap/0.9", URLs: []sitemapURL{
-		{Loc: siteURL + "/", LastMod: today},
-	}}
-	if withPages {
-		set.URLs = append(set.URLs, sitemapURL{Loc: siteURL + "/" + StaticDir + "/", LastMod: today})
-	}
-	for _, e := range events {
-		set.URLs = append(set.URLs, sitemapURL{Loc: siteURL + "/" + StaticDir + "/" + e.Page})
-	}
-	if withPages && len(placeIDs) > 0 {
-		set.URLs = append(set.URLs, sitemapURL{Loc: siteURL + "/" + PlacesDir + "/", LastMod: today})
-		for _, id := range placeIDs {
-			set.URLs = append(set.URLs, sitemapURL{Loc: siteURL + "/" + PlacesDir + "/" + id + ".html"})
-		}
-	}
-	data, err := xml.MarshalIndent(set, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, append([]byte(xml.Header), append(data, '\n')...), 0o644)
 }
 
 // relToRoot makes a site-relative link from the instance config (e.g.
