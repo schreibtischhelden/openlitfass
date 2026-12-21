@@ -24,7 +24,14 @@ test("priceText shows the free label only when free is known", () => {
 
 test("priceText shows an unlabelled amount without a label", () => {
   assert.equal(P.priceText({ free: false, amount: 12 }, "Kostenlos"), nbsp("12 €"));
-  assert.equal(P.priceText({ free: false, amount: 12.5 }, "Kostenlos"), nbsp("12,5 €"));
+  assert.equal(P.priceText({ free: false, amount: 12.5 }, "Kostenlos"), nbsp("12,50 €"));
+});
+
+test("priceText uses whole euros or always two decimals", () => {
+  assert.equal(P.priceText({ free: false, amount: 13.5 }, "Kostenlos"), nbsp("13,50 €"));
+  assert.equal(P.priceText({ free: false, amount: 15 }, "Kostenlos"), nbsp("15 €"));
+  assert.equal(P.priceText({ free: false, amount: 11.34 }, "Kostenlos"), nbsp("11,34 €"));
+  assert.equal(P.priceText({ free: false, amount: null, advance: 13.5, door: 15 }, "Kostenlos"), nbsp("VVK 13,50 € · AK 15 €"));
 });
 
 test("priceText labels advance and door prices", () => {
