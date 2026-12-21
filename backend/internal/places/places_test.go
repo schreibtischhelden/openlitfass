@@ -145,3 +145,23 @@ func TestAssignSetsPlaceIDAndReportsUnknownRefsOnce(t *testing.T) {
 		t.Errorf("unknown refs = %v", unknown)
 	}
 }
+
+func TestLoadHours(t *testing.T) {
+	types := `"types":[{"name":"Park","icon":["M0 0"]}]`
+	f, err := Load(write(t, `{`+types+`,"publicHolidays":"feiertage","places":[{"id":"a","name":"x","type":"Park","hours":"Mo-Fr 10:00-18:00; PH off","hoursView":[{"rows":[]}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := f.Places[0]
+	if len(p.HoursRules) != 2 || len(p.HoursView) != 1 || p.HoursView[0].Rows[0].Days != "Mo–Fr" {
+		t.Errorf("hours not parsed: %+v", p)
+	}
+	for name, body := range map[string]string{
+		"bad hours":           `{` + types + `,"places":[{"id":"a","name":"x","type":"Park","hours":"Mo-Fr 9-18"}]}`,
+		"PH without holidays": `{` + types + `,"places":[{"id":"a","name":"x","type":"Park","hours":"PH off"}]}`,
+	} {
+		if _, err := Load(write(t, body)); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}

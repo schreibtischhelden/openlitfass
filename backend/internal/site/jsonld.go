@@ -1,6 +1,6 @@
 package site
 
-import "openlitfass/backend/internal/places"
+import "openlitfass/backend/internal/openinghours"
 
 // eventJSONLD is the schema.org Event shown to search engines.
 func eventJSONLD(e staticEvent, canonical string) map[string]any {
@@ -127,7 +127,7 @@ func placeJSONLD(p staticPlace, canonical string) map[string]any {
 	if p.URL != "" {
 		ld["sameAs"] = p.URL
 	}
-	if oh := places.SchemaOpeningHours(p.HoursRules); len(oh) > 0 {
+	if oh := openinghours.Schema(p.HoursRules); len(oh) > 0 {
 		ld["openingHours"] = oh
 	}
 	if canonical != "" {

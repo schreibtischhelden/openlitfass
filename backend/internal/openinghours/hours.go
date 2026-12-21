@@ -1,4 +1,7 @@
-package places
+// Package openinghours parses a subset of the OpenStreetMap opening_hours
+// syntax (Parse) and turns the rules into a table for the place pages
+// (View) and into schema.org openingHours values (Schema).
+package openinghours
 
 import (
 	"errors"
@@ -32,14 +35,14 @@ import (
 // sunset, week numbers, the n-th weekday of a month (Su[1]), open ends (+),
 // fallback rules (||), easter and year ranges.
 //
-// The frontend gets the parsed rules (Place.HoursRules) and does not parse
+// The frontend gets the parsed rules (places.Place.HoursRules) and does not parse
 // the syntax itself: it only evaluates them for "open now".
 
-// MaxHoursLength caps the hours text of one place.
-const MaxHoursLength = 2000
+// MaxLength caps the hours text of one place.
+const MaxLength = 2000
 
-// HoursRule is one parsed rule.
-type HoursRule struct {
+// Rule is one parsed rule.
+type Rule struct {
 	// Dates limit the rule to these date ranges; empty = all year.
 	Dates []DateRange `json:"dates,omitempty"`
 	// Days are the weekdays the rule applies to, 0 = Monday … 6 = Sunday.
@@ -201,15 +204,15 @@ func splitRules(s string) []string {
 	return append(out, s[start:])
 }
 
-// ParseHours parses an opening_hours text (see the package comment above).
-func ParseHours(s string) ([]HoursRule, error) {
-	if len(s) > MaxHoursLength {
-		return nil, fmt.Errorf("longer than %d characters", MaxHoursLength)
+// Parse parses an opening_hours text (see the package comment above).
+func Parse(s string) ([]Rule, error) {
+	if len(s) > MaxLength {
+		return nil, fmt.Errorf("longer than %d characters", MaxLength)
 	}
 	if strings.Contains(s, "||") {
 		return nil, errors.New("fallback rules (||) are not supported")
 	}
-	var rules []HoursRule
+	var rules []Rule
 	for _, part := range splitRules(s) {
 		if strings.TrimSpace(part) == "" {
 			continue
@@ -272,8 +275,8 @@ func (p *ruleParser) isPH() bool {
 
 // rules parses one ";"-separated part: a rule and any additional rules
 // that follow it after ",".
-func (p *ruleParser) rules() ([]HoursRule, error) {
-	var out []HoursRule
+func (p *ruleParser) rules() ([]Rule, error) {
+	var out []Rule
 	additional := false
 	for {
 		r, more, err := p.rule()
@@ -290,7 +293,7 @@ func (p *ruleParser) rules() ([]HoursRule, error) {
 }
 
 // rule parses one rule; more reports a "," that starts an additional rule.
-func (p *ruleParser) rule() (r HoursRule, more bool, err error) {
+func (p *ruleParser) rule() (r Rule, more bool, err error) {
 	if t := p.peek(); t != nil && t.kind == tNum && len(t.text) == 4 {
 		year := p.next().n
 		if !p.isWord(monthNames) {
@@ -461,7 +464,7 @@ func (p *ruleParser) commaThen(names map[string]int) bool {
 	return t.kind == tWord && ok
 }
 
-func (p *ruleParser) weekdays(r *HoursRule) error {
+func (p *ruleParser) weekdays(r *Rule) error {
 	seen := map[int]bool{}
 	for {
 		switch {
@@ -549,7 +552,7 @@ func (p *ruleParser) times() ([]Span, error) {
 }
 
 // HasPH reports whether any rule applies on public holidays.
-func HasPH(rules []HoursRule) bool {
+func HasPH(rules []Rule) bool {
 	for _, r := range rules {
 		if r.PH {
 			return true
@@ -558,11 +561,11 @@ func HasPH(rules []HoursRule) bool {
 	return false
 }
 
-// SchemaOpeningHours returns the rules as schema.org openingHours values
+// Schema returns the rules as schema.org openingHours values
 // ("Mo-Fr 10:00-18:00"), or nil when they use more than weekdays and times
 // (dates, holidays, closed days, comments), which schema.org cannot express
 // in that property.
-func SchemaOpeningHours(rules []HoursRule) []string {
+func Schema(rules []Rule) []string {
 	var out []string
 	for _, r := range rules {
 		if len(r.Dates) > 0 || r.PH || r.Off || r.Unknown || r.Additional || r.Comment != "" || r.text == "" {
