@@ -2,9 +2,12 @@ package writer
 
 import (
 	"path/filepath"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
+	"openlitfass/backend/internal/merge"
 	"openlitfass/backend/internal/model"
 )
 
@@ -115,5 +118,92 @@ func TestWriteFuzzyMergeIsOptIn(t *testing.T) {
 	}
 	if len(on[0].Aliases) != 1 || on[0].Aliases[0] != ids["kulturkalender"] {
 		t.Errorf("aliases %v should hold the merged-away id %q", on[0].Aliases, ids["kulturkalender"])
+	}
+}
+
+func ev(source, title, date, start string) model.Event {
+	return model.Event{
+		Title: title, Date: date, StartTime: start,
+		Price:  model.Price{Free: false, Amount: nil},
+		Source: model.SourceRef{Name: source, SourceID: title + date + start},
+	}
+}
+
+func TestMergeNeverWithinOneSource(t *testing.T) {
+	a := ev("fz", "Yoga", "2027-01-10", "18:00")
+	a.Location.Name = "Raum 1"
+	b := ev("fz", "Yoga", "2027-01-10", "18:00")
+	b.Location.Name = "Raum 2"
+	b.Source.SourceID = "other"
+	out, err := Write(filepath.Join(t.TempDir(), "e.json"), []model.Event{a, b}, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 2 || out[0].ID == out[1].ID {
+		t.Fatalf("two rooms of one source must stay two events with distinct ids: %+v", out)
+	}
+	if !strings.HasSuffix(out[1].ID, "-2") {
+		t.Errorf("second id should get a deterministic suffix, got %q", out[1].ID)
+	}
+}
+
+func TestEventIDIsSourceIndependent(t *testing.T) {
+	now := time.Now()
+	d := now.Format("2006-01-02")
+	run := func(src string) string {
+		e := ev(src, "Lesung im Hof", d, "19:00")
+		e.LastSeen = now
+		out, err := Write(filepath.Join(t.TempDir(), "e.json"), []model.Event{e}, "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out[0].ID
+	}
+	a, b := run("venue"), run("aggregator")
+	if a != b || !strings.HasPrefix(a, "lesung-im-hof-") {
+		t.Errorf("ids %q / %q should be equal and readable", a, b)
+	}
+}
+func titlesOf(events []model.Event) []string {
+	var out []string
+	for _, e := range events {
+		out = append(out, e.Title+" ["+strings.Join(e.Sources, ",")+"]")
+	}
+	sort.Strings(out)
+	return out
+}
+
+func TestWriteKeepsIDsWhenTheFuzzyMergeWinnerChanges(t *testing.T) {
+	// Arrange
+	d := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	venue := func() model.Event { return ev("theater", "Sweeney Todd", d, "19:30") }
+	agg := func() model.Event { return ev("kulturkalender", "Sweeney Todd: Kaisersaal-Spezial", d, "19:30") }
+	opts := Options{Priority: map[string]int{"theater": 10}, FuzzyMerge: true}
+	path := filepath.Join(t.TempDir(), "events.json")
+	run := func(prev []model.Event, events ...model.Event) model.Event {
+		t.Helper()
+		opts.Previous = prev
+		got, err := WriteWith(path, events, opts)
+		if err != nil || len(got) != 1 {
+			t.Fatalf("WriteWith: %v, %d events", err, len(got))
+		}
+		return got[0]
+	}
+	venueID, aggID := merge.EventID(merge.MatchKey(venue()), venue().Title), merge.EventID(merge.MatchKey(agg()), agg().Title)
+
+	// Act
+	merged := run(nil, venue(), agg())
+	dropped := run([]model.Event{merged}, agg())
+	back := run([]model.Event{dropped}, venue(), agg())
+
+	// Assert
+	if merged.ID != venueID || strings.Join(merged.Aliases, ",") != aggID {
+		t.Errorf("merged: id %s aliases %v", merged.ID, merged.Aliases)
+	}
+	if dropped.ID != aggID || strings.Join(dropped.Aliases, ",") != venueID {
+		t.Errorf("winner dropped: id %s aliases %v, want %s [%s]", dropped.ID, dropped.Aliases, aggID, venueID)
+	}
+	if back.ID != venueID || strings.Join(back.Aliases, ",") != aggID {
+		t.Errorf("winner back: id %s aliases %v", back.ID, back.Aliases)
 	}
 }

@@ -15,6 +15,7 @@ import (
 
 	"openlitfass/backend/internal/atomicfile"
 	"openlitfass/backend/internal/categories"
+	"openlitfass/backend/internal/merge"
 	"openlitfass/backend/internal/model"
 )
 
@@ -39,31 +40,6 @@ type Output struct {
 type CategoriesOutput struct {
 	GeneratedAt time.Time          `json:"generatedAt"`
 	Categories  []categories.Entry `json:"categories"`
-}
-
-// Dedupe merges events sharing the same (source name, source id), keeping
-// whichever copy has the most recent LastSeen. Order of first appearance is
-// preserved for events that don't collide.
-func Dedupe(events []model.Event) []model.Event {
-	latest := make(map[string]model.Event, len(events))
-	order := make([]string, 0, len(events))
-	for _, e := range events {
-		key := e.Source.Name + "|" + e.Source.SourceID
-		existing, ok := latest[key]
-		if !ok {
-			order = append(order, key)
-			latest[key] = e
-			continue
-		}
-		if e.LastSeen.After(existing.LastSeen) {
-			latest[key] = e
-		}
-	}
-	result := make([]model.Event, 0, len(order))
-	for _, key := range order {
-		result = append(result, latest[key])
-	}
-	return result
 }
 
 // SortEvents orders events by date/startTime (then title) so re-runs with
@@ -95,14 +71,14 @@ type Options struct {
 	BaseURL string
 	// Priority (source name -> "priority" from its source file, higher
 	// wins) decides which source's version is kept when the same event
-	// arrives from several sources (see MergeAcrossSources).
+	// arrives from several sources (see merge.AcrossSources).
 	Priority map[string]int
 	// FuzzyMerge (instance.json "fuzzyMerge") also merges events whose
-	// titles are worded differently (see fuzzyMerge).
+	// titles are worded differently (see merge.Fuzzy).
 	FuzzyMerge bool
 	// Previous are the events of the last run (LoadPrevious). Their ids
 	// stay valid as aliases of the events that continue them (see
-	// keepPreviousIDs).
+	// merge.KeepPreviousIDs).
 	Previous []model.Event
 }
 
@@ -127,7 +103,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 	sanitise(events)
 	for i := range events {
 		// Sources without their own ids (html pages, feeds without guid):
-		// derive one from what identifies the event, so Dedupe doesn't
+		// derive one from what identifies the event, so merge.Dedupe doesn't
 		// collapse all of them into one.
 		if events[i].Source.SourceID == "" {
 			e := events[i]
@@ -140,14 +116,14 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 		return nil, fmt.Errorf("refusing to write %s: zero valid events (would overwrite existing data)", path)
 	}
 
-	events = Dedupe(events)                       // same source, same item
-	events = MergeAcrossSources(events, priority) // same event, several sources
+	events = merge.Dedupe(events)                  // same source, same item
+	events = merge.AcrossSources(events, priority) // same event, several sources
 	if opts.FuzzyMerge {
-		events = fuzzyMerge(events, priority) // same event, worded differently
+		events = merge.Fuzzy(events, priority) // same event, worded differently
 	}
 	SortEvents(events)
 
-	// Public ids from the source-independent match key (see EventID);
+	// Public ids from the source-independent match key (see merge.EventID);
 	// assigned after sorting so the suffix for genuinely different events
 	// with the same key (e.g. same title, same time, two rooms of one
 	// venue) is deterministic.
@@ -155,7 +131,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 	for i := range events {
 		e := &events[i]
 		if e.ID == "" { // inbox files may set an explicit id
-			e.ID = EventID(MatchKey(*e), e.Title)
+			e.ID = merge.EventID(merge.MatchKey(*e), e.Title)
 		}
 		if n := used[e.ID]; n > 0 {
 			used[e.ID]++
@@ -169,8 +145,8 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 		}
 	}
 
-	keepPreviousIDs(events, opts.Previous)
-	cleanAliases(events)
+	merge.KeepPreviousIDs(events, opts.Previous)
+	merge.CleanAliases(events)
 
 	out := Output{
 		Format:      Format,

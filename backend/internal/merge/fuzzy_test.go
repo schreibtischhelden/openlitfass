@@ -1,11 +1,9 @@
-package writer
+package merge
 
 import (
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
-	"time"
 
 	"openlitfass/backend/internal/model"
 )
@@ -19,7 +17,7 @@ func at(source, title, start, place, address string) model.Event {
 
 // runFuzzy runs the exact stage first, as WriteWith does.
 func runFuzzy(events []model.Event, priority map[string]int) []model.Event {
-	return fuzzyMerge(MergeAcrossSources(events, priority), priority)
+	return Fuzzy(AcrossSources(events, priority), priority)
 }
 
 func titlesOf(events []model.Event) []string {
@@ -159,7 +157,7 @@ func TestCleanAliases(t *testing.T) {
 	}
 
 	// Act
-	cleanAliases(events)
+	CleanAliases(events)
 
 	// Assert
 	if got := strings.Join(events[0].Aliases, ","); got != "x,z" {
@@ -179,7 +177,7 @@ func TestCarriedAliasesSurvive(t *testing.T) {
 	agg := ev("kulturkalender", "Sweeney Todd", "2030-12-20", "19:30")
 
 	// Act
-	got := MergeAcrossSources([]model.Event{agg, carried}, map[string]int{"theater": 1})
+	got := AcrossSources([]model.Event{agg, carried}, map[string]int{"theater": 1})
 
 	// Assert
 	if len(got) != 1 || got[0].ID != carried.ID || len(got[0].Aliases) != 1 {
@@ -198,41 +196,6 @@ func TestTitleWords(t *testing.T) {
 		if got := strings.Join(titleWords(in), " "); got != want {
 			t.Errorf("%q -> %q, want %q", in, got, want)
 		}
-	}
-}
-
-func TestWriteKeepsIDsWhenTheFuzzyMergeWinnerChanges(t *testing.T) {
-	// Arrange
-	d := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
-	venue := func() model.Event { return ev("theater", "Sweeney Todd", d, "19:30") }
-	agg := func() model.Event { return ev("kulturkalender", "Sweeney Todd: Kaisersaal-Spezial", d, "19:30") }
-	opts := Options{Priority: map[string]int{"theater": 10}, FuzzyMerge: true}
-	path := filepath.Join(t.TempDir(), "events.json")
-	run := func(prev []model.Event, events ...model.Event) model.Event {
-		t.Helper()
-		opts.Previous = prev
-		got, err := WriteWith(path, events, opts)
-		if err != nil || len(got) != 1 {
-			t.Fatalf("WriteWith: %v, %d events", err, len(got))
-		}
-		return got[0]
-	}
-	venueID, aggID := EventID(MatchKey(venue()), venue().Title), EventID(MatchKey(agg()), agg().Title)
-
-	// Act
-	merged := run(nil, venue(), agg())
-	dropped := run([]model.Event{merged}, agg())
-	back := run([]model.Event{dropped}, venue(), agg())
-
-	// Assert
-	if merged.ID != venueID || strings.Join(merged.Aliases, ",") != aggID {
-		t.Errorf("merged: id %s aliases %v", merged.ID, merged.Aliases)
-	}
-	if dropped.ID != aggID || strings.Join(dropped.Aliases, ",") != venueID {
-		t.Errorf("winner dropped: id %s aliases %v, want %s [%s]", dropped.ID, dropped.Aliases, aggID, venueID)
-	}
-	if back.ID != venueID || strings.Join(back.Aliases, ",") != aggID {
-		t.Errorf("winner back: id %s aliases %v", back.ID, back.Aliases)
 	}
 }
 
@@ -288,8 +251,8 @@ func TestKeepPreviousIDs(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			keepPreviousIDs(tc.cur, tc.prev)
-			cleanAliases(tc.cur)
+			KeepPreviousIDs(tc.cur, tc.prev)
+			CleanAliases(tc.cur)
 
 			// Assert
 			for _, e := range tc.cur {

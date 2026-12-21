@@ -196,7 +196,7 @@ func writeEvent(w *lineWriter, c Calendar, it item, stamp string) {
 }
 
 // uidOf is the smallest of the event's id and its aliases. After a fuzzy
-// merge the id is that of whichever event won (writer.fuzzyMerge), which
+// merge the id is that of whichever event won (merge.Fuzzy), which
 // can change between runs; the smallest id of the set does not, so
 // subscribed calendars keep the entry.
 func uidOf(e model.Event) string {
