@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // defaultMaxPages caps JSON pagination when a source sets nextPath but no
@@ -29,7 +31,7 @@ func (s *JSONSource) Name() string { return s.cfg.Name }
 // Fetch reads cfg.URL and, if cfg.NextPath is set, follows the next-page
 // URLs (see config.SourceConfig.NextPath for when it stops).
 func (s *JSONSource) Fetch(ctx context.Context) ([]model.Event, error) {
-	return s.fetch(ctx, httpClient, time.Now().UTC())
+	return s.fetch(ctx, httpfetch.Client(), time.Now().UTC())
 }
 
 // fetch is Fetch with the client that makes the requests and the time the
@@ -65,7 +67,7 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, now time.Ti
 			}
 			// A later page failing shouldn't throw away what we have
 			// (returning an error would - see withCommonFilters/harden).
-			log.Printf("source %q: page %d failed, keeping %d events from earlier pages: %s", s.cfg.Name, page, len(events), LogSafe(err.Error()))
+			log.Printf("source %q: page %d failed, keeping %d events from earlier pages: %s", s.cfg.Name, page, len(events), textclean.LogSafe(err.Error()))
 			break
 		}
 
@@ -90,8 +92,8 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, now time.Ti
 			url = mapping.String(root, s.cfg.NextPath)
 		}
 		// The response names the next page; it stays on the source's host.
-		if err := checkFollowUpURL("next page", s.cfg.URL, pageURL, url); err != nil {
-			log.Printf("source %q: keeping %d events from %d page(s): %s", s.cfg.Name, len(events), page, LogSafe(err.Error()))
+		if err := httpfetch.CheckFollowUpURL("next page", s.cfg.URL, pageURL, url); err != nil {
+			log.Printf("source %q: keeping %d events from %d page(s): %s", s.cfg.Name, len(events), page, textclean.LogSafe(err.Error()))
 			break
 		}
 	}
@@ -113,7 +115,7 @@ func (s *JSONSource) fetchPage(ctx context.Context, client *http.Client, url str
 		return nil, nil, fmt.Errorf("fetch %s: unexpected status %s", url, resp.Status)
 	}
 
-	body, err := readBody(resp.Body)
+	body, err := httpfetch.ReadBody(resp.Body)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read response: %w", err)
 	}

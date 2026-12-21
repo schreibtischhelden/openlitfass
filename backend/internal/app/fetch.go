@@ -12,9 +12,11 @@ import (
 
 	"openlitfass/backend/internal/categories"
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/sources"
+	"openlitfass/backend/internal/textclean"
 	"openlitfass/backend/internal/writer"
 )
 
@@ -33,7 +35,7 @@ type SourceRun struct {
 	Name     string
 	Events   int    // events returned (0 on error)
 	Carried  int    // events kept from the previous run after an error
-	Blocked  string // sources.BlockReason of Err, e.g. "robots"; such a source keeps no events, except after "rate-limit"
+	Blocked  string // httpfetch.BlockReason of Err, e.g. "robots"; such a source keeps no events, except after "rate-limit"
 	Duration time.Duration
 	Err      error
 	// CacheHits counts responses the server confirmed unchanged (304),
@@ -43,12 +45,12 @@ type SourceRun struct {
 
 // openHTTPCache returns the instance's HTTP cache, or nil if it is switched
 // off or its directory can't be created (fetching then works without it).
-func openHTTPCache(inst instance.Instance, settings FetchSettings) *sources.HTTPCache {
+func openHTTPCache(inst instance.Instance, settings FetchSettings) *httpfetch.HTTPCache {
 	if !settings.HTTPCache {
 		log.Printf("http cache: off")
 		return nil
 	}
-	cache, err := sources.OpenHTTPCache(inst.HTTPCacheDir(), int64(settings.HTTPCacheMaxMB)<<20)
+	cache, err := httpfetch.OpenHTTPCache(inst.HTTPCacheDir(), int64(settings.HTTPCacheMaxMB)<<20)
 	if err != nil {
 		log.Printf("warning: fetching without HTTP cache: %v", err)
 		return nil
@@ -81,8 +83,8 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 		return res, fmt.Errorf("load category registry: %w", err)
 	}
 
-	sources.SetUserAgent(Version, settings.Contact)
-	sources.SetAllowPrivateAddresses(settings.AllowPrivateAddresses)
+	httpfetch.SetUserAgent(Version, settings.Contact)
+	httpfetch.SetAllowPrivateAddresses(settings.AllowPrivateAddresses)
 	sources.SetMaxEventsPerSource(settings.MaxEventsPerSource)
 	sources.StartRun()
 	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile())
@@ -104,8 +106,8 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	defer func() { res.Duration = time.Since(started) }()
 
 	cache := openHTTPCache(inst, settings)
-	sources.SetHTTPCache(cache)
-	defer sources.SetHTTPCache(nil)
+	httpfetch.SetHTTPCache(cache)
+	defer httpfetch.SetHTTPCache(nil)
 
 	// Several hosts at a time, one source per host at a time; the
 	// outcomes come back in the order of all, so what follows does not
@@ -120,24 +122,24 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	for i, src := range all {
 		o := outcomes[i]
 		got, err := o.Events, o.Err
-		run := SourceRun{Name: src.Name(), Events: len(got), Duration: o.Duration, Err: err, Blocked: sources.BlockReason(err), CacheHits: o.CacheHits}
+		run := SourceRun{Name: src.Name(), Events: len(got), Duration: o.Duration, Err: err, Blocked: httpfetch.BlockReason(err), CacheHits: o.CacheHits}
 		res.PerSource = append(res.PerSource, run)
-		if run.Blocked == sources.BlockRateLimit {
+		if run.Blocked == httpfetch.BlockRateLimit {
 			// A temporary condition, not an opt-out: like any failed source
 			// it keeps its previous events.
-			log.Printf("source %q failed, rate-limited by publisher: %s", src.Name(), sources.LogSafe(err.Error()))
+			log.Printf("source %q failed, rate-limited by publisher: %s", src.Name(), textclean.LogSafe(err.Error()))
 			failed[src.Name()] = true
 			continue
 		}
 		if run.Blocked != "" {
 			// The publisher opted out: drop the source for this run, no
 			// carry-over of its previous events.
-			log.Printf("source %q skipped, blocked by publisher (%s): %s", src.Name(), run.Blocked, sources.LogSafe(err.Error()))
+			log.Printf("source %q skipped, blocked by publisher (%s): %s", src.Name(), run.Blocked, textclean.LogSafe(err.Error()))
 			res.Failed = append(res.Failed, src.Name())
 			continue
 		}
 		if err != nil {
-			log.Printf("source %q failed: %s", src.Name(), sources.LogSafe(err.Error()))
+			log.Printf("source %q failed: %s", src.Name(), textclean.LogSafe(err.Error()))
 			failed[src.Name()] = true
 			continue
 		}
@@ -279,7 +281,7 @@ func (s FetchSettings) timeout() time.Duration {
 
 // pruneHTTPCache tidies the cache after a run; complete says every source
 // got its turn, so the entries the run did not use are no longer needed.
-func pruneHTTPCache(cache *sources.HTTPCache, complete bool) {
+func pruneHTTPCache(cache *httpfetch.HTTPCache, complete bool) {
 	res, err := cache.Prune(complete)
 	if err != nil {
 		log.Printf("warning: http cache: %v", err)

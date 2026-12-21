@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // defaultMaxRequests caps the main requests of a forEach source per run.
@@ -48,13 +50,13 @@ func (s *stepSource) Name() string { return s.cfg.Name }
 // pacer spaces the requests of one Fetch at least delay apart (start to
 // start) and gives each its own time limit. If the host's robots.txt
 // Crawl-delay is longer, the pacer waits for that instead, so the wait in
-// politeTransport doesn't eat the request's time limit: the larger of the
+// the transport (httpfetch) doesn't eat the request's time limit: the larger of the
 // two wins.
 type pacer struct {
 	delay     time.Duration
 	timeout   time.Duration
 	lastStart time.Time
-	// readyAt is the host's earliest next start (politeTransport.readyAt).
+	// readyAt is the host's earliest next start (httpfetch.ReadyAt).
 	readyAt func(ctx context.Context, rawURL string) time.Time
 }
 
@@ -70,7 +72,7 @@ func (p *pacer) do(ctx context.Context, rawURL string, request func(context.Cont
 		}
 	}
 	if wait := time.Until(next); wait > 0 {
-		if err := sleepContext(ctx, wait); err != nil {
+		if err := httpfetch.Sleep(ctx, wait); err != nil {
 			return err
 		}
 	}
@@ -84,11 +86,11 @@ func (p *pacer) do(ctx context.Context, rawURL string, request func(context.Cont
 }
 
 func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
-	p := &pacer{delay: s.delay, timeout: s.requestTimeout, readyAt: polite.readyAt}
+	p := &pacer{delay: s.delay, timeout: s.requestTimeout, readyAt: httpfetch.ReadyAt}
 	vars := baseVars(s.cfg.DaysAhead, time.Now())
 	// linkFrom is, per collected variable, the URL of the step that
 	// collected it: a variable used as a whole URL (a collected link) must
-	// stay on that step's host (redirect.go).
+	// stay on that step's host (httpfetch.CheckFollowUpURL).
 	linkFrom := map[string]string{}
 	for i, st := range s.cfg.Steps {
 		u, _ := expandURL(st.URL, vars, nil) // only for pacing; runStep reports a bad URL
@@ -153,7 +155,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 			events = append(events, evs...)
 			continue
 		}
-		if BlockReason(err) != "" {
+		if httpfetch.BlockReason(err) != "" {
 			// The publisher opted out or asked to slow down: the whole
 			// source stops, so app.Fetch can report it as blocked.
 			return nil, err
@@ -172,7 +174,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		if firstErr == nil {
 			firstErr = err
 		}
-		log.Printf("source %q: request failed: %s", s.cfg.Name, LogSafe(err.Error()))
+		log.Printf("source %q: request failed: %s", s.cfg.Name, textclean.LogSafe(err.Error()))
 	}
 	if len(events) == 0 && firstErr != nil {
 		return nil, firstErr
@@ -228,7 +230,7 @@ func runStep(ctx context.Context, st config.Step, vars map[string][]string) erro
 	if err != nil {
 		return err
 	}
-	accept, fetchCtx := "text/html, */*;q=0.5", asHTMLPage(ctx)
+	accept, fetchCtx := "text/html, */*;q=0.5", httpfetch.AsHTMLPage(ctx)
 	if st.Type == "json" {
 		accept, fetchCtx = "application/json", ctx
 	}
@@ -264,7 +266,7 @@ func fetchBody(ctx context.Context, u, accept string) ([]byte, error) {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", accept)
-	resp, err := httpClient.Do(req)
+	resp, err := httpfetch.Client().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", u, err)
 	}
@@ -272,7 +274,7 @@ func fetchBody(ctx context.Context, u, accept string) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("fetch %s: unexpected status %s", u, resp.Status)
 	}
-	body, err := readBody(resp.Body)
+	body, err := httpfetch.ReadBody(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}

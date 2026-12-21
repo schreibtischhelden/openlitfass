@@ -1,14 +1,13 @@
-package sources
+package httpfetch
 
 import (
 	"bytes"
 	"context"
 	"log"
 	"net/http"
+	"os"
 	"testing"
-
-	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/mapping"
+	"unicode"
 )
 
 // get makes a GET request through a fresh politeTransport.
@@ -39,19 +38,15 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
-func TestBlockedSourceReportsTheReason(t *testing.T) {
-	// Arrange
-	rec := newUARecorder(t, "User-agent: openLitfass\nDisallow: /\n")
-	src := NewJSONSource(config.SourceConfig{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}})
+// The test servers of this package listen on loopback, which the dial
+// guard refuses by default. Tests that are not about the guard run with
+// the operator's opt-in.
+func TestMain(m *testing.M) {
+	SetAllowPrivateAddresses(true)
+	os.Exit(m.Run())
+}
 
-	// Act
-	_, err := src.Fetch(context.Background())
-
-	// Assert
-	if BlockReason(err) != BlockRobots {
-		t.Fatalf("err = %v, want reason %q", err, BlockRobots)
-	}
-	if rec.hit("/events") {
-		t.Error("blocked request reached the server")
-	}
+// isLogBreaking reports the runes that must not reach the log unescaped.
+func isLogBreaking(r rune) bool {
+	return unicode.IsControl(r) || r == '\u2028' || r == '\u2029'
 }

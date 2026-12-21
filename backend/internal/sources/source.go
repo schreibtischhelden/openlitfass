@@ -57,13 +57,13 @@ type Source interface {
 //     the source's own config file after every attempt (status.go)
 //   - withLane: the host lane FetchAll runs the source in (lanes.go)
 //
-// Every request goes through httpClient (fetcher.go): it sends the
+// Every request goes through httpfetch.Client: it sends the
 // openLitfass User-Agent, honours robots.txt (unless the source sets
-// "ignoreRobots", withIgnoreRobots) and the opt-outs in optout.go - TDM
+// "ignoreRobots", withIgnoreRobots) and the opt-outs of package httpfetch - TDM
 // reservations ("ignoreTdm"), noindex/noarchive ("ignoreNoindex"), 401/403
 // (no override; with "authEnv" credentials, auth.go, a failure instead) -
 // and is throttled per host: one request at a time, Crawl-delay,
-// Retry-After (throttle.go).
+// Retry-After.
 //
 // For sources that don't fit the generic RSS/JSON model (iCal, HTML
 // scraping, paginated/authenticated APIs, ...), implement Source directly

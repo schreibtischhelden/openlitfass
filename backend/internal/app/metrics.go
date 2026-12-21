@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/sources"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/writer"
 )
 
@@ -20,7 +20,7 @@ import (
 var Version = "dev"
 
 // blockReasons are the values of openlitfass_source_blocked{reason}.
-var blockReasons = []string{sources.BlockRobots, sources.BlockTDM, sources.BlockNoindex, sources.BlockAuth, sources.BlockRateLimit}
+var blockReasons = []string{httpfetch.BlockRobots, httpfetch.BlockTDM, httpfetch.BlockNoindex, httpfetch.BlockAuth, httpfetch.BlockRateLimit}
 
 // Prometheus metrics in the text exposition format (version 0.0.4),
 // written by hand - the format is simple and this keeps the core free of

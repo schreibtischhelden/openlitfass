@@ -1,4 +1,4 @@
-package sources
+package httpfetch
 
 import (
 	"bytes"
@@ -22,12 +22,12 @@ const (
 	BlockTDM = "tdm"
 	// BlockNoindex: X-Robots-Tag or <meta name="robots"> says noindex,
 	// none or noarchive. Generic directives count only on HTML pages a
-	// source scrapes (asHTMLPage): feeds and APIs often carry a CMS
+	// source scrapes (AsHTMLPage): feeds and APIs often carry a CMS
 	// default "noindex" that only keeps the endpoint itself out of search
 	// results. Directives addressed to openLitfass count everywhere.
 	BlockNoindex = "noindex"
 	// BlockAuth: the server answered 401 or 403 to a source without
-	// credentials ("authEnv", auth.go). openLitfass never works around an
+	// credentials ("authEnv", credentials.go). openLitfass never works around an
 	// access restriction, and there is no override.
 	BlockAuth = "auth"
 )
@@ -69,7 +69,7 @@ func checkResponse(resp *http.Response, fileTDM tdmValue) (*http.Response, error
 	}
 
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		if c := credentialsFrom(ctx); c != nil {
+		if c := CredentialsFrom(ctx); c != nil {
 			_ = resp.Body.Close()
 			return nil, c.rejected(resp.Request.URL, resp.Status)
 		}

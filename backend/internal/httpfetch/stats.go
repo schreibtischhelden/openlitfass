@@ -1,4 +1,4 @@
-package sources
+package httpfetch
 
 import (
 	"context"

@@ -1,4 +1,4 @@
-package sources
+package httpfetch
 
 import (
 	"net/url"
@@ -28,10 +28,12 @@ func hostPort(host, port string) string {
 // sameSite reports whether two host names are equal or differ only by a
 // leading "www.".
 func sameSite(a, b string) bool {
-	a, b = canonicalHost(a), canonicalHost(b)
+	a, b = CanonicalHost(a), CanonicalHost(b)
 	return a == b || a == "www."+b || b == "www."+a
 }
 
-func canonicalHost(h string) string {
+// CanonicalHost is h in lower case without the trailing dot of a fully
+// qualified name.
+func CanonicalHost(h string) string {
 	return strings.TrimSuffix(strings.ToLower(h), ".")
 }

@@ -2,7 +2,7 @@
 // hand-written files into plain values that are safe to store and publish:
 // HTML and entities removed, control characters and odd line endings
 // handled, URLs limited to http(s) and mailto. Escaping for the log is a
-// different job, see sources.LogSafe.
+// different job, see LogSafe.
 package textclean
 
 import (

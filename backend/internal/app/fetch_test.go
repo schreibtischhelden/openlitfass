@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode"
 
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/sources"
 )
@@ -68,7 +69,7 @@ func TestFetchDropsSourceBlockedByRobotsTxt(t *testing.T) {
 			closed = &res.PerSource[i]
 		}
 	}
-	if closed == nil || closed.Blocked != sources.BlockRobots || closed.Carried != 0 {
+	if closed == nil || closed.Blocked != httpfetch.BlockRobots || closed.Carried != 0 {
 		t.Fatalf("closed run = %+v, want blocked by robots with nothing carried", closed)
 	}
 	out, _ := os.ReadFile(inst.EventsOutput())
@@ -132,7 +133,7 @@ func TestFetchKeepsEventsOfRateLimitedSource(t *testing.T) {
 			run = &res.PerSource[i]
 		}
 	}
-	if run == nil || run.Blocked != sources.BlockRateLimit || run.Carried != 1 {
+	if run == nil || run.Blocked != httpfetch.BlockRateLimit || run.Carried != 1 {
 		t.Fatalf("busy run = %+v, want rate-limited with its event carried over", run)
 	}
 	out, _ := os.ReadFile(inst.EventsOutput())
@@ -147,9 +148,9 @@ func TestMetricsReportBlockedSources(t *testing.T) {
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}}
 	s.metrics.lastFetch = &FetchResult{PerSource: []SourceRun{
 		{Name: "open"},
-		{Name: "closed", Blocked: sources.BlockRobots},
-		{Name: "members", Blocked: sources.BlockAuth},
-		{Name: "busy", Blocked: sources.BlockRateLimit},
+		{Name: "closed", Blocked: httpfetch.BlockRobots},
+		{Name: "members", Blocked: httpfetch.BlockAuth},
+		{Name: "busy", Blocked: httpfetch.BlockRateLimit},
 	}}
 
 	// Act

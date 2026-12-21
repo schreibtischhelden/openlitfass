@@ -1,4 +1,4 @@
-package sources
+package httpfetch
 
 import (
 	"bytes"
@@ -422,57 +422,6 @@ func TestHTTPCacheOffWithoutCache(t *testing.T) {
 	// Assert
 	if inm := site.lastRequest().Get("If-None-Match"); inm != "" || got.hits != 0 {
 		t.Errorf("If-None-Match = %q, hits = %d; want a plain request", inm, got.hits)
-	}
-}
-
-// etagged answers like h, plus an ETag of the body and 304 for a matching
-// If-None-Match (http.ServeContent), like a typical web server.
-func etagged(h http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, r)
-		body := rec.Body.Bytes()
-		sum := sha256.Sum256(body)
-		w.Header().Set("ETag", `"`+hex.EncodeToString(sum[:8])+`"`)
-		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(body))
-	})
-}
-
-func TestHTTPCacheServesAMultiStepSourceUnchanged(t *testing.T) {
-	// Arrange
-	ws := newWidgetServer(t)
-	site := httptest.NewServer(etagged(ws.Config.Handler))
-	t.Cleanup(site.Close)
-	cfg := stepConfig(t, `{
-  "type": "html",
-  "daysAhead": 10,
-  "steps": [{
-    "url": "`+site.URL+`/list?from={today}&to={until}",
-    "collect": { "ids": { "selector": "[data-idents]", "attr": "data-idents", "split": "," } }
-  }],
-  "url": "`+site.URL+`/items?layout=list",
-  "forEach": { "var": "ids", "param": "object[]", "batch": 2 },`+widgetItemFields+`
-}`)
-	useCache(t, t.TempDir())
-	first := titles(t, cfg)
-	ctx, stats := WithFetchStats(context.Background())
-
-	// Act
-	evs, err := newStepSource(cfg, newTypedSource).Fetch(ctx)
-
-	// Assert
-	if err != nil {
-		t.Fatal(err)
-	}
-	second := make([]string, 0, len(evs))
-	for i := range evs {
-		second = append(second, evs[i].Title)
-	}
-	if strings.Join(second, ",") != strings.Join(first, ",") || len(first) != 3 {
-		t.Errorf("titles from the cache = %v, first run = %v; want the same 3", second, first)
-	}
-	if stats.CacheHits() != 3 {
-		t.Errorf("cache hits = %d, want 3 (list and two item batches)", stats.CacheHits())
 	}
 }
 

@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // InstanceSource ("type": "openlitfass") takes over the events another
@@ -89,14 +91,14 @@ func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	// (an older or customised site) the defaults apply.
 	site := remoteSite{}
 	if siteBody, status, err := s.get(ctx, base+"data/site.json"); err != nil {
-		var blocked *BlockedError
+		var blocked *httpfetch.BlockedError
 		if errors.As(err, &blocked) {
 			return nil, err
 		}
-		log.Printf("source %q: %sdata/site.json: %s (using timezone %s)", s.cfg.Name, base, LogSafe(err.Error()), model.DefaultTimezone)
+		log.Printf("source %q: %sdata/site.json: %s (using timezone %s)", s.cfg.Name, base, textclean.LogSafe(err.Error()), model.DefaultTimezone)
 	} else if status == http.StatusOK {
 		if err := json.Unmarshal(siteBody, &site); err != nil {
-			log.Printf("source %q: %sdata/site.json: %s (using timezone %s)", s.cfg.Name, base, LogSafe(err.Error()), model.DefaultTimezone)
+			log.Printf("source %q: %sdata/site.json: %s (using timezone %s)", s.cfg.Name, base, textclean.LogSafe(err.Error()), model.DefaultTimezone)
 		}
 	}
 	if site.BaseURL == "" {
@@ -112,7 +114,7 @@ func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 func (s *InstanceSource) fetchPlaceGeo(ctx context.Context, base string) map[string][2]float64 {
 	body, status, err := s.get(ctx, base+"data/places.json")
 	if err != nil {
-		log.Printf("source %q: %sdata/places.json: %s (events keep only their own coordinates)", s.cfg.Name, base, LogSafe(err.Error()))
+		log.Printf("source %q: %sdata/places.json: %s (events keep only their own coordinates)", s.cfg.Name, base, textclean.LogSafe(err.Error()))
 		return nil
 	}
 	if status != http.StatusOK {
@@ -124,7 +126,7 @@ func (s *InstanceSource) fetchPlaceGeo(ctx context.Context, base string) map[str
 func parsePlaceGeo(body []byte, name string) map[string][2]float64 {
 	var in remotePlaces
 	if err := json.Unmarshal(body, &in); err != nil {
-		log.Printf("source %q: data/places.json: %s (events keep only their own coordinates)", name, LogSafe(err.Error()))
+		log.Printf("source %q: data/places.json: %s (events keep only their own coordinates)", name, textclean.LogSafe(err.Error()))
 		return nil
 	}
 	geo := map[string][2]float64{}
@@ -143,7 +145,7 @@ func (s *InstanceSource) get(ctx context.Context, rawURL string) ([]byte, int, e
 		return nil, 0, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := httpClient.Do(req)
+	resp, err := httpfetch.Client().Do(req)
 	if err != nil {
 		return nil, 0, fmt.Errorf("fetch %s: %w", rawURL, err)
 	}
@@ -151,7 +153,7 @@ func (s *InstanceSource) get(ctx context.Context, rawURL string) ([]byte, int, e
 	if resp.StatusCode != http.StatusOK {
 		return nil, resp.StatusCode, nil
 	}
-	body, err := readBody(resp.Body)
+	body, err := httpfetch.ReadBody(resp.Body)
 	if err != nil {
 		return nil, 0, fmt.Errorf("read %s: %w", rawURL, err)
 	}

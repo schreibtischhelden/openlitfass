@@ -1,17 +1,13 @@
-package sources
+package httpfetch
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
-
-	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/mapping"
 )
 
 // optOutSite serves one page with the given opt-out signals; robots.txt
@@ -158,7 +154,7 @@ func TestNoindex(t *testing.T) {
 			srv := tt.site.start(t)
 
 			// Act
-			_, err := politeGetBody(asHTMLPage(context.Background()), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+			_, err := politeGetBody(AsHTMLPage(context.Background()), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
 
 			// Assert
 			gotBlocked := BlockReason(err) == BlockNoindex
@@ -198,104 +194,6 @@ func TestNoindexOutsideScrapedPages(t *testing.T) {
 				t.Fatalf("blocked = %v (err %v), want %v", gotBlocked, err, tt.blocked)
 			}
 		})
-	}
-}
-
-func TestHTMLSourceAndStepAreScrapedPages(t *testing.T) {
-	// Arrange
-	srv := optOutSite{header: hdr("X-Robots-Tag", "noindex"), contentType: "text/html", body: htmlPage("")}.start(t)
-	src := NewHTMLSource(config.SourceConfig{Name: "page", URL: srv.URL + "/events", ItemSelector: "p"})
-	step := config.Step{URL: srv.URL + "/list", Collect: map[string]config.CollectRule{"ids": {Selector: "p"}}}
-
-	// Act
-	_, srcErr := src.Fetch(context.Background())
-	stepErr := runStep(context.Background(), step, map[string][]string{})
-
-	// Assert
-	if BlockReason(srcErr) != BlockNoindex || BlockReason(stepErr) != BlockNoindex {
-		t.Errorf("source err = %v, step err = %v; want both blocked by noindex", srcErr, stepErr)
-	}
-}
-
-func TestAuthStatusBlocksWithoutOverride(t *testing.T) {
-	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
-		t.Run(http.StatusText(status), func(t *testing.T) {
-			// Arrange: every override is set; none applies to auth.
-			srv := optOutSite{status: status}.start(t)
-			src := withIgnoreRobots(withIgnoreTdm(withIgnoreNoindex(
-				NewJSONSource(config.SourceConfig{Name: "members", URL: srv.URL + "/events", Mapping: &mapping.SourceMapping{}}))))
-
-			// Act
-			_, err := src.Fetch(context.Background())
-
-			// Assert
-			var blocked *BlockedError
-			if !errors.As(err, &blocked) || blocked.Reason != BlockAuth {
-				t.Fatalf("err = %v, want an auth BlockedError", err)
-			}
-			if !strings.Contains(blocked.Detail, http.StatusText(status)) {
-				t.Errorf("detail %q doesn't name the status", blocked.Detail)
-			}
-		})
-	}
-}
-
-func TestIgnoreTdmSkipsTheCheck(t *testing.T) {
-	// Arrange
-	var fileRequested bool
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/.well-known/tdmrep.json":
-			fileRequested = true
-			w.Write([]byte(`[{"location":"/","tdm-reservation":1}]`))
-		case "/events":
-			w.Header().Set("tdm-reservation", "1")
-			w.Write([]byte("[]"))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-	src := withIgnoreTdm(NewJSONSource(config.SourceConfig{Name: "allowed", URL: srv.URL + "/events", Mapping: &mapping.SourceMapping{}}))
-
-	// Act
-	_, err := src.Fetch(context.Background())
-
-	// Assert
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if fileRequested {
-		t.Error("tdmrep.json requested despite ignoreTdm")
-	}
-}
-
-func TestIgnoreNoindexSkipsTheCheck(t *testing.T) {
-	// Arrange
-	srv := optOutSite{header: hdr("X-Robots-Tag", "noindex", "X-Robots-Tag", "openlitfass: noarchive"), contentType: "text/html",
-		body: htmlPage(`<meta name="robots" content="noarchive"><meta name="openlitfass" content="noindex">`)}.start(t)
-	src := withIgnoreNoindex(NewHTMLSource(config.SourceConfig{Name: "allowed", URL: srv.URL + "/events", ItemSelector: "p"}))
-
-	// Act
-	_, err := src.Fetch(context.Background())
-
-	// Assert
-	if err != nil {
-		t.Fatalf("err = %v, want none", err)
-	}
-}
-
-func TestIgnoreTdmDoesNotSkipNoindex(t *testing.T) {
-	// Arrange
-	srv := optOutSite{header: hdr("tdm-reservation", "1", "X-Robots-Tag", "openlitfass: noindex")}.start(t)
-	src := withIgnoreTdm(NewJSONSource(config.SourceConfig{Name: "half", URL: srv.URL + "/events", Mapping: &mapping.SourceMapping{}}))
-
-	// Act
-	_, err := src.Fetch(context.Background())
-
-	// Assert
-	if BlockReason(err) != BlockNoindex {
-		t.Fatalf("err = %v, want reason %q", err, BlockNoindex)
 	}
 }
 

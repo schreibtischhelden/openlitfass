@@ -1,4 +1,4 @@
-package sources
+package httpfetch
 
 import (
 	"context"
@@ -157,7 +157,7 @@ func TestCrawlDelayNotReadWithIgnoreRobots(t *testing.T) {
 	srv := newSite(t, "User-agent: *\nCrawl-delay: 5\n", ok)
 	clk := newFakeClock()
 	tr := throttledTransport(clk)
-	ctx := withRobotsIgnored(context.Background())
+	ctx := WithRobotsIgnored(context.Background())
 
 	// Act
 	for _, path := range []string{"/a", "/b"} {
@@ -423,67 +423,5 @@ func TestParseRetryAfter(t *testing.T) {
 				t.Errorf("parseRetryAfter(%q) = %s, %v; want %s, %v", tt.in, got, valid, tt.want, tt.valid)
 			}
 		})
-	}
-}
-
-func TestPacerWaitsForTheLongerCrawlDelay(t *testing.T) {
-	// Arrange: requestDelaySeconds would allow the request now, the host's
-	// Crawl-delay only in 80 ms; each request has 60 ms of its own
-	ready := time.Now().Add(80 * time.Millisecond)
-	p := &pacer{delay: 10 * time.Millisecond, timeout: 60 * time.Millisecond,
-		readyAt: func(context.Context, string) time.Time { return ready }}
-	var started time.Time
-	var left time.Duration
-
-	// Act
-	err := p.do(context.Background(), "https://example.org/", func(ctx context.Context) error {
-		started = time.Now()
-		deadline, _ := ctx.Deadline()
-		left = time.Until(deadline)
-		return nil
-	})
-
-	// Assert
-	if err != nil {
-		t.Fatal(err)
-	}
-	if started.Before(ready) {
-		t.Errorf("request started %s before the host allowed it", ready.Sub(started))
-	}
-	if left < 40*time.Millisecond {
-		t.Errorf("request had %s of its time limit left, want the wait not to count", left)
-	}
-}
-
-func TestStepSourceStopsAtARateLimit(t *testing.T) {
-	// Arrange: the first of three forEach requests is rate-limited
-	srv := newSite(t, "", func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.URL.Path == "/index.json":
-			fmt.Fprint(w, `{"data":[{"id":"1"},{"id":"2"},{"id":"3"}]}`)
-		case r.URL.Query().Get("id") == "1":
-			w.WriteHeader(http.StatusTooManyRequests)
-		default:
-			fmt.Fprint(w, `[]`)
-		}
-	})
-	cfg := stepConfig(t, `{
-  "type": "json",
-  "steps": [{"type": "json", "url": "`+srv.URL+`/index.json", "collect": {"ids": {"path": "data.*.id"}}}],
-  "url": "`+srv.URL+`/events",
-  "forEach": {"var": "ids", "param": "id"},
-  "mapping": {"title": {"path": "title"}}
-}`)
-	src := newStepSource(cfg, newTypedSource)
-
-	// Act
-	_, err := src.Fetch(context.Background())
-
-	// Assert
-	if BlockReason(err) != BlockRateLimit {
-		t.Fatalf("err = %v, want BlockedError %q", err, BlockRateLimit)
-	}
-	if n := srv.hitsOf("/events"); n != 1 {
-		t.Errorf("/events requested %d times, want 1", n)
 	}
 }

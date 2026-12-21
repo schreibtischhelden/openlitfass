@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/textclean"
 )
@@ -84,7 +85,7 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
-	resp, err := httpClient.Do(req)
+	resp, err := httpfetch.Client().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", reqURL, err)
 	}
@@ -93,7 +94,7 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		return nil, fmt.Errorf("fetch %s: unexpected status %s", reqURL, resp.Status)
 	}
 
-	body, err := readBody(resp.Body)
+	body, err := httpfetch.ReadBody(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}

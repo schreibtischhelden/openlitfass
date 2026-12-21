@@ -1,4 +1,4 @@
-package sources
+package httpfetch
 
 import (
 	"context"
@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/temoto/robotstxt"
+
+	"openlitfass/backend/internal/textclean"
 )
 
 const (
@@ -85,7 +87,7 @@ func (c *robotsCache) logUnread(origin, reason string) {
 	c.logged[origin] = true
 	c.mu.Unlock()
 	if !seen {
-		log.Printf("%s/robots.txt %s, no restrictions applied", LogSafe(origin), LogSafe(reason)) //nolint:gosec // G706: both pass LogSafe, which escapes control characters and line separators
+		log.Printf("%s/robots.txt %s, no restrictions applied", textclean.LogSafe(origin), textclean.LogSafe(reason)) //nolint:gosec // G706: both pass LogSafe, which escapes control characters and line separators
 	}
 }
 

@@ -1,4 +1,4 @@
-package sources
+package httpfetch
 
 import (
 	"context"
@@ -51,10 +51,11 @@ type hostState struct {
 }
 
 func newHostThrottle() *hostThrottle {
-	return &hostThrottle{now: time.Now, sleep: sleepContext, hosts: map[string]*hostState{}}
+	return &hostThrottle{now: time.Now, sleep: Sleep, hosts: map[string]*hostState{}}
 }
 
-func sleepContext(ctx context.Context, d time.Duration) error {
+// Sleep waits for d, or returns the error of ctx if it ends first.
+func Sleep(ctx context.Context, d time.Duration) error {
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {

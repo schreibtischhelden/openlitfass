@@ -12,6 +12,7 @@ import (
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/htmlsel"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/mapping"
 )
 
@@ -131,5 +132,5 @@ func checkCollectedLink(from, link string) error {
 	if from == "" {
 		return nil
 	}
-	return checkFollowUpURL("collected link", from, from, link)
+	return httpfetch.CheckFollowUpURL("collected link", from, from, link)
 }

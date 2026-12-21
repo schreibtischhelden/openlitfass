@@ -1,4 +1,4 @@
-package sources
+package httpfetch
 
 import (
 	"context"
@@ -83,7 +83,7 @@ func (t *politeTransport) send(req *http.Request) (*http.Response, error) {
 	// A RoundTripper must not modify the caller's request.
 	req = req.Clone(req.Context())
 	req.Header.Set("User-Agent", UserAgent())
-	if c := credentialsFrom(req.Context()); c != nil && c.sendsTo(req.URL) {
+	if c := CredentialsFrom(req.Context()); c != nil && c.sendsTo(req.URL) {
 		req.Header.Set("Authorization", c.authorization)
 	}
 	return t.base.RoundTrip(req)

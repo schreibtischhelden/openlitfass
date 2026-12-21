@@ -1,4 +1,4 @@
-package sources
+package httpfetch
 
 import (
 	"context"
@@ -10,9 +10,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/mapping"
 )
 
 func TestRobotsTxtRules(t *testing.T) {
@@ -331,22 +328,5 @@ func TestRobotsTxtCheckedOnRedirectTarget(t *testing.T) {
 	// Assert
 	if BlockReason(err) != BlockRobots || reached {
 		t.Errorf("err = %v, reached = %v; want a robots block before the redirect target", err, reached)
-	}
-}
-
-func TestIgnoreRobotsSkipsTheCheck(t *testing.T) {
-	// Arrange
-	rec := newUARecorder(t, "User-agent: *\nDisallow: /\n")
-	src := withIgnoreRobots(NewJSONSource(config.SourceConfig{Name: "allowed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}}))
-
-	// Act
-	_, err := src.Fetch(context.Background())
-
-	// Assert
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if !rec.hit("/events") || rec.hit("/robots.txt") {
-		t.Errorf("events requested = %v, robots.txt requested = %v; want true, false", rec.hit("/events"), rec.hit("/robots.txt"))
 	}
 }

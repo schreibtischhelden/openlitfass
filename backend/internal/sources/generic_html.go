@@ -14,6 +14,7 @@ import (
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/htmlsel"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
 )
@@ -37,12 +38,12 @@ func NewHTMLSource(cfg config.SourceConfig) *HTMLSource {
 func (s *HTMLSource) Name() string { return s.cfg.Name }
 
 func (s *HTMLSource) Fetch(ctx context.Context) ([]model.Event, error) {
-	req, err := http.NewRequestWithContext(asHTMLPage(ctx), http.MethodGet, s.cfg.URL, nil)
+	req, err := http.NewRequestWithContext(httpfetch.AsHTMLPage(ctx), http.MethodGet, s.cfg.URL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", "text/html, */*;q=0.5")
-	resp, err := httpClient.Do(req)
+	resp, err := httpfetch.Client().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", s.cfg.URL, err)
 	}
@@ -50,7 +51,7 @@ func (s *HTMLSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("fetch %s: unexpected status %s", s.cfg.URL, resp.Status)
 	}
-	body, err := readBody(resp.Body)
+	body, err := httpfetch.ReadBody(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
