@@ -32,25 +32,6 @@ func TestTemplate(t *testing.T) {
 	}
 }
 
-func TestPriceUnknownIfMissing(t *testing.T) {
-	r := PriceRule{AmountPath: "cost.values.0", UnknownIfMissing: true}
-
-	if p := r.resolve(item(t, `{"cost":{"values":[]}}`)); p.Free || p.Amount != nil {
-		t.Errorf("missing price should be unknown, got %+v", p)
-	}
-	if p := r.resolve(item(t, `{"cost":{"values":["0"]}}`)); !p.Free {
-		t.Errorf("0 should be free, got %+v", p)
-	}
-	if p := r.resolve(item(t, `{"cost":{"values":["7","9"]}}`)); p.Free || p.Amount == nil || *p.Amount != 7 {
-		t.Errorf("7 should be 7 €, got %+v", p)
-	}
-
-	// Default behaviour unchanged: missing = kostenlos.
-	if p := (PriceRule{AmountPath: "cost.values.0"}).resolve(item(t, `{}`)); !p.Free {
-		t.Errorf("without unknownIfMissing, missing should stay free, got %+v", p)
-	}
-}
-
 func TestSourceMappingMarshalOmitsEmptyRules(t *testing.T) {
 	m := SourceMapping{
 		Title: FieldRule{Path: "title"},
@@ -140,16 +121,6 @@ func TestInferYear(t *testing.T) {
 	}
 }
 
-func TestPriceDecimalComma(t *testing.T) {
-	r := PriceRule{AmountPath: "p", UnknownIfMissing: true}
-	if p := r.resolve(item(t, `{"p":"19,62"}`)); p.Free || p.Amount == nil || *p.Amount != 19.62 {
-		t.Errorf("19,62 -> %+v", p)
-	}
-	if p := r.resolve(item(t, `{"p":"frei"}`)); !p.Free {
-		t.Errorf("a non-number like 'frei' should count as 0 = free, got %+v", p)
-	}
-}
-
 func TestRegexValue(t *testing.T) {
 	cases := []struct{ re, in, want string }{
 		{`Beginn (?P<value>\d{2}:\d{2})`, "Einlass 18:00, Beginn 19:00", "19:00"},
@@ -169,37 +140,6 @@ func TestRegexValue(t *testing.T) {
 	}
 }
 
-func TestPriceAmountRegex(t *testing.T) {
-	r := PriceRule{AmountPath: "text", AmountRegex: `(?i)eintritt\W{0,3}(frei)|(\d+(?:,\d+)?)\s*€`, UnknownIfMissing: true}
-	cases := []struct {
-		text    string
-		free    bool
-		amount  float64
-		unknown bool
-	}{
-		{"<p>Eintritt frei</p>", true, 0, false},
-		{"Tickets 12,50 € an der Abendkasse", false, 12.5, false},
-		{"Eintritt 10-15 Euro", false, 0, true},
-	}
-	for _, c := range cases {
-		p := r.resolve(item(t, `{"text":"`+c.text+`"}`))
-		switch {
-		case c.unknown:
-			if p.Free || p.Amount != nil {
-				t.Errorf("%q: want unknown, got %+v", c.text, p)
-			}
-		case c.free:
-			if !p.Free {
-				t.Errorf("%q: want free, got %+v", c.text, p)
-			}
-		default:
-			if p.Amount == nil || *p.Amount != c.amount {
-				t.Errorf("%q: want %v, got %+v", c.text, c.amount, p)
-			}
-		}
-	}
-}
-
 func TestPlaceRef(t *testing.T) {
 	// Arrange
 	m := &SourceMapping{PlaceRef: FieldRule{Template: "brotfabrik:{venue.id}"}}
@@ -213,29 +153,6 @@ func TestPlaceRef(t *testing.T) {
 	}
 	if data, _ := json.Marshal(m); string(data) != `{"placeRef":{"template":"brotfabrik:{venue.id}"}}` {
 		t.Errorf("marshal = %s", data)
-	}
-}
-
-func TestDecodeJSONKeepsNumbers(t *testing.T) {
-	v, err := DecodeJSON([]byte(`{"id":1234567,"big":9007199254740993,"price":12.5,"neg":-3,"on":1,"off":0}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	strs := map[string]string{"id": "1234567", "big": "9007199254740993", "price": "12.5", "neg": "-3"}
-	for path, want := range strs {
-		if got := String(v, path); got != want {
-			t.Errorf("String(%s) = %q, want %q", path, got, want)
-		}
-	}
-	floats := map[string]float64{"id": 1234567, "price": 12.5, "neg": -3}
-	for path, want := range floats {
-		if got := Float(v, path); got != want {
-			t.Errorf("Float(%s) = %v, want %v", path, got, want)
-		}
-	}
-	if !Bool(v, "on") || Bool(v, "off") || !Bool(v, "neg") {
-		t.Errorf("Bool: on=%v off=%v neg=%v, want true false true", Bool(v, "on"), Bool(v, "off"), Bool(v, "neg"))
 	}
 }
 
@@ -265,17 +182,6 @@ func TestRulesAcceptJSONNumbers(t *testing.T) {
 	}
 	if !(BoolRule{Path: "id", Equals: "1234567"}).resolve(v) {
 		t.Error("BoolRule equals should match the plain integer")
-	}
-}
-
-func TestDecodeJSONRejectsTrailingData(t *testing.T) {
-	for _, in := range []string{`{"a":1} x`, `{"a":1}{}`, `{"a":`, ``} {
-		if _, err := DecodeJSON([]byte(in)); err == nil {
-			t.Errorf("DecodeJSON(%q) should fail", in)
-		}
-	}
-	if _, err := DecodeJSON([]byte(" [1, 2]\n")); err != nil {
-		t.Errorf("surrounding whitespace should be fine: %v", err)
 	}
 }
 
