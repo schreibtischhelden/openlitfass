@@ -2084,7 +2084,7 @@
   }
 
   // ---- Kalender (.ics) ----
-  // build-site schreibt die Dateien (kalender/, backend/internal/app/feeds.go)
+  // build-site schreibt die Dateien (kalender/, backend/internal/site/feeds.go)
   // und listet sie in data/site.json unter "feeds". Ohne Termine gibt es
   // keine Feeds, dann fehlen die Knöpfe.
   const FEED_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$/;

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/sources"
 	"openlitfass/backend/internal/writer"
 )
@@ -46,7 +47,7 @@ func TestImportedEventsTravelOneHop(t *testing.T) {
 	}
 
 	// Act
-	if _, err := Fetch(context.Background(), inst, FetchSettings{AllowPrivateAddresses: true}); err != nil {
+	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{AllowPrivateAddresses: true}); err != nil {
 		t.Fatal(err)
 	}
 

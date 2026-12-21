@@ -18,6 +18,8 @@ import (
 
 	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/settings"
+	"openlitfass/backend/internal/site"
 	"openlitfass/backend/internal/sources"
 )
 
@@ -57,7 +59,7 @@ func TestFetchDropsSourceBlockedByRobotsTxt(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
 
 	// Assert
 	if err != nil {
@@ -121,7 +123,7 @@ func TestFetchKeepsEventsOfRateLimitedSource(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
 
 	// Assert
 	if err != nil {
@@ -139,37 +141,6 @@ func TestFetchKeepsEventsOfRateLimitedSource(t *testing.T) {
 	out, _ := os.ReadFile(inst.EventsOutput())
 	if !strings.Contains(string(out), `"Busy"`) || !strings.Contains(string(out), `"Open"`) {
 		t.Errorf("events.json should hold both events:\n%s", out)
-	}
-}
-
-func TestMetricsReportBlockedSources(t *testing.T) {
-	// Arrange
-	inst, web := testInstance(t)
-	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}}
-	s.metrics.lastFetch = &FetchResult{PerSource: []SourceRun{
-		{Name: "open"},
-		{Name: "closed", Blocked: httpfetch.BlockRobots},
-		{Name: "members", Blocked: httpfetch.BlockAuth},
-		{Name: "busy", Blocked: httpfetch.BlockRateLimit},
-	}}
-
-	// Act
-	var b strings.Builder
-	s.WriteMetrics(&b)
-
-	// Assert
-	for _, want := range []string{
-		`openlitfass_source_blocked{source="open",reason="robots"} 0`,
-		`openlitfass_source_blocked{source="closed",reason="robots"} 1`,
-		`openlitfass_source_blocked{source="closed",reason="tdm"} 0`,
-		`openlitfass_source_blocked{source="members",reason="auth"} 1`,
-		`openlitfass_source_blocked{source="members",reason="noindex"} 0`,
-		`openlitfass_source_blocked{source="closed",reason="rate-limit"} 0`,
-		`openlitfass_source_blocked{source="busy",reason="rate-limit"} 1`,
-	} {
-		if !strings.Contains(b.String(), want+"\n") {
-			t.Errorf("missing %q in:\n%s", want, b.String())
-		}
 	}
 }
 
@@ -209,12 +180,12 @@ func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 	}))
 	defer srv.Close()
 	writeJSONSource(t, inst, "feed", srv.URL+"/events")
-	if _, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}); err != nil {
+	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}); err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
 
 	// Assert
 	if err != nil {
@@ -227,7 +198,7 @@ func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 		t.Errorf("cache/http holds %d file(s), want 1", len(entries))
 	}
 	out := filepath.Join(t.TempDir(), "public")
-	if err := BuildSite(inst, web, out, SiteOptions{}); err != nil {
+	if err := site.BuildSite(inst, web, out, settings.SiteOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(out, "cache")); !os.IsNotExist(err) {
@@ -246,29 +217,13 @@ func TestFetchWithHTTPCacheOffWritesNoCache(t *testing.T) {
 	writeJSONSource(t, inst, "feed", srv.URL+"/events")
 
 	// Act
-	if _, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: false, AllowPrivateAddresses: true}); err != nil {
+	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: false, AllowPrivateAddresses: true}); err != nil {
 		t.Fatal(err)
 	}
 
 	// Assert
 	if _, err := os.Stat(inst.Path("cache")); !os.IsNotExist(err) {
 		t.Errorf("cache/ exists with the HTTP cache off (stat: %v)", err)
-	}
-}
-
-func TestMetricsReportHTTPCacheHits(t *testing.T) {
-	// Arrange
-	inst, web := testInstance(t)
-	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}}
-	s.metrics.lastFetch = &FetchResult{PerSource: []SourceRun{{Name: "feed", CacheHits: 3}}}
-
-	// Act
-	var b strings.Builder
-	s.WriteMetrics(&b)
-
-	// Assert
-	if want := `openlitfass_source_http_cache_hits{source="feed"} 3`; !strings.Contains(b.String(), want+"\n") {
-		t.Errorf("missing %q in:\n%s", want, b.String())
 	}
 }
 
@@ -298,7 +253,7 @@ func TestFetchRefusesPrivateAddressByDefault(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, FetchSettings{HTTPCache: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true})
 
 	// Assert: an ordinary failure - no request, no opt-out, earlier events kept.
 	if err != nil {
@@ -366,7 +321,7 @@ func TestFetchKeepsRunningWhenASourceIsOverItsLimits(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, FetchSettings{AllowPrivateAddresses: true, MaxEventsPerSource: 5})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{AllowPrivateAddresses: true, MaxEventsPerSource: 5})
 
 	// Assert: the flooding source failed and keeps its previous event, the
 	// large one is cut to 5 events, the ordinary one is complete.
@@ -426,7 +381,7 @@ func TestFetchPrunesHTTPCacheAfterARunThatEndsAtTheTimeLimit(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, FetchSettings{Timeout: time.Second, HTTPCache: true, HTTPCacheMaxMB: 1, AllowPrivateAddresses: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{Timeout: time.Second, HTTPCache: true, HTTPCacheMaxMB: 1, AllowPrivateAddresses: true})
 
 	// Assert
 	if err != nil {
@@ -495,7 +450,7 @@ func TestFetchHangingHostDoesNotStarveTheSourcesBehindIt(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, FetchSettings{Timeout: 3 * time.Second, HTTPCache: true, AllowPrivateAddresses: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{Timeout: 3 * time.Second, HTTPCache: true, AllowPrivateAddresses: true})
 
 	// Assert
 	if err != nil {
@@ -571,7 +526,7 @@ func TestFetchLogEscapesControlCharactersFromSourceServers(t *testing.T) {
 	logged := captureLog(t)
 
 	// Act
-	if _, err := Fetch(context.Background(), inst, FetchSettings{AllowPrivateAddresses: true}); err != nil {
+	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{AllowPrivateAddresses: true}); err != nil {
 		t.Fatal(err)
 	}
 
