@@ -1,5 +1,5 @@
 // Command build-site assembles the deployable static site for an instance
-// (see internal/app.BuildSite).
+// (see internal/site.BuildSite).
 //
 // Usage:
 //
@@ -9,26 +9,27 @@
 // container image puts it), INSTANCE_DIR to $OL_INSTANCE_DIR. -static-pages,
 // -sitemap and -embed fall back to $OL_STATIC_PAGES, $OL_SITEMAP_GENERATOR
 // and $OL_EMBED, then to instance.json staticPages, sitemap and embed (all
-// off by default; see app.ResolveSettings). -out defaults to <instance>/public.
+// off by default; see settings.ResolveSettings). -out defaults to <instance>/public.
 package main
 
 import (
 	"flag"
 	"log"
 
-	"openlitfass/backend/internal/app"
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/settings"
+	"openlitfass/backend/internal/site"
 )
 
 func main() {
-	webDir := flag.String("web", app.DefaultWebDir(), "core frontend directory")
+	webDir := flag.String("web", settings.DefaultWebDir(), "core frontend directory")
 	outDir := flag.String("out", "", "output directory (default <instance>/public)")
 	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
 	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
 	embed := flag.Bool("embed", false, "embed.html for iframes on other websites (default: $OL_EMBED, else instance.json embed)")
 	flag.Parse()
 
-	var flags app.Flags
+	var flags settings.Flags
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
 		case "static-pages":
@@ -44,13 +45,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("load instance: %v", err)
 	}
-	settings := app.ResolveSettings(inst.Config, flags)
-	log.Printf("settings: %s", settings)
+	resolved := settings.ResolveSettings(inst.Config, flags)
+	log.Printf("settings: %s", resolved)
 	out := *outDir
 	if out == "" {
 		out = inst.Path("public")
 	}
-	if err := app.BuildSite(inst, *webDir, out, settings.SiteOptions()); err != nil {
+	if err := site.BuildSite(inst, *webDir, out, resolved.SiteOptions()); err != nil {
 		log.Fatal(err)
 	}
 }

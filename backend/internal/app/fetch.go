@@ -1,6 +1,6 @@
-// Package app holds the two operations openLitfass performs on an instance
-// - fetching events (Fetch) and assembling the static site (BuildSite) -
-// so the commands fetch, build-site and serve share one implementation.
+// Package app fetches the events of an instance (Fetch): it runs every
+// source, merges the results and writes <instance>/data/, for the commands
+// fetch and serve.
 package app
 
 import (
@@ -15,6 +15,7 @@ import (
 	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/sources"
 	"openlitfass/backend/internal/textclean"
 	"openlitfass/backend/internal/writer"
@@ -45,12 +46,12 @@ type SourceRun struct {
 
 // openHTTPCache returns the instance's HTTP cache, or nil if it is switched
 // off or its directory can't be created (fetching then works without it).
-func openHTTPCache(inst instance.Instance, settings FetchSettings) *httpfetch.HTTPCache {
-	if !settings.HTTPCache {
+func openHTTPCache(inst instance.Instance, cfg settings.FetchSettings) *httpfetch.HTTPCache {
+	if !cfg.HTTPCache {
 		log.Printf("http cache: off")
 		return nil
 	}
-	cache, err := httpfetch.OpenHTTPCache(inst.HTTPCacheDir(), int64(settings.HTTPCacheMaxMB)<<20)
+	cache, err := httpfetch.OpenHTTPCache(inst.HTTPCacheDir(), int64(cfg.HTTPCacheMaxMB)<<20)
 	if err != nil {
 		log.Printf("warning: fetching without HTTP cache: %v", err)
 		return nil
@@ -70,7 +71,7 @@ func openHTTPCache(inst instance.Instance, settings FetchSettings) *httpfetch.HT
 // (broken category registry, write failure). "Nothing to write" is not an
 // error: Written is false then, and Failed tells whether that's because
 // sources failed.
-func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) (res FetchResult, err error) {
+func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettings) (res FetchResult, err error) {
 	if err := model.SetTimezone(inst.Config.Timezone); err != nil {
 		return res, fmt.Errorf("instance timezone %q: %w", inst.Config.Timezone, err)
 	}
@@ -83,9 +84,9 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 		return res, fmt.Errorf("load category registry: %w", err)
 	}
 
-	httpfetch.SetUserAgent(Version, settings.Contact)
-	httpfetch.SetAllowPrivateAddresses(settings.AllowPrivateAddresses)
-	sources.SetMaxEventsPerSource(settings.MaxEventsPerSource)
+	httpfetch.SetUserAgent(settings.Version, cfg.Contact)
+	httpfetch.SetAllowPrivateAddresses(cfg.AllowPrivateAddresses)
+	sources.SetMaxEventsPerSource(cfg.MaxEventsPerSource)
 	sources.StartRun()
 	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile())
 	res.Sources = len(all)
@@ -99,13 +100,13 @@ func Fetch(ctx context.Context, inst instance.Instance, settings FetchSettings) 
 	// sources that pace their requests run last (see sources.All), and a
 	// slow host holds up only its own sources (see sources.FetchAll), so a
 	// slow source can't eat the budget of the others.
-	ctx, cancel := context.WithTimeout(ctx, settings.timeout())
+	ctx, cancel := context.WithTimeout(ctx, fetchTimeout(cfg))
 	defer cancel()
 
 	started := time.Now()
 	defer func() { res.Duration = time.Since(started) }()
 
-	cache := openHTTPCache(inst, settings)
+	cache := openHTTPCache(inst, cfg)
 	httpfetch.SetHTTPCache(cache)
 	defer httpfetch.SetHTTPCache(nil)
 
@@ -271,8 +272,8 @@ func sourceInfos(inst instance.Instance) []writer.SourceInfo {
 	return infos
 }
 
-// timeout is Timeout, else instance.DefaultFetchTimeout.
-func (s FetchSettings) timeout() time.Duration {
+// fetchTimeout is the Timeout of s, else instance.DefaultFetchTimeout.
+func fetchTimeout(s settings.FetchSettings) time.Duration {
 	if s.Timeout <= 0 {
 		return instance.DefaultFetchTimeout
 	}
@@ -290,6 +291,6 @@ func pruneHTTPCache(cache *httpfetch.HTTPCache, complete bool) {
 		log.Printf("http cache: removed %d unused or old entries, %d entries (%.1f MiB) left", res.Removed, res.Entries, float64(res.Bytes)/(1<<20))
 	}
 	if res.UsedOverSize > 0 {
-		log.Printf("warning: http cache: the responses of this run alone exceed the size limit; removed %d of them (raise %s or httpCacheMaxMB)", res.UsedOverSize, EnvHTTPCacheMaxMB)
+		log.Printf("warning: http cache: the responses of this run alone exceed the size limit; removed %d of them (raise %s or httpCacheMaxMB)", res.UsedOverSize, settings.EnvHTTPCacheMaxMB)
 	}
 }

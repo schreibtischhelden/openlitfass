@@ -72,7 +72,7 @@ type Config struct {
 	FuzzyMerge bool `json:"fuzzyMerge,omitempty"`
 
 	// The settings below can also be set as OL_ environment variables,
-	// which win over instance.json (resolved by app.ResolveSettings).
+	// which win over instance.json (resolved by settings.ResolveSettings).
 
 	// StaticPages renders a page per event (termine/) and pre-renders the
 	// start page. Off by default; OL_STATIC_PAGES overrides it.

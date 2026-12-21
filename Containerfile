@@ -27,7 +27,7 @@ COPY backend/internal/ internal/
 # CGO_ENABLED=0: fully static binaries, no libc dependency.
 # -trimpath -ldflags="-s -w": drop local build paths and debug symbols.
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags="-s -w -X openlitfass/backend/internal/app.Version=$VERSION" \
+    go build -trimpath -ldflags="-s -w -X openlitfass/backend/internal/settings.Version=$VERSION" \
       -o /out/ ./cmd/fetch ./cmd/build-site ./cmd/serve
 
 # Runtime stage. Deliberately alpine, not scratch: `docker run … sh -c`

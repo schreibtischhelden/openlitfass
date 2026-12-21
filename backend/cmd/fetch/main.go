@@ -7,7 +7,7 @@
 //
 // $OL_FETCH_TIMEOUT, $OL_HTTP_CACHE, $OL_USER_AGENT_CONTACT,
 // $OL_ALLOW_PRIVATE_ADDRESSES and $OL_MAX_EVENTS_PER_SOURCE override
-// the same settings in instance.json (see app.ResolveSettings).
+// the same settings in instance.json (see settings.ResolveSettings).
 //
 // Exit code 1 if nothing could be written because sources failed; 0 for a
 // fresh instance without sources.
@@ -20,6 +20,8 @@ import (
 
 	"openlitfass/backend/internal/app"
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/settings"
+	"openlitfass/backend/internal/update"
 )
 
 func main() {
@@ -28,11 +30,11 @@ func main() {
 		log.Fatalf("load instance: %v", err)
 	}
 	log.Printf("instance %q (%s), timezone %s", inst.Config.Name, inst.Dir, inst.Config.Timezone)
-	settings := app.ResolveSettings(inst.Config, app.Flags{})
-	log.Printf("settings: %s", settings)
+	resolved := settings.ResolveSettings(inst.Config, settings.Flags{})
+	log.Printf("settings: %s", resolved)
 
-	res, err := app.Fetch(context.Background(), inst, settings.Fetch())
-	app.CheckForUpdate(context.Background())
+	res, err := app.Fetch(context.Background(), inst, resolved.Fetch())
+	update.CheckForUpdate(context.Background())
 	if err != nil {
 		log.Fatal(err)
 	}
