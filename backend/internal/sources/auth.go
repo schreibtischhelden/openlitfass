@@ -33,21 +33,6 @@ type credentials struct {
 	port          string // its effective port
 }
 
-type credentialsKey struct{}
-
-// withCredentials marks ctx so that requests made with it carry c where
-// c.sendsTo allows.
-func withCredentials(ctx context.Context, c *credentials) context.Context {
-	return context.WithValue(ctx, credentialsKey{}, c)
-}
-
-// credentialsFrom returns the credentials of the source ctx belongs to,
-// or nil.
-func credentialsFrom(ctx context.Context) *credentials {
-	c, _ := ctx.Value(credentialsKey{}).(*credentials)
-	return c
-}
-
 // sendsTo reports whether c may go with a request to u: https, and the
 // host and port of the source's url.
 func (c *credentials) sendsTo(u *url.URL) bool {
@@ -63,26 +48,6 @@ func (c *credentials) rejected(u *url.URL, status string) error {
 	}
 	return fmt.Errorf("%s: server answered %s; the credentials from %s are only sent to https://%s, not with this request",
 		u.Redacted(), status, c.env, hostPort(c.host, c.port))
-}
-
-func effectivePort(u *url.URL) string {
-	if p := u.Port(); p != "" {
-		return p
-	}
-	if u.Scheme == "http" {
-		return "80"
-	}
-	return "443"
-}
-
-func hostPort(host, port string) string {
-	if strings.Contains(host, ":") {
-		host = "[" + host + "]"
-	}
-	if port == "443" {
-		return host
-	}
-	return host + ":" + port
 }
 
 // b64token is a bearer token as RFC 6750 section 2.1 allows it.

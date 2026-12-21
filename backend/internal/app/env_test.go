@@ -502,3 +502,47 @@ func TestResolveSettingsHTTPCacheMaxMB(t *testing.T) {
 		})
 	}
 }
+
+func TestEnvBool(t *testing.T) {
+	for v, want := range map[string]bool{"": false, "true": true, "1": true, "false": false, "ja": false} {
+		t.Setenv("OL_TEST_BOOL", v)
+		if got := EnvBool("OL_TEST_BOOL", false); got != want {
+			t.Errorf("EnvBool(%q) = %t, want %t", v, got, want)
+		}
+	}
+}
+
+func TestResolveSettingsEmbed(t *testing.T) {
+	tests := []struct {
+		name       string
+		flag       *bool
+		env        string
+		file       *bool
+		want       bool
+		wantSource string
+	}{
+		{"default", nil, "", nil, false, "default"},
+		{"instance.json", nil, "", ptr(true), true, "instance.json embed"},
+		{"environment overrides instance.json", nil, "false", ptr(true), false, EnvEmbed},
+		{"flag overrides environment", ptr(true), "false", nil, true, "-embed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			clearSettingsEnv(t)
+			captureLog(t)
+			t.Setenv(EnvEmbed, tt.env)
+
+			// Act
+			got := ResolveSettings(instance.Config{Embed: tt.file}, Flags{Embed: tt.flag})
+
+			// Assert
+			if got.Embed.Value != tt.want || got.Embed.Source != tt.wantSource {
+				t.Errorf("Embed = %t from %q, want %t from %q", got.Embed.Value, got.Embed.Source, tt.want, tt.wantSource)
+			}
+			if got.SiteOptions().Embed != tt.want {
+				t.Errorf("SiteOptions().Embed = %t, want %t", got.SiteOptions().Embed, tt.want)
+			}
+		})
+	}
+}

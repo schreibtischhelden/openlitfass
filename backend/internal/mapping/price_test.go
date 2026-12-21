@@ -96,3 +96,63 @@ func TestPriceRuleMarshalKeepsLabelledPaths(t *testing.T) {
 		t.Errorf("got %s, want %s", b, want)
 	}
 }
+
+func TestPriceUnknownIfMissing(t *testing.T) {
+	r := PriceRule{AmountPath: "cost.values.0", UnknownIfMissing: true}
+
+	if p := r.resolve(item(t, `{"cost":{"values":[]}}`)); p.Free || p.Amount != nil {
+		t.Errorf("missing price should be unknown, got %+v", p)
+	}
+	if p := r.resolve(item(t, `{"cost":{"values":["0"]}}`)); !p.Free {
+		t.Errorf("0 should be free, got %+v", p)
+	}
+	if p := r.resolve(item(t, `{"cost":{"values":["7","9"]}}`)); p.Free || p.Amount == nil || *p.Amount != 7 {
+		t.Errorf("7 should be 7 €, got %+v", p)
+	}
+
+	// Default behaviour unchanged: missing = kostenlos.
+	if p := (PriceRule{AmountPath: "cost.values.0"}).resolve(item(t, `{}`)); !p.Free {
+		t.Errorf("without unknownIfMissing, missing should stay free, got %+v", p)
+	}
+}
+
+func TestPriceDecimalComma(t *testing.T) {
+	r := PriceRule{AmountPath: "p", UnknownIfMissing: true}
+	if p := r.resolve(item(t, `{"p":"19,62"}`)); p.Free || p.Amount == nil || *p.Amount != 19.62 {
+		t.Errorf("19,62 -> %+v", p)
+	}
+	if p := r.resolve(item(t, `{"p":"frei"}`)); !p.Free {
+		t.Errorf("a non-number like 'frei' should count as 0 = free, got %+v", p)
+	}
+}
+
+func TestPriceAmountRegex(t *testing.T) {
+	r := PriceRule{AmountPath: "text", AmountRegex: `(?i)eintritt\W{0,3}(frei)|(\d+(?:,\d+)?)\s*€`, UnknownIfMissing: true}
+	cases := []struct {
+		text    string
+		free    bool
+		amount  float64
+		unknown bool
+	}{
+		{"<p>Eintritt frei</p>", true, 0, false},
+		{"Tickets 12,50 € an der Abendkasse", false, 12.5, false},
+		{"Eintritt 10-15 Euro", false, 0, true},
+	}
+	for _, c := range cases {
+		p := r.resolve(item(t, `{"text":"`+c.text+`"}`))
+		switch {
+		case c.unknown:
+			if p.Free || p.Amount != nil {
+				t.Errorf("%q: want unknown, got %+v", c.text, p)
+			}
+		case c.free:
+			if !p.Free {
+				t.Errorf("%q: want free, got %+v", c.text, p)
+			}
+		default:
+			if p.Amount == nil || *p.Amount != c.amount {
+				t.Errorf("%q: want %v, got %+v", c.text, c.amount, p)
+			}
+		}
+	}
+}

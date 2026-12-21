@@ -6,40 +6,15 @@ package config
 
 import (
 	"bytes"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
-	"math"
-	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
-	"time"
 
-	"openlitfass/backend/internal/atomicfile"
 	"openlitfass/backend/internal/mapping"
 )
-
-// SourceStatus records the outcome of the most recent fetch attempts for a
-// source, written back into the source's own config file (see
-// RecordAttempt) rather than a separate report file - so the error and the
-// URL/mapping that produced it live in the same place.
-type SourceStatus struct {
-	// LastAttempt is when this source was last fetched at all, successful
-	// or not.
-	LastAttempt string `json:"lastAttempt,omitempty"`
-	// LastSuccess is when this source last returned events without error.
-	// Kept from the previous run if the most recent attempt failed, so you
-	// can see both "when did it last work" and "when did it last try".
-	LastSuccess string `json:"lastSuccess,omitempty"`
-	// LastError is the plain-text error from the most recent attempt (e.g.
-	// "fetch https://...: unexpected status 404 Not Found", "timestamp too
-	// short", "panic: ..."). Empty when the most recent attempt succeeded.
-	LastError string `json:"lastError,omitempty"`
-}
 
 // SourceConfig declares one event source. See
 // <instance>/sources/*.example.json for fully worked RSS and JSON
@@ -338,161 +313,4 @@ func Load(dir string) ([]SourceConfig, error) {
 		configs = append(configs, c)
 	}
 	return configs, nil
-}
-
-// RecordAttempt writes the outcome of a fetch attempt back into path's own
-// JSON, updating only the "status" field. fetchErr is nil on success.
-//
-// It re-reads path fresh from disk rather than reusing an in-memory
-// SourceConfig, so it never re-derives/writes a "name" that the file didn't
-// already have (Load's filename-fallback is a runtime convenience, not
-// something that should leak into the file on disk).
-//
-// This re-serializes the whole file via SourceConfig, so field order
-// follows the Go struct's declared order (stable across runs, but not
-// necessarily how a human originally formatted it), and any JSON keys not
-// modeled by SourceConfig are dropped. Given the schema is the single
-// source of truth for what a source file may contain, that's an accepted
-// trade-off for keeping this simple.
-func RecordAttempt(path string, fetchErr error) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("read %s: %w", path, err)
-	}
-	var c SourceConfig
-	if err := json.Unmarshal(data, &c); err != nil {
-		return fmt.Errorf("parse %s: %w", path, err)
-	}
-
-	now := time.Now().UTC().Format(time.RFC3339)
-	status := SourceStatus{LastAttempt: now}
-	if c.Status != nil {
-		status.LastSuccess = c.Status.LastSuccess
-	}
-	if fetchErr != nil {
-		status.LastError = fetchErr.Error()
-	} else {
-		status.LastSuccess = now
-	}
-	c.Status = &status
-	c.Path = "" // json:"-" anyway, but be explicit that it never gets written
-
-	// No HTML escaping: source files are hand-written and may contain CSS
-	// selectors ("div > p") and regexes ("<b>") that json.Marshal would
-	// turn into > / <.
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(c); err != nil {
-		return fmt.Errorf("marshal %s: %w", path, err)
-	}
-	if err := atomicfile.WriteFile(path, buf.Bytes(), 0o644); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	return nil
-}
-
-// MatchRule is one entry of SourceConfig.Include / Exclude: Regex is
-// matched against the event field named by Field.
-type MatchRule struct {
-	Field string `json:"field"`
-	Regex string `json:"regex"`
-}
-
-// CategoryFilter works on the source's own category names (after
-// CategorySeparator, before CategoryMap), compared case-insensitively.
-// Deny and Allow run first and decide whether the event is taken at all; a
-// dropped event is not processed further. Include and Exclude then decide
-// which categories the event gets.
-type CategoryFilter struct {
-	// Deny drops events with any of these categories. "" stands for an
-	// event without categories.
-	Deny []string `json:"deny,omitempty"`
-	// Allow keeps an event that Deny would drop if it has any of these
-	// categories. On its own it filters nothing.
-	Allow []string `json:"allow,omitempty"`
-	// Include keeps only these categories on the event.
-	Include []string `json:"include,omitempty"`
-	// Exclude removes these categories from the event; the event stays,
-	// also when no category is left.
-	Exclude []string `json:"exclude,omitempty"`
-}
-
-// CategoryAttributes are set on every event that has the category. They
-// only ever switch an attribute on, never off.
-type CategoryAttributes struct {
-	FamilyFriendly bool `json:"familyFriendly,omitempty"`
-}
-
-// CategoryRule is one entry of SourceConfig.CategoryRules: if Regex matches
-// the event field named by Field, the event gets Category.
-type CategoryRule struct {
-	Field    string `json:"field"`
-	Regex    string `json:"regex"`
-	Category string `json:"category"`
-}
-
-// Area is SourceConfig.Area: a circle of RadiusKm kilometres around the
-// point Lat/Lng.
-type Area struct {
-	Lat      float64 `json:"lat"`
-	Lng      float64 `json:"lng"`
-	RadiusKm float64 `json:"radiusKm"`
-}
-
-// Validate reports an area that can't keep anything sensible.
-func (a *Area) Validate() error {
-	switch {
-	case a.Lat < -90 || a.Lat > 90:
-		return fmt.Errorf("area: lat %v must be between -90 and 90", a.Lat)
-	case a.Lng < -180 || a.Lng > 180:
-		return fmt.Errorf("area: lng %v must be between -180 and 180", a.Lng)
-	case !(a.RadiusKm > 0):
-		return errors.New("area: radiusKm must be greater than 0")
-	}
-	return nil
-}
-
-// AuthEnvPrefix starts every SourceConfig.AuthEnv. Source files are
-// public and may come from contributors: the prefix keeps them from
-// pointing a source at any other variable of the environment (a CI token,
-// say) and sending it to their host.
-const AuthEnvPrefix = "OL_AUTH_"
-
-var authEnvName = regexp.MustCompile(`^OL_AUTH_[A-Z0-9_]+$`)
-
-// ValidateAuthEnv checks SourceConfig.AuthEnv against the source's url:
-// an empty name is fine, otherwise the name must be AuthEnvPrefix followed
-// by upper-case letters, digits and underscores, and the url must be an
-// https URL with a host - credentials are never sent in clear text.
-func ValidateAuthEnv(name, rawURL string) error {
-	if name == "" {
-		return nil
-	}
-	if !authEnvName.MatchString(name) {
-		return fmt.Errorf("authEnv %q: must start with %s followed by A-Z, 0-9 or _", name, AuthEnvPrefix)
-	}
-	u, err := url.Parse(rawURL)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
-		return fmt.Errorf("authEnv %q: credentials are only sent over https, the source's url must start with https://", name)
-	}
-	return nil
-}
-
-// Contains reports whether lat/lng lies within the area.
-func (a *Area) Contains(lat, lng float64) bool {
-	return DistanceKm(a.Lat, a.Lng, lat, lng) <= a.RadiusKm
-}
-
-// DistanceKm is the great-circle distance between two points (haversine,
-// mean earth radius).
-func DistanceKm(lat1, lng1, lat2, lng2 float64) float64 {
-	const earthRadiusKm = 6371.0088
-	rad := math.Pi / 180
-	dLat := (lat2 - lat1) * rad
-	dLng := (lng2 - lng1) * rad
-	h := math.Sin(dLat/2)*math.Sin(dLat/2) +
-		math.Cos(lat1*rad)*math.Cos(lat2*rad)*math.Sin(dLng/2)*math.Sin(dLng/2)
-	return 2 * earthRadiusKm * math.Asin(math.Sqrt(math.Min(1, h)))
 }

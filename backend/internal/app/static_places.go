@@ -161,34 +161,6 @@ func placeMapURL(p places.Place) string {
 	return "https://www.openstreetmap.org/search?query=" + urlQueryEscape(firstNonEmpty(p.Address, p.Name))
 }
 
-// placeJSONLD is the schema.org Place shown to search engines.
-func placeJSONLD(p staticPlace, canonical string) map[string]any {
-	ld := map[string]any{
-		"@context": "https://schema.org",
-		"@type":    "Place",
-		"name":     p.Name,
-	}
-	if p.Description != "" {
-		ld["description"] = p.Description
-	}
-	if p.Address != "" {
-		ld["address"] = p.Address
-	}
-	if p.Lat != 0 || p.Lon != 0 {
-		ld["geo"] = map[string]any{"@type": "GeoCoordinates", "latitude": p.Lat, "longitude": p.Lon}
-	}
-	if p.URL != "" {
-		ld["sameAs"] = p.URL
-	}
-	if oh := places.SchemaOpeningHours(p.HoursRules); len(oh) > 0 {
-		ld["openingHours"] = oh
-	}
-	if canonical != "" {
-		ld["url"] = canonical
-	}
-	return ld
-}
-
 // withPlaceGeo gives events without coordinates those of their place (see
 // assignPlaces), so their static page can show the map snippet too (the app
 // does the same with placeForEvent).
