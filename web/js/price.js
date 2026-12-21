@@ -12,7 +12,16 @@
 })(typeof self !== "undefined" ? self : globalThis, () => {
   "use strict";
 
-  const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const wholeEuro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  const euroCents = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // Same rule as the static pages (priceTextDE): whole euros without
+  // decimals, otherwise always two.
+  const euro = {
+    format(v) {
+      return Math.round(v * 100) % 100 === 0 ? wholeEuro.format(v) : euroCents.format(v);
+    },
+  };
 
   function isAmount(v) { return typeof v === "number" && Number.isFinite(v); }
 
