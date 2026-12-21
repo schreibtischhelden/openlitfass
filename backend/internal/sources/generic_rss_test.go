@@ -1,0 +1,44 @@
+package sources
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/mapping"
+	"testing"
+)
+
+func TestRSSAttributesForImages(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`<?xml version="1.0"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
+<item><title>Mit Bild</title><pubDate>Tue, 01 Dec 2026 19:00:00 +0100</pubDate>
+<enclosure url="https://example.org/e.jpg" type="image/jpeg" length="1"/>
+<media:content url="https://example.org/m.jpg" medium="image"/></item>
+</channel></rss>`))
+	}))
+	defer srv.Close()
+
+	m := &mapping.SourceMapping{
+		Title: mapping.FieldRule{Path: "title"},
+		Start: mapping.FieldRule{Path: "pubdate", Format: "RFC1123Z"},
+		Image: mapping.FieldRule{Path: "enclosure@url"},
+	}
+	evs, err := NewRSSSource(config.SourceConfig{Name: "rss", URL: srv.URL, Mapping: m}).Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 1 || evs[0].Image != "https://example.org/e.jpg" {
+		t.Fatalf("enclosure@url: got %+v", evs)
+	}
+
+	m.Image = mapping.FieldRule{Path: "content@url"}
+	evs, _ = NewRSSSource(config.SourceConfig{Name: "rss", URL: srv.URL, Mapping: m}).Fetch(context.Background())
+	if len(evs) != 1 || evs[0].Image != "https://example.org/m.jpg" {
+		t.Fatalf("content@url (media:content): got %+v", evs)
+	}
+	if evs[0].Title != "Mit Bild" {
+		t.Errorf("element text still mapped, got title %q", evs[0].Title)
+	}
+}

@@ -285,3 +285,30 @@ func TestICalUTCAs(t *testing.T) {
 		t.Error("invalid icalUTCAs must be an error")
 	}
 }
+
+func TestICalImage(t *testing.T) {
+	body := cal(
+		"BEGIN:VEVENT\r\nUID:image\r\nSUMMARY:Image\r\nDTSTART:20261201T170000Z\r\nIMAGE;VALUE=URI;DISPLAY=BADGE:https://example.org/i.png\r\nEND:VEVENT\r\n",
+		"BEGIN:VEVENT\r\nUID:attach\r\nSUMMARY:Attach\r\nDTSTART:20261201T170000Z\r\nATTACH;FMTTYPE=application/pdf:https://example.org/f.pdf\r\nATTACH;FMTTYPE=image/jpeg:https://example.org/a.jpg\r\nEND:VEVENT\r\n",
+		"BEGIN:VEVENT\r\nUID:inline\r\nSUMMARY:Inline\r\nDTSTART:20261201T170000Z\r\nATTACH;FMTTYPE=image/png;ENCODING=BASE64;VALUE=BINARY:AAAA\r\nEND:VEVENT\r\n",
+	)
+	from, to := icalWindow("2026-11-20", 60)
+	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, e := range evs {
+		got[e.Source.SourceID] = e.Image
+	}
+	want := map[string]string{
+		"image":  "https://example.org/i.png",
+		"attach": "https://example.org/a.jpg",
+		"inline": "",
+	}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s: image = %q, want %q", k, got[k], w)
+		}
+	}
+}
