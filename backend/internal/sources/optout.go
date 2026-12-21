@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -461,4 +462,27 @@ func locationPattern(loc string) *regexp.Regexp {
 		expr += "$"
 	}
 	return regexp.MustCompile(expr)
+}
+
+// BlockedError means a publisher's signal stopped a request: an opt-out
+// (the source's events are dropped for that run, without falling back to
+// the previous run's events, see app.Fetch) or a rate limit
+// (BlockRateLimit, temporary, so the previous events are kept).
+type BlockedError struct {
+	Reason string // e.g. BlockRobots
+	URL    string // the request that was not made
+	Detail string
+}
+
+func (e *BlockedError) Error() string {
+	return fmt.Sprintf("blocked (%s): %s: %s", e.Reason, e.URL, e.Detail)
+}
+
+// BlockReason returns the BlockedError.Reason in err's chain, or "".
+func BlockReason(err error) string {
+	var b *BlockedError
+	if errors.As(err, &b) {
+		return b.Reason
+	}
+	return ""
 }
