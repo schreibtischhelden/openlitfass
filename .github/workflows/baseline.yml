@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: schreibtischhelden/.github
-          ref: df34303ffc4636c5d1c45297f1090ce5a09c8588
+          ref: 5f0193f93ac0ceaa5606e306fc649a15ea1487b4
           path: .baseline-checker
           persist-credentials: false
       - run: bash .baseline-checker/baseline/check-baseline.sh --org-defaults .
