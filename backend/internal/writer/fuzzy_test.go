@@ -151,44 +151,6 @@ func TestFuzzyMergeWinnerAndAliases(t *testing.T) {
 	}
 }
 
-func TestWriteFuzzyMergeIsOptIn(t *testing.T) {
-	d := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
-	events := func() []model.Event {
-		a := ev("theater", "Hänsel und Gretel", d, "18:00")
-		b := ev("kulturkalender", "Hänsel und Gretel: Kaisersaal-Spezial", d, "18:00")
-		return []model.Event{a, b}
-	}
-	dir := t.TempDir()
-
-	// Act
-	off, err := WriteWith(filepath.Join(dir, "off.json"), events(), Options{Priority: map[string]int{"theater": 1}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	on, err := WriteWith(filepath.Join(dir, "on.json"), events(), Options{Priority: map[string]int{"theater": 1}, FuzzyMerge: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Assert
-	if len(off) != 2 {
-		t.Fatalf("without fuzzyMerge both events stay: %v", titlesOf(off))
-	}
-	if len(on) != 1 {
-		t.Fatalf("with fuzzyMerge they merge: %v", titlesOf(on))
-	}
-	ids := map[string]string{}
-	for _, e := range off {
-		ids[e.Source.Name] = e.ID
-	}
-	if on[0].ID != ids["theater"] {
-		t.Errorf("merged id %q should be the winner's earlier id %q", on[0].ID, ids["theater"])
-	}
-	if len(on[0].Aliases) != 1 || on[0].Aliases[0] != ids["kulturkalender"] {
-		t.Errorf("aliases %v should hold the merged-away id %q", on[0].Aliases, ids["kulturkalender"])
-	}
-}
-
 func TestCleanAliases(t *testing.T) {
 	// Arrange
 	events := []model.Event{

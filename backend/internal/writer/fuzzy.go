@@ -1,10 +1,12 @@
 package writer
 
 import (
+	"regexp"
 	"sort"
 	"strings"
 
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/textclean"
 )
 
 // Fuzzy cross-source merge (instance.json "fuzzyMerge", off by default).
@@ -297,4 +299,72 @@ func foldGroup(events []model.Event, g []int, priority map[string]int) model.Eve
 		m.Aliases = append(m.Aliases, e.Aliases...)
 	}
 	return m
+}
+
+// validAlias matches ids usable as link anchor and file name (the same
+// rule as the static event pages, app.validPageID).
+var validAlias = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$`)
+
+// cleanAliases keeps the aliases that can lead to their event: sorted,
+// without duplicates and without ids that are an event's own id (which
+// wins) or not usable in a link or file name.
+func cleanAliases(events []model.Event) {
+	primary := make(map[string]bool, len(events))
+	for _, e := range events {
+		primary[e.ID] = true
+	}
+	claimed := map[string]bool{}
+	for i := range events {
+		e := &events[i]
+		var keep []string
+		for _, a := range e.Aliases {
+			a = textclean.SingleLine(a)
+			if primary[a] || claimed[a] || !validAlias.MatchString(a) {
+				continue
+			}
+			claimed[a] = true
+			keep = append(keep, a)
+		}
+		sort.Strings(keep)
+		e.Aliases = keep
+	}
+}
+
+// keepPreviousIDs adds to each event the id and aliases of the event it
+// continues from the previous run (prev, data/events.json), so that no id
+// once published for an upcoming event goes missing when the winner of a
+// fuzzy merge changes - for instance because the winning source no longer
+// lists the event. An event continues a previous one on the same date when
+// its id or one of its aliases was that one's id or one of its aliases.
+// Aliases live as long as their event; cleanAliases drops those that have
+// become another event's own id.
+func keepPreviousIDs(events, prev []model.Event) {
+	if len(prev) == 0 {
+		return
+	}
+	byID := map[string][]int{}
+	for i, p := range prev {
+		for _, id := range append([]string{p.ID}, p.Aliases...) {
+			if id != "" {
+				k := p.Date + "|" + id
+				byID[k] = append(byID[k], i)
+			}
+		}
+	}
+	for i := range events {
+		e := &events[i]
+		seen := map[int]bool{}
+		var add []string
+		for _, id := range append([]string{e.ID}, e.Aliases...) {
+			for _, j := range byID[e.Date+"|"+id] {
+				if seen[j] {
+					continue
+				}
+				seen[j] = true
+				add = append(add, prev[j].ID)
+				add = append(add, prev[j].Aliases...)
+			}
+		}
+		e.Aliases = append(e.Aliases, add...)
+	}
 }
