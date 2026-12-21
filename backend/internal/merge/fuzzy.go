@@ -1,4 +1,4 @@
-package writer
+package merge
 
 import (
 	"regexp"
@@ -9,7 +9,7 @@ import (
 	"openlitfass/backend/internal/textclean"
 )
 
-// Fuzzy cross-source merge (instance.json "fuzzyMerge", off by default).
+// Fuzzy cross-source merge (instance.json "Fuzzy", off by default).
 //
 // Runs after the exact merge, only between events with the same date and
 // start time from different sources, and never across conflicting
@@ -169,9 +169,9 @@ func publicID(e model.Event) string {
 	return EventID(MatchKey(e), e.Title)
 }
 
-// fuzzyMerge merges the output of the exact stage (every event has its
+// Fuzzy merges the output of the exact stage (every event has its
 // Sources set) as described above.
-func fuzzyMerge(events []model.Event, priority map[string]int) []model.Event {
+func Fuzzy(events []model.Event, priority map[string]int) []model.Event {
 	slots := map[string][]int{}
 	for i, e := range events {
 		k := e.Date + "|" + e.StartTime
@@ -302,13 +302,13 @@ func foldGroup(events []model.Event, g []int, priority map[string]int) model.Eve
 }
 
 // validAlias matches ids usable as link anchor and file name (the same
-// rule as the static event pages, app.validPageID).
+// rule as the static event pages, site.validPageID).
 var validAlias = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$`)
 
-// cleanAliases keeps the aliases that can lead to their event: sorted,
+// CleanAliases keeps the aliases that can lead to their event: sorted,
 // without duplicates and without ids that are an event's own id (which
 // wins) or not usable in a link or file name.
-func cleanAliases(events []model.Event) {
+func CleanAliases(events []model.Event) {
 	primary := make(map[string]bool, len(events))
 	for _, e := range events {
 		primary[e.ID] = true
@@ -330,15 +330,15 @@ func cleanAliases(events []model.Event) {
 	}
 }
 
-// keepPreviousIDs adds to each event the id and aliases of the event it
+// KeepPreviousIDs adds to each event the id and aliases of the event it
 // continues from the previous run (prev, data/events.json), so that no id
 // once published for an upcoming event goes missing when the winner of a
 // fuzzy merge changes - for instance because the winning source no longer
 // lists the event. An event continues a previous one on the same date when
 // its id or one of its aliases was that one's id or one of its aliases.
-// Aliases live as long as their event; cleanAliases drops those that have
+// Aliases live as long as their event; CleanAliases drops those that have
 // become another event's own id.
-func keepPreviousIDs(events, prev []model.Event) {
+func KeepPreviousIDs(events, prev []model.Event) {
 	if len(prev) == 0 {
 		return
 	}

@@ -68,7 +68,7 @@ type Config struct {
 	// are worded differently ("Sweeney Todd" and "Sweeney Todd:
 	// Kaisersaal-Spezial" at the same date and time). Off by default: the
 	// exact match on date, start time and title never merges different
-	// events by mistake. See writer.fuzzyMerge for the rules.
+	// events by mistake. See merge.Fuzzy for the rules.
 	FuzzyMerge bool `json:"fuzzyMerge,omitempty"`
 
 	// The settings below can also be set as OL_ environment variables,

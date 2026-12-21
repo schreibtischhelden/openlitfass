@@ -36,7 +36,7 @@ const StaticDir = "termine"
 
 const templatesDir = "templates"
 
-// validPageID limits which event IDs become file names. writer.EventID
+// validPageID limits which event IDs become file names. merge.EventID
 // produces such slugs; anything else (hand-written inbox IDs) is skipped
 // instead of escaped, so a page name can never leave StaticDir.
 var validPageID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$`)

@@ -42,7 +42,7 @@ func CarryOver(prev []model.Event, failed map[string]bool, today string) []model
 			continue
 		}
 		e.Source = model.SourceRef{Name: e.SourceName, SourceID: "carried|" + e.ID}
-		e.Sources = nil // recomputed by MergeAcrossSources
+		e.Sources = nil // recomputed by merge.AcrossSources
 		out = append(out, e)
 	}
 	return out

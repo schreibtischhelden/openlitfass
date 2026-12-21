@@ -186,7 +186,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 // keys of the others. Several requests of one source can return the same
 // event - a series in every month page of an iCal export, an event that
 // spans two months - and it should count once against the limits. The key
-// is the one writer.Dedupe merges by within a source.
+// is the one merge.Dedupe merges by within a source.
 //
 // With byContent an event is also dropped when an earlier request
 // returned one with the same date, start time, title and venue under

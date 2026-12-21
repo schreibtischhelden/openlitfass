@@ -1,4 +1,8 @@
-package writer
+// Package merge joins the copies of one event: repeats within a source
+// (Dedupe), the same event from several sources (AcrossSources) and,
+// opt-in, differently worded titles (Fuzzy). It also derives the public
+// ids (MatchKey, EventID) and keeps the ids of merged events as aliases.
+package merge
 
 import (
 	"crypto/sha256"
@@ -60,14 +64,14 @@ func EventID(key, title string) string {
 	return slug + "-" + hex.EncodeToString(sum[:])[:8]
 }
 
-// MergeAcrossSources merges events from different sources that share a
+// AcrossSources merges events from different sources that share a
 // MatchKey (and don't have conflicting postcodes). The event from the
 // source with the highest priority wins; empty fields are filled from the
 // others; Sources lists all contributing sources, winner first. Events
 // from the same source are never merged with each other here (Dedupe
 // already handled same-source repeats; equal keys within one source are
 // genuinely different events, e.g. two rooms).
-func MergeAcrossSources(events []model.Event, priority map[string]int) []model.Event {
+func AcrossSources(events []model.Event, priority map[string]int) []model.Event {
 	byKey := map[string][]int{}
 	var order []string
 	for i, e := range events {
@@ -191,4 +195,29 @@ func fillGaps(m *model.Event, e model.Event) {
 	m.Postponed = m.Postponed || e.Postponed
 	m.SoldOut = m.SoldOut || e.SoldOut
 	m.Imported = m.Imported && e.Imported
+}
+
+// Dedupe merges events sharing the same (source name, source id), keeping
+// whichever copy has the most recent LastSeen. Order of first appearance is
+// preserved for events that don't collide.
+func Dedupe(events []model.Event) []model.Event {
+	latest := make(map[string]model.Event, len(events))
+	order := make([]string, 0, len(events))
+	for _, e := range events {
+		key := e.Source.Name + "|" + e.Source.SourceID
+		existing, ok := latest[key]
+		if !ok {
+			order = append(order, key)
+			latest[key] = e
+			continue
+		}
+		if e.LastSeen.After(existing.LastSeen) {
+			latest[key] = e
+		}
+	}
+	result := make([]model.Event, 0, len(order))
+	for _, key := range order {
+		result = append(result, latest[key])
+	}
+	return result
 }
