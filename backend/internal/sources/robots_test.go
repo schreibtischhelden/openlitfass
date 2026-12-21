@@ -5,13 +5,14 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/mapping"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/mapping"
 )
 
 func TestRobotsTxtRules(t *testing.T) {

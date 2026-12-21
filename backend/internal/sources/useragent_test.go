@@ -4,10 +4,11 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/mapping"
 	"sync"
 	"testing"
+
+	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/mapping"
 )
 
 func TestBuildUserAgent(t *testing.T) {

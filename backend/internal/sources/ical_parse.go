@@ -2,11 +2,12 @@ package sources
 
 import (
 	"fmt"
-	"openlitfass/backend/internal/model"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"openlitfass/backend/internal/model"
 )
 
 type icalProp struct {

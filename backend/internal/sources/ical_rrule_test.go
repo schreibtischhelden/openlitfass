@@ -1,10 +1,11 @@
 package sources
 
 import (
-	"openlitfass/backend/internal/config"
 	"strings"
 	"testing"
 	"time"
+
+	"openlitfass/backend/internal/config"
 )
 
 func TestICalRRule(t *testing.T) {
