@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"openlitfass/backend/internal/sources"
+	"openlitfass/backend/internal/httpfetch"
 )
 
 // Update check: serve asks GitHub once a day for the latest openLitfass
@@ -112,7 +112,7 @@ func (c *updateChecker) check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", sources.ProjectUserAgent(c.version))
+	req.Header.Set("User-Agent", httpfetch.ProjectUserAgent(c.version))
 	req.Header.Set("Accept", "application/vnd.github+json")
 	resp, err := c.client.Do(req)
 	if err != nil {

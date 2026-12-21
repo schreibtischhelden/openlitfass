@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/sources"
 )
@@ -116,7 +117,7 @@ type FetchSettings struct {
 	// the default.
 	HTTPCacheMaxMB int
 	// AllowPrivateAddresses lets sources connect to non-public addresses
-	// (sources.SetAllowPrivateAddresses).
+	// (httpfetch.SetAllowPrivateAddresses).
 	AllowPrivateAddresses bool
 	// MaxEventsPerSource is the number of events one source may contribute
 	// (sources.SetMaxEventsPerSource); 0 selects the default.
@@ -243,7 +244,7 @@ func ResolveSettings(c instance.Config, f Flags) Settings {
 		HTTPCacheMaxMB: layers[int]{
 			env: EnvHTTPCacheMaxMB, parse: parsePositiveInt,
 			key: "httpCacheMaxMB", file: fileHTTPCacheMaxMB,
-			def: Setting[int]{Value: sources.DefaultHTTPCacheMaxBytes >> 20, Source: "default"},
+			def: Setting[int]{Value: httpfetch.DefaultHTTPCacheMaxBytes >> 20, Source: "default"},
 		}.resolve(),
 		UserAgentContact: layers[string]{
 			env: EnvUserAgentContact, parse: parseText,

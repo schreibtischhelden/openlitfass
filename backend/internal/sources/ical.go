@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/textclean"
 )
@@ -62,7 +63,7 @@ func (s *ICalSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", "text/calendar, */*;q=0.5")
-	resp, err := httpClient.Do(req)
+	resp, err := httpfetch.Client().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", s.cfg.URL, err)
 	}
@@ -70,7 +71,7 @@ func (s *ICalSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("fetch %s: unexpected status %s", s.cfg.URL, resp.Status)
 	}
-	body, err := readBody(resp.Body)
+	body, err := httpfetch.ReadBody(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}

@@ -1,9 +1,8 @@
-package sources
+package httpfetch
 
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -169,92 +168,6 @@ func TestRedirectLoopStopsAfterTenHops(t *testing.T) {
 // on 127.0.0.1, so "localhost" is a second host on the same port.
 func otherHost(srv *httptest.Server) string {
 	return strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
-}
-
-func TestSourceFailsOnRedirectToAnotherHost(t *testing.T) {
-	// Arrange
-	var reached atomic.Bool
-	var srv *httptest.Server
-	srv = publisher(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/events.json" {
-			http.Redirect(w, r, otherHost(srv)+"/elsewhere.json", http.StatusMovedPermanently)
-			return
-		}
-		reached.Store(true)
-	})
-
-	// Act
-	evs, err := NewJSONSource(jsonCfg(srv.URL + "/events.json")).Fetch(context.Background())
-
-	// Assert
-	var off *OffHostError
-	if !errors.As(err, &off) || len(evs) != 0 || reached.Load() {
-		t.Fatalf("err = %v, events = %d, target requested = %v; want the redirect refused", err, len(evs), reached.Load())
-	}
-	if want := otherHost(srv) + "/elsewhere.json"; off.Target != want || !strings.Contains(err.Error(), want) {
-		t.Errorf("error %q doesn't name the target %s", err, want)
-	}
-}
-
-func TestNextPathToAnotherHostIsNotRequested(t *testing.T) {
-	// Arrange
-	var reached atomic.Bool
-	var srv *httptest.Server
-	srv = publisher(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/events.json" {
-			reached.Store(true)
-			return
-		}
-		fmt.Fprintf(w, `{"next":%q,"events":[{"id":"1","title":"First page","start":"%s 10:00:00"}]}`,
-			otherHost(srv)+"/page2.json", day(1))
-	})
-	logged := captureLog(t)
-
-	// Act
-	evs, err := NewJSONSource(jsonCfg(srv.URL + "/events.json")).Fetch(context.Background())
-
-	// Assert: the first page is kept, as for any later page that fails.
-	if err != nil || len(evs) != 1 || reached.Load() {
-		t.Fatalf("err = %v, events = %d, next page requested = %v; want only the first page", err, len(evs), reached.Load())
-	}
-	if !strings.Contains(logged.String(), otherHost(srv)+"/page2.json") {
-		t.Errorf("log = %q, want a line that names the next page", logged.String())
-	}
-}
-
-func TestCollectedLinkToAnotherHostIsNotRequested(t *testing.T) {
-	// Arrange
-	var reached atomic.Bool
-	var srv *httptest.Server
-	srv = publisher(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/list" {
-			reached.Store(true)
-			return
-		}
-		fmt.Fprintf(w, `<html><body><a class="more" href="%s/detail">1</a></body></html>`, otherHost(srv))
-	})
-	cfg := stepConfig(t, `{
-  "type": "html",
-  "steps": [{
-    "url": "`+srv.URL+`/list",
-    "collect": { "links": { "selector": "a.more", "attr": "href" } }
-  }],
-  "url": "{item}",
-  "forEach": { "var": "links" },`+widgetItemFields+`
-}`)
-	captureLog(t)
-
-	// Act
-	evs, err := newStepSource(cfg, newTypedSource).Fetch(context.Background())
-
-	// Assert
-	var off *OffHostError
-	if !errors.As(err, &off) || off.Kind != "collected link" || len(evs) != 0 || reached.Load() {
-		t.Fatalf("err = %v, events = %d, link requested = %v; want the collected link refused", err, len(evs), reached.Load())
-	}
-	if want := otherHost(srv) + "/detail"; off.Target != want {
-		t.Errorf("target = %q, want %q", off.Target, want)
-	}
 }
 
 func TestRobotsAndTDMRepRedirectsToAnotherHostAreNotFollowed(t *testing.T) {

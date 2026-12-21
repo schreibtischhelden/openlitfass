@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
 )
@@ -58,7 +59,7 @@ func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
-	resp, err := httpClient.Do(req)
+	resp, err := httpfetch.Client().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", s.cfg.URL, err)
 	}
@@ -67,7 +68,7 @@ func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		return nil, fmt.Errorf("fetch %s: unexpected status %s", s.cfg.URL, resp.Status)
 	}
 
-	body, err := readBody(resp.Body)
+	body, err := httpfetch.ReadBody(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}

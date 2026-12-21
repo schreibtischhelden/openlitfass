@@ -4,9 +4,10 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"testing"
+
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/mapping"
-	"testing"
 )
 
 func TestRSSAttributesForImages(t *testing.T) {

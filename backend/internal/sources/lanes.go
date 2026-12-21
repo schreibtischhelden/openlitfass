@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/model"
 )
 
@@ -37,7 +38,7 @@ type Outcome struct {
 // after the other, in the order of all, and up to fetchWorkers lanes run
 // at the same time, in the order of their first source. So a host that
 // hangs holds up only its own lane, while the per-host throttle
-// (throttle.go) still sees at most one request per host at a time.
+// (package httpfetch) still sees at most one request per host at a time.
 //
 // The lane of a step source is the host of its main URL; a step may
 // request another host, which can be the host of another lane running at
@@ -65,7 +66,7 @@ func FetchAll(ctx context.Context, all []Source) []Outcome {
 					// Every source went through harden(): a panic or a
 					// hang inside one surfaces as an ordinary error here.
 					t0 := time.Now()
-					sctx, stats := WithFetchStats(ctx)
+					sctx, stats := httpfetch.WithFetchStats(ctx)
 					events, err := all[i].Fetch(sctx)
 					out[i] = Outcome{Events: events, Err: err, Duration: time.Since(t0), CacheHits: stats.CacheHits()}
 				}
@@ -99,14 +100,14 @@ func groupLanes(all []Source) [][]int {
 
 // laneKey is the lane of a source fetching rawURL: its host name in lower
 // case without a leading "www." (the variant a redirect may switch to, see
-// sameSite) and with the port if the URL names one. "" means the URL
+// httpfetch) and with the port if the URL names one. "" means the URL
 // names no host.
 func laneKey(rawURL string) string {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil {
 		return ""
 	}
-	host := strings.TrimPrefix(canonicalHost(u.Hostname()), "www.")
+	host := strings.TrimPrefix(httpfetch.CanonicalHost(u.Hostname()), "www.")
 	if host == "" {
 		return ""
 	}
@@ -215,7 +216,7 @@ func (s *hostTimeoutSource) Fetch(ctx context.Context) ([]model.Event, error) {
 // than an answer such as an HTTP error, a rate limit or a robots.txt
 // block.
 func isTimeout(err error) bool {
-	if BlockReason(err) != "" {
+	if httpfetch.BlockReason(err) != "" {
 		return false
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
@@ -223,4 +224,13 @@ func isTimeout(err error) bool {
 	}
 	var ne net.Error
 	return errors.As(err, &ne) && ne.Timeout()
+}
+
+// StartRun marks the start of a fetch run: the transport's per-run state
+// is reset (httpfetch.StartRun: rate limits whose Retry-After has passed,
+// the once-per-run robots.txt log lines) and hosts that timed out in an
+// earlier run are tried again (withHostTimeouts).
+func StartRun() {
+	timedOutHosts.reset()
+	httpfetch.StartRun()
 }

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/model"
 )
 
@@ -52,7 +53,7 @@ func (f *fakeSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		}
 	}
 	if f.delay > 0 {
-		if err := sleepContext(ctx, f.delay); err != nil {
+		if err := httpfetch.Sleep(ctx, f.delay); err != nil {
 			return nil, err
 		}
 	}
@@ -101,7 +102,7 @@ func TestFetchAllRunsHostsInParallelButOneSourcePerHost(t *testing.T) {
 					t.Errorf("two sources of %s ran at the same time", host)
 				}
 				mu.Unlock()
-				err := sleepContext(ctx, 20*time.Millisecond)
+				err := httpfetch.Sleep(ctx, 20*time.Millisecond)
 				mu.Lock()
 				running--
 				perHost[host]--
@@ -153,8 +154,8 @@ func TestHostTimeoutSkipsTheHostsLaterSources(t *testing.T) {
 func TestHostTimeoutIgnoresAnswersAndTheRunsEnd(t *testing.T) {
 	cases := map[string]error{
 		"http error": errors.New("GET https://x.example/feed: 500 Internal Server Error"),
-		"rate limit": &BlockedError{Reason: BlockRateLimit, URL: "https://x.example/", Detail: "429"},
-		"robots":     &BlockedError{Reason: BlockRobots, URL: "https://x.example/", Detail: "disallowed"},
+		"rate limit": &httpfetch.BlockedError{Reason: httpfetch.BlockRateLimit, URL: "https://x.example/", Detail: "429"},
+		"robots":     &httpfetch.BlockedError{Reason: httpfetch.BlockRobots, URL: "https://x.example/", Detail: "disallowed"},
 	}
 	for name, err := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -236,7 +237,7 @@ func TestFetchAllStepToAnotherLanesHostOnlyWaits(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		resp, err := httpClient.Do(req)
+		resp, err := httpfetch.Client().Do(req)
 		if err != nil {
 			return err
 		}

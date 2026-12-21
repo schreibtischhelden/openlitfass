@@ -1,4 +1,4 @@
-package sources
+package httpfetch
 
 import (
 	"fmt"
@@ -50,10 +50,10 @@ func checkFollowUp(kind string, origin, prev, target *url.URL) error {
 	return &OffHostError{Kind: kind, From: prev.Redacted(), Target: target.Redacted(), Reason: reason}
 }
 
-// checkFollowUpURL is checkFollowUp for URLs as strings. A URL that cannot
+// CheckFollowUpURL is checkFollowUp for URLs as strings. A URL that cannot
 // be parsed or names no host passes: the request itself then fails with
 // the better message.
-func checkFollowUpURL(kind, origin, prev, target string) error {
+func CheckFollowUpURL(kind, origin, prev, target string) error {
 	o, errO := url.Parse(origin)
 	p, errP := url.Parse(prev)
 	t, errT := url.Parse(target)

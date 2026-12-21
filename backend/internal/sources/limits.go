@@ -15,7 +15,7 @@ import (
 	"openlitfass/backend/internal/textclean"
 )
 
-// The response limit (readBody) bounds what is read from a source, not what
+// The response limit (httpfetch.ReadBody) bounds what is read from a source, not what
 // it turns into: a few hundred kilobytes can describe hundreds of thousands
 // of items, or one field of many megabytes that every visitor then
 // downloads. The limits below bound what one source contributes to a run.

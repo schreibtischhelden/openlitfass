@@ -579,3 +579,31 @@ func TestStepsCollectMonthsIsRefused(t *testing.T) {
 		t.Errorf("err = %v, want the built-in name refused", err)
 	}
 }
+func TestPacerWaitsForTheLongerCrawlDelay(t *testing.T) {
+	// Arrange: requestDelaySeconds would allow the request now, the host's
+	// Crawl-delay only in 80 ms; each request has 60 ms of its own
+	ready := time.Now().Add(80 * time.Millisecond)
+	p := &pacer{delay: 10 * time.Millisecond, timeout: 60 * time.Millisecond,
+		readyAt: func(context.Context, string) time.Time { return ready }}
+	var started time.Time
+	var left time.Duration
+
+	// Act
+	err := p.do(context.Background(), "https://example.org/", func(ctx context.Context) error {
+		started = time.Now()
+		deadline, _ := ctx.Deadline()
+		left = time.Until(deadline)
+		return nil
+	})
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started.Before(ready) {
+		t.Errorf("request started %s before the host allowed it", ready.Sub(started))
+	}
+	if left < 40*time.Millisecond {
+		t.Errorf("request had %s of its time limit left, want the wait not to count", left)
+	}
+}
