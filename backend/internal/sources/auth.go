@@ -50,26 +50,6 @@ func (c *credentials) rejected(u *url.URL, status string) error {
 		u.Redacted(), status, c.env, hostPort(c.host, c.port))
 }
 
-func effectivePort(u *url.URL) string {
-	if p := u.Port(); p != "" {
-		return p
-	}
-	if u.Scheme == "http" {
-		return "80"
-	}
-	return "443"
-}
-
-func hostPort(host, port string) string {
-	if strings.Contains(host, ":") {
-		host = "[" + host + "]"
-	}
-	if port == "443" {
-		return host
-	}
-	return host + ":" + port
-}
-
 // b64token is a bearer token as RFC 6750 section 2.1 allows it.
 var b64token = regexp.MustCompile(`^[A-Za-z0-9\-._~+/]+=*$`)
 

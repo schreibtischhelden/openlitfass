@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strings"
 )
 
 // A source is configured for one host. What that host answers must not
@@ -62,17 +61,6 @@ func checkFollowUpURL(kind, origin, prev, target string) error {
 		return nil
 	}
 	return checkFollowUp(kind, o, p, t)
-}
-
-// sameSite reports whether two host names are equal or differ only by a
-// leading "www.".
-func sameSite(a, b string) bool {
-	a, b = canonicalHost(a), canonicalHost(b)
-	return a == b || a == "www."+b || b == "www."+a
-}
-
-func canonicalHost(h string) string {
-	return strings.TrimSuffix(strings.ToLower(h), ".")
 }
 
 // checkRedirect is the CheckRedirect of httpClient: at most maxRedirects
