@@ -1,39 +1,6 @@
 package sources
 
-import (
-	"context"
-	"net/http"
-
-	"openlitfass/backend/internal/model"
-)
-
-type ignoreRobotsKey struct{}
-
-// withRobotsIgnored marks ctx so requests made with it skip the robots.txt
-// check (source config "ignoreRobots").
-func withRobotsIgnored(ctx context.Context) context.Context {
-	return context.WithValue(ctx, ignoreRobotsKey{}, true)
-}
-
-func robotsIgnored(ctx context.Context) bool {
-	v, _ := ctx.Value(ignoreRobotsKey{}).(bool)
-	return v
-}
-
-// withIgnoreRobots runs inner with the robots.txt check switched off.
-func withIgnoreRobots(inner Source) Source {
-	return &ignoreRobotsSource{inner: inner}
-}
-
-type ignoreRobotsSource struct {
-	inner Source
-}
-
-func (s *ignoreRobotsSource) Name() string { return s.inner.Name() }
-
-func (s *ignoreRobotsSource) Fetch(ctx context.Context) ([]model.Event, error) {
-	return s.inner.Fetch(withRobotsIgnored(ctx))
-}
+import "net/http"
 
 // polite is the transport of httpClient; StartRun and the request pacing
 // of step sources (pacer) use its per-host state too. Its connections go

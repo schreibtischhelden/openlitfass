@@ -33,21 +33,6 @@ type credentials struct {
 	port          string // its effective port
 }
 
-type credentialsKey struct{}
-
-// withCredentials marks ctx so that requests made with it carry c where
-// c.sendsTo allows.
-func withCredentials(ctx context.Context, c *credentials) context.Context {
-	return context.WithValue(ctx, credentialsKey{}, c)
-}
-
-// credentialsFrom returns the credentials of the source ctx belongs to,
-// or nil.
-func credentialsFrom(ctx context.Context) *credentials {
-	c, _ := ctx.Value(credentialsKey{}).(*credentials)
-	return c
-}
-
 // sendsTo reports whether c may go with a request to u: https, and the
 // host and port of the source's url.
 func (c *credentials) sendsTo(u *url.URL) bool {
