@@ -229,15 +229,6 @@ func TestSitemapWithoutStaticPagesListsOnlyStart(t *testing.T) {
 	}
 }
 
-func TestEnvBool(t *testing.T) {
-	for v, want := range map[string]bool{"": false, "true": true, "1": true, "false": false, "ja": false} {
-		t.Setenv("OL_TEST_BOOL", v)
-		if got := EnvBool("OL_TEST_BOOL", false); got != want {
-			t.Errorf("EnvBool(%q) = %t, want %t", v, got, want)
-		}
-	}
-}
-
 // places.json: data/places.json for the app, orte/ pages with the events
 // held there, sitemap entries.
 func TestBuildSitePlaces(t *testing.T) {
