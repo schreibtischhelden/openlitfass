@@ -14,7 +14,7 @@
 //	    "lat": 52.546, "lon": 13.456,         // optional, for the map link and snippet
 //	    "url": "https://…",                    // optional, own website
 //	    "openingHours": "…", "season": "…",    // optional, free text
-//	    "hours": "Mo-Fr 10:00-18:00; PH off",  // optional, see ParseHours
+//	    "hours": "Mo-Fr 10:00-18:00; PH off",  // optional, see openinghours.Parse
 //	    "match": ["Jüdischer Friedhof"],       // optional, see Matches
 //	    "refs": ["osm:way/123", "vow:5809"],   // optional, see Lookup
 //	    "origin": {                            // optional, see Origin
@@ -36,6 +36,7 @@ import (
 	"strings"
 
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/openinghours"
 	"openlitfass/backend/internal/textclean"
 )
 
@@ -64,7 +65,7 @@ type Place struct {
 	// by its id or one of these (model.Event.Place, see Lookup).
 	Refs []string `json:"refs,omitempty"`
 	// Hours are the opening hours in OpenStreetMap opening_hours syntax
-	// (see ParseHours), next to the free-text OpeningHours and Season.
+	// (see openinghours.Parse), next to the free-text OpeningHours and Season.
 	Hours string `json:"hours,omitempty"`
 	// Origin gives the source of single details, keyed by their JSON
 	// field name ("hours", "address", …; see originFields).
@@ -74,8 +75,8 @@ type Place struct {
 	// instance file is replaced. They are kept apart from the fields an
 	// instance writes, so that further information per field (such as
 	// where a value comes from) can be added next to them later.
-	HoursRules []HoursRule   `json:"hoursRules,omitempty"`
-	HoursView  []HoursPeriod `json:"hoursView,omitempty"`
+	HoursRules []openinghours.Rule   `json:"hoursRules,omitempty"`
+	HoursView  []openinghours.Period `json:"hoursView,omitempty"`
 }
 
 type File struct {
@@ -135,14 +136,14 @@ func Load(path string) (*File, error) {
 		}
 		pl.HoursRules, pl.HoursView = nil, nil
 		if strings.TrimSpace(pl.Hours) != "" {
-			rules, err := ParseHours(pl.Hours)
+			rules, err := openinghours.Parse(pl.Hours)
 			if err != nil {
 				return nil, fmt.Errorf("%s: place %q: hours: %w", path, p.ID, err)
 			}
-			if HasPH(rules) && f.PublicHolidays == "" {
+			if openinghours.HasPH(rules) && f.PublicHolidays == "" {
 				return nil, fmt.Errorf(`%s: place %q: hours name public holidays (PH), but "publicHolidays" names no day list`, path, p.ID)
 			}
-			pl.HoursRules, pl.HoursView = rules, HoursView(rules)
+			pl.HoursRules, pl.HoursView = rules, openinghours.View(rules)
 		}
 	}
 	f.HolidayDates = nil

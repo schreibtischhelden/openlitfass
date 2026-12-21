@@ -1,25 +1,25 @@
-package places
+package openinghours
 
 import (
 	"fmt"
 	"strings"
 )
 
-// HoursPeriod is one block of the opening hours as shown on a place page:
+// Period is one block of the opening hours as shown on a place page:
 // the week of a season (or of the whole year) or one exception. The texts
 // are German like the rest of the calendar.
-type HoursPeriod struct {
+type Period struct {
 	// Title names the dates ("April–September", "24.–26. Dezember"); empty
 	// for the whole year.
 	Title string `json:"title,omitempty"`
 	// Dates are the dates the period covers, for marking the current one.
 	Dates []DateRange `json:"dates,omitempty"`
-	Rows  []HoursRow  `json:"rows"`
+	Rows  []Row       `json:"rows"`
 }
 
-// HoursRow is one line: days ("Mo–Fr", "Feiertage"; empty when the period
+// Row is one line: days ("Mo–Fr", "Feiertage"; empty when the period
 // has no weekdays) and their hours ("9:00–17:30 Uhr", "geschlossen").
-type HoursRow struct {
+type Row struct {
 	Days  string `json:"days,omitempty"`
 	Times string `json:"times"`
 }
@@ -39,7 +39,7 @@ type dayState struct {
 	comment string
 }
 
-func (s *dayState) apply(r HoursRule) {
+func (s *dayState) apply(r Rule) {
 	if r.Additional && s.set && !s.off && !s.unknown {
 		if r.Off || r.Unknown {
 			return
@@ -50,7 +50,7 @@ func (s *dayState) apply(r HoursRule) {
 	*s = dayState{set: true, times: ruleTimes(r), off: r.Off, unknown: r.Unknown, comment: r.Comment}
 }
 
-func ruleTimes(r HoursRule) []Span {
+func ruleTimes(r Rule) []Span {
 	if r.Off || r.Unknown {
 		return nil
 	}
@@ -92,7 +92,7 @@ func clock(m int) string {
 	return fmt.Sprintf("%d:%02d", m/60, m%60)
 }
 
-func matchesDay(r HoursRule, d int) bool {
+func matchesDay(r Rule, d int) bool {
 	if len(r.Days) == 0 {
 		return !r.PH
 	}
@@ -116,18 +116,18 @@ func sameDates(a, b []DateRange) bool {
 	return true
 }
 
-// HoursView arranges the rules for display: one week per season (rules
+// View arranges the rules for display: one week per season (rules
 // with dates and weekdays, together with the rules for the whole year),
 // one line per exception (rules with dates but no weekdays) and, without
 // seasons, the week for the whole year. It approximates the rules for a
 // reader; the exact evaluation ("open now") happens in the frontend.
-func HoursView(rules []HoursRule) []HoursPeriod {
+func View(rules []Rule) []Period {
 	type group struct {
 		dates  []DateRange
-		rules  []HoursRule
+		rules  []Rule
 		weekly bool
 	}
-	var base []HoursRule
+	var base []Rule
 	var groups []*group
 	for _, r := range rules {
 		if len(r.Dates) == 0 {
@@ -154,9 +154,9 @@ func HoursView(rules []HoursRule) []HoursPeriod {
 		seasons = seasons || g.weekly
 	}
 
-	var out []HoursPeriod
+	var out []Period
 	if !seasons && len(base) > 0 {
-		out = append(out, HoursPeriod{Rows: week(base)})
+		out = append(out, Period{Rows: week(base)})
 	}
 	for _, g := range groups {
 		if !g.weekly {
@@ -164,23 +164,23 @@ func HoursView(rules []HoursRule) []HoursPeriod {
 			for _, r := range g.rules {
 				s.apply(r)
 			}
-			out = append(out, HoursPeriod{Title: datesTitle(g.dates), Dates: g.dates, Rows: []HoursRow{{Times: s.text()}}})
+			out = append(out, Period{Title: datesTitle(g.dates), Dates: g.dates, Rows: []Row{{Times: s.text()}}})
 			continue
 		}
-		var rs []HoursRule
+		var rs []Rule
 		for _, r := range rules {
 			if len(r.Dates) == 0 || sameDates(r.Dates, g.dates) {
 				rs = append(rs, r)
 			}
 		}
-		out = append(out, HoursPeriod{Title: datesTitle(g.dates), Dates: g.dates, Rows: week(rs)})
+		out = append(out, Period{Title: datesTitle(g.dates), Dates: g.dates, Rows: week(rs)})
 	}
 	return out
 }
 
 // week returns the rows for Monday to Sunday, consecutive days with the
 // same hours on one row, and a row for public holidays if a rule names them.
-func week(rules []HoursRule) []HoursRow {
+func week(rules []Rule) []Row {
 	var texts [7]string
 	allUnknown := true
 	for d := 0; d < 7; d++ {
@@ -193,13 +193,13 @@ func week(rules []HoursRule) []HoursRow {
 		texts[d] = s.text()
 		allUnknown = allUnknown && s.set && s.unknown
 	}
-	var rows []HoursRow
+	var rows []Row
 	if texts == [7]string{texts[0], texts[0], texts[0], texts[0], texts[0], texts[0], texts[0]} {
 		days := "täglich"
 		if allUnknown {
 			days = ""
 		}
-		rows = append(rows, HoursRow{Days: days, Times: texts[0]})
+		rows = append(rows, Row{Days: days, Times: texts[0]})
 	} else {
 		for d := 0; d < 7; {
 			e := d
@@ -212,7 +212,7 @@ func week(rules []HoursRule) []HoursRow {
 			} else if e > d {
 				days += "–" + dayShort[e]
 			}
-			rows = append(rows, HoursRow{Days: days, Times: texts[d]})
+			rows = append(rows, Row{Days: days, Times: texts[d]})
 			d = e + 1
 		}
 	}
@@ -223,7 +223,7 @@ func week(rules []HoursRule) []HoursRow {
 				s.apply(r)
 			}
 		}
-		rows = append(rows, HoursRow{Days: "Feiertage", Times: s.text()})
+		rows = append(rows, Row{Days: "Feiertage", Times: s.text()})
 	}
 	return rows
 }
