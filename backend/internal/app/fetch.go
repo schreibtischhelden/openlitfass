@@ -72,10 +72,12 @@ func openHTTPCache(inst instance.Instance, cfg settings.FetchSettings) *httpfetc
 // error: Written is false then, and Failed tells whether that's because
 // sources failed.
 //
-// now is the clock of the run (time.Now in production); together with
-// inst.Location it decides "today" for every source, the carry-over and
-// the generation stamps.
-func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time) (res FetchResult, err error) {
+// client holds the per-host state that outlives the run (rate limits,
+// robots.txt and tdmrep.json, see httpfetch.Client.ForRun); the caller
+// keeps it for as long as it fetches. now is the clock of the run
+// (time.Now in production); together with inst.Location it decides
+// "today" for every source, the carry-over and the generation stamps.
+func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time) (res FetchResult, err error) {
 	clk := model.Clock{Loc: inst.Location, Now: now}
 	outPath := inst.EventsOutput()
 	// Loaded and validated up front, before spending time fetching, so a
@@ -85,11 +87,11 @@ func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettin
 		return res, fmt.Errorf("load category registry: %w", err)
 	}
 
-	// Everything the sources of this run share travels in run; nothing is
-	// left in package state, so runs do not affect each other.
+	// Everything the sources of this run share travels in run, nothing in
+	// package state; only client's per-host state carries over.
 	cache := openHTTPCache(inst, cfg)
 	run := sources.Run{
-		Client: httpfetch.New(
+		Client: client.ForRun(
 			httpfetch.WithUserAgent(settings.Version, cfg.Contact),
 			httpfetch.WithPrivateAddresses(cfg.AllowPrivateAddresses),
 			httpfetch.WithHTTPCache(cache),

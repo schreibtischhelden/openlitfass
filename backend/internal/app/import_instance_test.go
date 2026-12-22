@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/sources"
 	"openlitfass/backend/internal/writer"
@@ -46,7 +47,7 @@ func TestImportedEventsTravelOneHop(t *testing.T) {
 	}
 
 	// Act
-	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow); err != nil {
+	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 

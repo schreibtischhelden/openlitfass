@@ -25,16 +25,17 @@ import (
 // cache (httpcache.go), so a revalidated response (304) also counts as a
 // request to the host.
 //
-// A Client is safe for concurrent use by the sources of one run. Its
-// per-host state (throttle, rate limits, robots.txt and tdmrep.json) lives
-// as long as the Client; build one per run with New, and use NextRun to
-// carry that state into the next run of the same process.
+// A Client is safe for concurrent use. Its per-host state (throttle, rate
+// limits, robots.txt and tdmrep.json) lives as long as the Client: the
+// caller keeps one for as long as it fetches (serve across all its runs,
+// fetch for its one run) and derives the Client of each run with ForRun,
+// which sets the options of that run and shares the per-host state.
 type Client struct {
 	http   *http.Client
 	polite *politeTransport
 }
 
-// Option configures a Client built by New or NextRun.
+// Option configures a Client built by New or ForRun.
 type Option func(*clientConfig)
 
 type clientConfig struct {
@@ -79,13 +80,13 @@ func New(opts ...Option) *Client {
 	return newClient(nil, opts)
 }
 
-// NextRun returns a Client for the next fetch run of the same process,
-// configured by opts alone, that keeps c's per-host state: hosts that
-// rate-limited an earlier run are asked again only once their Retry-After
-// has passed, and robots.txt and tdmrep.json are read again only when
-// their cache entry expires. A robots.txt that still cannot be read is
-// logged again. c must not be used any more.
-func (c *Client) NextRun(opts ...Option) *Client {
+// ForRun starts a fetch run: it returns a Client configured by opts alone
+// (c's own options do not carry over) that shares c's per-host state.
+// Hosts that rate-limited an earlier run are asked again only once their
+// Retry-After has passed, robots.txt and tdmrep.json are read again only
+// when their cache entry expires, and a robots.txt that still cannot be
+// read is logged again. c stays usable for later runs.
+func (c *Client) ForRun(opts ...Option) *Client {
 	c.polite.startRun()
 	return newClient(c.polite.hostCaches, opts)
 }

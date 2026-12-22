@@ -23,7 +23,7 @@ type politeTransport struct {
 }
 
 // hostCaches is the per-host state of politeTransport, which a Client
-// hands on to the Client of the next run (Client.NextRun).
+// shares with the Clients of its runs (Client.ForRun).
 type hostCaches struct {
 	robots   *robotsCache
 	tdmrep   *tdmrepCache

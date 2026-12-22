@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/app"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/site"
@@ -79,6 +80,10 @@ type Server struct {
 
 	// fetch replaces app.Fetch in tests.
 	fetch func(context.Context, instance.Instance, settings.FetchSettings, func() time.Time) (app.FetchResult, error)
+	// client makes the requests of every fetch run, so its per-host state
+	// (Retry-After, robots.txt and tdmrep.json) carries over from run to run.
+	clientOnce sync.Once
+	client     *httpfetch.Client
 
 	mu      sync.Mutex
 	status  Status
@@ -198,7 +203,10 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 	}()
 	fetch := s.fetch
 	if fetch == nil {
-		fetch = app.Fetch
+		s.clientOnce.Do(func() { s.client = httpfetch.New() })
+		fetch = func(ctx context.Context, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time) (app.FetchResult, error) {
+			return app.Fetch(ctx, s.client, inst, cfg, now)
+		}
 	}
 	res, err := fetch(ctx, s.Instance, s.FetchSettings, s.clock())
 	s.setStatus(func(st *Status) {

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/app"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/update"
@@ -34,7 +35,7 @@ func main() {
 	resolved := settings.ResolveSettings(inst.Config, settings.Flags{})
 	log.Printf("settings: %s", resolved)
 
-	res, err := app.Fetch(context.Background(), inst, resolved.Fetch(), time.Now)
+	res, err := app.Fetch(context.Background(), httpfetch.New(), inst, resolved.Fetch(), time.Now)
 	update.CheckForUpdate(context.Background())
 	if err != nil {
 		log.Fatal(err)

@@ -129,7 +129,7 @@ func TestClientUsesItsHTTPCache(t *testing.T) {
 	}
 }
 
-func TestNextRunKeepsTheRateLimitsOfTheHosts(t *testing.T) {
+func TestForRunKeepsTheRateLimitsOfTheHosts(t *testing.T) {
 	t.Parallel()
 	// Arrange: a host asks for two minutes of rest
 	var requests atomic.Int32
@@ -149,7 +149,7 @@ func TestNextRunKeepsTheRateLimitsOfTheHosts(t *testing.T) {
 	}
 
 	// Act
-	next := client.NextRun(WithPrivateAddresses(true))
+	next := client.ForRun(WithPrivateAddresses(true))
 	_, errNext := clientGet(t, next, srv.URL+"/events")
 	_, errFresh := clientGet(t, New(WithPrivateAddresses(true)), srv.URL+"/events")
 
