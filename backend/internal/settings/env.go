@@ -187,114 +187,11 @@ func ResolveSettings(c instance.Config, f Flags) (Settings, error) {
 	if f.FetchInterval != nil {
 		r.checkFlag("-interval", *f.FetchInterval, 0, maxDurationSetting)
 	}
-	fileInterval := minutesSetting(&r, c.FetchIntervalMinutes, "fetchIntervalMinutes", 0)
-	var fileTimeout *time.Duration
-	if c.FetchTimeoutMinutes != 0 {
-		fileTimeout = minutesSetting(&r, &c.FetchTimeoutMinutes, "fetchTimeoutMinutes", 1)
-	}
-	var fileContact *string
-	if s := strings.TrimSpace(c.UserAgentContact); s != "" {
-		fileContact = &s
-	}
-	var fileMaxEvents *int
-	if c.MaxEventsPerSource != 0 {
-		fileMaxEvents = intFile(&r, &c.MaxEventsPerSource, "maxEventsPerSource", 1, maxEventsPerSourceCap)
-	}
-	var fileHTTPCacheMaxMB *int
-	if c.HTTPCacheMaxMB != 0 {
-		fileHTTPCacheMaxMB = intFile(&r, &c.HTTPCacheMaxMB, "httpCacheMaxMB", 1, maxHTTPCacheMaxMB)
-	}
-	var fileMaxConnections *int
-	if c.MaxConnections != 0 {
-		fileMaxConnections = intFile(&r, &c.MaxConnections, "maxConnections", 1, maxConnectionsCap)
-	}
-	fileMaxPerClient := intFile(&r, c.MaxConnectionsPerClient, "maxConnectionsPerClient", 0, maxConnectionsCap)
-
-	contactDefault := Setting[string]{Value: strings.TrimSpace(c.BaseURL), Source: "instance.json baseUrl"}
-	if contactDefault.Value == "" {
-		contactDefault.Source = "default"
-	}
-	s := Settings{
-		StaticPages: resolve(&r, layers[bool]{
-			flagName: "static-pages", flag: f.StaticPages,
-			env: EnvStaticPages, parse: parseBool,
-			key: "staticPages", file: c.StaticPages,
-			def: Setting[bool]{Value: false, Source: "default"},
-		}),
-		Sitemap: resolve(&r, layers[bool]{
-			flagName: "sitemap", flag: f.Sitemap,
-			env: EnvSitemap, parse: parseBool,
-			key: "sitemap", file: c.Sitemap,
-			def: Setting[bool]{Value: false, Source: "default"},
-		}),
-		Embed: resolve(&r, layers[bool]{
-			flagName: "embed", flag: f.Embed,
-			env: EnvEmbed, parse: parseBool,
-			key: "embed", file: c.Embed,
-			def: Setting[bool]{Value: false, Source: "default"},
-		}),
-		FetchInterval: resolve(&r, layers[time.Duration]{
-			flagName: "interval", flag: f.FetchInterval,
-			env: EnvFetchInterval, parse: durationParser(0, maxDurationSetting),
-			key: "fetchIntervalMinutes", file: fileInterval,
-			def: Setting[time.Duration]{Value: defaultFetchPeriod, Source: "default"},
-		}),
-		FetchTimeout: resolve(&r, layers[time.Duration]{
-			env: EnvFetchTimeout, parse: durationParser(time.Second, maxDurationSetting),
-			key: "fetchTimeoutMinutes", file: fileTimeout,
-			def: Setting[time.Duration]{Value: instance.DefaultFetchTimeout, Source: "default"},
-		}),
-		HTTPCache: resolve(&r, layers[bool]{
-			env: EnvHTTPCache, parse: parseBool,
-			key: "httpCache", file: c.HTTPCache,
-			def: Setting[bool]{Value: true, Source: "default"},
-		}),
-		HTTPCacheMaxMB: resolve(&r, layers[int]{
-			env: EnvHTTPCacheMaxMB, parse: intParser(1, maxHTTPCacheMaxMB),
-			key: "httpCacheMaxMB", file: fileHTTPCacheMaxMB,
-			def: Setting[int]{Value: httpfetch.DefaultHTTPCacheMaxBytes >> 20, Source: "default"},
-		}),
-		UserAgentContact: resolve(&r, layers[string]{
-			env: EnvUserAgentContact, parse: parseText,
-			key: "userAgentContact", file: fileContact,
-			def: contactDefault,
-		}),
-		AllowPrivate: resolve(&r, layers[bool]{
-			env: EnvAllowPrivate, parse: parseBool,
-			key: "allowPrivateAddresses", file: c.AllowPrivateAddresses,
-			def: Setting[bool]{Value: false, Source: "default"},
-		}),
-		MaxEvents: resolve(&r, layers[int]{
-			env: EnvMaxEvents, parse: intParser(1, maxEventsPerSourceCap),
-			key: "maxEventsPerSource", file: fileMaxEvents,
-			def: Setting[int]{Value: sources.DefaultMaxEventsPerSource, Source: "default"},
-		}),
-		MaxConnections: resolve(&r, layers[int]{
-			env: EnvMaxConnections, parse: intParser(1, maxConnectionsCap),
-			key: "maxConnections", file: fileMaxConnections,
-			def: Setting[int]{Value: DefaultMaxConnections, Source: "default"},
-		}),
-		MaxConnectionsPerClient: resolve(&r, layers[int]{
-			env: EnvMaxConnectionsPerClient, parse: intParser(0, maxConnectionsCap),
-			key: "maxConnectionsPerClient", file: fileMaxPerClient,
-			def: Setting[int]{Value: DefaultMaxConnectionsPerClient, Source: "default"},
-		}),
-		PublicHealthz: resolve(&r, layers[bool]{
-			env: EnvPublicHealthz, parse: parseBool,
-			key: "publicHealthz", file: c.PublicHealthz,
-			def: Setting[bool]{Value: true, Source: "default"},
-		}),
-		Metrics: resolve(&r, layers[bool]{
-			env: EnvMetrics, parse: parseBool,
-			key: "metrics", file: c.Metrics,
-			def: Setting[bool]{Value: true, Source: "default"},
-		}),
-		DetailedStatus: resolve(&r, layers[bool]{
-			env: EnvDetailedStatus, parse: parseBool,
-			key: "detailedStatus", file: c.DetailedStatus,
-			def: Setting[bool]{Value: true, Source: "default"},
-		}),
-	}
+	file := readFileValues(&r, c)
+	var s Settings
+	resolveSite(&r, c, f, file, &s)
+	resolveFetch(&r, c, file, &s)
+	resolveMonitoring(&r, c, file, &s)
 	s.serveSettings = resolveServe(&r, c, f.LogClientIP)
 	s.LogFormat, s.LogLevel = resolveLog(&r, c, f)
 	if raw := os.Getenv(EnvUpdateCheck); raw != "" {
@@ -307,6 +204,133 @@ func ResolveSettings(c instance.Config, f Flags) (Settings, error) {
 	}
 	s.Conflicts = r.conflicts
 	return s, nil
+}
+
+// fileValues are the instance.json values that are checked or converted
+// before they become a layer; nil when not set or invalid.
+type fileValues struct {
+	interval       *time.Duration
+	timeout        *time.Duration
+	contact        *string
+	maxEvents      *int
+	httpCacheMaxMB *int
+	maxConnections *int
+	maxPerClient   *int
+}
+
+// readFileValues checks and converts the instance.json values of c,
+// recording invalid ones in r.
+func readFileValues(r *resolver, c instance.Config) fileValues {
+	var v fileValues
+	v.interval = minutesSetting(r, c.FetchIntervalMinutes, "fetchIntervalMinutes", 0)
+	if c.FetchTimeoutMinutes != 0 {
+		v.timeout = minutesSetting(r, &c.FetchTimeoutMinutes, "fetchTimeoutMinutes", 1)
+	}
+	if s := strings.TrimSpace(c.UserAgentContact); s != "" {
+		v.contact = &s
+	}
+	v.maxEvents = optionalIntFile(r, c.MaxEventsPerSource, "maxEventsPerSource", 1, maxEventsPerSourceCap)
+	v.httpCacheMaxMB = optionalIntFile(r, c.HTTPCacheMaxMB, "httpCacheMaxMB", 1, maxHTTPCacheMaxMB)
+	v.maxConnections = optionalIntFile(r, c.MaxConnections, "maxConnections", 1, maxConnectionsCap)
+	v.maxPerClient = intFile(r, c.MaxConnectionsPerClient, "maxConnectionsPerClient", 0, maxConnectionsCap)
+	return v
+}
+
+// resolveSite resolves the settings of the built site and the fetch
+// interval into s.
+func resolveSite(r *resolver, c instance.Config, f Flags, file fileValues, s *Settings) {
+	s.StaticPages = resolve(r, layers[bool]{
+		flagName: "static-pages", flag: f.StaticPages,
+		env: EnvStaticPages, parse: parseBool,
+		key: "staticPages", file: c.StaticPages,
+		def: Setting[bool]{Value: false, Source: "default"},
+	})
+	s.Sitemap = resolve(r, layers[bool]{
+		flagName: "sitemap", flag: f.Sitemap,
+		env: EnvSitemap, parse: parseBool,
+		key: "sitemap", file: c.Sitemap,
+		def: Setting[bool]{Value: false, Source: "default"},
+	})
+	s.Embed = resolve(r, layers[bool]{
+		flagName: "embed", flag: f.Embed,
+		env: EnvEmbed, parse: parseBool,
+		key: "embed", file: c.Embed,
+		def: Setting[bool]{Value: false, Source: "default"},
+	})
+	s.FetchInterval = resolve(r, layers[time.Duration]{
+		flagName: "interval", flag: f.FetchInterval,
+		env: EnvFetchInterval, parse: durationParser(0, maxDurationSetting),
+		key: "fetchIntervalMinutes", file: file.interval,
+		def: Setting[time.Duration]{Value: defaultFetchPeriod, Source: "default"},
+	})
+}
+
+// resolveFetch resolves the settings of a fetch run into s.
+func resolveFetch(r *resolver, c instance.Config, file fileValues, s *Settings) {
+	s.FetchTimeout = resolve(r, layers[time.Duration]{
+		env: EnvFetchTimeout, parse: durationParser(time.Second, maxDurationSetting),
+		key: "fetchTimeoutMinutes", file: file.timeout,
+		def: Setting[time.Duration]{Value: instance.DefaultFetchTimeout, Source: "default"},
+	})
+	s.HTTPCache = resolve(r, layers[bool]{
+		env: EnvHTTPCache, parse: parseBool,
+		key: "httpCache", file: c.HTTPCache,
+		def: Setting[bool]{Value: true, Source: "default"},
+	})
+	s.HTTPCacheMaxMB = resolve(r, layers[int]{
+		env: EnvHTTPCacheMaxMB, parse: intParser(1, maxHTTPCacheMaxMB),
+		key: "httpCacheMaxMB", file: file.httpCacheMaxMB,
+		def: Setting[int]{Value: httpfetch.DefaultHTTPCacheMaxBytes >> 20, Source: "default"},
+	})
+	contactDefault := Setting[string]{Value: strings.TrimSpace(c.BaseURL), Source: "instance.json baseUrl"}
+	if contactDefault.Value == "" {
+		contactDefault.Source = "default"
+	}
+	s.UserAgentContact = resolve(r, layers[string]{
+		env: EnvUserAgentContact, parse: parseText,
+		key: "userAgentContact", file: file.contact,
+		def: contactDefault,
+	})
+	s.AllowPrivate = resolve(r, layers[bool]{
+		env: EnvAllowPrivate, parse: parseBool,
+		key: "allowPrivateAddresses", file: c.AllowPrivateAddresses,
+		def: Setting[bool]{Value: false, Source: "default"},
+	})
+	s.MaxEvents = resolve(r, layers[int]{
+		env: EnvMaxEvents, parse: intParser(1, maxEventsPerSourceCap),
+		key: "maxEventsPerSource", file: file.maxEvents,
+		def: Setting[int]{Value: sources.DefaultMaxEventsPerSource, Source: "default"},
+	})
+}
+
+// resolveMonitoring resolves the connection limits and the monitoring
+// endpoints into s.
+func resolveMonitoring(r *resolver, c instance.Config, file fileValues, s *Settings) {
+	s.MaxConnections = resolve(r, layers[int]{
+		env: EnvMaxConnections, parse: intParser(1, maxConnectionsCap),
+		key: "maxConnections", file: file.maxConnections,
+		def: Setting[int]{Value: DefaultMaxConnections, Source: "default"},
+	})
+	s.MaxConnectionsPerClient = resolve(r, layers[int]{
+		env: EnvMaxConnectionsPerClient, parse: intParser(0, maxConnectionsCap),
+		key: "maxConnectionsPerClient", file: file.maxPerClient,
+		def: Setting[int]{Value: DefaultMaxConnectionsPerClient, Source: "default"},
+	})
+	s.PublicHealthz = resolve(r, layers[bool]{
+		env: EnvPublicHealthz, parse: parseBool,
+		key: "publicHealthz", file: c.PublicHealthz,
+		def: Setting[bool]{Value: true, Source: "default"},
+	})
+	s.Metrics = resolve(r, layers[bool]{
+		env: EnvMetrics, parse: parseBool,
+		key: "metrics", file: c.Metrics,
+		def: Setting[bool]{Value: true, Source: "default"},
+	})
+	s.DetailedStatus = resolve(r, layers[bool]{
+		env: EnvDetailedStatus, parse: parseBool,
+		key: "detailedStatus", file: c.DetailedStatus,
+		def: Setting[bool]{Value: true, Source: "default"},
+	})
 }
 
 // resolver collects the invalid values found while resolving, so all of
@@ -396,6 +420,15 @@ func intFile(r *resolver, n *int, key string, minimum, maximum int) *int {
 		return nil
 	}
 	return n
+}
+
+// optionalIntFile is intFile for an instance.json field whose zero value
+// means "not set".
+func optionalIntFile(r *resolver, n int, key string, minimum, maximum int) *int {
+	if n == 0 {
+		return nil
+	}
+	return intFile(r, &n, key, minimum, maximum)
 }
 
 // DefaultMaxConnections is the number of connections the public listener
