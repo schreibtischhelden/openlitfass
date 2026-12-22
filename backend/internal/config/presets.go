@@ -7,6 +7,8 @@ import (
 	"path"
 	"sort"
 	"strings"
+
+	"openlitfass/backend/internal/strictjson"
 )
 
 // presetFS holds the source presets shipped with the core, one file per
@@ -120,9 +122,15 @@ func parseSourceWith(data []byte, lookup func(name string) (Preset, error)) (Sou
 		if err := json.Unmarshal(base, &c); err != nil {
 			return c, fmt.Errorf("preset %q: %w", p.Name, err)
 		}
+		if err := strictjson.Check(base, &c); err != nil {
+			return c, fmt.Errorf("preset %q: %w", p.Name, err)
+		}
 	}
 	if err := json.Unmarshal(data, &c); err != nil {
 		return c, fmt.Errorf("invalid json: %w", err)
+	}
+	if err := strictjson.Check(data, &c); err != nil {
+		return c, err
 	}
 	if c.Area != nil {
 		if err := c.Area.Validate(); err != nil {

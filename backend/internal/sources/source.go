@@ -5,6 +5,7 @@ package sources
 import (
 	"context"
 	"log"
+	"os"
 	"time"
 
 	"openlitfass/backend/internal/config"
@@ -161,6 +162,7 @@ func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source 
 		}
 		if c.AuthEnv != "" {
 			log.Printf("source %q: authEnv set, credentials from %s are sent to the host of its url", c.Name, c.AuthEnv)
+			logMissingAuth(c, os.Getenv)
 			src = withAuth(src, c)
 		}
 		lane := laneKey(c.URL)

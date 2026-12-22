@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"openlitfass/backend/internal/strictjson"
 )
 
 func captureLog(t *testing.T) *bytes.Buffer {
@@ -101,5 +103,84 @@ func TestParseSourceChecksAuthEnv(t *testing.T) {
 	}
 	if errOK != nil || c.AuthEnv != "OL_AUTH_X" {
 		t.Errorf("authEnv, err = %q, %v", c.AuthEnv, errOK)
+	}
+}
+
+func TestParseSourceRefusesUnknownFields(t *testing.T) {
+	for name, tc := range map[string]struct{ body, field string }{
+		"top level":     {`{"type":"ical","url":"https://example.org/a.ics","auth_env":"OL_AUTH_X"}`, `"auth_env"`},
+		"typo":          {`{"type":"ical","url":"https://example.org/a.ics","disabld":true}`, `"disabld"`},
+		"in extract":    {`{"type":"html","url":"https://example.org/","extract":{"title":{"selector":"h2","atr":"href"}}}`, `"extract.title.atr"`},
+		"in mapping":    {`{"type":"json","url":"https://example.org/","mapping":{"title":{"paht":"name"}}}`, `"mapping.title.paht"`},
+		"in a step":     {`{"type":"json","url":"https://example.org/","steps":[{"url":"https://example.org/a","colect":{}}]}`, `"steps[0].colect"`},
+		"in the status": {`{"type":"ical","url":"https://example.org/a.ics","status":{"lastAttempt":"x","lastSucces":"y"}}`, `"status.lastSucces"`},
+	} {
+		_, err := parseSource([]byte(tc.body))
+		var unknown *strictjson.Error
+		if !errors.As(err, &unknown) || !strings.Contains(err.Error(), tc.field) {
+			t.Errorf("%s: err = %v, want an unknown field error naming %s", name, err, tc.field)
+		}
+	}
+}
+
+func TestParseSourceUnknownFieldsInPresetUse(t *testing.T) {
+	// The file's own fields and the fields it sets on top of the preset are
+	// checked; the shipped presets themselves too.
+	if _, err := parseSource([]byte(`{"preset":"infomax","params":{"host":"h.example","permalink":"p","widgetToken":"t"},"disabld":true}`)); err == nil || !strings.Contains(err.Error(), `"disabld"`) {
+		t.Errorf("err = %v, want an unknown field error", err)
+	}
+	presets, err := Presets()
+	if err != nil || len(presets) == 0 {
+		t.Fatalf("Presets: %v", err)
+	}
+	for _, p := range presets {
+		if err := strictjson.Check(p.Source, &SourceConfig{}); err != nil {
+			t.Errorf("preset %s: %v", p.Name, err)
+		}
+	}
+}
+
+func TestLoadDirSkipsSourceWithUnknownField(t *testing.T) {
+	// Arrange
+	dir := t.TempDir()
+	files := map[string]string{
+		"typo.json":  `{"type":"ical","url":"https://example.org/a.ics","auth_env":"OL_AUTH_X"}`,
+		"fine.json":  `{"type":"ical","url":"https://example.org/b.ics"}`,
+		"fixed.json": `{"type":"ical","url":"https://example.org/c.ics","authEnv":"OL_AUTH_X"}`,
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Act
+	l, err := LoadDir(dir)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Configs) != 2 || len(l.Skipped) != 1 || l.Skipped[0].Name != "typo" {
+		t.Fatalf("configs = %d, skipped = %+v; want the typo source skipped", len(l.Configs), l.Skipped)
+	}
+	if !strings.Contains(l.Skipped[0].Err.Error(), `unknown field "auth_env"`) {
+		t.Errorf("err = %v", l.Skipped[0].Err)
+	}
+}
+
+func TestExampleSourcesHaveNoUnknownFields(t *testing.T) {
+	files, err := filepath.Glob("../../../example-instance/sources/*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no example sources found: %v", err)
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := parseSource(data); err != nil {
+			t.Errorf("%s: %v", f, err)
+		}
 	}
 }

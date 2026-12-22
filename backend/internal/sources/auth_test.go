@@ -1,10 +1,12 @@
 package sources
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -170,5 +172,69 @@ func TestSourceWithAuthEnvEndToEnd(t *testing.T) {
 				t.Errorf("source file lost its authEnv: %s", status)
 			}
 		})
+	}
+}
+
+func TestLogMissingAuth(t *testing.T) {
+	env := map[string]string{"OL_AUTH_SET": "x", "OL_AUTH_EMPTY": ""}
+	getenv := func(k string) string { return env[k] }
+	for name, tc := range map[string]struct {
+		authEnv string
+		want    bool
+	}{
+		"no authEnv": {"", false},
+		"set":        {"OL_AUTH_SET", false},
+		"empty":      {"OL_AUTH_EMPTY", true},
+		"unset":      {"OL_AUTH_GONE", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			var buf bytes.Buffer
+			prev := log.Writer()
+			log.SetOutput(&buf)
+			t.Cleanup(func() { log.SetOutput(prev) })
+
+			// Act
+			got := logMissingAuth(config.SourceConfig{Name: "kulturamt", AuthEnv: tc.authEnv}, getenv)
+
+			// Assert
+			if got != tc.want {
+				t.Errorf("logged = %v, want %v", got, tc.want)
+			}
+			line := buf.String()
+			if tc.want {
+				for _, s := range []string{"error: ", `"kulturamt"`, tc.authEnv, "not set or empty"} {
+					if !strings.Contains(line, s) {
+						t.Errorf("log = %q, want %q", line, s)
+					}
+				}
+			} else if line != "" {
+				t.Errorf("log = %q, want nothing", line)
+			}
+		})
+	}
+}
+
+func TestAllLogsMissingAuthEveryRun(t *testing.T) {
+	// Arrange
+	t.Setenv("OL_AUTH_GONE", "")
+	cfg := config.SourceConfig{Name: "kulturamt", Type: "ical", URL: "https://example.org/a.ics", AuthEnv: "OL_AUTH_GONE"}
+	disabled := config.SourceConfig{Name: "paused", Type: "ical", URL: "https://example.org/b.ics", AuthEnv: "OL_AUTH_GONE", Disabled: true}
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	// Act
+	for i := 0; i < 2; i++ {
+		All(config.Loaded{Configs: []config.SourceConfig{cfg, disabled}}, t.TempDir(), "", Run{Client: httpfetch.New(), Clock: testClock})
+	}
+
+	// Assert
+	if got := strings.Count(buf.String(), `error: source "kulturamt": environment variable OL_AUTH_GONE`); got != 2 {
+		t.Errorf("%d error lines, want one per run; log = %q", got, buf.String())
+	}
+	if strings.Contains(buf.String(), `"paused"`+": environment") {
+		t.Errorf("a disabled source got an error line: %q", buf.String())
 	}
 }

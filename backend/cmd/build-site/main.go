@@ -56,7 +56,7 @@ func main() {
 
 	inst, err := instance.Load(instance.Dir(flag.Args()))
 	if err != nil {
-		log.Fatalf("load instance: %v", err)
+		cli.FatalInstance(err)
 	}
 	resolved, err := settings.ResolveSettings(inst.Config, flags)
 	if err != nil {

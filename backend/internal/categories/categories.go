@@ -29,6 +29,7 @@ import (
 	"strings"
 
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/strictjson"
 )
 
 // Entry is one row of data/categories.json, and - same shape, reused
@@ -109,6 +110,9 @@ func Load(path string) (Config, error) {
 	var raw rawFile
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return Config{}, fmt.Errorf("parse %s: %w", path, err)
+	}
+	if err := strictjson.Check(data, &raw); err != nil {
+		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
 
 	if raw.Fallback == "" {
