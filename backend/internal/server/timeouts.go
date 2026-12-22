@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/settings"
 )
 
@@ -133,10 +132,11 @@ func (w *pacedWriter) extendDeadline() {
 
 // internalServer returns an http.Server for the listeners that are not
 // public (metrics, health): small answers to local clients, so plain
-// timeouts for the whole request and the whole response do.
-func internalServer(addr string, h http.Handler, l *slog.Logger) *http.Server {
+// timeouts for the whole request and the whole response do. Their error log
+// names client addresses as logIP (settings.LogClientIP*) says.
+func internalServer(addr string, h http.Handler, l *slog.Logger, logIP string) *http.Server {
 	return &http.Server{
-		ErrorLog:          slog.NewLogLogger(logging.OrDiscard(l).Handler(), slog.LevelWarn),
+		ErrorLog:          serverErrorLog(l, logIP),
 		Addr:              addr,
 		Handler:           h,
 		ReadHeaderTimeout: defaultServerLimits.header,
