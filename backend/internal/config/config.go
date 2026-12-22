@@ -6,8 +6,8 @@ package config
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -251,26 +251,56 @@ type SourceConfig struct {
 	Path string `json:"-"`
 }
 
-// Load reads every *.json file directly inside dir — one source per file
-// (see <instance>/sources/) — and returns their parsed SourceConfigs,
+// SkippedFile is a source file that LoadDir could not use: unreadable,
+// empty or invalid.
+type SkippedFile struct {
+	// Name is the file name without ".json", the name the source is
+	// assumed to have. A source whose "name" field differs from its file
+	// name cannot be recognised by it.
+	Name string
+	Path string
+	Err  error
+}
+
+// Loaded is the result of LoadDir.
+type Loaded struct {
+	Configs []SourceConfig
+	// Skipped lists the source files that could not be used, by file name.
+	Skipped []SkippedFile
+	// Missing says the directory does not exist.
+	Missing bool
+}
+
+// Load returns the usable source configs of dir, see LoadDir.
+func Load(dir string) ([]SourceConfig, error) {
+	l, err := LoadDir(dir)
+	return l.Configs, err
+}
+
+// LoadDir reads every *.json file directly inside dir — one source per
+// file (see <instance>/sources/) — and returns their parsed SourceConfigs,
 // ordered by filename for deterministic runs.
 //
 // Files ending in ".example.json" are skipped: they're copy-paste templates,
 // not live sources. A missing directory is treated as zero configured
-// sources rather than an error, so the repo works before any source file
-// has been added.
+// sources rather than an error (Missing is set), so the repo works before
+// any source file has been added.
 //
-// A single malformed source file is logged and skipped rather than failing
-// the whole load — one typo in one file shouldn't take every other,
-// perfectly valid source down with it. Load only returns an error if the
-// directory itself can't be listed.
-func Load(dir string) ([]SourceConfig, error) {
+// A single unreadable, empty or malformed source file is reported in
+// Skipped rather than failing the whole load — one typo in one file
+// shouldn't take every other, perfectly valid source down with it. LoadDir
+// only returns an error if the directory itself can't be listed. It logs
+// nothing: the fetch run reports skipped files once (sources.All), the
+// other readers of the source files would only repeat it.
+func LoadDir(dir string) (Loaded, error) {
+	var l Loaded
 	entries, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
-		return nil, nil
+		l.Missing = true
+		return l, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", dir, err)
+		return l, fmt.Errorf("read %s: %w", dir, err)
 	}
 
 	var names []string
@@ -286,31 +316,36 @@ func Load(dir string) ([]SourceConfig, error) {
 	}
 	sort.Strings(names)
 
-	configs := make([]SourceConfig, 0, len(names))
+	l.Configs = make([]SourceConfig, 0, len(names))
 	for _, name := range names {
 		path := filepath.Join(dir, name)
-		data, err := os.ReadFile(path)
+		fileName := strings.TrimSuffix(name, ".json")
+		c, err := loadFile(path)
 		if err != nil {
-			log.Printf("error: source file %s cannot be read, source skipped: %v", path, err)
-			continue
-		}
-		if len(bytes.TrimSpace(data)) == 0 {
-			// An empty source file is almost always one that a crash cut
-			// off mid-write, not an intentional state: say so plainly, as
-			// every event of that source is missing until it's restored.
-			log.Printf("error: source file %s is empty, source skipped - restore it from a backup or from git", path)
-			continue
-		}
-		c, err := parseSource(data)
-		if err != nil {
-			log.Printf("skipping %s: %v", path, err)
+			l.Skipped = append(l.Skipped, SkippedFile{Name: fileName, Path: path, Err: err})
 			continue
 		}
 		if c.Name == "" {
-			c.Name = strings.TrimSuffix(name, ".json")
+			c.Name = fileName
 		}
 		c.Path = path
-		configs = append(configs, c)
+		l.Configs = append(l.Configs, c)
 	}
-	return configs, nil
+	return l, nil
+}
+
+// ErrEmptyFile is the error of an empty source file. Such a file is almost
+// always one that a crash cut off mid-write, not an intentional state.
+var ErrEmptyFile = errors.New("file is empty, restore it from a backup or from git")
+
+// loadFile reads and parses one source file.
+func loadFile(path string) (SourceConfig, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return SourceConfig{}, err
+	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return SourceConfig{}, ErrEmptyFile
+	}
+	return parseSource(data)
 }

@@ -28,7 +28,7 @@ type FetchResult struct {
 	Events    int           // events written (0 if nothing was written)
 	Written   bool          // data/*.json were (re)written
 	Duration  time.Duration // whole run
-	PerSource []SourceRun   // one entry per source, in the order of sources.All
+	PerSource []SourceRun   // one entry per source in the order of sources.All, then per sources.Unloaded source
 }
 
 // SourceRun is the outcome of one source in one fetch run.
@@ -65,7 +65,9 @@ func openHTTPCache(inst instance.Instance, cfg settings.FetchSettings) *httpfetc
 // Side effects inside the instance directory, by design: every source file
 // gets its "status" field updated, and inbox files whose date has passed are
 // deleted. A source that fails keeps its upcoming events from the previous
-// run (writer.CarryOver).
+// run (writer.CarryOver), and so does one whose source file can't be
+// loaded; if the sources directory can't be listed, every source of the
+// previous run but the inbox does.
 //
 // It returns an error only for problems that make the run pointless
 // (broken category registry, write failure). "Nothing to write" is not an
@@ -105,7 +107,7 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 		Clock:     clk,
 		MaxEvents: cfg.MaxEventsPerSource,
 	}
-	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile(), run)
+	all, unloaded := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile(), run)
 	res.Sources = len(all)
 	if len(all) == 0 {
 		log.Printf("no sources configured; leaving %s untouched", outPath)
@@ -177,10 +179,6 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 	if cache != nil {
 		pruneHTTPCache(cache, ctx.Err() == nil)
 	}
-	for name := range failed {
-		res.Failed = append(res.Failed, name)
-	}
-	sort.Strings(res.Failed)
 
 	// The previous run keeps its ids valid (writer.Options.Previous).
 	var prev []model.Event
@@ -190,6 +188,26 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 			log.Printf("warning: could not read previous %s, failed sources lose their events and earlier ids may stop working this run: %v", outPath, err)
 		}
 	}
+
+	// A source that could not even be loaded counts as failed, so its
+	// events don't vanish over a broken file or directory (logged by
+	// sources.All).
+	for _, f := range unloaded.Files {
+		failed[f.Name] = true
+		res.PerSource = append(res.PerSource, SourceRun{Name: f.Name, Err: f.Err})
+	}
+	if unloaded.DirErr != nil {
+		for _, name := range previousSources(prev) {
+			if !failed[name] {
+				failed[name] = true
+				res.PerSource = append(res.PerSource, SourceRun{Name: name, Err: unloaded.DirErr})
+			}
+		}
+	}
+	for name := range failed {
+		res.Failed = append(res.Failed, name)
+	}
+	sort.Strings(res.Failed)
 	// A failed source keeps its upcoming events from the last successful
 	// run instead of vanishing from the calendar, also a rate-limited one.
 	// One blocked by an opt-out does not: the publisher asked not to be
@@ -252,6 +270,22 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 	res.Events = len(final)
 	res.Written = true
 	return res, nil
+}
+
+// previousSources lists the sources of the events of the previous run,
+// without the inbox, sorted.
+func previousSources(prev []model.Event) []string {
+	seen := map[string]bool{}
+	var names []string
+	for _, e := range prev {
+		if e.SourceName == "" || e.SourceName == "inbox" || seen[e.SourceName] {
+			continue
+		}
+		seen[e.SourceName] = true
+		names = append(names, e.SourceName)
+	}
+	sort.Strings(names)
+	return names
 }
 
 // sourcePriorities maps source name -> "priority" from its source file.
