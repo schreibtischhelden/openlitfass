@@ -12,7 +12,9 @@
 //
 // Flags fall back to environment variables (see internal/settings/env.go):
 // $OL_LISTEN_ADDR, $OL_METRICS_ADDR, $OL_HEALTH_ADDR, $OL_WEB_DIR, $OL_PUBLIC_DIR,
-// $OL_INSTANCE_DIR. -interval, -static-pages, -sitemap and -embed fall back
+// $OL_INSTANCE_DIR. -web then falls back to /opt/openlitfass/web if that
+// directory exists (else exit 2); -health-addr to 127.0.0.1:8081 unless
+// $OL_HEALTH_ADDR is set (empty: no health listener). -interval, -static-pages, -sitemap and -embed fall back
 // to $OL_FETCH_INTERVAL, $OL_STATIC_PAGES, $OL_SITEMAP_GENERATOR and
 // $OL_EMBED, then to instance.json (fetchIntervalMinutes, staticPages,
 // sitemap, embed); see
@@ -40,10 +42,10 @@ import (
 func main() {
 	addr := flag.String("addr", settings.EnvOr(settings.EnvListenAddr, ":8080"), "listen address")
 	interval := flag.Duration("interval", 0, "fetch interval, 0 = never fetch (default: $OL_FETCH_INTERVAL, else instance.json fetchIntervalMinutes, else 6h)")
-	webDir := flag.String("web", settings.DefaultWebDir(), "core frontend directory")
+	webDir := flag.String("web", "", "core frontend directory (default: $OL_WEB_DIR, else /opt/openlitfass/web if it exists)")
 	publicDir := flag.String("public", os.Getenv(settings.EnvPublicDir), "build directory (default <instance>/.openlitfass-serve)")
 	metricsAddr := flag.String("metrics-addr", os.Getenv(settings.EnvMetricsAddr), "listen address for /metrics and the detailed /healthz, e.g. :9090 (default: neither is served)")
-	healthAddr := flag.String("health-addr", os.Getenv(settings.EnvHealthAddr), "listen address for a /healthz outside the connection cap, e.g. 127.0.0.1:8081 (default: only the site's own /healthz)")
+	healthAddr := flag.String("health-addr", "", "listen address for a /healthz outside the connection cap (default: $OL_HEALTH_ADDR if set, else 127.0.0.1:8081; empty: only the site's own /healthz)")
 	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
 	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
 	embed := flag.Bool("embed", false, "embed.html for iframes on other websites (default: $OL_EMBED, else instance.json embed)")
@@ -52,8 +54,11 @@ func main() {
 	}
 
 	var flags settings.Flags
+	healthAddrSet := false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
+		case "health-addr":
+			healthAddrSet = true
 		case "interval":
 			flags.FetchInterval = interval
 		case "static-pages":
@@ -64,6 +69,13 @@ func main() {
 			flags.Embed = embed
 		}
 	})
+
+	webDirResolved, err := settings.ResolveWebDir(*webDir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
+		os.Exit(cli.ExitUsage)
+	}
+	healthAddrResolved := settings.ResolveHealthAddr(*healthAddr, healthAddrSet)
 
 	inst, err := instance.Load(instance.Dir(flag.Args()))
 	if err != nil {
@@ -84,7 +96,7 @@ func main() {
 	}()
 
 	s := &server.Server{
-		Instance: inst, WebDir: *webDir, PublicDir: *publicDir, MetricsAddr: *metricsAddr, HealthAddr: *healthAddr,
+		Instance: inst, WebDir: webDirResolved, PublicDir: *publicDir, MetricsAddr: *metricsAddr, HealthAddr: healthAddrResolved,
 		Interval: resolved.FetchInterval.Value, Options: resolved.SiteOptions(), FetchSettings: resolved.Fetch(),
 		MaxConnections: resolved.MaxConnections.Value, MaxConnectionsPerClient: resolved.MaxConnectionsPerClient.Value,
 		Disable: resolved.Disabled(),

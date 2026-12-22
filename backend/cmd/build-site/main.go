@@ -6,7 +6,8 @@
 //	build-site [-version] [-web DIR] [-out DIR] [-static-pages] [-sitemap] [-embed] [INSTANCE_DIR]
 //
 // -web falls back to $OL_WEB_DIR (else /opt/openlitfass/web, where the
-// container image puts it), INSTANCE_DIR to $OL_INSTANCE_DIR. -static-pages,
+// container image puts it, if that directory exists; otherwise the command
+// exits with status 2), INSTANCE_DIR to $OL_INSTANCE_DIR. -static-pages,
 // -sitemap and -embed fall back to $OL_STATIC_PAGES, $OL_SITEMAP_GENERATOR
 // and $OL_EMBED, then to instance.json staticPages, sitemap and embed (all
 // off by default; see settings.ResolveSettings). -out defaults to <instance>/public.
@@ -26,7 +27,7 @@ import (
 )
 
 func main() {
-	webDir := flag.String("web", settings.DefaultWebDir(), "core frontend directory")
+	webDir := flag.String("web", "", "core frontend directory (default: $OL_WEB_DIR, else /opt/openlitfass/web if it exists)")
 	outDir := flag.String("out", "", "output directory (default <instance>/public)")
 	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
 	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
@@ -47,6 +48,12 @@ func main() {
 		}
 	})
 
+	webDirResolved, err := settings.ResolveWebDir(*webDir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
+		os.Exit(cli.ExitUsage)
+	}
+
 	inst, err := instance.Load(instance.Dir(flag.Args()))
 	if err != nil {
 		log.Fatalf("load instance: %v", err)
@@ -61,7 +68,7 @@ func main() {
 	if out == "" {
 		out = inst.Path("public")
 	}
-	if err := site.BuildSite(inst, *webDir, out, resolved.SiteOptions(), time.Now); err != nil {
+	if err := site.BuildSite(inst, webDirResolved, out, resolved.SiteOptions(), time.Now); err != nil {
 		log.Fatal(err)
 	}
 }
