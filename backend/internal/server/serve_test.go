@@ -313,7 +313,7 @@ func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
 	s.Log = logger
 
 	// Act
-	s.FetchAndRebuild(context.Background())
+	s.FetchAndRebuild(t.Context())
 
 	// Assert
 	if got := *s.current.Load(); got != before {
@@ -338,7 +338,7 @@ func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
 	s.fetch = func(context.Context, instance.Instance, settings.Fetch, func() time.Time) (app.FetchResult, error) {
 		return app.FetchResult{}, nil
 	}
-	s.FetchAndRebuild(context.Background())
+	s.FetchAndRebuild(t.Context())
 	if s.status.LastError != "" {
 		t.Errorf("lastError after a good run = %q, want empty", s.status.LastError)
 	}
@@ -378,7 +378,7 @@ func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := *s.current.Load()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	runDone := make(chan error, 1)
 	go func() { runDone <- s.Run(ctx, "127.0.0.1:0") }()
@@ -483,7 +483,7 @@ func TestLivezSwitchesOffWithThePublicHealthz(t *testing.T) {
 func TestRunMarksTheServerAsDrainingOnShutdown(t *testing.T) {
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	runDone := make(chan error, 1)
 	go func() { runDone <- s.Run(ctx, "127.0.0.1:0") }()
 	time.Sleep(200 * time.Millisecond)

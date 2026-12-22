@@ -419,7 +419,7 @@ func TestCommonFiltersInvalidRegexFailsSource(t *testing.T) {
 	}
 	for kind, cfg := range tests {
 		inner := &stubSource227{}
-		_, err := withCommonFilters(inner, cfg, testClock, nil).Fetch(context.Background())
+		_, err := withCommonFilters(inner, cfg, testClock, nil).Fetch(t.Context())
 		if err == nil {
 			t.Fatalf("%s: invalid regex did not fail the source", kind)
 		}
@@ -458,7 +458,7 @@ func TestCommonFiltersDropPastAroundMidnightInInstanceZone(t *testing.T) {
 			filtered := withCommonFilters(src, config.Source{Name: "static"}, model.FixedClock(newYork, tt.now), nil)
 
 			// Act
-			kept, err := filtered.Fetch(context.Background())
+			kept, err := filtered.Fetch(t.Context())
 
 			// Assert
 			if err != nil {

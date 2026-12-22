@@ -91,7 +91,7 @@ func TestAuthSourceVariable(t *testing.T) {
 			}
 
 			// Act
-			_, err := src.Fetch(context.Background())
+			_, err := src.Fetch(t.Context())
 
 			// Assert
 			if tt.wantErr == "" && err != nil {
@@ -147,7 +147,7 @@ func TestSourceWithAuthEnvEndToEnd(t *testing.T) {
 			// Act
 			loaded, _ := Load(dir, logger)
 			all := All(loaded, filepath.Join(dir, "no-inbox"), "", run)
-			events, err := all[0].Fetch(context.Background())
+			events, err := all[0].Fetch(t.Context())
 
 			// Assert
 			if tt.wantErr == "" && err != nil {
@@ -287,7 +287,7 @@ func TestAuthSourceFile(t *testing.T) {
 			src.(*authSource).getenv = func(k string) string { return env[k] }
 
 			// Act
-			_, err := src.Fetch(context.Background())
+			_, err := src.Fetch(t.Context())
 
 			// Assert
 			if tt.wantErr == "" && err != nil {
@@ -331,7 +331,7 @@ func TestAuthSourceFileRotation(t *testing.T) {
 		if err := os.WriteFile(secret, []byte(creds+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := all[0].Fetch(context.Background()); err != nil {
+		if _, err := all[0].Fetch(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	}

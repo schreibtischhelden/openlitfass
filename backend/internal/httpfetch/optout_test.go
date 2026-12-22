@@ -115,7 +115,7 @@ func TestTDMReservation(t *testing.T) {
 			srv := tt.site.start(t)
 
 			// Act
-			_, err := politeGetBody(context.Background(), newPoliteTransport(http.DefaultTransport), srv.URL+tt.path)
+			_, err := politeGetBody(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+tt.path)
 
 			// Assert
 			gotBlocked := BlockReason(err) == BlockTDM
@@ -157,7 +157,7 @@ func TestNoindex(t *testing.T) {
 			srv := tt.site.start(t)
 
 			// Act
-			_, err := politeGetBody(AsHTMLPage(context.Background()), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+			_, err := politeGetBody(AsHTMLPage(t.Context()), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
 
 			// Assert
 			gotBlocked := BlockReason(err) == BlockNoindex
@@ -190,7 +190,7 @@ func TestNoindexOutsideScrapedPages(t *testing.T) {
 			srv := tt.site.start(t)
 
 			// Act
-			_, err := politeGetBody(context.Background(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+			_, err := politeGetBody(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
 
 			// Assert
 			gotBlocked := BlockReason(err) == BlockNoindex
@@ -208,7 +208,7 @@ func TestHeadScanKeepsTheWholePage(t *testing.T) {
 	srv := optOutSite{contentType: "text/html", body: page}.start(t)
 
 	// Act
-	got, err := politeGetBody(context.Background(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+	got, err := politeGetBody(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
 
 	// Assert
 	if err != nil {

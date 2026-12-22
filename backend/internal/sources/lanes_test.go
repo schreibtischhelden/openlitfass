@@ -115,7 +115,7 @@ func TestFetchAllRunsHostsInParallelButOneSourcePerHost(t *testing.T) {
 	}
 
 	// Act
-	out := FetchAll(context.Background(), all)
+	out := FetchAll(t.Context(), all)
 
 	// Assert
 	if maxRunning > fetchWorkers || maxRunning < 2 {
@@ -137,9 +137,9 @@ func TestHostTimeoutSkipsTheHostsLaterSources(t *testing.T) {
 	other := &hostTimeoutSource{inner: &fakeSource{name: "other"}, lane: "live.example", seen: seen}
 
 	// Act
-	_, slowErr := slow.Fetch(context.Background())
-	_, nextErr := next.Fetch(context.Background())
-	otherEvents, otherErr := other.Fetch(context.Background())
+	_, slowErr := slow.Fetch(t.Context())
+	_, nextErr := next.Fetch(t.Context())
+	otherEvents, otherErr := other.Fetch(t.Context())
 
 	// Assert
 	if !errors.Is(slowErr, context.DeadlineExceeded) {
@@ -169,8 +169,8 @@ func TestHostTimeoutIgnoresAnswersAndTheRunsEnd(t *testing.T) {
 			second := &hostTimeoutSource{inner: &fakeSource{name: "second"}, lane: "x.example", seen: seen}
 
 			// Act
-			_, _ = first.Fetch(context.Background())
-			_, secondErr := second.Fetch(context.Background())
+			_, _ = first.Fetch(t.Context())
+			_, secondErr := second.Fetch(t.Context())
 
 			// Assert
 			if secondErr != nil {
@@ -182,7 +182,7 @@ func TestHostTimeoutIgnoresAnswersAndTheRunsEnd(t *testing.T) {
 	t.Run("end of the run", func(t *testing.T) {
 		// Arrange: the run's own context ends, not the source's limit.
 		seen := &hostTimeouts{byLane: map[string]string{}}
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
 		defer cancel()
 		first := &hostTimeoutSource{inner: &fakeSource{name: "first", delay: time.Second}, lane: "x.example", seen: seen}
 
@@ -241,7 +241,7 @@ func TestFetchAllStepToAnotherLanesHostOnlyWaits(t *testing.T) {
 		withLane(hardenWithin(&fakeSource{name: "own-host", fetch: get}, 5*time.Second, nil), "a.example"),
 		withLane(hardenWithin(&fakeSource{name: "step-to-it", fetch: get}, 5*time.Second, nil), "b.example"),
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	// Act

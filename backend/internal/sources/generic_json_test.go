@@ -1,7 +1,6 @@
 package sources
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -68,7 +67,7 @@ func day(offset int) string {
 func TestJSONFollowsPages(t *testing.T) {
 	t.Parallel()
 	srv, hits := pagedServer(t, [][]string{{day(1), day(2)}, {day(3), day(4)}, {day(5), day(6)}})
-	evs, err := newJSONSource(jsonCfg(srv.URL+"/page/1"), runAt(testClock)).Fetch(context.Background())
+	evs, err := newJSONSource(jsonCfg(srv.URL+"/page/1"), runAt(testClock)).Fetch(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +81,7 @@ func TestJSONStopsBeyondWindow(t *testing.T) {
 	srv, hits := pagedServer(t, [][]string{{day(1), day(2)}, {day(40), day(41)}, {day(80), day(81)}})
 	cfg := jsonCfg(srv.URL + "/page/1")
 	cfg.DaysAhead = 30
-	if _, err := newJSONSource(cfg, runAt(testClock)).Fetch(context.Background()); err != nil {
+	if _, err := newJSONSource(cfg, runAt(testClock)).Fetch(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if *hits != 2 {
@@ -95,7 +94,7 @@ func TestJSONRespectsMaxPages(t *testing.T) {
 	srv, hits := pagedServer(t, [][]string{{day(1)}, {day(2)}, {day(3)}, {day(4)}})
 	cfg := jsonCfg(srv.URL + "/page/1")
 	cfg.MaxPages = 2
-	evs, err := newJSONSource(cfg, runAt(testClock)).Fetch(context.Background())
+	evs, err := newJSONSource(cfg, runAt(testClock)).Fetch(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +109,7 @@ func TestJSONKeepsEarlierPagesOnLaterFailure(t *testing.T) {
 	cfg := jsonCfg(srv.URL + "/page/1")
 	// Point "next" at a 404 by serving only one page but forcing a bogus next URL.
 	cfg.NextPath = "events.0.id" // resolves to "1-0", an invalid URL
-	evs, err := newJSONSource(cfg, runAt(testClock)).Fetch(context.Background())
+	evs, err := newJSONSource(cfg, runAt(testClock)).Fetch(t.Context())
 	if err != nil {
 		t.Fatalf("later page failure should not fail the source: %v", err)
 	}
@@ -138,7 +137,7 @@ func TestJSONKeepsNumericIDs(t *testing.T) {
 	cfg := jsonCfg(srv.URL + "/events")
 	cfg.NextPath = ""
 	cfg.Mapping.Price = mapping.PriceRule{AmountPath: "price"}
-	evs, err := newJSONSource(cfg, runAt(testClock)).Fetch(context.Background())
+	evs, err := newJSONSource(cfg, runAt(testClock)).Fetch(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

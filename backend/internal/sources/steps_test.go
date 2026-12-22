@@ -105,7 +105,7 @@ func titlesWith(t *testing.T, cfg config.Source, run Run) []string {
 	if !usesSteps(&cfg) {
 		t.Fatal("config does not use steps")
 	}
-	evs, err := newStepSource(cfg, newTypedSource, run).Fetch(context.Background())
+	evs, err := newStepSource(cfg, newTypedSource, run).Fetch(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +234,7 @@ func TestStepsErrors(t *testing.T) {
 			cfg := stepConfig(t, tc.src)
 
 			// Act
-			_, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(context.Background())
+			_, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(t.Context())
 
 			// Assert
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -287,7 +287,7 @@ func TestStepsRequestDelaySpacesRequests(t *testing.T) {
 	s.delay = 80 * time.Millisecond
 
 	// Act
-	evs, err := s.Fetch(context.Background())
+	evs, err := s.Fetch(t.Context())
 
 	// Assert
 	if err != nil || len(evs) != 3 {
@@ -311,7 +311,7 @@ func TestStepsRequestTimeoutAppliesPerRequest(t *testing.T) {
 	s.requestTimeout = 150 * time.Millisecond
 
 	// Act
-	got, err := s.Fetch(context.Background())
+	got, err := s.Fetch(t.Context())
 
 	// Assert
 	if err != nil {
@@ -331,7 +331,7 @@ func TestStepsRequestDelayStopsWhenContextEnds(t *testing.T) {
 	ws := newWidgetServer(t)
 	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource, runAt(liveClock))
 	s.delay = 5 * time.Second
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 	started := time.Now()
 
@@ -543,7 +543,7 @@ func TestStepsMonthPagedICalNewUIDPerMonth(t *testing.T) {
 }`)
 
 	// Act
-	events, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(context.Background())
+	events, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -592,7 +592,7 @@ func TestStepsCollectMonthsIsRefused(t *testing.T) {
   "url": "`+ws.URL+`/items?object[]={year}", "forEach": {"var": "months"},`+widgetItemFields+`}`)
 
 	// Act
-	_, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(context.Background())
+	_, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(t.Context())
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "built in") {
@@ -609,7 +609,7 @@ func TestPacerWaitsForTheLongerCrawlDelay(t *testing.T) {
 	var left time.Duration
 
 	// Act
-	err := p.do(context.Background(), "https://example.org/", func(ctx context.Context) error {
+	err := p.do(t.Context(), "https://example.org/", func(ctx context.Context) error {
 		started = time.Now()
 		deadline, _ := ctx.Deadline()
 		left = time.Until(deadline)
@@ -661,7 +661,7 @@ func TestStepsFailedRequestIsLoggedOnlyWhenPartialResultsAreKept(t *testing.T) {
 		run.Log = l
 
 		// Act
-		evs, err := newStepSource(build(""), newTypedSource, run).Fetch(context.Background())
+		evs, err := newStepSource(build(""), newTypedSource, run).Fetch(t.Context())
 
 		// Assert
 		if err != nil || len(evs) != 1 {
@@ -679,7 +679,7 @@ func TestStepsFailedRequestIsLoggedOnlyWhenPartialResultsAreKept(t *testing.T) {
 		cfg := build("?fail=all")
 
 		// Act
-		_, err := newStepSource(cfg, newTypedSource, run).Fetch(context.Background())
+		_, err := newStepSource(cfg, newTypedSource, run).Fetch(t.Context())
 
 		// Assert
 		if err == nil {

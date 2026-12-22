@@ -177,7 +177,7 @@ func TestCredentialsSentOnlyToTheSourcesRequests(t *testing.T) {
 		}
 		fmt.Fprint(w, "ok")
 	})
-	ctx := WithCredentials(context.Background(), credentialsFor(t, srv.Server))
+	ctx := WithCredentials(t.Context(), credentialsFor(t, srv.Server))
 
 	// Act
 	_, err := getWith(ctx, tlsClient(srv.Server), srv.URL+"/start")
@@ -208,7 +208,7 @@ func TestCredentialsDroppedOnRedirectToAnotherHost(t *testing.T) {
 	srv := newAuthRecorder(t, func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, other.URL+"/feed", http.StatusFound)
 	})
-	ctx := WithCredentials(context.Background(), credentialsFor(t, srv.Server))
+	ctx := WithCredentials(t.Context(), credentialsFor(t, srv.Server))
 	client := tlsClient(srv.Server)
 
 	// Act
@@ -238,7 +238,7 @@ func TestCredentialsNeverOverHTTP(t *testing.T) {
 		fmt.Fprint(w, "ok")
 	}))
 	t.Cleanup(srv.Close)
-	ctx := WithCredentials(context.Background(), credentialsFor(t, srv))
+	ctx := WithCredentials(t.Context(), credentialsFor(t, srv))
 
 	// Act
 	_, err := getWith(ctx, &http.Client{Transport: newPoliteTransport(http.DefaultTransport)}, srv.URL+"/feed")
@@ -265,7 +265,7 @@ func TestCredentialedRequestsAreNotCached(t *testing.T) {
 		w.Header().Set("ETag", `"v1"`)
 		fmt.Fprint(w, "restricted")
 	})
-	ctx := WithCredentials(context.Background(), credentialsFor(t, srv.Server))
+	ctx := WithCredentials(t.Context(), credentialsFor(t, srv.Server))
 	client := tlsClient(srv.Server)
 
 	// Act
@@ -307,7 +307,7 @@ func TestRejectedCredentialsAreAFailureNotABlock(t *testing.T) {
 				}
 				w.WriteHeader(tt.status)
 			})
-			ctx := WithCredentials(context.Background(), credentialsFor(t, srv.Server))
+			ctx := WithCredentials(t.Context(), credentialsFor(t, srv.Server))
 
 			// Act
 			_, err := getWith(ctx, tlsClient(srv.Server), srv.URL+"/feed")

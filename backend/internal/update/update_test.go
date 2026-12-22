@@ -55,7 +55,7 @@ func TestUpdateCheckWarnsAboutNewerRelease(t *testing.T) {
 	c := testChecker(srv.URL, "0.10.0", rec)
 
 	// Act
-	err := c.check(context.Background())
+	err := c.check(t.Context())
 
 	// Assert
 	if err != nil {
@@ -78,7 +78,7 @@ func TestUpdateCheckIsQuietWhenCurrent(t *testing.T) {
 		c := testChecker(srv.URL, "0.10.0", rec)
 
 		// Act
-		err := c.check(context.Background())
+		err := c.check(t.Context())
 
 		// Assert
 		if err != nil || rec.all() != "" {
@@ -104,7 +104,7 @@ func TestUpdateCheckFailuresOnlyLog(t *testing.T) {
 		c := testChecker(srv.URL, "0.10.0", rec)
 
 		// Act
-		c.run(context.Background())
+		c.run(t.Context())
 
 		// Assert
 		got := rec.all()
@@ -123,7 +123,7 @@ func TestUpdateCheckSkipsDevBuilds(t *testing.T) {
 	c := testChecker(srv.URL, "dev", rec)
 
 	// Act
-	err := c.check(context.Background())
+	err := c.check(t.Context())
 
 	// Assert
 	if err != nil || hits.Load() != 0 {
@@ -134,7 +134,7 @@ func TestUpdateCheckSkipsDevBuilds(t *testing.T) {
 func TestRunUpdateChecksRepeatsUntilCancelled(t *testing.T) {
 	// Arrange
 	var hits atomic.Int32
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if hits.Add(1) == 3 {
 			cancel()
@@ -227,7 +227,7 @@ func TestRunLogsStackOfPanickingClient(t *testing.T) {
 	c.client = &http.Client{Transport: panicTransport{}}
 
 	// Act
-	c.run(context.Background())
+	c.run(t.Context())
 
 	// Assert
 	got := rec.all()

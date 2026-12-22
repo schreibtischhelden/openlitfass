@@ -119,7 +119,7 @@ func TestCrawlDelaySpacesRequestsToAHost(t *testing.T) {
 
 			// Act: three requests in a row
 			for _, path := range []string{"/a", "/b", "/c"} {
-				if err := politeGet(context.Background(), tr, srv.URL+path); err != nil {
+				if err := politeGet(t.Context(), tr, srv.URL+path); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -139,13 +139,13 @@ func TestCrawlDelayCountsFromTheLastStart(t *testing.T) {
 	srv := newSite(t, "User-agent: *\nCrawl-delay: 5\n", ok)
 	clk := newFakeClock()
 	tr := throttledTransport(clk)
-	if err := politeGet(context.Background(), tr, srv.URL+"/a"); err != nil {
+	if err := politeGet(t.Context(), tr, srv.URL+"/a"); err != nil {
 		t.Fatal(err)
 	}
 	clk.advance(4 * time.Second)
 
 	// Act
-	err := politeGet(context.Background(), tr, srv.URL+"/b")
+	err := politeGet(t.Context(), tr, srv.URL+"/b")
 
 	// Assert
 	if err != nil {
@@ -162,7 +162,7 @@ func TestCrawlDelayNotReadWithIgnoreRobots(t *testing.T) {
 	srv := newSite(t, "User-agent: *\nCrawl-delay: 5\n", ok)
 	clk := newFakeClock()
 	tr := throttledTransport(clk)
-	ctx := WithRobotsIgnored(context.Background())
+	ctx := WithRobotsIgnored(t.Context())
 
 	// Act
 	for _, path := range []string{"/a", "/b"} {
@@ -181,10 +181,10 @@ func TestCrawlDelayBeyondTheTimeLimitFailsAtOnce(t *testing.T) {
 	// Arrange: real clock, a 30 s Crawl-delay and one second left
 	srv := newSite(t, "User-agent: *\nCrawl-delay: 30\n", ok)
 	tr := newPoliteTransport(http.DefaultTransport)
-	if err := politeGet(context.Background(), tr, srv.URL+"/a"); err != nil {
+	if err := politeGet(t.Context(), tr, srv.URL+"/a"); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 	start := time.Now()
 
@@ -263,7 +263,7 @@ func TestOneRequestPerHostAtATime(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				errs <- politeGet(context.Background(), tr, fmt.Sprintf("http://host.example/%d", i))
+				errs <- politeGet(t.Context(), tr, fmt.Sprintf("http://host.example/%d", i))
 			}()
 		}
 		wg.Wait()
@@ -296,7 +296,7 @@ func TestHostIsBusyUntilTheBodyIsClosed(t *testing.T) {
 		// Act: the second request has to wait; once every goroutine of the
 		// bubble is blocked, it has had all the time it could use.
 		done := make(chan error, 1)
-		go func() { done <- politeGet(context.Background(), tr, "http://host.example/second") }()
+		go func() { done <- politeGet(t.Context(), tr, "http://host.example/second") }()
 		synctest.Wait()
 		waited := site.hitsOf("/second") == 0
 		_, _ = io.Copy(io.Discard, first.Body)
@@ -329,7 +329,7 @@ func TestRedirectToTheSameHostDoesNotDeadlock(t *testing.T) {
 		fmt.Fprint(w, "ok")
 	})
 	tr := newPoliteTransport(http.DefaultTransport)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
 	// Act
@@ -375,8 +375,8 @@ func TestRateLimitBlocksTheHostForTheRun(t *testing.T) {
 			tr := throttledTransport(newFakeClock())
 
 			// Act
-			first := politeGet(context.Background(), tr, srv.URL+"/busy")
-			second := politeGet(context.Background(), tr, srv.URL+"/other")
+			first := politeGet(t.Context(), tr, srv.URL+"/busy")
+			second := politeGet(t.Context(), tr, srv.URL+"/other")
 
 			// Assert
 			if !tt.blocked {
@@ -429,7 +429,7 @@ func TestRateLimitIsLiftedInALaterRunAfterRetryAfter(t *testing.T) {
 			})
 			clk := newFakeClock()
 			tr := throttledTransport(clk)
-			if err := politeGet(context.Background(), tr, srv.URL+"/events"); BlockReason(err) != BlockRateLimit {
+			if err := politeGet(t.Context(), tr, srv.URL+"/events"); BlockReason(err) != BlockRateLimit {
 				t.Fatalf("setup: err = %v, want rate-limit", err)
 			}
 			busy = false
@@ -437,7 +437,7 @@ func TestRateLimitIsLiftedInALaterRunAfterRetryAfter(t *testing.T) {
 
 			// Act: the next run
 			tr.throttle.startRun()
-			err := politeGet(context.Background(), tr, srv.URL+"/events")
+			err := politeGet(t.Context(), tr, srv.URL+"/events")
 
 			// Assert
 			if got := BlockReason(err) == BlockRateLimit; got != tt.blocked {

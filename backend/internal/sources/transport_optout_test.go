@@ -1,7 +1,6 @@
 package sources
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -22,8 +21,8 @@ func TestHTMLSourceAndStepAreScrapedPages(t *testing.T) {
 	step := config.Step{URL: srv.URL + "/list", Collect: map[string]config.CollectRule{"ids": {Selector: "p"}}}
 
 	// Act
-	_, srcErr := src.Fetch(context.Background())
-	stepErr := runStep(context.Background(), run.Client, step, map[string][]string{})
+	_, srcErr := src.Fetch(t.Context())
+	stepErr := runStep(t.Context(), run.Client, step, map[string][]string{})
 
 	// Assert
 	if httpfetch.BlockReason(srcErr) != httpfetch.BlockNoindex || httpfetch.BlockReason(stepErr) != httpfetch.BlockNoindex {
@@ -41,7 +40,7 @@ func TestAuthStatusBlocksWithoutOverride(t *testing.T) {
 				newJSONSource(config.Source{Name: "members", URL: srv.URL + "/events", Mapping: &mapping.Rules{}}, runAt(liveClock)))))
 
 			// Act
-			_, err := src.Fetch(context.Background())
+			_, err := src.Fetch(t.Context())
 
 			// Assert
 			var blocked *httpfetch.BlockedError
@@ -75,7 +74,7 @@ func TestIgnoreTdmSkipsTheCheck(t *testing.T) {
 	src := withIgnoreTdm(newJSONSource(config.Source{Name: "allowed", URL: srv.URL + "/events", Mapping: &mapping.Rules{}}, runAt(liveClock)))
 
 	// Act
-	_, err := src.Fetch(context.Background())
+	_, err := src.Fetch(t.Context())
 
 	// Assert
 	if err != nil {
@@ -94,7 +93,7 @@ func TestIgnoreNoindexSkipsTheCheck(t *testing.T) {
 	src := withIgnoreNoindex(newHTMLSource(config.Source{Name: "allowed", URL: srv.URL + "/events", ItemSelector: "p"}, runAt(liveClock)))
 
 	// Act
-	_, err := src.Fetch(context.Background())
+	_, err := src.Fetch(t.Context())
 
 	// Assert
 	if err != nil {
@@ -109,7 +108,7 @@ func TestIgnoreTdmDoesNotSkipNoindex(t *testing.T) {
 	src := withIgnoreTdm(newJSONSource(config.Source{Name: "half", URL: srv.URL + "/events", Mapping: &mapping.Rules{}}, runAt(liveClock)))
 
 	// Act
-	_, err := src.Fetch(context.Background())
+	_, err := src.Fetch(t.Context())
 
 	// Assert
 	if httpfetch.BlockReason(err) != httpfetch.BlockNoindex {
@@ -124,7 +123,7 @@ func TestIgnoreRobotsSkipsTheCheck(t *testing.T) {
 	src := withIgnoreRobots(newJSONSource(config.Source{Name: "allowed", URL: rec.URL + "/events", Mapping: &mapping.Rules{}}, runAt(liveClock)))
 
 	// Act
-	_, err := src.Fetch(context.Background())
+	_, err := src.Fetch(t.Context())
 
 	// Assert
 	if err != nil {
