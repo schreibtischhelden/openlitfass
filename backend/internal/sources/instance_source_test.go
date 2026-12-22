@@ -1,7 +1,6 @@
 package sources
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -192,7 +191,7 @@ func TestInstanceSourceFetch(t *testing.T) {
 	src := newInstanceSource(config.Source{Name: "kiez", Type: "openlitfass", URL: srv.URL + "/kiez"}, runAt(liveClock))
 
 	// Act
-	got, err := src.Fetch(context.Background())
+	got, err := src.Fetch(t.Context())
 
 	// Assert
 	if err != nil {
@@ -224,7 +223,7 @@ func TestInstanceSourceWorksWithoutSiteJSON(t *testing.T) {
 	src := newInstanceSource(config.Source{Name: "kiez", URL: srv.URL}, runAt(liveClock))
 
 	// Act
-	got, err := src.Fetch(context.Background())
+	got, err := src.Fetch(t.Context())
 
 	// Assert
 	if err != nil {
@@ -243,7 +242,7 @@ func TestInstanceSourceFailsWithoutEventsJSON(t *testing.T) {
 	src := newInstanceSource(config.Source{Name: "kiez", URL: srv.URL}, runAt(liveClock))
 
 	// Act
-	_, err := src.Fetch(context.Background())
+	_, err := src.Fetch(t.Context())
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "404") {

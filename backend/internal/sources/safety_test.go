@@ -31,8 +31,8 @@ func TestPanicRecoveryLogsStackAndKeepsErrorShort(t *testing.T) {
 	good := withPanicRecovery(stubSource{name: "good", fn: func() []model.Event { return []model.Event{{}} }}, logger)
 
 	// Act
-	_, badErr := bad.Fetch(context.Background())
-	goodEvents, goodErr := good.Fetch(context.Background())
+	_, badErr := bad.Fetch(t.Context())
+	goodEvents, goodErr := good.Fetch(t.Context())
 
 	// Assert
 	if badErr == nil || !strings.HasPrefix(badErr.Error(), "panic: runtime error: index out of range") || strings.Contains(badErr.Error(), "\n") {

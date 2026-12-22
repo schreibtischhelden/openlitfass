@@ -47,7 +47,7 @@ func isLogBreaking(r rune) bool {
 // clientGet makes a GET request with client and returns the body.
 func clientGet(t *testing.T, client *Client, url string) (string, error) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

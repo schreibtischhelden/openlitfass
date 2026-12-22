@@ -1,7 +1,6 @@
 package sources
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -171,7 +170,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		clk := fixedClock(now)
 
 		// Act
-		_, err := newJSONSource(cfg, Run{Clock: clk, MaxEvents: maxEvents}).fetch(context.Background(), client, clk)
+		_, err := newJSONSource(cfg, Run{Clock: clk, MaxEvents: maxEvents}).fetch(t.Context(), client, clk)
 
 		// Assert
 		wantItemLimitError(t, err)

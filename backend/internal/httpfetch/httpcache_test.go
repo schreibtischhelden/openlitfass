@@ -2,7 +2,6 @@ package httpfetch
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -113,7 +112,7 @@ type fetched struct {
 
 func cachedGet(t *testing.T, client *http.Client, url string) fetched {
 	t.Helper()
-	ctx, stats := WithFetchStats(context.Background())
+	ctx, stats := WithFetchStats(t.Context())
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		t.Fatal(err)

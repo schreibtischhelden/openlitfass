@@ -1,7 +1,6 @@
 package sources
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,7 +27,7 @@ func TestRSSAttributesForImages(t *testing.T) {
 		Start: mapping.FieldRule{Path: "pubdate", Format: "RFC1123Z"},
 		Image: mapping.FieldRule{Path: "enclosure@url"},
 	}
-	evs, err := newRSSSource(config.Source{Name: "rss", URL: srv.URL, Mapping: m}, runAt(liveClock)).Fetch(context.Background())
+	evs, err := newRSSSource(config.Source{Name: "rss", URL: srv.URL, Mapping: m}, runAt(liveClock)).Fetch(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +36,7 @@ func TestRSSAttributesForImages(t *testing.T) {
 	}
 
 	m.Image = mapping.FieldRule{Path: "content@url"}
-	evs, _ = newRSSSource(config.Source{Name: "rss", URL: srv.URL, Mapping: m}, runAt(liveClock)).Fetch(context.Background())
+	evs, _ = newRSSSource(config.Source{Name: "rss", URL: srv.URL, Mapping: m}, runAt(liveClock)).Fetch(t.Context())
 	if len(evs) != 1 || evs[0].Image != "https://example.org/m.jpg" {
 		t.Fatalf("content@url (media:content): got %+v", evs)
 	}

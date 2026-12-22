@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -47,7 +46,7 @@ func TestImportedEventsTravelOneHop(t *testing.T) {
 	}
 
 	// Act
-	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{AllowPrivateAddresses: true}, fixedNow, nil); err != nil {
+	if _, err := Fetch(t.Context(), httpfetch.New(), inst, settings.Fetch{AllowPrivateAddresses: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 

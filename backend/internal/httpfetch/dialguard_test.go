@@ -1,7 +1,6 @@
 package httpfetch
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -61,7 +60,7 @@ func TestClientRefusesAPrivateAddress(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
 	t.Cleanup(srv.Close)
 	client := guardedClient()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/events", nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/events", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +86,7 @@ func TestClientReachesAnAddressTreatedAsPublic(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "ok") }))
 	t.Cleanup(srv.Close)
 	client := guardedClient(netip.MustParseAddrPort(srv.Listener.Addr().String()))
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/events", nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/events", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +125,7 @@ func TestNewRefusesPrivateAddressesByDefault(t *testing.T) {
 			// Arrange
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "ok") }))
 			t.Cleanup(srv.Close)
-			req, err := http.NewRequestWithContext(WithRobotsIgnored(WithTDMIgnored(context.Background())), http.MethodGet, srv.URL+"/events", nil)
+			req, err := http.NewRequestWithContext(WithRobotsIgnored(WithTDMIgnored(t.Context())), http.MethodGet, srv.URL+"/events", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

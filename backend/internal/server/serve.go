@@ -147,7 +147,7 @@ func (s *Server) log() *slog.Logger { return logging.OrDiscard(s.Log) }
 // Rebuild builds the site into a new directory and switches it live.
 func (s *Server) Rebuild() error {
 	if err := os.MkdirAll(s.PublicDir, 0o755); err != nil {
-		return err
+		return fmt.Errorf("create build directory: %w", err)
 	}
 	dir := filepath.Join(s.PublicDir, "build-"+time.Now().UTC().Format("20060102T150405.000000000"))
 	if err := site.Build(s.Instance, s.WebDir, dir, s.Options, s.clock(), s.log()); err != nil {
@@ -158,7 +158,7 @@ func (s *Server) Rebuild() error {
 		s.metrics.init()
 		s.metrics.builds["failed"]++
 		s.mu.Unlock()
-		return err
+		return fmt.Errorf("build site: %w", err)
 	}
 	if err := precompress(dir); err != nil {
 		// The files without a .gz version are served as they are.
@@ -326,14 +326,14 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	ln, err := lc.Listen(ctx, "tcp", addr)
 	if err != nil {
 		s.tasks.Wait()
-		return err
+		return fmt.Errorf("listen on %s: %w", addr, err)
 	}
 	var healthLn net.Listener
 	if s.HealthAddr != "" {
 		if healthLn, err = lc.Listen(ctx, "tcp", s.HealthAddr); err != nil {
 			_ = ln.Close()
 			s.tasks.Wait()
-			return err
+			return fmt.Errorf("listen on %s: %w", s.HealthAddr, err)
 		}
 	}
 

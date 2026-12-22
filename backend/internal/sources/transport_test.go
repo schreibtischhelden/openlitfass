@@ -344,7 +344,7 @@ func TestEverySourceTypeSendsTheUserAgent(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act: parse errors on the dummy body don't matter here.
-			_ = tt.fetch(context.Background())
+			_ = tt.fetch(t.Context())
 
 			// Assert
 			got, ok := rec.userAgent(tt.path)
@@ -368,7 +368,7 @@ func TestBlockedSourceReportsTheReason(t *testing.T) {
 	src := newJSONSource(config.Source{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.Rules{}}, runAt(liveClock))
 
 	// Act
-	_, err := src.Fetch(context.Background())
+	_, err := src.Fetch(t.Context())
 
 	// Assert
 	if httpfetch.BlockReason(err) != httpfetch.BlockRobots {
@@ -385,7 +385,7 @@ func TestFetchBodyRejectsAGzipBomb(t *testing.T) {
 	srv := newGzipBombServer(t, 8*httpfetch.MaxResponseBody, nil)
 
 	// Act
-	body, err := fetchBody(context.Background(), testClient(), srv.URL+"/feed", "*/*")
+	body, err := fetchBody(t.Context(), testClient(), srv.URL+"/feed", "*/*")
 
 	// Assert
 	if !errors.Is(err, httpfetch.ErrResponseTooLarge) || body != nil {
@@ -403,7 +403,7 @@ func TestFetchBodyRejectsAnOversizedCacheableResponse(t *testing.T) {
 	dir := t.TempDir()
 
 	// Act
-	_, err := fetchBody(context.Background(), testClient(httpfetch.WithHTTPCache(useCache(t, dir))), srv.URL+"/feed", "*/*")
+	_, err := fetchBody(t.Context(), testClient(httpfetch.WithHTTPCache(useCache(t, dir))), srv.URL+"/feed", "*/*")
 
 	// Assert
 	if !errors.Is(err, httpfetch.ErrResponseTooLarge) {
@@ -423,7 +423,7 @@ func TestSourcesRejectAnOversizedResponse(t *testing.T) {
 			cfg := stepConfig(t, `{"type": "`+typ+`", "url": "`+srv.URL+`/feed", "itemSelector": ".event"}`)
 
 			// Act
-			_, err := newTypedSource(cfg, runAt(liveClock)).Fetch(context.Background())
+			_, err := newTypedSource(cfg, runAt(liveClock)).Fetch(t.Context())
 
 			// Assert
 			if !errors.Is(err, httpfetch.ErrResponseTooLarge) {
@@ -451,7 +451,7 @@ func TestHTTPCacheServesAMultiStepSourceUnchanged(t *testing.T) {
 }`)
 	run := runAt(liveClock, httpfetch.WithHTTPCache(useCache(t, t.TempDir())))
 	first := titlesWith(t, cfg, run)
-	ctx, stats := httpfetch.WithFetchStats(context.Background())
+	ctx, stats := httpfetch.WithFetchStats(t.Context())
 
 	// Act
 	evs, err := newStepSource(cfg, newTypedSource, run).Fetch(ctx)
@@ -495,7 +495,7 @@ func TestStepSourceStopsAtARateLimit(t *testing.T) {
 	src := newStepSource(cfg, newTypedSource, runAt(liveClock))
 
 	// Act
-	_, err := src.Fetch(context.Background())
+	_, err := src.Fetch(t.Context())
 
 	// Assert
 	if httpfetch.BlockReason(err) != httpfetch.BlockRateLimit {

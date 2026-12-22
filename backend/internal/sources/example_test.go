@@ -1,7 +1,6 @@
 package sources
 
 import (
-	"context"
 	"testing"
 )
 
@@ -13,7 +12,7 @@ func TestExampleSourceTemplate(t *testing.T) {
 	s := newExampleSource(testClock)
 
 	// Act
-	evs, err := s.Fetch(context.Background())
+	evs, err := s.Fetch(t.Context())
 
 	// Assert
 	if err != nil {

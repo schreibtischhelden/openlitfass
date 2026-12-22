@@ -126,13 +126,13 @@ func (c *updateChecker) check(ctx context.Context) error {
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.latestURL, nil)
 	if err != nil {
-		return err
+		return fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("User-Agent", httpfetch.ProjectUserAgent(c.version))
 	req.Header.Set("Accept", "application/vnd.github+json")
 	resp, err := c.client.Do(req)
 	if err != nil {
-		return err
+		return fmt.Errorf("request latest release: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }() // read-only
 	if resp.StatusCode != http.StatusOK {

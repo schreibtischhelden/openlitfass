@@ -38,7 +38,7 @@ func TestRobotsTxtRules(t *testing.T) {
 			tr := newPoliteTransport(http.DefaultTransport)
 
 			// Act
-			err := politeGet(context.Background(), tr, rec.URL+tt.path)
+			err := politeGet(t.Context(), tr, rec.URL+tt.path)
 
 			// Assert
 			gotBlocked := BlockReason(err) == BlockRobots
@@ -94,7 +94,7 @@ func TestUnreadRobotsTxtDoesNotBlock(t *testing.T) {
 			logged := captureLog(tr)
 
 			// Act
-			err := politeGet(context.Background(), tr, srv.URL+"/events")
+			err := politeGet(t.Context(), tr, srv.URL+"/events")
 
 			// Assert
 			if err != nil || !reached.Load() {
@@ -137,7 +137,7 @@ func TestUnreadRobotsTxtLogHasNoControlCharacters(t *testing.T) {
 			logged := captureLog(tr)
 
 			// Act
-			err := politeGet(context.Background(), tr, "http://source.example/events")
+			err := politeGet(t.Context(), tr, "http://source.example/events")
 
 			// Assert
 			if err != nil {
@@ -181,7 +181,7 @@ func TestRobotsTxtTimeoutDoesNotBlock(t *testing.T) {
 	logged := captureLog(tr)
 
 	// Act
-	err := politeGet(context.Background(), tr, srv.URL+"/events")
+	err := politeGet(t.Context(), tr, srv.URL+"/events")
 
 	// Assert
 	if err != nil || !reached.Load() {
@@ -199,7 +199,7 @@ func TestRobotsTxtHostDownFailsWithoutBlock(t *testing.T) {
 	srv.Close()
 
 	// Act
-	err := politeGet(context.Background(), newPoliteTransport(http.DefaultTransport), url)
+	err := politeGet(t.Context(), newPoliteTransport(http.DefaultTransport), url)
 
 	// Assert: the source fails (and keeps its previous events), it is not
 	// opted out.
@@ -231,7 +231,7 @@ func TestUnreadRobotsTxtIsLoggedOncePerRunAndRetriedSoon(t *testing.T) {
 	tr.robots.now = func() time.Time { return now }
 	logged := captureLog(tr)
 	lines := func() int { return strings.Count(logged.String(), "no restrictions applied") }
-	get := func(path string) error { return politeGet(context.Background(), tr, srv.URL+path) }
+	get := func(path string) error { return politeGet(t.Context(), tr, srv.URL+path) }
 
 	// Act
 	errFirstRun := errors.Join(get("/a"), get("/b"))
@@ -262,7 +262,7 @@ func TestRobotsTxtCancelledContextIsNoBlock(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := newUARecorder(t, "")
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	// Act
@@ -294,13 +294,13 @@ func TestRobotsTxtIsCachedPerOrigin(t *testing.T) {
 
 	// Act
 	for _, p := range []string{"/a", "/b", "/c"} {
-		if err := politeGet(context.Background(), tr, srv.URL+p); err != nil {
+		if err := politeGet(t.Context(), tr, srv.URL+p); err != nil {
 			t.Fatal(err)
 		}
 	}
 	first := robotsHits
 	now = now.Add(robotsTTL + time.Minute)
-	if err := politeGet(context.Background(), tr, srv.URL+"/d"); err != nil {
+	if err := politeGet(t.Context(), tr, srv.URL+"/d"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -329,7 +329,7 @@ func TestRobotsTxtCheckedOnRedirectTarget(t *testing.T) {
 	defer srv.Close()
 
 	// Act
-	err := politeGet(context.Background(), newPoliteTransport(http.DefaultTransport), srv.URL+"/old")
+	err := politeGet(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/old")
 
 	// Assert
 	if BlockReason(err) != BlockRobots || reached {
@@ -357,7 +357,7 @@ func FuzzRobotsTxt(f *testing.F) {
 		if err != nil {
 			return
 		}
-		delay, err := newRobotsCache().check(context.Background(), newMetaClient(http.DefaultTransport, productToken), u, nil)
+		delay, err := newRobotsCache().check(t.Context(), newMetaClient(http.DefaultTransport, productToken), u, nil)
 		if err != nil && BlockReason(err) != BlockRobots {
 			t.Errorf("unexpected error: %v", err)
 		}

@@ -1,7 +1,6 @@
 package httpfetch
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -29,13 +28,13 @@ func TestTDMRepIsCachedPerOrigin(t *testing.T) {
 
 	// Act
 	for _, p := range []string{"/a", "/b", "/c"} {
-		if _, err := politeGetBody(context.Background(), tr, srv.URL+p); err != nil {
+		if _, err := politeGetBody(t.Context(), tr, srv.URL+p); err != nil {
 			t.Fatal(err)
 		}
 	}
 	first := hits
 	now = now.Add(robotsTTL + time.Minute)
-	if _, err := politeGetBody(context.Background(), tr, srv.URL+"/d"); err != nil {
+	if _, err := politeGetBody(t.Context(), tr, srv.URL+"/d"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -58,7 +57,7 @@ func TestTDMRepServerErrorIsNoStatement(t *testing.T) {
 	defer srv.Close()
 
 	// Act
-	_, err := politeGetBody(context.Background(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+	_, err := politeGetBody(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
 
 	// Assert: unlike robots.txt, a broken tdmrep.json reserves nothing.
 	if err != nil {
@@ -86,7 +85,7 @@ func TestTDMRepCheckedOnRedirectTarget(t *testing.T) {
 	defer srv.Close()
 
 	// Act
-	_, err := politeGetBody(context.Background(), newPoliteTransport(http.DefaultTransport), srv.URL+"/old")
+	_, err := politeGetBody(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/old")
 
 	// Assert: the target is requested (its header could still lift the
 	// reservation), but its content is not used.
