@@ -2,10 +2,13 @@ package httpfetch
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"openlitfass/backend/internal/logging"
 )
 
 // politeTransport sets the User-Agent, checks robots.txt and tdmrep.json
@@ -19,6 +22,8 @@ type politeTransport struct {
 	meta *http.Client
 	// cache is the HTTP cache below the checks (withHTTPCache), or nil.
 	cache *HTTPCache
+	// log receives what the checks log; never nil.
+	log *slog.Logger
 	*hostCaches
 }
 
@@ -45,16 +50,16 @@ func (h *hostCaches) startRun() {
 // newPoliteTransport is a politeTransport with the default User-Agent and
 // fresh per-host state.
 func newPoliteTransport(base http.RoundTripper) *politeTransport {
-	return newPoliteTransportWith(base, buildUserAgent("", ""), nil)
+	return newPoliteTransportWith(base, buildUserAgent("", ""), nil, nil)
 }
 
-// newPoliteTransportWith sends through base as userAgent; hosts nil means
-// fresh per-host state.
-func newPoliteTransportWith(base http.RoundTripper, userAgent string, hosts *hostCaches) *politeTransport {
+// newPoliteTransportWith sends through base as userAgent and logs to l;
+// hosts nil means fresh per-host state, l nil no log.
+func newPoliteTransportWith(base http.RoundTripper, userAgent string, hosts *hostCaches, l *slog.Logger) *politeTransport {
 	if hosts == nil {
 		hosts = newHostCaches()
 	}
-	return &politeTransport{base: base, userAgent: userAgent, meta: newMetaClient(base, userAgent), hostCaches: hosts}
+	return &politeTransport{base: base, userAgent: userAgent, meta: newMetaClient(base, userAgent), hostCaches: hosts, log: logging.OrDiscard(l)}
 }
 
 // RoundTrip lets one request per host run at a time: the host's slot is
@@ -78,7 +83,7 @@ func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	var interval time.Duration
 	if !robotsIgnored(ctx) {
-		if interval, err = t.robots.check(ctx, t.meta, req.URL); err != nil {
+		if interval, err = t.robots.check(ctx, t.meta, req.URL, t.log); err != nil {
 			release()
 			return nil, closeRequestBody(req, err)
 		}
@@ -99,7 +104,7 @@ func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		release()
 		return nil, err
 	}
-	if err := t.throttle.checkResponse(host, req.URL, resp); err != nil {
+	if err := t.throttle.checkResponse(host, req.URL, resp, t.log); err != nil {
 		_ = resp.Body.Close()
 		release()
 		return nil, err

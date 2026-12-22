@@ -23,11 +23,12 @@ package categories
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"sort"
 	"strings"
 
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/strictjson"
 )
@@ -174,7 +175,7 @@ func Load(path string) (Config, error) {
 // failing or the value silently vanishing, it still shows up - with a
 // generic icon and a loud log line pointing at exactly where to add a
 // dedicated one.
-func (c Config) Build(events []model.Event) []Entry {
+func (c Config) Build(events []model.Event, l *slog.Logger) []Entry {
 	known := make(map[string]bool, len(c.Order))
 	entries := make([]Entry, 0, len(c.Order))
 	for _, name := range c.Order {
@@ -197,7 +198,8 @@ func (c Config) Build(events []model.Event) []Entry {
 		entries = append(entries, Entry{Name: name, Icon: c.Registry[c.Fallback]})
 	}
 	if len(newOnes) > 0 {
-		log.Printf("%d categories have no dedicated icon yet, falling back to %q - add them to <instance>/categories.json: %s", len(newOnes), c.Fallback, nameList(newOnes))
+		logging.OrDiscard(l).Warn("categories without a dedicated icon, add them to <instance>/categories.json",
+			slog.Int("count", len(newOnes)), slog.String("fallback", c.Fallback), logging.Text("categories", nameList(newOnes)))
 	}
 
 	return entries
@@ -213,7 +215,7 @@ const MaxNewPerSource = 50
 // events of one source) introduce: the first limit names stay, an event
 // whose main category is a further one moves to the fallback category, and
 // further names are removed from Event.Categories.
-func (c Config) LimitNew(source string, events []model.Event, limit int) {
+func (c Config) LimitNew(source string, events []model.Event, limit int, l *slog.Logger) {
 	admitted := map[string]bool{}
 	refused := map[string]bool{}
 	admit := func(name string) bool {
@@ -253,7 +255,9 @@ func (c Config) LimitNew(source string, events []model.Event, limit int) {
 		}
 	}
 	if len(refused) > 0 {
-		log.Printf("source %q: more than %d categories that are not in <instance>/categories.json; %d further one(s) dropped, %d event(s) moved to %q - map them with categoryMap", source, limit, len(refused), moved, c.Fallback)
+		logging.OrDiscard(l).Warn("too many categories outside <instance>/categories.json, map them with categoryMap",
+			slog.String("source", source), slog.Int("limit", limit), slog.Int("dropped", len(refused)),
+			slog.Int("moved", moved), slog.String("fallback", c.Fallback))
 	}
 }
 

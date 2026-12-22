@@ -3,7 +3,6 @@ package sources
 import (
 	"bytes"
 	"context"
-	"log"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/days"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/strictjson"
 )
 
@@ -70,7 +70,7 @@ func TestInboxRepeatFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "alt.json"), []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	evs, err := NewInboxSource(dir, "", testClock).Fetch(context.Background())
+	evs, err := NewInboxSource(dir, "", testClock, nil).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +214,7 @@ func TestInboxOpenEndedFileStays(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	evs, err := NewInboxSource(inbox, holidays, testClock).Fetch(context.Background())
+	evs, err := NewInboxSource(inbox, holidays, testClock, nil).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestInboxOpenEndedFileStays(t *testing.T) {
 	if err := os.WriteFile(holidays, []byte(`{"feiertage": ["weihnachten"]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewInboxSource(inbox, holidays, testClock).Fetch(context.Background()); err == nil {
+	if _, err := NewInboxSource(inbox, holidays, testClock, nil).Fetch(context.Background()); err == nil {
 		t.Error("a broken holidays.json should fail the source")
 	}
 }
@@ -242,21 +242,19 @@ func TestInboxLogsMissingAndEmptyDirectory(t *testing.T) {
 	}
 	missing := filepath.Join(root, "no-inbox")
 	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
+	logger := logging.New(&buf, logging.FormatText, logging.LevelDebug)
 
 	// Act
-	_, errMissing := NewInboxSource(missing, "", testClock).Fetch(context.Background())
-	_, errEmpty := NewInboxSource(empty, "", testClock).Fetch(context.Background())
+	_, errMissing := NewInboxSource(missing, "", testClock, logger).Fetch(context.Background())
+	_, errEmpty := NewInboxSource(empty, "", testClock, logger).Fetch(context.Background())
 
 	// Assert
 	if errMissing != nil || errEmpty != nil {
 		t.Fatalf("errors = %v, %v; want none", errMissing, errEmpty)
 	}
 	for _, want := range []string{
-		"warning: inbox directory " + missing + " does not exist",
-		"inbox " + empty + ": 0 event(s) loaded",
+		`level=WARN msg="inbox directory does not exist, no inbox events" dir=` + missing,
+		`level=INFO msg="inbox loaded" dir=` + empty + " events=0",
 	} {
 		if !strings.Contains(buf.String(), want) {
 			t.Errorf("log = %q, want %q", buf.String(), want)
@@ -278,13 +276,10 @@ func TestInboxRefusesUnknownFields(t *testing.T) {
 			if err := os.WriteFile(path, []byte(file), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			var buf bytes.Buffer
-			prev := log.Writer()
-			log.SetOutput(&buf)
-			t.Cleanup(func() { log.SetOutput(prev) })
+			logger, buf := captureLog()
 
 			// Act
-			evs, err := NewInboxSource(dir, "", testClock).Fetch(context.Background())
+			evs, err := NewInboxSource(dir, "", testClock, logger).Fetch(context.Background())
 
 			// Assert: the file is left in place and gives no event
 			if err != nil || len(evs) != 0 {
@@ -293,7 +288,7 @@ func TestInboxRefusesUnknownFields(t *testing.T) {
 			if _, err := os.Stat(path); err != nil {
 				t.Errorf("file removed: %v", err)
 			}
-			if got := buf.String(); !strings.Contains(got, "error: inbox "+path) || !strings.Contains(got, "unknown field") {
+			if got := buf.String(); !strings.Contains(got, `level=ERROR msg="inbox file invalid, left in place: fix and re-commit" file=`+path) || !strings.Contains(got, "unknown field") {
 				t.Errorf("log = %q, want an error line with the file and unknown field", got)
 			}
 		})
@@ -311,7 +306,7 @@ func TestInboxKnownFieldsStillLoad(t *testing.T) {
 	}
 
 	// Act
-	evs, err := NewInboxSource(dir, "", testClock).Fetch(context.Background())
+	evs, err := NewInboxSource(dir, "", testClock, nil).Fetch(context.Background())
 
 	// Assert
 	if err != nil || len(evs) != 1 {

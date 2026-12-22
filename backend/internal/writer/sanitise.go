@@ -1,7 +1,7 @@
 package writer
 
 import (
-	"log"
+	"log/slog"
 	"regexp"
 	"strings"
 
@@ -16,7 +16,7 @@ import (
 // shouldn't corrupt the calendar - it should show up as a loud log line and
 // otherwise be skipped, the same way a failing source is skipped rather
 // than treated as fatal (see cmd/fetch/main.go).
-func validate(events []model.Event) []model.Event {
+func validate(events []model.Event, l *slog.Logger) []model.Event {
 	kept := make([]model.Event, 0, len(events))
 	dropped := 0
 	for _, e := range events {
@@ -27,7 +27,7 @@ func validate(events []model.Event) []model.Event {
 		kept = append(kept, e)
 	}
 	if dropped > 0 {
-		log.Printf("dropping %d event(s) with missing title or invalid date", dropped)
+		l.Warn("dropping events with missing title or invalid date", slog.Int("count", dropped))
 	}
 	return kept
 }
@@ -39,7 +39,7 @@ func validate(events []model.Event) []model.Event {
 // http(s) URL (a link may also be a mailto address) is dropped, so the event
 // falls back to the instance link like one without a URL. Consumers write
 // these values into HTML, JSON-LD and iCalendar files.
-func sanitise(events []model.Event) {
+func sanitise(events []model.Event, l *slog.Logger) {
 	dropped := 0
 	safeURL := func(raw string, allowMailto bool) string {
 		u := textclean.SafeURL(raw, allowMailto)
@@ -67,7 +67,7 @@ func sanitise(events []model.Event) {
 		e.Image = safeURL(e.Image, false)
 	}
 	if dropped > 0 {
-		log.Printf("dropping %d event link(s) or image(s) that are not plain http(s) URLs", dropped)
+		l.Warn("dropping event links or images that are not plain http(s) URLs", slog.Int("count", dropped))
 	}
 }
 

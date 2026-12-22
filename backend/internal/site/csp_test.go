@@ -54,7 +54,7 @@ func TestBuiltPagesCarryPolicyAndNoInlineScripts(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Embed: true}, fixedNow)
+	err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {

@@ -92,7 +92,7 @@ func (s *versionedSite) requestCount() int {
 // useCache opens a cache in dir.
 func useCache(t *testing.T, dir string) *HTTPCache {
 	t.Helper()
-	c, err := OpenHTTPCache(dir, 0)
+	c, err := OpenHTTPCache(dir, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -485,7 +485,7 @@ func TestHTTPCachePrune(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			dir := t.TempDir()
-			c, err := OpenHTTPCache(dir, tt.maxBytes)
+			c, err := OpenHTTPCache(dir, tt.maxBytes, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -512,7 +512,7 @@ func TestHTTPCachePruneRemovesTemporaryFilesAfterAnIncompleteRun(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	dir := t.TempDir()
-	c, err := OpenHTTPCache(dir, 0)
+	c, err := OpenHTTPCache(dir, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -548,7 +548,7 @@ func TestHTTPCacheStaysWithinItsLimitWhenRunsNeverComplete(t *testing.T) {
 	t.Cleanup(site.Close)
 	dir := t.TempDir()
 	for run := range 10 {
-		c, err := OpenHTTPCache(dir, limit)
+		c, err := OpenHTTPCache(dir, limit, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

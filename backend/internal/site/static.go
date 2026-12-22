@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
-	"log"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/writer"
 )
@@ -83,10 +84,10 @@ type staticPage struct {
 // buildStatic writes the static pages (termine/) into out.
 // Missing templates (an older or customised web dir) only skip the pages.
 // clk gives the "Stand" line and the zone of the structured data.
-func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML, events []staticEvent, clk model.Clock) error {
+func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML, events []staticEvent, clk model.Clock, l *slog.Logger) error {
 	tdir := filepath.Join(webDir, templatesDir)
 	if _, err := os.Stat(filepath.Join(tdir, "event.html")); errors.Is(err, fs.ErrNotExist) {
-		log.Printf("static pages: no templates in %s, skipped", tdir)
+		l.Warn("static pages: no templates, skipped", slog.String("dir", tdir))
 		return nil
 	}
 	tmpl, err := template.ParseFiles(filepath.Join(tdir, "event.html"), filepath.Join(tdir, "list.html"), filepath.Join(tdir, "layout.html"))
@@ -144,13 +145,13 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 		}
 	}
 
-	log.Printf("static pages: %d events", len(events))
+	l.Debug("static pages written", slog.Int("events", len(events)))
 	return nil
 }
 
 // loadStaticEvents reads data/events.json: upcoming events (from today of clk on)
 // whose ID is usable as file name, sorted by date and time.
-func loadStaticEvents(inst instance.Instance, clk model.Clock) ([]staticEvent, error) {
+func loadStaticEvents(inst instance.Instance, clk model.Clock, l *slog.Logger) ([]staticEvent, error) {
 	all, err := writer.LoadPrevious(inst.EventsOutput())
 	if err != nil {
 		return nil, fmt.Errorf("load events: %w", err)
@@ -162,7 +163,7 @@ func loadStaticEvents(inst instance.Instance, clk model.Clock) ([]staticEvent, e
 			continue
 		}
 		if !validPageID.MatchString(e.ID) {
-			log.Printf("static pages: event id %q not usable as file name, skipped", e.ID)
+			l.Warn("static pages: event id not usable as file name, skipped", logging.Text("id", e.ID))
 			continue
 		}
 		events = append(events, newStaticEvent(e))

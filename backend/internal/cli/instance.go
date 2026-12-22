@@ -2,9 +2,10 @@ package cli
 
 import (
 	"errors"
-	"log"
+	"log/slog"
 	"os"
 
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/strictjson"
 )
 
@@ -19,9 +20,9 @@ func InstanceExitCode(err error) int {
 	return 1
 }
 
-// FatalInstance logs the error of instance.Load and exits with
+// FatalInstance logs the error of instance.Load on l and exits with
 // InstanceExitCode.
-func FatalInstance(err error) {
-	log.Printf("error: load instance: %v", err)
+func FatalInstance(l *slog.Logger, err error) {
+	logging.OrDiscard(l).Error("instance not loaded", logging.Err(err))
 	os.Exit(InstanceExitCode(err))
 }

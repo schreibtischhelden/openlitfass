@@ -3,7 +3,7 @@ package sources
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"math"
 	"net/http"
 	"regexp"
@@ -13,6 +13,7 @@ import (
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/textclean"
 )
@@ -89,10 +90,11 @@ func (s *ICalSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, clk.Loc)
 	to := from.AddDate(0, 0, days+1)
 
-	return parseICal(string(body), s.cfg, from, to, clk, s.run.MaxEvents)
+	return parseICal(string(body), s.cfg, from, to, clk, s.run.MaxEvents, s.run.Log)
 }
 
-func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk model.Clock, maxEvents int) ([]model.Event, error) {
+func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk model.Clock, maxEvents int, l *slog.Logger) ([]model.Event, error) {
+	l = logging.OrDiscard(l)
 	if err := checkICalSize(body); err != nil {
 		return nil, err
 	}
@@ -143,7 +145,7 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk mod
 		}
 		start, allDay, err := parseICalTime(dtstart, calTZ, clk.Loc)
 		if err != nil {
-			log.Printf("source %q: skipping event %q: DTSTART: %v", cfg.Name, v.text("SUMMARY"), err)
+			l.Warn("skipping event with invalid DTSTART", slog.String("source", cfg.Name), logging.Text("title", v.text("SUMMARY")), logging.Err(err))
 			continue
 		}
 
@@ -166,7 +168,11 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk mod
 		starts := []time.Time{start}
 		if recurring {
 			// An occurrence that began before the window can still run into it.
-			starts = expandRRule(start, rr.value, exdates(v, calTZ, clk.Loc), from.Add(-max(length, 0)), to, clk.Loc)
+			var err error
+			starts, err = expandRRule(start, rr.value, exdates(v, calTZ, clk.Loc), from.Add(-max(length, 0)), to, clk.Loc)
+			if err != nil {
+				l.Warn("RRULE not supported, using first occurrence only", slog.String("source", cfg.Name), logging.Text("title", v.text("SUMMARY")), logging.Err(err))
+			}
 		}
 
 		for _, occ := range starts {

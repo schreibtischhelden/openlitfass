@@ -4,12 +4,13 @@ package sources
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"os"
 	"time"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 )
 
@@ -39,10 +40,15 @@ type Run struct {
 	// Status, when set, receives the status each source wrote back into its
 	// file.
 	Status *StatusLog
+	// Log receives what the sources log; nil: nothing is logged.
+	Log *slog.Logger
 	// InstanceDir is the instance directory; a credentials file (authEnv
 	// with _FILE) must not lie inside it. Empty skips that check.
 	InstanceDir string
 }
+
+// logger is r.Log, or a logger that drops everything.
+func (r Run) logger() *slog.Logger { return logging.OrDiscard(r.Log) }
 
 // Load reads the source files of sourcesDir (<instance>/sources/) once for a
 // run and logs what is wrong with them, once: a missing directory is a
@@ -50,19 +56,22 @@ type Run struct {
 // that can't be listed and a source file that can't be loaded (unreadable,
 // empty, invalid) are errors. Both are also returned in Unloaded, so the
 // caller keeps the events of those sources of the previous run instead of
-// letting them vanish.
-func Load(sourcesDir string) (config.Loaded, Unloaded) {
+// letting them vanish. l receives the log lines (nil: not logged).
+func Load(sourcesDir string, l *slog.Logger) (config.Loaded, Unloaded) {
+	l = logging.OrDiscard(l)
 	var unloaded Unloaded
 	loaded, err := config.LoadDir(sourcesDir)
 	switch {
 	case err != nil:
-		log.Printf("error: sources directory %s cannot be listed, no source is fetched this run and the sources of the previous run keep their events: %v", sourcesDir, err)
+		l.Error("sources directory cannot be listed, no source is fetched this run, the sources of the previous run keep their events",
+			slog.String("dir", sourcesDir), logging.Err(err))
 		unloaded.DirErr = err
 	case loaded.Missing:
-		log.Printf("warning: sources directory %s does not exist, no source is fetched", sourcesDir)
+		l.Warn("sources directory does not exist, no source is fetched", slog.String("dir", sourcesDir))
 	}
 	for _, s := range loaded.Skipped {
-		log.Printf("error: source %q skipped, its file %s cannot be loaded, it keeps its events of the previous run: %v", s.Name, s.Path, s.Err)
+		l.Error("source skipped, its file cannot be loaded, it keeps its events of the previous run",
+			slog.String("source", s.Name), slog.String("file", s.Path), logging.Err(s.Err))
 	}
 	unloaded.Files = loaded.Skipped
 	return loaded, unloaded
@@ -122,19 +131,20 @@ func Load(sourcesDir string) (config.Loaded, Unloaded) {
 // every source and filter works with, and the event limit per source.
 func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source {
 	clk := run.Clock
+	l := run.logger()
 	// A host whose source timed out is skipped for the rest of this run.
 	timedOut := newHostTimeouts()
 
 	var all, paced []Source
 	for _, c := range loaded.Configs {
 		if c.Disabled {
-			log.Printf("source %q: disabled, skipping", c.Name)
+			l.Info("source disabled, skipping", slog.String("source", c.Name))
 			continue
 		}
 
 		src := newTypedSource(c, run)
 		if src == nil {
-			log.Printf("source %q: unknown type %q, skipping", c.Name, c.Type)
+			l.Error("source has an unknown type, skipping", slog.String("source", c.Name), logging.Text("type", c.Type))
 			continue
 		}
 		timeout := sourceTimeout(c.TimeoutSeconds)
@@ -149,29 +159,29 @@ func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source 
 			}
 		}
 		if c.Mapping != nil && c.Mapping.Price.MixesKinds() {
-			log.Printf("source %q: price maps amountPath and advancePath/doorPath, using only the advance and door prices", c.Name)
+			l.Warn("price maps amountPath and advancePath/doorPath, using only the advance and door prices", slog.String("source", c.Name))
 		}
 		if c.IgnoreRobots {
-			log.Printf("source %q: ignoreRobots set, robots.txt is not checked", c.Name)
+			l.Info("ignoreRobots set, robots.txt is not checked", slog.String("source", c.Name))
 			src = withIgnoreRobots(src)
 		}
 		if c.IgnoreTdm {
-			log.Printf("source %q: ignoreTdm set, TDM reservations are not checked", c.Name)
+			l.Info("ignoreTdm set, TDM reservations are not checked", slog.String("source", c.Name))
 			src = withIgnoreTdm(src)
 		}
 		if c.IgnoreNoindex {
-			log.Printf("source %q: ignoreNoindex set, noindex/noarchive is not checked", c.Name)
+			l.Info("ignoreNoindex set, noindex/noarchive is not checked", slog.String("source", c.Name))
 			src = withIgnoreNoindex(src)
 		}
 		if c.AuthEnv != "" {
-			log.Printf("source %q: authEnv set, credentials from %s (or its _FILE) are sent to the host of its url", c.Name, c.AuthEnv)
-			logMissingAuth(c, os.Getenv, run.InstanceDir)
+			l.Info("authEnv set, credentials from it or its _FILE are sent to the host of its url", slog.String("source", c.Name), slog.String("env", c.AuthEnv))
+			logMissingAuth(l, c, os.Getenv, run.InstanceDir)
 			src = withAuth(src, c, run.InstanceDir)
 		}
 		lane := laneKey(c.URL)
-		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c, clk), run.MaxEvents), timeout), lane, timedOut)
+		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c, clk, l), run.MaxEvents, l), timeout, l), lane, timedOut)
 		if c.Path != "" {
-			wrapped = withStatusTracking(wrapped, c.Path, run.Status)
+			wrapped = withStatusTracking(wrapped, c.Path, run.Status, l)
 		}
 		wrapped = withLane(wrapped, lane)
 		if isPaced {
@@ -194,7 +204,7 @@ func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source 
 	// events" rule actually applies) and harden, like every other source.
 	// Images: true because an inbox file is written by the instance's own
 	// editors, who decide about the image themselves.
-	all = append(all, harden(withCommonFilters(NewInboxSource(inboxDir, holidaysFile, clk), config.SourceConfig{Name: "inbox", Images: true}, clk)))
+	all = append(all, harden(withCommonFilters(NewInboxSource(inboxDir, holidaysFile, clk, l), config.SourceConfig{Name: "inbox", Images: true}, clk, l), l))
 
 	return append(all, paced...)
 }
@@ -231,15 +241,15 @@ func newTypedSource(c config.SourceConfig, run Run) Source {
 
 // harden applies the two resilience wrappers every source gets, regardless
 // of type - see the All() doc comment above.
-func harden(src Source) Source {
-	return hardenWithin(src, defaultSourceTimeout)
+func harden(src Source, l *slog.Logger) Source {
+	return hardenWithin(src, defaultSourceTimeout, l)
 }
 
 // hardenWithin is harden with a source-specific time limit; 0 leaves the
 // source bounded only by the context it is fetched with.
-func hardenWithin(src Source, timeout time.Duration) Source {
+func hardenWithin(src Source, timeout time.Duration, l *slog.Logger) Source {
 	if timeout <= 0 {
-		return withPanicRecovery(src)
+		return withPanicRecovery(src, l)
 	}
-	return withPanicRecovery(withTimeout(src, timeout))
+	return withPanicRecovery(withTimeout(src, timeout), l)
 }

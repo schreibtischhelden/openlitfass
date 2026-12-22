@@ -1,0 +1,95 @@
+package settings
+
+import (
+	"io"
+	"log/slog"
+	"os"
+
+	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
+)
+
+// Environment variables of the log, read by every command.
+const (
+	EnvLogFormat = "OL_LOG_FORMAT" // log format: text or json; instance.json logFormat
+	EnvLogLevel  = "OL_LOG_LEVEL"  // lowest log level: debug, info, warn or error; instance.json logLevel
+)
+
+// Conflict is an OL_ variable that differs from the value of the same
+// setting in instance.json; the variable wins.
+type Conflict struct {
+	Env       string // the OL_ variable
+	EnvValue  string
+	Key       string // the instance.json field
+	FileValue string
+	Value     string // the effective value
+	Source    string // where Value comes from
+}
+
+// LogConflicts logs each of s.Conflicts as a warning.
+func (s Settings) LogConflicts(l *slog.Logger) {
+	for _, c := range s.Conflicts {
+		l.Warn("OL_ variable and instance.json differ",
+			slog.String("env", c.Env), slog.String("env_value", c.EnvValue),
+			slog.String("key", c.Key), slog.String("file_value", c.FileValue),
+			slog.String("using", c.Value), slog.String("from", c.Source))
+	}
+}
+
+// Logger returns the logger of the resolved format and level, writing to w.
+func (s Settings) Logger(w io.Writer) *slog.Logger {
+	return logging.New(w, s.LogFormat.Value, s.LogLevel.Value)
+}
+
+// EarlyLogger is the logger of a command before instance.json is read:
+// format and level come from the flags and the OL_ variables only, an
+// invalid value is left for ResolveSettings to report.
+func EarlyLogger(w io.Writer, f Flags) *slog.Logger {
+	pick := func(flag *string, env, def string, parse func(string) (string, error)) string {
+		raw := os.Getenv(env)
+		if flag != nil {
+			raw = *flag
+		}
+		if v, err := parse(raw); err == nil {
+			return v
+		}
+		return def
+	}
+	return logging.New(w,
+		pick(f.LogFormat, EnvLogFormat, logging.DefaultFormat, logging.ParseFormat),
+		pick(f.LogLevel, EnvLogLevel, logging.DefaultLevel, logging.ParseLevel))
+}
+
+// resolveLog resolves the format and the level of the log.
+func resolveLog(r *resolver, c instance.Config, f Flags) (format, level Setting[string]) {
+	checked := func(raw *string, name string, parse func(string) (string, error)) *string {
+		if raw == nil {
+			return nil
+		}
+		v, err := parse(*raw)
+		if err != nil {
+			r.fail(name, *raw, err)
+			return nil
+		}
+		return &v
+	}
+	set := func(s string) *string {
+		if s == "" {
+			return nil
+		}
+		return &s
+	}
+	format = resolve(r, layers[string]{
+		flagName: "log-format", flag: checked(f.LogFormat, "-log-format", logging.ParseFormat),
+		env: EnvLogFormat, parse: logging.ParseFormat,
+		key: "logFormat", file: checked(set(c.LogFormat), "instance.json logFormat", logging.ParseFormat),
+		def: Setting[string]{Value: logging.DefaultFormat, Source: "default"},
+	})
+	level = resolve(r, layers[string]{
+		flagName: "log-level", flag: checked(f.LogLevel, "-log-level", logging.ParseLevel),
+		env: EnvLogLevel, parse: logging.ParseLevel,
+		key: "logLevel", file: checked(set(c.LogLevel), "instance.json logLevel", logging.ParseLevel),
+		def: Setting[string]{Value: logging.DefaultLevel, Source: "default"},
+	})
+	return format, level
+}

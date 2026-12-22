@@ -42,7 +42,7 @@ func BenchmarkParseICalExport(b *testing.B) {
 	now := time.Now()
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := parseICal(string(body), config.SourceConfig{Name: "bench"}, from, to, fixedClock(now), 0); err != nil {
+		if _, err := parseICal(string(body), config.SourceConfig{Name: "bench"}, from, to, fixedClock(now), 0, nil); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -64,7 +64,7 @@ func BenchmarkParseICalRecurring(b *testing.B) {
 	now := time.Now()
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := parseICal(body, config.SourceConfig{Name: "bench"}, from, to, fixedClock(now), 0); err != nil {
+		if _, err := parseICal(body, config.SourceConfig{Name: "bench"}, from, to, fixedClock(now), 0, nil); err != nil {
 			b.Fatal(err)
 		}
 	}

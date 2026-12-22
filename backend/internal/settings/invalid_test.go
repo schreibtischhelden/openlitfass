@@ -41,7 +41,6 @@ func TestResolveSettingsRejectsInvalidValues(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			for k, v := range tt.env {
 				t.Setenv(k, v)
 			}
@@ -60,7 +59,6 @@ func TestResolveSettingsRejectsInvalidValues(t *testing.T) {
 func TestResolveSettingsReportsAllInvalidValuesAtOnce(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
-	captureLog(t)
 	t.Setenv(EnvMaxConnections, "-5")
 	t.Setenv(EnvEmbed, "maybe")
 	cfg := instance.Config{HTTPCacheMaxMB: -1}
@@ -85,7 +83,6 @@ func TestResolveSettingsReportsAllInvalidValuesAtOnce(t *testing.T) {
 func TestResolveSettingsAcceptsUpperBounds(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
-	captureLog(t)
 	cfg := instance.Config{HTTPCacheMaxMB: maxHTTPCacheMaxMB, MaxConnections: maxConnectionsCap, FetchIntervalMinutes: ptr(maxIntervalMinutes)}
 
 	// Act

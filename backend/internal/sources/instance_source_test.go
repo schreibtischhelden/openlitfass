@@ -25,7 +25,7 @@ func TestParseInstanceEventsTakesOverOwnEventsOnly(t *testing.T) {
 	cfg := config.SourceConfig{Name: "nachbar", URL: "https://nachbar.example"}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"}, testLoc)
+	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"}, testLoc, nil)
 
 	// Assert
 	if err != nil {
@@ -64,7 +64,7 @@ func TestParseInstanceEventsKeepsMainCategoryThroughFilters(t *testing.T) {
 	cfg := config.SourceConfig{Name: "nachbar"}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://n.example"}, testLoc)
+	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://n.example"}, testLoc, nil)
 	got = applyCommonFilters(got, cfg)
 
 	// Assert
@@ -79,7 +79,7 @@ func TestParseInstanceEventsKeepsOwnLink(t *testing.T) {
 	body := `{"events":[{"id":"a","title":"A","date":"2030-01-01","url":"https://venue.example/a"}]}`
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{BaseURL: "https://n.example"}, testLoc)
+	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{BaseURL: "https://n.example"}, testLoc, nil)
 
 	// Assert
 	if err != nil || len(got) != 1 || got[0].URL != "https://venue.example/a" {
@@ -93,7 +93,7 @@ func TestParseInstanceEventsRefusesNewerFormat(t *testing.T) {
 	body := fmt.Sprintf(`{"format":%d,"events":[]}`, EventsFormat+1)
 
 	// Act
-	_, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{}, testLoc)
+	_, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{}, testLoc, nil)
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "newer") {
@@ -104,7 +104,7 @@ func TestParseInstanceEventsRefusesNewerFormat(t *testing.T) {
 func TestParseInstanceEventsRefusesOtherJSON(t *testing.T) {
 	t.Parallel()
 	// Act
-	_, err := parseInstanceEvents([]byte(`[1,2,3]`), config.SourceConfig{Name: "n"}, remoteSite{}, testLoc)
+	_, err := parseInstanceEvents([]byte(`[1,2,3]`), config.SourceConfig{Name: "n"}, remoteSite{}, testLoc, nil)
 
 	// Assert
 	if err == nil {
@@ -122,7 +122,7 @@ func TestParseInstanceEventsConvertsTimezone(t *testing.T) {
 	]}`
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{Timezone: "Europe/London"}, testLoc)
+	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{Timezone: "Europe/London"}, testLoc, nil)
 
 	// Assert
 	if err != nil {
@@ -139,7 +139,7 @@ func TestParseInstanceEventsConvertsTimezone(t *testing.T) {
 func TestParseInstanceEventsRefusesUnknownTimezone(t *testing.T) {
 	t.Parallel()
 	// Act
-	_, err := parseInstanceEvents([]byte(`{"events":[]}`), config.SourceConfig{Name: "n"}, remoteSite{Timezone: "Mars/Olympus"}, testLoc)
+	_, err := parseInstanceEvents([]byte(`{"events":[]}`), config.SourceConfig{Name: "n"}, remoteSite{Timezone: "Mars/Olympus"}, testLoc, nil)
 
 	// Assert
 	if err == nil {
@@ -268,11 +268,11 @@ func TestParseInstanceEventsCoordinates(t *testing.T) {
 	  {"id":"unknown","title":"Unknown","date":"2030-05-01","location":{"name":"C"},"placeId":"weg"},
 	  {"id":"half","title":"Half","date":"2030-05-01","location":{"name":"D","lat":52.2}}
 	]}`
-	geo := parsePlaceGeo([]byte(`{"places":[{"id":"bib","lat":52.553,"lon":13.462},{"id":"weg","lat":0,"lon":0},{"id":"bad","lat":120,"lon":13}]}`), "nachbar")
+	geo := parsePlaceGeo([]byte(`{"places":[{"id":"bib","lat":52.553,"lon":13.462},{"id":"weg","lat":0,"lon":0},{"id":"bad","lat":120,"lon":13}]}`), "nachbar", nil)
 	site := remoteSite{BaseURL: "https://nachbar.example/", placeGeo: geo}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "nachbar"}, site, testLoc)
+	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "nachbar"}, site, testLoc, nil)
 
 	// Assert
 	if err != nil {
@@ -297,7 +297,7 @@ func TestParseInstanceEventsCoordinates(t *testing.T) {
 
 func TestParsePlaceGeoToleratesBrokenFile(t *testing.T) {
 	t.Parallel()
-	if geo := parsePlaceGeo([]byte(`<html>`), "nachbar"); geo != nil {
+	if geo := parsePlaceGeo([]byte(`<html>`), "nachbar", nil); geo != nil {
 		t.Errorf("broken places.json should give no coordinates, got %v", geo)
 	}
 }
@@ -310,7 +310,7 @@ func TestParseInstanceEventsReadsAdvanceAndDoor(t *testing.T) {
 	cfg := config.SourceConfig{Name: "nachbar", URL: "https://nachbar.example"}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"}, testLoc)
+	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"}, testLoc, nil)
 
 	// Assert
 	if err != nil {

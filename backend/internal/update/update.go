@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"runtime/debug"
 	"strconv"
@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/httpfetch"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/settings"
 )
 
@@ -35,24 +36,29 @@ const (
 )
 
 // Enabled reports whether this build checks for updates: a
-// release version and OL_UPDATE_CHECK not false. It logs why not.
-func Enabled() bool {
+// release version and OL_UPDATE_CHECK not false. It logs why not to l.
+func Enabled(l *slog.Logger) bool {
+	l = logging.OrDiscard(l)
 	if _, ok := parseVersion(settings.Version); !ok {
-		log.Printf("update check skipped: development build (%s)", settings.Version) //nolint:gosec // Version is set at build time
+		l.Info("update check skipped: development build", slog.String("version", settings.Version))
 		return false
 	}
-	if !settings.EnvBool(settings.EnvUpdateCheck, true) {
-		log.Printf("update check off (%s=false)", settings.EnvUpdateCheck)
+	on, err := settings.EnvBool(settings.EnvUpdateCheck, true)
+	if err != nil {
+		l.Warn("invalid setting ignored", logging.Err(err))
+	}
+	if !on {
+		l.Info("update check off", slog.String("env", settings.EnvUpdateCheck))
 		return false
 	}
 	return true
 }
 
 // CheckForUpdate runs one update check if Enabled, for
-// one-shot commands such as fetch. Failures are only logged.
-func CheckForUpdate(ctx context.Context) {
-	if Enabled() {
-		newUpdateChecker().run(ctx)
+// one-shot commands such as fetch. Failures are only logged, to l.
+func CheckForUpdate(ctx context.Context, l *slog.Logger) {
+	if Enabled(l) {
+		newUpdateChecker(l).run(ctx)
 	}
 }
 
@@ -62,25 +68,25 @@ type updateChecker struct {
 	client    *http.Client
 	latestURL string
 	version   string
-	logf      func(format string, args ...any)
+	log       *slog.Logger
 }
 
 // newUpdateChecker uses its own client rather than the sources' one:
 // robots.txt, throttling and the HTTP cache are for event sources, and the
 // project needs no instance URL in the User-Agent.
-func newUpdateChecker() *updateChecker {
+func newUpdateChecker(l *slog.Logger) *updateChecker {
 	return &updateChecker{
 		client:    &http.Client{Timeout: updateCheckTimeout},
 		latestURL: latestReleaseURL,
 		version:   settings.Version,
-		logf:      log.Printf,
+		log:       logging.OrDiscard(l),
 	}
 }
 
 // Run checks a minute after the start and then once a day until ctx is
-// done, for serve. The caller asks Enabled first.
-func Run(ctx context.Context) {
-	runUpdateChecks(ctx, newUpdateChecker(), updateCheckDelay, updateCheckInterval)
+// done, for serve, logging to l. The caller asks Enabled first.
+func Run(ctx context.Context, l *slog.Logger) {
+	runUpdateChecks(ctx, newUpdateChecker(l), updateCheckDelay, updateCheckInterval)
 }
 
 // runUpdateChecks checks after delay and then every interval until ctx
@@ -102,11 +108,11 @@ func runUpdateChecks(ctx context.Context, c *updateChecker, delay, interval time
 func (c *updateChecker) run(ctx context.Context) {
 	defer func() {
 		if r := recover(); r != nil {
-			c.logf("error: update check panicked: %v\n%s", r, debug.Stack())
+			c.log.Error("update check panicked", slog.Any("panic", r), slog.String("stack", string(debug.Stack())))
 		}
 	}()
 	if err := c.check(ctx); err != nil && ctx.Err() == nil {
-		c.logf("update check failed: %v", err)
+		c.log.Warn("update check failed", logging.Err(err))
 	}
 }
 
@@ -143,8 +149,9 @@ func (c *updateChecker) check(ctx context.Context) error {
 		return errors.New("latest release has no version tag")
 	}
 	if running.less(latest) {
-		c.logf("warning: openLitfass %s is available, this instance runs %s - see %sv%s",
-			latest, running, releaseTagURL, latest)
+		c.log.Warn("newer openLitfass release available",
+			slog.String("latest", latest.String()), slog.String("running", running.String()),
+			slog.String("url", releaseTagURL+"v"+latest.String()))
 	}
 	return nil
 }

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,10 +18,10 @@ import (
 // (site/robots.txt), a robots.txt pointing to it. Sitemaps need absolute
 // URLs, so without baseUrl nothing is written. events are the static event
 // pages to list (nil when static pages are off: only the start page).
-func buildSitemap(inst instance.Instance, out string, events []staticEvent, withPages bool, placeIDs []string, clk model.Clock) error {
+func buildSitemap(inst instance.Instance, out string, events []staticEvent, withPages bool, placeIDs []string, clk model.Clock, l *slog.Logger) error {
 	siteURL := strings.TrimRight(inst.Config.BaseURL, "/")
 	if siteURL == "" {
-		log.Printf("sitemap: no baseUrl in instance.json, skipped")
+		l.Warn("sitemap: no baseUrl in instance.json, skipped")
 		return nil
 	}
 	if err := writeSitemap(filepath.Join(out, "sitemap.xml"), siteURL, events, withPages, placeIDs, clk.Today()); err != nil {
@@ -34,7 +34,7 @@ func buildSitemap(inst instance.Instance, out string, events []staticEvent, with
 			return err
 		}
 	}
-	log.Printf("sitemap: %d event pages", len(events))
+	l.Debug("sitemap written", slog.Int("event_pages", len(events)))
 	return nil
 }
 

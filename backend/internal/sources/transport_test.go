@@ -9,7 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +23,7 @@ import (
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/mapping"
 )
 
@@ -93,14 +94,11 @@ func publisher(t *testing.T, handler http.HandlerFunc) *httptest.Server {
 	return srv
 }
 
-// captureLog collects the log output of the test.
-func captureLog(t *testing.T) *bytes.Buffer {
-	t.Helper()
+// captureLog returns a logger that writes into the returned buffer, in the
+// text format.
+func captureLog() (*slog.Logger, *bytes.Buffer) {
 	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
-	return &buf
+	return logging.New(&buf, logging.FormatText, logging.LevelDebug), &buf
 }
 
 // uaRecorder is a site whose robots.txt allows everything and which notes
@@ -153,7 +151,7 @@ func otherHost(srv *httptest.Server) string {
 // useCache opens an HTTP cache in dir.
 func useCache(t *testing.T, dir string) *httpfetch.HTTPCache {
 	t.Helper()
-	c, err := httpfetch.OpenHTTPCache(dir, 0)
+	c, err := httpfetch.OpenHTTPCache(dir, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,7 +11,6 @@ import (
 func TestServeDefaultsAreUnchanged(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
-	captureLog(t)
 
 	// Act
 	s := mustResolve(t, instance.Config{}, Flags{})
@@ -33,7 +32,6 @@ func TestServeDefaultsAreUnchanged(t *testing.T) {
 func TestServeLimitsResolveFromEveryLayer(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
-	logs := captureLog(t)
 	t.Setenv(EnvHeaderTimeout, "20s")
 	t.Setenv(EnvMinRate, "500")
 	cfg := instance.Config{
@@ -57,7 +55,7 @@ func TestServeLimitsResolveFromEveryLayer(t *testing.T) {
 	if s.HeaderTimeout.Source != EnvHeaderTimeout || s.BodyTimeout.Source != "instance.json bodyTimeoutSeconds" {
 		t.Errorf("sources = %q, %q", s.HeaderTimeout.Source, s.BodyTimeout.Source)
 	}
-	if !strings.Contains(logs.String(), "warning: OL_HEADER_TIMEOUT=20s and instance.json headerTimeoutSeconds=15s differ") {
+	if logs := conflictLog(s); !strings.Contains(logs, "env=OL_HEADER_TIMEOUT env_value=20s key=headerTimeoutSeconds file_value=15s") {
 		t.Errorf("no warning about the differing layers:\n%s", logs)
 	}
 	str := s.String()
@@ -87,7 +85,6 @@ func TestLogClientIPPrecedence(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			if tt.env != "" {
 				t.Setenv(EnvLogClientIP, tt.env)
 			}
@@ -137,7 +134,6 @@ func TestServeSettingsRejectInvalidValues(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			for k, v := range tt.env {
 				t.Setenv(k, v)
 			}
@@ -156,7 +152,6 @@ func TestServeSettingsRejectInvalidValues(t *testing.T) {
 func TestServeSettingsAcceptTheBounds(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
-	captureLog(t)
 	cfg := instance.Config{
 		HeaderTimeoutSeconds: ptr(1), IdleTimeoutSeconds: ptr(int(maxServeTimeout / time.Second)),
 		MinRateBytesPerSecond: ptr(maxMinRate), MaxHeaderBytes: ptr(minMaxHeaderBytes),

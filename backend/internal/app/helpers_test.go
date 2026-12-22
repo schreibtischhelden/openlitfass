@@ -2,12 +2,13 @@ package app
 
 import (
 	"bytes"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
 )
 
 // testInstance writes an empty instance and a minimal web directory.
@@ -41,14 +42,11 @@ func testInstance(t *testing.T) (instance.Instance, string) {
 	return inst, web
 }
 
-// captureLog collects the log output of the test.
-func captureLog(t *testing.T) *bytes.Buffer {
-	t.Helper()
+// captureLog returns a logger that writes into the returned buffer, in the
+// text format.
+func captureLog() (*slog.Logger, *bytes.Buffer) {
 	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
-	return &buf
+	return logging.New(&buf, logging.FormatText, logging.LevelDebug), &buf
 }
 
 func ptr[T any](v T) *T { return &v }

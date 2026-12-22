@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -15,6 +15,7 @@ import (
 
 	"openlitfass/backend/internal/days"
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/places"
 	"openlitfass/backend/internal/writer"
@@ -66,10 +67,10 @@ func writePlaces(inst instance.Instance, out string, clk model.Clock) (*places.F
 
 // buildPlacePages renders orte/index.html and orte/<id>.html (with
 // OL_STATIC_PAGES). events are the upcoming events (loadStaticEvents).
-func buildPlacePages(inst instance.Instance, webDir, out string, logo template.HTML, pl *places.File, events []staticEvent, clk model.Clock) error {
+func buildPlacePages(inst instance.Instance, webDir, out string, logo template.HTML, pl *places.File, events []staticEvent, clk model.Clock, l *slog.Logger) error {
 	tdir := filepath.Join(webDir, templatesDir)
 	if _, err := os.Stat(filepath.Join(tdir, "place.html")); errors.Is(err, fs.ErrNotExist) {
-		log.Printf("place pages: no templates in %s, skipped", tdir)
+		l.Warn("place pages: no templates, skipped", slog.String("dir", tdir))
 		return nil
 	}
 	tmpl, err := template.ParseFiles(filepath.Join(tdir, "place.html"), filepath.Join(tdir, "places.html"), filepath.Join(tdir, "layout.html"))
@@ -147,7 +148,7 @@ func buildPlacePages(inst instance.Instance, webDir, out string, logo template.H
 			return fmt.Errorf("%s: %w", p.Page, err)
 		}
 	}
-	log.Printf("place pages: %d places", len(all))
+	l.Debug("place pages written", slog.Int("places", len(all)))
 	return nil
 }
 
@@ -188,7 +189,7 @@ func withPlaceGeo(events []staticEvent, pl *places.File) {
 // the built data/events.json, which the app reads, and in events, the
 // upcoming events for the static pages. References that no place has are
 // logged once each; those events fall back to the match terms.
-func assignPlaces(out string, pl *places.File, events []staticEvent) error {
+func assignPlaces(out string, pl *places.File, events []staticEvent, l *slog.Logger) error {
 	if pl == nil {
 		return nil
 	}
@@ -205,7 +206,7 @@ func assignPlaces(out string, pl *places.File, events []staticEvent) error {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
 	for _, ref := range pl.Assign(o.Events) {
-		log.Printf("warning: place reference %q matches no place in %s, using the match terms", ref, places.FileName)
+		l.Warn("place reference matches no place, using the match terms", logging.Text("place", ref), slog.String("file", places.FileName))
 	}
 	if err := writeJSON(path, o); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)

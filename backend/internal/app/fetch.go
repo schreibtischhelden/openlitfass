@@ -6,7 +6,7 @@ package app
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"sort"
 	"time"
 
@@ -14,10 +14,10 @@ import (
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/sources"
-	"openlitfass/backend/internal/textclean"
 	"openlitfass/backend/internal/writer"
 )
 
@@ -46,14 +46,14 @@ type SourceRun struct {
 
 // openHTTPCache returns the instance's HTTP cache, or nil if it is switched
 // off or its directory can't be created (fetching then works without it).
-func openHTTPCache(inst instance.Instance, cfg settings.FetchSettings) *httpfetch.HTTPCache {
+func openHTTPCache(inst instance.Instance, cfg settings.FetchSettings, l *slog.Logger) *httpfetch.HTTPCache {
 	if !cfg.HTTPCache {
-		log.Printf("http cache: off")
+		l.Info("http cache off")
 		return nil
 	}
-	cache, err := httpfetch.OpenHTTPCache(inst.HTTPCacheDir(), int64(cfg.HTTPCacheMaxMB)<<20)
+	cache, err := httpfetch.OpenHTTPCache(inst.HTTPCacheDir(), int64(cfg.HTTPCacheMaxMB)<<20, l)
 	if err != nil {
-		log.Printf("warning: fetching without HTTP cache: %v", err)
+		l.Warn("fetching without HTTP cache", logging.Err(err))
 		return nil
 	}
 	return cache
@@ -82,8 +82,11 @@ func openHTTPCache(inst instance.Instance, cfg settings.FetchSettings) *httpfetc
 //
 // If ctx is cancelled while the run is going (a shutdown), the run writes
 // nothing - no data files, no source status - and returns an error that
+//
+// l receives the log of the run (nil: nothing is logged).
 // wraps sources.ErrShutdown; the next run starts over.
-func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time) (res FetchResult, err error) {
+func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time, l *slog.Logger) (res FetchResult, err error) {
+	l = logging.OrDiscard(l)
 	ctx, stopRun := shutdownContext(ctx)
 	defer stopRun()
 	clk := model.Clock{Loc: inst.Location, Now: now}
@@ -97,23 +100,25 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 
 	// Everything the sources of this run share travels in run, nothing in
 	// package state; only client's per-host state carries over.
-	cache := openHTTPCache(inst, cfg)
+	cache := openHTTPCache(inst, cfg, l)
 	run := sources.Run{
 		Client: client.ForRun(
 			httpfetch.WithUserAgent(settings.Version, cfg.Contact),
 			httpfetch.WithPrivateAddresses(cfg.AllowPrivateAddresses),
 			httpfetch.WithHTTPCache(cache),
+			httpfetch.WithLogger(l),
 		),
 		Clock:       clk,
 		MaxEvents:   cfg.MaxEventsPerSource,
 		Status:      &sources.StatusLog{},
 		InstanceDir: inst.Dir,
+		Log:         l,
 	}
-	loaded, unloaded := sources.Load(inst.SourcesDir())
+	loaded, unloaded := sources.Load(inst.SourcesDir(), l)
 	all := sources.All(loaded, inst.InboxDir(), inst.HolidaysFile(), run)
 	res.Sources = len(all)
 	if len(all) == 0 {
-		log.Printf("no sources configured; leaving %s untouched", outPath)
+		l.Warn("no sources configured, events file left untouched", slog.String("file", outPath))
 		return res, nil
 	}
 
@@ -137,7 +142,7 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 	}
 
 	areas := sourceAreas(loaded.Configs)
-	areaPlaces := loadAreaPlaces(inst, areas, clk)
+	areaPlaces := loadAreaPlaces(inst, areas, clk, l)
 
 	var events []model.Event
 	failed := map[string]bool{}
@@ -149,38 +154,34 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 		if run.Blocked == httpfetch.BlockRateLimit {
 			// A temporary condition, not an opt-out: like any failed source
 			// it keeps its previous events.
-			log.Printf("source %q failed, rate-limited by publisher: %s", src.Name(), textclean.LogSafe(err.Error()))
+			l.Error("source failed, rate-limited by publisher", slog.String("source", src.Name()), logging.Err(err))
 			failed[src.Name()] = true
 			continue
 		}
 		if run.Blocked != "" {
 			// The publisher opted out: drop the source for this run, no
 			// carry-over of its previous events.
-			log.Printf("source %q skipped, blocked by publisher (%s): %s", src.Name(), run.Blocked, textclean.LogSafe(err.Error()))
+			l.Error("source skipped, blocked by publisher", slog.String("source", src.Name()), slog.String("reason", run.Blocked), logging.Err(err))
 			res.Failed = append(res.Failed, src.Name())
 			continue
 		}
 		if err != nil {
-			log.Printf("source %q failed: %s", src.Name(), textclean.LogSafe(err.Error()))
+			l.Error("source failed", slog.String("source", src.Name()), slog.Duration("duration", o.Duration), logging.Err(err))
 			failed[src.Name()] = true
 			continue
 		}
 		if area := areas[src.Name()]; area != nil {
-			got = keepInArea(src.Name(), got, area, areaPlaces)
+			got = keepInArea(src.Name(), got, area, areaPlaces, l)
 			res.PerSource[len(res.PerSource)-1].Events = len(got)
 		}
-		if run.CacheHits > 0 {
-			log.Printf("source %q: %d events (%d response(s) unchanged, served from the HTTP cache)", src.Name(), len(got), run.CacheHits)
-		} else {
-			log.Printf("source %q: %d events", src.Name(), len(got))
-		}
+		l.Info("source fetched", slog.String("source", src.Name()), slog.Int("events", len(got)), slog.Int("cache_hits", run.CacheHits), slog.Duration("duration", o.Duration))
 		if src.Name() != "inbox" {
-			categoryConfig.LimitNew(src.Name(), got, categories.MaxNewPerSource)
+			categoryConfig.LimitNew(src.Name(), got, categories.MaxNewPerSource, l)
 		}
 		events = append(events, got...)
 	}
 	if cache != nil {
-		pruneHTTPCache(cache, ctx.Err() == nil)
+		pruneHTTPCache(cache, ctx.Err() == nil, l)
 	}
 
 	// The previous run keeps its ids valid (writer.Options.Previous).
@@ -188,7 +189,7 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 	if len(events) > 0 {
 		var err error
 		if prev, err = writer.LoadPrevious(outPath); err != nil {
-			log.Printf("warning: could not read previous %s, failed sources lose their events and earlier ids may stop working this run: %v", outPath, err)
+			l.Warn("previous events file unreadable, failed sources lose their events and earlier ids may stop working this run", slog.String("file", outPath), logging.Err(err))
 		}
 	}
 
@@ -228,14 +229,14 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 				}
 			}
 			if len(carried) > 0 {
-				log.Printf("source %q: kept %d event(s) from the previous run", name, len(carried))
+				l.Info("events kept from the previous run", slog.String("source", name), slog.Int("events", len(carried)))
 				events = append(events, carried...)
 			}
 		}
 	}
 
 	if len(events) == 0 {
-		log.Printf("all %d source(s) failed or returned nothing; leaving %s untouched", len(all), outPath)
+		l.Error("all sources failed or returned nothing, events file left untouched", slog.Int("sources", len(all)), slog.String("file", outPath))
 		return res, nil
 	}
 
@@ -249,26 +250,27 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 		FuzzyMerge:  inst.Config.FuzzyMerge,
 		Previous:    prev,
 		GeneratedAt: clk.Now(),
+		Log:         l,
 	})
 	if err != nil {
 		return res, fmt.Errorf("write output: %w", err)
 	}
-	log.Printf("wrote %d events to %s", len(final), outPath)
+	l.Info("events written", slog.Int("events", len(final)), slog.String("file", outPath))
 
 	// Load-bearing: the category menu and card icons depend on this file
 	// being in sync with events.json.
-	if err := writer.WriteCategories(inst.CategoriesOutput(), categoryConfig, final, clk.Now()); err != nil {
+	if err := writer.WriteCategories(inst.CategoriesOutput(), categoryConfig, final, clk.Now(), l); err != nil {
 		return res, fmt.Errorf("write categories: %w", err)
 	}
 
 	// Public source list for the frontend. Takes the statuses written during
 	// the run, so lastSuccess reflects this run. Best-effort.
 	if err := writer.WriteSources(inst.Path("data", "sources.json"), sourceInfos(loaded.Configs, run.Status), clk.Now()); err != nil {
-		log.Printf("warning: write sources: %v", err)
+		l.Warn("sources.json not written", logging.Err(err))
 	}
 
 	if len(res.Failed) > 0 {
-		log.Printf("warning: %d of %d source(s) failed this run: %v", len(res.Failed), len(all), res.Failed)
+		l.Warn("sources failed this run", slog.Int("failed", len(res.Failed)), slog.Int("sources", len(all)), slog.Any("names", res.Failed))
 	}
 	res.Events = len(final)
 	res.Written = true
@@ -338,16 +340,16 @@ func fetchTimeout(s settings.FetchSettings) time.Duration {
 
 // pruneHTTPCache tidies the cache after a run; complete says every source
 // got its turn, so the entries the run did not use are no longer needed.
-func pruneHTTPCache(cache *httpfetch.HTTPCache, complete bool) {
+func pruneHTTPCache(cache *httpfetch.HTTPCache, complete bool, l *slog.Logger) {
 	res, err := cache.Prune(complete)
 	if err != nil {
-		log.Printf("warning: http cache: %v", err)
+		l.Warn("http cache not tidied", logging.Err(err))
 	}
 	if res.Removed > 0 {
-		log.Printf("http cache: removed %d unused or old entries, %d entries (%.1f MiB) left", res.Removed, res.Entries, float64(res.Bytes)/(1<<20))
+		l.Info("http cache tidied", slog.Int("removed", res.Removed), slog.Int("entries", res.Entries), slog.Int64("bytes", res.Bytes))
 	}
 	if res.UsedOverSize > 0 {
-		log.Printf("warning: http cache: the responses of this run alone exceed the size limit; removed %d of them (raise %s or httpCacheMaxMB)", res.UsedOverSize, settings.EnvHTTPCacheMaxMB)
+		l.Warn("http cache: the responses of this run alone exceed the size limit, raise the limit", slog.Int("removed", res.UsedOverSize), slog.String("env", settings.EnvHTTPCacheMaxMB), slog.String("key", "httpCacheMaxMB"))
 	}
 }
 

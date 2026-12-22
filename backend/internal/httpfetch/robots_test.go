@@ -3,8 +3,6 @@ package httpfetch
 import (
 	"context"
 	"errors"
-	"io"
-	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -92,16 +90,17 @@ func TestUnreadRobotsTxtDoesNotBlock(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			logged := captureLog(t)
+			tr := newPoliteTransport(http.DefaultTransport)
+			logged := captureLog(tr)
 
 			// Act
-			err := politeGet(context.Background(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+			err := politeGet(context.Background(), tr, srv.URL+"/events")
 
 			// Assert
 			if err != nil || !reached.Load() {
 				t.Fatalf("err = %v, request made = %v; want the request to go through", err, reached.Load())
 			}
-			if got := logged.String(); !strings.Contains(got, srv.URL+"/robots.txt "+tt.wantLog) || !strings.Contains(got, "no restrictions applied") {
+			if got := logged.String(); !strings.Contains(got, "origin="+srv.URL+` reason="`+tt.wantLog) || !strings.Contains(got, "no restrictions applied") {
 				t.Errorf("log = %q, want a line on robots.txt with %q", got, tt.wantLog)
 			}
 		})
@@ -116,10 +115,10 @@ func TestUnreadRobotsTxtLogHasNoControlCharacters(t *testing.T) {
 	}{
 		{"status line with ESC and CR", func(req *http.Request) (*http.Response, error) {
 			return &http.Response{StatusCode: 500, Status: "500 Oops\x1b[31m\rFAKE", Body: http.NoBody, Request: req}, nil
-		}, `answered 500 Oops\x1b[31m\rFAKE`},
+		}, `answered 500 Oops�[31m�FAKE`},
 		{"transport error with line feed", func(*http.Request) (*http.Response, error) {
 			return nil, errors.New("x509: certificate is valid for evil.example\n2026/12/14 10:00:00 FAKE LOG LINE")
-		}, `evil.example\n2026/12/14 10:00:00 FAKE LOG LINE`},
+		}, `evil.example�2026/12/14 10:00:00 FAKE LOG LINE`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -134,10 +133,11 @@ func TestUnreadRobotsTxtLogHasNoControlCharacters(t *testing.T) {
 					return &http.Response{StatusCode: 404, Status: "404 Not Found", Body: http.NoBody, Request: req}, nil
 				}
 			})
-			logged := captureLog(t)
+			tr := newPoliteTransport(base)
+			logged := captureLog(tr)
 
 			// Act
-			err := politeGet(context.Background(), newPoliteTransport(base), "http://source.example/events")
+			err := politeGet(context.Background(), tr, "http://source.example/events")
 
 			// Assert
 			if err != nil {
@@ -150,7 +150,7 @@ func TestUnreadRobotsTxtLogHasNoControlCharacters(t *testing.T) {
 				}
 			}
 			if !strings.Contains(got, tt.wantLog) {
-				t.Errorf("log = %q, want the escaped %q", got, tt.wantLog)
+				t.Errorf("log = %q, want %q", got, tt.wantLog)
 			}
 		})
 	}
@@ -178,7 +178,7 @@ func TestRobotsTxtTimeoutDoesNotBlock(t *testing.T) {
 	defer close(release)
 	tr := newPoliteTransport(http.DefaultTransport)
 	tr.meta.Timeout = 50 * time.Millisecond
-	logged := captureLog(t)
+	logged := captureLog(tr)
 
 	// Act
 	err := politeGet(context.Background(), tr, srv.URL+"/events")
@@ -187,7 +187,7 @@ func TestRobotsTxtTimeoutDoesNotBlock(t *testing.T) {
 	if err != nil || !reached.Load() {
 		t.Fatalf("err = %v, request made = %v; want the request to go through", err, reached.Load())
 	}
-	if !strings.Contains(logged.String(), "/robots.txt unreachable") {
+	if !strings.Contains(logged.String(), `reason="unreachable`) {
 		t.Errorf("log = %q, want a line on the unreachable robots.txt", logged.String())
 	}
 }
@@ -197,7 +197,6 @@ func TestRobotsTxtHostDownFailsWithoutBlock(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	url := srv.URL + "/events"
 	srv.Close()
-	captureLog(t)
 
 	// Act
 	err := politeGet(context.Background(), newPoliteTransport(http.DefaultTransport), url)
@@ -230,7 +229,7 @@ func TestUnreadRobotsTxtIsLoggedOncePerRunAndRetriedSoon(t *testing.T) {
 	tr := newPoliteTransport(http.DefaultTransport)
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	tr.robots.now = func() time.Time { return now }
-	logged := captureLog(t)
+	logged := captureLog(tr)
 	lines := func() int { return strings.Count(logged.String(), "no restrictions applied") }
 	get := func(path string) error { return politeGet(context.Background(), tr, srv.URL+path) }
 
@@ -352,14 +351,13 @@ func FuzzRobotsTxt(f *testing.F) {
 		_, _ = w.Write([]byte(body.Load().(string)))
 	}))
 	f.Cleanup(srv.Close)
-	quietLog(f)
 	f.Fuzz(func(t *testing.T, robots, path string) {
 		body.Store(robots)
 		u, err := url.Parse(srv.URL + "/" + strings.TrimLeft(path, "/"))
 		if err != nil {
 			return
 		}
-		delay, err := newRobotsCache().check(context.Background(), newMetaClient(http.DefaultTransport, productToken), u)
+		delay, err := newRobotsCache().check(context.Background(), newMetaClient(http.DefaultTransport, productToken), u, nil)
 		if err != nil && BlockReason(err) != BlockRobots {
 			t.Errorf("unexpected error: %v", err)
 		}
@@ -367,10 +365,4 @@ func FuzzRobotsTxt(f *testing.F) {
 			t.Errorf("negative crawl delay %v", delay)
 		}
 	})
-}
-
-func quietLog(f *testing.F) {
-	prev := log.Writer()
-	log.SetOutput(io.Discard)
-	f.Cleanup(func() { log.SetOutput(prev) })
 }

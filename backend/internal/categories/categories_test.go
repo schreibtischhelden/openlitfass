@@ -2,12 +2,12 @@ package categories
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 )
 
@@ -28,7 +28,7 @@ func TestLoadGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries := c.Build(nil)
+	entries := c.Build(nil, nil)
 	if entries[1].Name != "Kino" || entries[1].Group != "Kultur" || entries[0].Group != "" {
 		t.Errorf("entries = %+v", entries)
 	}
@@ -92,7 +92,7 @@ func TestLimitNewMovesFurtherCategoriesToTheFallback(t *testing.T) {
 	}
 
 	// Act
-	limitTestConfig().LimitNew("test", events, 2)
+	limitTestConfig().LimitNew("test", events, 2, nil)
 
 	// Assert: "Neu 1" and "Neu 2" stay, the others go.
 	var got []string
@@ -108,23 +108,21 @@ func TestLimitNewMovesFurtherCategoriesToTheFallback(t *testing.T) {
 func TestBuildLogsNewCategoriesInOneLine(t *testing.T) {
 	// Arrange
 	var buf strings.Builder
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
+	logger := logging.New(&buf, logging.FormatText, logging.LevelDebug)
 	var events []model.Event
 	for i := 0; i < 30; i++ {
 		events = append(events, model.Event{Category: fmt.Sprintf("Neu %02d", i)})
 	}
 
 	// Act
-	entries := limitTestConfig().Build(events)
+	entries := limitTestConfig().Build(events, logger)
 
 	// Assert
 	if len(entries) != 32 {
 		t.Errorf("got %d entries, want 2 of the registry and 30 new ones", len(entries))
 	}
 	out := buf.String()
-	if strings.Count(out, "\n") != 1 || !strings.Contains(out, "30 categories") || !strings.Contains(out, "Neu 19 and 10 more") {
+	if strings.Count(out, "\n") != 1 || !strings.Contains(out, "count=30") || !strings.Contains(out, "Neu 19 and 10 more") {
 		t.Errorf("want one line that names the first 20 of 30 categories, got:\n%s", out)
 	}
 }

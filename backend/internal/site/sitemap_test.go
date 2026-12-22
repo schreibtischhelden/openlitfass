@@ -20,7 +20,7 @@ func TestBuildSiteWithoutBaseURLHasNoSitemap(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(root, "out")
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(out, "sitemap.xml")); err == nil {
@@ -41,7 +41,7 @@ func TestSitemapWithoutStaticPagesListsOnlyStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(root, "out")
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{Sitemap: true}, fixedNow); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{Sitemap: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 	sm := readFile(t, filepath.Join(out, "sitemap.xml"))

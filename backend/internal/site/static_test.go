@@ -52,7 +52,7 @@ func TestBuildSiteStaticPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(root, "out")
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -134,7 +134,7 @@ func TestBuildSiteDefaultsWithoutExtras(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(root, "out")
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{StaticDir, "sitemap.xml", "robots.txt"} {
@@ -167,7 +167,7 @@ func TestBuildSiteCustomScript(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -208,7 +208,7 @@ func TestBuildSiteWritesAliasPages(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 

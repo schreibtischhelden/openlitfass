@@ -1,12 +1,10 @@
 package sources
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -140,11 +138,13 @@ func TestSourceWithAuthEnvEndToEnd(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Setenv("OL_AUTH_TEST", tt.value)
-			logs := captureLog(t)
+			logger, logs := captureLog()
+			run := runAt(testClock, httpfetch.WithTransport(srv.Client().Transport), httpfetch.WithLogger(logger))
+			run.Log = logger
 
 			// Act
-			loaded, _ := Load(dir)
-			all := All(loaded, filepath.Join(dir, "no-inbox"), "", runAt(testClock, httpfetch.WithTransport(srv.Client().Transport)))
+			loaded, _ := Load(dir, logger)
+			all := All(loaded, filepath.Join(dir, "no-inbox"), "", run)
 			events, err := all[0].Fetch(context.Background())
 
 			// Assert
@@ -192,13 +192,10 @@ func TestLogMissingAuth(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			// Arrange
-			var buf bytes.Buffer
-			prev := log.Writer()
-			log.SetOutput(&buf)
-			t.Cleanup(func() { log.SetOutput(prev) })
+			logger, buf := captureLog()
 
 			// Act
-			got := logMissingAuth(config.SourceConfig{Name: "kulturamt", AuthEnv: tc.authEnv}, getenv, "")
+			got := logMissingAuth(logger, config.SourceConfig{Name: "kulturamt", AuthEnv: tc.authEnv}, getenv, "")
 
 			// Assert
 			if got != tc.want {
@@ -206,7 +203,7 @@ func TestLogMissingAuth(t *testing.T) {
 			}
 			line := buf.String()
 			if tc.want {
-				for _, s := range []string{"error: ", `"kulturamt"`, tc.authEnv, "not set or empty"} {
+				for _, s := range []string{`level=ERROR msg="credentials not usable, source not fetched" source=kulturamt`, tc.authEnv, "not set or empty"} {
 					if !strings.Contains(line, s) {
 						t.Errorf("log = %q, want %q", line, s)
 					}
@@ -223,21 +220,18 @@ func TestAllLogsMissingAuthEveryRun(t *testing.T) {
 	t.Setenv("OL_AUTH_GONE", "")
 	cfg := config.SourceConfig{Name: "kulturamt", Type: "ical", URL: "https://example.org/a.ics", AuthEnv: "OL_AUTH_GONE"}
 	disabled := config.SourceConfig{Name: "paused", Type: "ical", URL: "https://example.org/b.ics", AuthEnv: "OL_AUTH_GONE", Disabled: true}
-	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
+	logger, buf := captureLog()
 
 	// Act
 	for i := 0; i < 2; i++ {
-		All(config.Loaded{Configs: []config.SourceConfig{cfg, disabled}}, t.TempDir(), "", Run{Client: httpfetch.New(), Clock: testClock})
+		All(config.Loaded{Configs: []config.SourceConfig{cfg, disabled}}, t.TempDir(), "", Run{Client: httpfetch.New(), Clock: testClock, Log: logger})
 	}
 
 	// Assert
-	if got := strings.Count(buf.String(), `error: source "kulturamt": credentials: environment variable OL_AUTH_GONE`); got != 2 {
+	if got := strings.Count(buf.String(), `level=ERROR msg="credentials not usable, source not fetched" source=kulturamt err="credentials: environment variable OL_AUTH_GONE`); got != 2 {
 		t.Errorf("%d error lines, want one per run; log = %q", got, buf.String())
 	}
-	if strings.Contains(buf.String(), `"paused"`+": environment") {
+	if strings.Contains(buf.String(), `msg="credentials not usable, source not fetched" source=paused`) {
 		t.Errorf("a disabled source got an error line: %q", buf.String())
 	}
 }
@@ -326,7 +320,7 @@ func TestAuthSourceFileRotation(t *testing.T) {
 	}
 	t.Setenv("OL_AUTH_TEST", "")
 	t.Setenv("OL_AUTH_TEST_FILE", secret)
-	loaded, _ := Load(dir)
+	loaded, _ := Load(dir, nil)
 	all := All(loaded, filepath.Join(dir, "no-inbox"), "", runAt(testClock, httpfetch.WithTransport(srv.Client().Transport)))
 
 	// Act
@@ -349,10 +343,7 @@ func TestAuthSourceFileRotation(t *testing.T) {
 
 func TestLogMissingAuthFile(t *testing.T) {
 	// Arrange
-	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
+	logger, buf := captureLog()
 	missing := filepath.Join(t.TempDir(), "gone")
 	getenv := func(k string) string {
 		if k == "OL_AUTH_T_FILE" {
@@ -362,13 +353,13 @@ func TestLogMissingAuthFile(t *testing.T) {
 	}
 
 	// Act
-	got := logMissingAuth(config.SourceConfig{Name: "kulturamt", AuthEnv: "OL_AUTH_T"}, getenv, "")
+	got := logMissingAuth(logger, config.SourceConfig{Name: "kulturamt", AuthEnv: "OL_AUTH_T"}, getenv, "")
 
 	// Assert
 	if !got {
 		t.Fatal("no error logged for a missing file")
 	}
-	for _, s := range []string{`error: source "kulturamt"`, missing, "OL_AUTH_T_FILE"} {
+	for _, s := range []string{`level=ERROR msg="credentials not usable, source not fetched" source=kulturamt`, missing, "OL_AUTH_T_FILE"} {
 		if !strings.Contains(buf.String(), s) {
 			t.Errorf("log = %q, want %q", buf.String(), s)
 		}

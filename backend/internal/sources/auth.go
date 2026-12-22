@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,6 +12,7 @@ import (
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 )
 
@@ -149,7 +150,7 @@ func checkOutsideInstance(path, instanceDir string) error {
 // leaving only the failed fetch ("source failed", status.lastError). A
 // malformed value is not reported here, only by the fetch. The source
 // still fails without a request (authSource). The value is never logged.
-func logMissingAuth(c config.SourceConfig, getenv func(string) string, instanceDir string) bool {
+func logMissingAuth(l *slog.Logger, c config.SourceConfig, getenv func(string) string, instanceDir string) bool {
 	if c.AuthEnv == "" {
 		return false
 	}
@@ -157,6 +158,6 @@ func logMissingAuth(c config.SourceConfig, getenv func(string) string, instanceD
 	if err == nil {
 		return false
 	}
-	log.Printf("error: source %q: %v", c.Name, err)
+	logging.OrDiscard(l).Error("credentials not usable, source not fetched", slog.String("source", c.Name), logging.Err(err))
 	return true
 }

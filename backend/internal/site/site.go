@@ -10,13 +10,14 @@ import (
 	"html/template"
 	"io"
 	"io/fs"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/settings"
 )
@@ -71,7 +72,9 @@ func skipWebFile(rel string) bool {
 // is empty/missing. now is the clock of the build (time.Now in production);
 // together with inst.Location it decides "today" for the static pages,
 // feeds, sitemap and embed.
-func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOptions, now func() time.Time) error {
+// l receives the log of the build (nil: nothing is logged).
+func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOptions, now func() time.Time, l *slog.Logger) error {
+	l = logging.OrDiscard(l)
 	clk := model.Clock{Loc: inst.Location, Now: now}.Frozen()
 	if err := prepareOut(out, inst.Dir, webDir); err != nil {
 		return fmt.Errorf("prepare %s: %w", out, err)
@@ -103,7 +106,7 @@ func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOpt
 	var events []staticEvent
 	var start *startDay
 	if opts.StaticPages || opts.Embed {
-		if events, err = loadStaticEvents(inst, clk); err != nil {
+		if events, err = loadStaticEvents(inst, clk, l); err != nil {
 			return err
 		}
 	}
@@ -119,7 +122,7 @@ func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOpt
 	if err != nil {
 		return fmt.Errorf("places: %w", err)
 	}
-	if err := assignPlaces(out, pl, events); err != nil {
+	if err := assignPlaces(out, pl, events, l); err != nil {
 		return fmt.Errorf("places: %w", err)
 	}
 	withPlaceGeo(events, pl)
@@ -129,11 +132,11 @@ func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOpt
 	}
 	var placeIDs []string
 	if opts.StaticPages {
-		if err := buildStatic(inst, webDir, out, logo, events, clk); err != nil {
+		if err := buildStatic(inst, webDir, out, logo, events, clk, l); err != nil {
 			return fmt.Errorf("static pages: %w", err)
 		}
 		if pl != nil {
-			if err := buildPlacePages(inst, webDir, out, logo, pl, events, clk); err != nil {
+			if err := buildPlacePages(inst, webDir, out, logo, pl, events, clk, l); err != nil {
 				return fmt.Errorf("place pages: %w", err)
 			}
 			for _, p := range pl.Places {
@@ -146,12 +149,12 @@ func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOpt
 		if opts.StaticPages {
 			pages = events
 		}
-		if err := buildSitemap(inst, out, pages, opts.StaticPages, placeIDs, clk); err != nil {
+		if err := buildSitemap(inst, out, pages, opts.StaticPages, placeIDs, clk, l); err != nil {
 			return err
 		}
 	}
 	if opts.Embed {
-		if err := buildEmbed(inst, webDir, out, events, feeds, clk); err != nil {
+		if err := buildEmbed(inst, webDir, out, events, feeds, clk, l); err != nil {
 			return fmt.Errorf("embed: %w", err)
 		}
 	}
@@ -164,7 +167,7 @@ func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOpt
 	if err := stampServiceWorker(filepath.Join(out, "sw.js"), clk.Now()); err != nil {
 		return fmt.Errorf("service worker: %w", err)
 	}
-	log.Printf("built site for %q in %s", inst.Config.Name, out)
+	l.Info("site built", slog.String("instance", inst.Config.Name), slog.String("dir", out))
 	return nil
 }
 

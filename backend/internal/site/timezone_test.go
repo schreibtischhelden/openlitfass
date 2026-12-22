@@ -46,7 +46,7 @@ func TestBuildSiteUsesInstanceTimezoneAroundMidnight(t *testing.T) {
 			now := func() time.Time { return tt.now }
 
 			// Act
-			err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, now)
+			err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, now, nil)
 
 			// Assert
 			if err != nil {

@@ -13,6 +13,7 @@ package httpfetch
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"time"
 )
@@ -43,6 +44,7 @@ type clientConfig struct {
 	allowPrivate     bool
 	cache            *HTTPCache
 	transport        http.RoundTripper
+	log              *slog.Logger
 }
 
 // WithUserAgent sets the User-Agent of every request:
@@ -75,6 +77,12 @@ func WithTransport(rt http.RoundTripper) Option {
 	return func(c *clientConfig) { c.transport = rt }
 }
 
+// WithLogger makes the Client log to l: robots.txt that cannot be read,
+// capped Crawl-delay and Retry-After. Without it the Client logs nothing.
+func WithLogger(l *slog.Logger) Option {
+	return func(c *clientConfig) { c.log = l }
+}
+
 // New returns a Client with fresh per-host state.
 func New(opts ...Option) *Client {
 	return newClient(nil, opts)
@@ -100,7 +108,7 @@ func newClient(hosts *hostCaches, opts []Option) *Client {
 	if base == nil {
 		base = guardedTransport(cfg.allowPrivate, isPublicAddrPort)
 	}
-	polite := newPoliteTransportWith(base, buildUserAgent(cfg.version, cfg.contact), hosts)
+	polite := newPoliteTransportWith(base, buildUserAgent(cfg.version, cfg.contact), hosts, cfg.log)
 	withHTTPCache(polite, cfg.cache)
 	return &Client{
 		http:   &http.Client{Transport: polite, CheckRedirect: checkRedirect},

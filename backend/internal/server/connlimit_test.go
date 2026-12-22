@@ -426,9 +426,10 @@ func TestPrivateNetworkIsExemptFromThePerClientLimit(t *testing.T) {
 
 func TestTurnedAwayConnectionsAreLoggedAtMostOncePerInterval(t *testing.T) {
 	// Arrange
-	logged := captureLog(t)
+	logger, logged := captureLog()
 	limiter := newConnLimiter(8, 2)
 	limiter.logIP = settings.LogClientIPFull
+	limiter.log = logger
 	addr := netip.MustParseAddr("203.0.113.7")
 
 	// Act: three refusals in quick succession.
@@ -445,7 +446,7 @@ func TestTurnedAwayConnectionsAreLoggedAtMostOncePerInterval(t *testing.T) {
 	if n := strings.Count(out, "connection limit:"); n != 1 {
 		t.Fatalf("%d log lines, want 1:\n%s", n, out)
 	}
-	for _, want := range []string{"turned away 1 connection(s)", "203.0.113.7", "warning: connection limit:", "maxConnectionsPerClient to 0"} {
+	for _, want := range []string{"refused=1 ", "latest_client=203.0.113.7", `level=WARN msg="connection limit:`, "maxConnectionsPerClient to 0"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log lacks %q:\n%s", want, out)
 		}
@@ -485,16 +486,17 @@ func TestRefusalLogHonoursTheClientAddressMode(t *testing.T) {
 		wantNot   string
 		wantCount string
 	}{
-		{"", "203.0.113.0/24", "203.0.113.7", "turned away 1 connection(s) with 503 since the last report, the latest from"},
-		{settings.LogClientIPFull, "203.0.113.7", "203.0.113.0/24", "the latest from"},
-		{settings.LogClientIPOff, "turned away 1 connection(s) with 503 since the last report,", "203.0.113", ""},
+		{"", "latest_client=203.0.113.0/24", "203.0.113.7", "refused=1 max_connections_per_client=2 latest_client="},
+		{settings.LogClientIPFull, "latest_client=203.0.113.7", "203.0.113.0/24", "refused=1 "},
+		{settings.LogClientIPOff, "refused=1 max_connections_per_client=2", "203.0.113", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.mode, func(t *testing.T) {
 			// Arrange
-			logged := captureLog(t)
+			logger, logged := captureLog()
 			limiter := newConnLimiter(8, 2)
 			limiter.logIP = tt.mode
+			limiter.log = logger
 			limiter.mu.Lock()
 			limiter.unlogged = 1
 			limiter.mu.Unlock()
@@ -507,7 +509,7 @@ func TestRefusalLogHonoursTheClientAddressMode(t *testing.T) {
 			if !strings.Contains(out, tt.want) || strings.Contains(out, tt.wantNot) || !strings.Contains(out, tt.wantCount) {
 				t.Errorf("log = %s\nwant %q, not %q, with %q", out, tt.want, tt.wantNot, tt.wantCount)
 			}
-			if tt.mode == settings.LogClientIPOff && strings.Contains(out, "the latest from") {
+			if tt.mode == settings.LogClientIPOff && strings.Contains(out, "latest_client") {
 				t.Errorf("off mode names a client: %s", out)
 			}
 		})

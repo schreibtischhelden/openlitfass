@@ -1,10 +1,11 @@
 package app
 
 import (
-	"log"
+	"log/slog"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/places"
 )
@@ -22,13 +23,13 @@ func sourceAreas(configs []config.SourceConfig) map[string]*config.Area {
 
 // loadAreaPlaces reads places.json for the area filter, only when a source
 // sets "area". Without it, events count only with their own coordinates.
-func loadAreaPlaces(inst instance.Instance, areas map[string]*config.Area, clk model.Clock) *places.File {
+func loadAreaPlaces(inst instance.Instance, areas map[string]*config.Area, clk model.Clock, l *slog.Logger) *places.File {
 	if len(areas) == 0 {
 		return nil
 	}
 	pl, err := places.Load(inst.Path(places.FileName), clk)
 	if err != nil {
-		log.Printf("error: %s: %v (area filters use only the events' own coordinates)", places.FileName, err)
+		logging.OrDiscard(l).Error("places file not usable, area filters use only the events' own coordinates", slog.String("file", places.FileName), logging.Err(err))
 		return nil
 	}
 	return pl
@@ -37,7 +38,7 @@ func loadAreaPlaces(inst instance.Instance, areas map[string]*config.Area, clk m
 // keepInArea drops the events outside area. An event's coordinates are its
 // own location.lat/lng, else those of its place in pl (see
 // places.File.PlaceFor); an event with neither is dropped too.
-func keepInArea(name string, events []model.Event, area *config.Area, pl *places.File) []model.Event {
+func keepInArea(name string, events []model.Event, area *config.Area, pl *places.File, l *slog.Logger) []model.Event {
 	if area == nil {
 		return events
 	}
@@ -55,7 +56,7 @@ func keepInArea(name string, events []model.Event, area *config.Area, pl *places
 		}
 	}
 	if outside > 0 || unlocated > 0 {
-		log.Printf("source %q: area kept %d event(s), dropped %d outside it and %d without coordinates", name, len(kept), outside, unlocated)
+		logging.OrDiscard(l).Info("area filter applied", slog.String("source", name), slog.Int("kept", len(kept)), slog.Int("outside", outside), slog.Int("without_coordinates", unlocated))
 	}
 	return kept
 }

@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
 
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/textclean"
 )
@@ -139,13 +140,14 @@ func checkICalSize(body string) error {
 // instance's own editors write): after the common filters it drops items
 // that cannot be shown, cuts over-long fields and keeps at most
 // maxEvents events (see eventLimit).
-func withLimits(inner Source, maxEvents int) Source {
-	return &limitingSource{inner: inner, maxEvents: eventLimit(maxEvents)}
+func withLimits(inner Source, maxEvents int, l *slog.Logger) Source {
+	return &limitingSource{inner: inner, maxEvents: eventLimit(maxEvents), log: logging.OrDiscard(l)}
 }
 
 type limitingSource struct {
 	inner     Source
 	maxEvents int
+	log       *slog.Logger
 }
 
 func (l *limitingSource) Name() string { return l.inner.Name() }
@@ -155,7 +157,7 @@ func (l *limitingSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, err
 	}
-	return applyLimits(l.inner.Name(), events, l.maxEvents), nil
+	return applyLimits(l.inner.Name(), events, l.maxEvents, l.log), nil
 }
 
 var dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -163,8 +165,10 @@ var dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 // applyLimits drops events without a title or a valid date (writer.Write
 // would drop them at the end of the run; until then they would take up
 // memory), cuts the text fields and keeps at most limit events: the ones
-// with the earliest dates, in their original order.
-func applyLimits(source string, events []model.Event, limit int) []model.Event {
+// with the earliest dates, in their original order. What it drops or cuts
+// is logged to l (nil: not logged).
+func applyLimits(source string, events []model.Event, limit int, l *slog.Logger) []model.Event {
+	l = logging.OrDiscard(l)
 	kept := events[:0]
 	unusable, cut := 0, 0
 	for i := range events {
@@ -180,16 +184,16 @@ func applyLimits(source string, events []model.Event, limit int) []model.Event {
 	}
 	clear(events[len(kept):]) // let go of the dropped events' strings
 	if unusable > 0 {
-		log.Printf("source %q: dropping %d item(s) with missing title or invalid date", source, unusable)
+		l.Warn("dropping items with missing title or invalid date", slog.String("source", source), slog.Int("count", unusable))
 	}
 	if cut > 0 {
-		log.Printf("source %q: %d event(s) had over-long fields, cut", source, cut)
+		l.Warn("over-long fields cut", slog.String("source", source), slog.Int("count", cut))
 	}
 	if len(kept) <= limit {
 		return kept
 	}
 
-	log.Printf("source %q: %d events, keeping the %d with the earliest dates (maxEventsPerSource)", source, len(kept), limit)
+	l.Warn("more events than maxEventsPerSource, keeping the earliest", slog.String("source", source), slog.Int("events", len(kept)), slog.Int("limit", limit))
 	dates := make([]string, len(kept))
 	for i := range kept {
 		dates[i] = kept[i].Date

@@ -31,7 +31,7 @@ func TestApplyLimitsKeepsTheEarliestDates(t *testing.T) {
 	}
 
 	// Act
-	got := applyLimits("test", events, 3)
+	got := applyLimits("test", events, 3, nil)
 
 	// Assert: the three earliest, in their original order; only one of the
 	// two events on the last day that fits.
@@ -55,7 +55,7 @@ func TestApplyLimitsDropsItemsThatCannotBeShown(t *testing.T) {
 	}
 
 	// Act
-	got := applyLimits("test", events, 10)
+	got := applyLimits("test", events, 10, nil)
 
 	// Assert
 	if len(got) != 1 || got[0].Title != "Fine" {
@@ -83,7 +83,7 @@ func TestApplyLimitsCutsOverLongFields(t *testing.T) {
 	}
 
 	// Act
-	got := applyLimits("test", []model.Event{ev}, 10)
+	got := applyLimits("test", []model.Event{ev}, 10, nil)
 
 	// Assert
 	if len(got) != 1 {
@@ -123,7 +123,7 @@ func TestApplyLimitsLeavesACutDescriptionAlone(t *testing.T) {
 	events := []model.Event{{Title: "T", Date: "2026-12-01", Description: desc}}
 
 	// Act
-	got := applyLimits("test", events, 10)
+	got := applyLimits("test", events, 10, nil)
 
 	// Assert
 	if got[0].Description != desc {
@@ -203,7 +203,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		from, to := icalWindow("2026-12-01", 30)
 
 		// Act
-		_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now), maxEvents)
+		_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now), maxEvents, nil)
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -218,7 +218,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		from, to := icalWindow("2026-12-01", 30)
 
 		// Act
-		_, err := parseICal(cal(series.String()), config.SourceConfig{Name: "t"}, from, to, fixedClock(now), maxEvents)
+		_, err := parseICal(cal(series.String()), config.SourceConfig{Name: "t"}, from, to, fixedClock(now), maxEvents, nil)
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -265,7 +265,7 @@ func TestResponsesFailOverTheStructureLimit(t *testing.T) {
 		{"ical", func() error {
 			body := cal(strings.Repeat("A:\n", maxICalLines))
 			from, to := icalWindow("2026-12-01", 30)
-			_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now), 0)
+			_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now), 0, nil)
 			return err
 		}},
 	}

@@ -43,7 +43,7 @@ func TestBuildSiteCalendarFeeds(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow)
+	err = BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -116,7 +116,7 @@ func TestBuildSiteWithoutEventsHasNoFeeds(t *testing.T) {
 	}
 	out := filepath.Join(root, "out")
 
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 

@@ -4,13 +4,15 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"openlitfass/backend/internal/logging"
 )
 
 // BlockRateLimit is the BlockedError.Reason for a source stopped by a
@@ -150,7 +152,7 @@ func (h *hostThrottle) wait(ctx context.Context, host string, interval time.Dura
 // checkResponse turns a rate-limit response into a *BlockedError and
 // blocks host until its Retry-After (at least for the rest of the run).
 // Other responses return nil.
-func (h *hostThrottle) checkResponse(host string, u *url.URL, resp *http.Response) error {
+func (h *hostThrottle) checkResponse(host string, u *url.URL, resp *http.Response, l *slog.Logger) error {
 	now := h.now()
 	wait, hasRetryAfter := parseRetryAfter(resp.Header.Get("Retry-After"), now)
 	switch {
@@ -160,7 +162,7 @@ func (h *hostThrottle) checkResponse(host string, u *url.URL, resp *http.Respons
 		return nil
 	}
 	if wait > maxRetryAfter {
-		log.Printf("%q: Retry-After of %s capped at %s", host, wait, maxRetryAfter) //nolint:gosec // %q escapes control characters
+		l.Info("Retry-After capped", logging.Text("host", host), slog.Duration("retry_after", wait), slog.Duration("cap", maxRetryAfter))
 		wait = maxRetryAfter
 	}
 	detail := fmt.Sprintf("%s answered %s, no further requests to it this run", host, resp.Status)
@@ -199,12 +201,12 @@ func parseRetryAfter(v string, now time.Time) (time.Duration, bool) {
 }
 
 // capCrawlDelay limits a robots.txt Crawl-delay to maxCrawlDelay.
-func capCrawlDelay(origin string, d time.Duration) time.Duration {
+func capCrawlDelay(l *slog.Logger, origin string, d time.Duration) time.Duration {
 	switch {
 	case d <= 0:
 		return 0
 	case d > maxCrawlDelay:
-		log.Printf("%q: Crawl-delay %s in robots.txt capped at %s", origin, d, maxCrawlDelay) //nolint:gosec // %q escapes control characters
+		l.Info("robots.txt Crawl-delay capped", logging.Text("origin", origin), slog.Duration("crawl_delay", d), slog.Duration("cap", maxCrawlDelay))
 		return maxCrawlDelay
 	}
 	return d

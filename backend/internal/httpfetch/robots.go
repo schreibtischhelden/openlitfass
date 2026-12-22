@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"sync"
@@ -12,7 +12,7 @@ import (
 
 	"github.com/temoto/robotstxt"
 
-	"openlitfass/backend/internal/textclean"
+	"openlitfass/backend/internal/logging"
 )
 
 const (
@@ -86,30 +86,31 @@ func (c *robotsCache) startRun() {
 	c.mu.Unlock()
 }
 
-func (c *robotsCache) logUnread(origin, reason string) {
+func (c *robotsCache) logUnread(l *slog.Logger, origin, reason string) {
 	c.mu.Lock()
 	seen := c.logged[origin]
 	c.logged[origin] = true
 	c.mu.Unlock()
 	if !seen {
-		log.Printf("%s/robots.txt %s, no restrictions applied", textclean.LogSafe(origin), textclean.LogSafe(reason)) //nolint:gosec // G706: both pass LogSafe, which escapes control characters and line separators
+		l.Warn("robots.txt not usable, no restrictions applied", logging.Text("origin", origin), logging.Text("reason", reason))
 	}
 }
 
 // check returns a *BlockedError if robots.txt forbids u for openLitfass,
 // else the origin's Crawl-delay for openLitfass (0 if none). client
-// fetches a robots.txt that is not cached.
-func (c *robotsCache) check(ctx context.Context, client *http.Client, u *url.URL) (time.Duration, error) {
+// fetches a robots.txt that is not cached; l receives what is logged.
+func (c *robotsCache) check(ctx context.Context, client *http.Client, u *url.URL, l *slog.Logger) (time.Duration, error) {
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return 0, nil
 	}
 	origin := u.Scheme + "://" + u.Host
-	entry, err := c.get(ctx, client, origin)
+	l = logging.OrDiscard(l)
+	entry, err := c.get(ctx, client, origin, l)
 	if err != nil {
 		return 0, err
 	}
 	if entry.unread != "" {
-		c.logUnread(origin, entry.unread)
+		c.logUnread(l, origin, entry.unread)
 	}
 	path := u.RequestURI()
 	if !entry.data.TestAgent(path, productToken) {
@@ -130,7 +131,7 @@ func (c *robotsCache) cachedCrawlDelay(origin string) time.Duration {
 	return 0
 }
 
-func (c *robotsCache) get(ctx context.Context, client *http.Client, origin string) (robotsEntry, error) {
+func (c *robotsCache) get(ctx context.Context, client *http.Client, origin string, l *slog.Logger) (robotsEntry, error) {
 	now := c.now()
 	c.mu.Lock()
 	entry, ok := c.origins[origin]
@@ -139,7 +140,7 @@ func (c *robotsCache) get(ctx context.Context, client *http.Client, origin strin
 		return entry, nil
 	}
 
-	entry, err := c.fetch(ctx, client, origin)
+	entry, err := c.fetch(ctx, client, origin, l)
 	if err != nil {
 		return entry, err
 	}
@@ -159,7 +160,7 @@ func (c *robotsCache) get(ctx context.Context, client *http.Client, origin strin
 // none, see app.Fetch). An error is returned only when the source's own
 // context ended or the address is not public (dialguard.go) - that says
 // nothing about the site and is not cached.
-func (c *robotsCache) fetch(ctx context.Context, client *http.Client, origin string) (robotsEntry, error) {
+func (c *robotsCache) fetch(ctx context.Context, client *http.Client, origin string, l *slog.Logger) (robotsEntry, error) {
 	now := c.now()
 	allowAll := func() *robotstxt.RobotsData {
 		data, _ := robotstxt.FromStatusAndBytes(http.StatusNotFound, nil)
@@ -205,7 +206,7 @@ func (c *robotsCache) fetch(ctx context.Context, client *http.Client, origin str
 		}
 		var delay time.Duration
 		if g := data.FindGroup(productToken); g != nil {
-			delay = capCrawlDelay(origin, g.CrawlDelay)
+			delay = capCrawlDelay(l, origin, g.CrawlDelay)
 		}
 		return robotsEntry{data: data, crawlDelay: delay, expires: now.Add(robotsTTL)}, nil
 	case status >= 300 && status < 500:

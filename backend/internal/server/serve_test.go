@@ -244,16 +244,16 @@ func TestMetricsListenerStartsOnlyWithSomethingToServe(t *testing.T) {
 		wantLog string
 	}{
 		{"no address", "", settings.Endpoints{}, false, "metrics and detailed status are off"},
-		{"both on", ":9090", settings.Endpoints{}, true, "metrics on :9090/metrics, detailed status on :9090/healthz"},
+		{"both on", ":9090", settings.Endpoints{}, true, `msg="metrics listener: metrics on /metrics, detailed status on /healthz" addr=:9090`},
 		{"metrics off", ":9090", settings.Endpoints{Metrics: true}, true, "metrics switched off"},
 		{"detailed status off", ":9090", settings.Endpoints{DetailedStatus: true}, true, "detailed status switched off"},
-		{"both off", ":9090", settings.Endpoints{Metrics: true, DetailedStatus: true}, false, "not listening on :9090"},
+		{"both off", ":9090", settings.Endpoints{Metrics: true, DetailedStatus: true}, false, `metrics listener not started" addr=:9090`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			logs := captureLog(t)
-			s := &Server{MetricsAddr: tt.addr, Disable: tt.disable}
+			logger, logs := captureLog()
+			s := &Server{MetricsAddr: tt.addr, Disable: tt.disable, Log: logger}
 
 			// Act
 			on := s.metricsListenerOn()
@@ -284,14 +284,14 @@ func TestLogEndpointsWarnsWhenNoHealthzIsLeft(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			logs := captureLog(t)
-			s := &Server{HealthAddr: tt.healthAddr, Disable: tt.disable}
+			logger, logs := captureLog()
+			s := &Server{HealthAddr: tt.healthAddr, Disable: tt.disable, Log: logger}
 
 			// Act
 			s.logEndpoints()
 
 			// Assert
-			if warned := strings.Contains(logs.String(), "warning: no /healthz"); warned != tt.wantWarn {
+			if warned := strings.Contains(logs.String(), `level=WARN msg="no /healthz`); warned != tt.wantWarn {
 				t.Errorf("warning = %t, want %t; log:\n%s", warned, tt.wantWarn, logs)
 			}
 		})
@@ -309,7 +309,8 @@ func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
 	s.fetch = func(context.Context, instance.Instance, settings.FetchSettings, func() time.Time) (app.FetchResult, error) {
 		panic("boom")
 	}
-	logged := captureLog(t)
+	logger, logged := captureLog()
+	s.Log = logger
 
 	// Act
 	s.FetchAndRebuild(context.Background())
@@ -329,7 +330,7 @@ func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
 		t.Errorf("fetchRuns = %v, want one error", s.metrics.fetchRuns)
 	}
 	out := logged.String()
-	if !strings.Contains(out, "error: fetch run panicked: boom") || !strings.Contains(out, "goroutine") {
+	if !strings.Contains(out, `level=ERROR msg="fetch run panicked" panic=boom`) || !strings.Contains(out, "goroutine") {
 		t.Errorf("log lacks the error line or the stack: %q", out)
 	}
 
@@ -369,7 +370,7 @@ func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
 	s.fetch = func(ctx context.Context, i instance.Instance, c settings.FetchSettings, now func() time.Time) (app.FetchResult, error) {
 		fetchStarted.Store(true)
 		defer fetchEnded.Store(true)
-		return app.Fetch(ctx, httpfetch.New(), i, c, now)
+		return app.Fetch(ctx, httpfetch.New(), i, c, now, nil)
 	}
 	// An old build that waits for its removal when the shutdown comes.
 	if err := s.Rebuild(); err != nil {
@@ -512,14 +513,14 @@ func TestLogProxyAdviceOnlyForListenersOthersCanReach(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			logs := captureLog(t)
+			logger, logs := captureLog()
 			a, err := net.ResolveTCPAddr("tcp", tt.addr)
 			if err != nil {
 				t.Fatal(err)
 			}
 
 			// Act
-			(&Server{}).logProxyAdvice(a)
+			(&Server{Log: logger}).logProxyAdvice(a)
 
 			// Assert
 			if got := strings.Contains(logs.String(), "reverse proxy"); got != tt.want {

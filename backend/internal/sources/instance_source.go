@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,8 +13,8 @@ import (
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
-	"openlitfass/backend/internal/textclean"
 )
 
 // InstanceSource ("type": "openlitfass") takes over the events another
@@ -96,17 +96,17 @@ func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		if errors.As(err, &blocked) {
 			return nil, err
 		}
-		log.Printf("source %q: %sdata/site.json: %s (using timezone %s)", s.cfg.Name, base, textclean.LogSafe(err.Error()), model.DefaultTimezone)
+		s.run.logger().Warn("site.json of the other instance not usable, using the default timezone", slog.String("source", s.cfg.Name), logging.Text("url", base+"data/site.json"), slog.String("timezone", model.DefaultTimezone), logging.Err(err))
 	} else if status == http.StatusOK {
 		if err := json.Unmarshal(siteBody, &site); err != nil {
-			log.Printf("source %q: %sdata/site.json: %s (using timezone %s)", s.cfg.Name, base, textclean.LogSafe(err.Error()), model.DefaultTimezone)
+			s.run.logger().Warn("site.json of the other instance not usable, using the default timezone", slog.String("source", s.cfg.Name), logging.Text("url", base+"data/site.json"), slog.String("timezone", model.DefaultTimezone), logging.Err(err))
 		}
 	}
 	if site.BaseURL == "" {
 		site.BaseURL = base
 	}
 	site.placeGeo = s.fetchPlaceGeo(ctx, base)
-	return parseInstanceEvents(body, s.cfg, site, s.run.Clock.Loc)
+	return parseInstanceEvents(body, s.cfg, site, s.run.Clock.Loc, s.run.logger())
 }
 
 // fetchPlaceGeo reads the coordinates of the other instance's places, so
@@ -115,19 +115,19 @@ func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 func (s *InstanceSource) fetchPlaceGeo(ctx context.Context, base string) map[string][2]float64 {
 	body, status, err := s.get(ctx, base+"data/places.json")
 	if err != nil {
-		log.Printf("source %q: %sdata/places.json: %s (events keep only their own coordinates)", s.cfg.Name, base, textclean.LogSafe(err.Error()))
+		s.run.logger().Warn("places.json of the other instance not usable, events keep only their own coordinates", slog.String("source", s.cfg.Name), logging.Text("url", base+"data/places.json"), logging.Err(err))
 		return nil
 	}
 	if status != http.StatusOK {
 		return nil
 	}
-	return parsePlaceGeo(body, s.cfg.Name)
+	return parsePlaceGeo(body, s.cfg.Name, s.run.logger())
 }
 
-func parsePlaceGeo(body []byte, name string) map[string][2]float64 {
+func parsePlaceGeo(body []byte, name string, l *slog.Logger) map[string][2]float64 {
 	var in remotePlaces
 	if err := json.Unmarshal(body, &in); err != nil {
-		log.Printf("source %q: data/places.json: %s (events keep only their own coordinates)", name, textclean.LogSafe(err.Error()))
+		logging.OrDiscard(l).Warn("places.json of the other instance not usable, events keep only their own coordinates", slog.String("source", name), logging.Err(err))
 		return nil
 	}
 	geo := map[string][2]float64{}
@@ -178,7 +178,7 @@ func instanceBase(raw string) (string, error) {
 
 // parseInstanceEvents maps the other instance's events.json; their times move
 // from the zone of its site.json to loc, the instance timezone.
-func parseInstanceEvents(body []byte, cfg config.SourceConfig, site remoteSite, loc *time.Location) ([]model.Event, error) {
+func parseInstanceEvents(body []byte, cfg config.SourceConfig, site remoteSite, loc *time.Location, l *slog.Logger) ([]model.Event, error) {
 	var in remoteEvents
 	if err := json.Unmarshal(body, &in); err != nil {
 		return nil, fmt.Errorf("%s is not an openLitfass events.json: %w", cfg.URL, err)
@@ -224,7 +224,7 @@ func parseInstanceEvents(body []byte, cfg config.SourceConfig, site remoteSite, 
 		out = append(out, e)
 	}
 	if skipped > 0 {
-		log.Printf("source %q: skipped %d event(s) the other instance took over from elsewhere", cfg.Name, skipped)
+		logging.OrDiscard(l).Info("skipped events the other instance took over from elsewhere", slog.String("source", cfg.Name), slog.Int("count", skipped))
 	}
 	return out, nil
 }

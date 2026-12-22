@@ -166,6 +166,13 @@ type Config struct {
 	// "truncated" (IPv4 to /24, IPv6 to /48) or "off". Defaults to
 	// "truncated"; OL_LOG_CLIENT_IP and -log-client-ip override it.
 	LogClientIP string `json:"logClientIp,omitempty"`
+	// LogFormat is the format of the log of every command: "text"
+	// (key=value lines, the default) or "json" (one object per line);
+	// OL_LOG_FORMAT and -log-format override it.
+	LogFormat string `json:"logFormat,omitempty"`
+	// LogLevel is the lowest level the log shows: "debug", "info" (the
+	// default), "warn" or "error"; OL_LOG_LEVEL and -log-level override it.
+	LogLevel string `json:"logLevel,omitempty"`
 	// PublicHealthz serves /healthz on the site's port, saying only
 	// whether the site is up. Defaults to true; switch it off when nothing
 	// outside needs it. The image's HEALTHCHECK uses a listener of its own

@@ -2,29 +2,26 @@ package settings
 
 import (
 	"bytes"
-	"log"
 	"strings"
 	"testing"
 	"time"
 
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
 )
 
-// captureLog collects what the standard logger writes during the test.
-func captureLog(t *testing.T) *bytes.Buffer {
-	t.Helper()
+// conflictLog is what s.LogConflicts logs, in the text format.
+func conflictLog(s Settings) string {
 	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
-	return &buf
+	s.LogConflicts(logging.New(&buf, logging.FormatText, logging.LevelDebug))
+	return buf.String()
 }
 
 // clearSettingsEnv makes sure the developer's own OL_ variables don't leak
 // into a test.
 func clearSettingsEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvHTTPCacheMaxMB, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvMaxConnectionsPerClient, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus, EnvUpdateCheck, EnvHeaderTimeout, EnvBodyTimeout, EnvIdleTimeout, EnvStallTimeout, EnvCrowdedStallTimeout, EnvMinRateGrace, EnvMinRate, EnvMaxHeaderBytes, EnvLogClientIP} {
+	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvHTTPCacheMaxMB, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvMaxConnectionsPerClient, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus, EnvUpdateCheck, EnvHeaderTimeout, EnvBodyTimeout, EnvIdleTimeout, EnvStallTimeout, EnvCrowdedStallTimeout, EnvMinRateGrace, EnvMinRate, EnvMaxHeaderBytes, EnvLogClientIP, EnvLogFormat, EnvLogLevel} {
 		t.Setenv(key, "")
 	}
 }
@@ -60,7 +57,6 @@ func TestResolveSettingsPrecedence(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			t.Setenv(EnvStaticPages, tt.env)
 			cfg := instance.Config{StaticPages: tt.file}
 
@@ -78,7 +74,6 @@ func TestResolveSettingsPrecedence(t *testing.T) {
 func TestResolveSettingsWarnsOnceWhenEnvironmentAndInstanceDiffer(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
-	logs := captureLog(t)
 	t.Setenv(EnvSitemap, "false")
 	t.Setenv(EnvHTTPCache, "true")
 	cfg := instance.Config{Sitemap: ptr(true), HTTPCache: ptr(true)}
@@ -90,9 +85,9 @@ func TestResolveSettingsWarnsOnceWhenEnvironmentAndInstanceDiffer(t *testing.T) 
 	if s.Sitemap.Value {
 		t.Errorf("Sitemap = true, want false from %s", EnvSitemap)
 	}
-	out := logs.String()
-	want := "warning: OL_SITEMAP_GENERATOR=false and instance.json sitemap=true differ; using false (OL_SITEMAP_GENERATOR)"
-	if strings.Count(out, "warning:") != 1 || !strings.Contains(out, want) {
+	out := conflictLog(s)
+	want := `level=WARN msg="OL_ variable and instance.json differ" env=OL_SITEMAP_GENERATOR env_value=false key=sitemap file_value=true using=false from=OL_SITEMAP_GENERATOR`
+	if strings.Count(out, "level=WARN") != 1 || !strings.Contains(out, want) {
 		t.Errorf("log:\n%s\nwant exactly one warning: %s", out, want)
 	}
 }
@@ -114,7 +109,6 @@ func TestResolveSettingsFetchInterval(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			t.Setenv(EnvFetchInterval, tt.env)
 
 			// Act
@@ -143,7 +137,6 @@ func TestResolveSettingsFetchTimeout(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			t.Setenv(EnvFetchTimeout, tt.env)
 
 			// Act
@@ -174,7 +167,6 @@ func TestResolveSettingsUserAgentContact(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			t.Setenv(EnvUserAgentContact, tt.env)
 
 			// Act
@@ -205,7 +197,6 @@ func TestResolveSettingsHTTPCache(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			t.Setenv(EnvHTTPCache, tt.env)
 
 			// Act
@@ -236,7 +227,6 @@ func TestResolveSettingsAllowPrivateAddresses(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			t.Setenv(EnvAllowPrivate, tt.env)
 
 			// Act
@@ -253,7 +243,6 @@ func TestResolveSettingsAllowPrivateAddresses(t *testing.T) {
 func TestSettingsStringNamesEverySource(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
-	captureLog(t)
 	t.Setenv(EnvFetchInterval, "1h")
 	cfg := instance.Config{Sitemap: ptr(true), BaseURL: "https://example.org"}
 
@@ -297,7 +286,6 @@ func TestResolveSettingsMaxEventsPerSource(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			t.Setenv(EnvMaxEvents, tt.env)
 
 			// Act
@@ -327,7 +315,6 @@ func TestResolveSettingsMaxConnections(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			t.Setenv(EnvMaxConnections, tt.env)
 
 			// Act
@@ -359,7 +346,6 @@ func TestResolveSettingsMaxConnectionsPerClient(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			t.Setenv(EnvMaxConnectionsPerClient, tt.env)
 
 			// Act
@@ -414,7 +400,6 @@ func TestResolveSettingsMonitoringEndpoints(t *testing.T) {
 			t.Run(ep.name+"/"+tt.name, func(t *testing.T) {
 				// Arrange
 				clearSettingsEnv(t)
-				logs := captureLog(t)
 				t.Setenv(ep.env, tt.env)
 				var cfg instance.Config
 				ep.set(&cfg, tt.file)
@@ -437,8 +422,8 @@ func TestResolveSettingsMonitoringEndpoints(t *testing.T) {
 				if off := ep.off(s.Disabled()); off != !tt.want {
 					t.Errorf("Disabled().%s = %t, want %t", ep.name, off, !tt.want)
 				}
-				if warned := strings.Contains(logs.String(), "warning: "+ep.env); warned != tt.wantWarn {
-					t.Errorf("warning logged = %t, want %t; log:\n%s", warned, tt.wantWarn, logs)
+				if logs := conflictLog(s); strings.Contains(logs, "env="+ep.env) != tt.wantWarn {
+					t.Errorf("warning logged = %t, want %t; log:\n%s", !tt.wantWarn, tt.wantWarn, logs)
 				}
 			})
 		}
@@ -461,7 +446,6 @@ func TestResolveSettingsHTTPCacheMaxMB(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			t.Setenv(EnvHTTPCacheMaxMB, tt.env)
 
 			// Act
@@ -478,7 +462,7 @@ func TestResolveSettingsHTTPCacheMaxMB(t *testing.T) {
 func TestEnvBool(t *testing.T) {
 	for v, want := range map[string]bool{"": false, "true": true, "1": true, "false": false, "ja": false} {
 		t.Setenv("OL_TEST_BOOL", v)
-		if got := EnvBool("OL_TEST_BOOL", false); got != want {
+		if got, _ := EnvBool("OL_TEST_BOOL", false); got != want {
 			t.Errorf("EnvBool(%q) = %t, want %t", v, got, want)
 		}
 	}
@@ -502,7 +486,6 @@ func TestResolveSettingsEmbed(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			clearSettingsEnv(t)
-			captureLog(t)
 			t.Setenv(EnvEmbed, tt.env)
 
 			// Act
