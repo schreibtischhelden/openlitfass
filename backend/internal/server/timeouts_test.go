@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -32,6 +33,11 @@ func serveDownload(t *testing.T, limits serverLimits, size int64) (net.Listener,
 // serveDownloadCrowded is serveDownload with crowded as the listener's
 // crowding report.
 func serveDownloadCrowded(t *testing.T, limits serverLimits, size int64, crowded func() bool) (net.Listener, <-chan download) {
+	return serveDownloadOn(t, listenLocal(t), limits, size, crowded)
+}
+
+// serveDownloadOn is serveDownloadCrowded on ln.
+func serveDownloadOn(t *testing.T, ln net.Listener, limits serverLimits, size int64, crowded func() bool) (net.Listener, <-chan download) {
 	t.Helper()
 	done := make(chan download, 1)
 	srv := limits.server(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -50,7 +56,6 @@ func serveDownloadCrowded(t *testing.T, limits serverLimits, size int64, crowded
 		default: // a test that sends several requests does not look at them
 		}
 	}), crowded)
-	ln := listenLocal(t)
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	return ln, done
@@ -233,31 +238,35 @@ func TestRequestBodyThatDripsInLosesTheConnection(t *testing.T) {
 }
 
 func TestRequestWithItsWholeBodyKeepsTheConnection(t *testing.T) {
-	// Arrange
-	limits := testLimits()
-	limits.body = 300 * time.Millisecond
-	ln, _ := serveDownload(t, limits, 2)
-	c := dial(t, ln)
+	synctest.Test(t, func(t *testing.T) {
+		// Arrange: an in-memory connection, so the pause below runs on the
+		// bubble's clock
+		limits := testLimits()
+		limits.body = 300 * time.Millisecond
+		pipes := newPipeListener()
+		serveDownloadOn(t, pipes, limits, 2, nil)
+		c := pipes.dial(t)
 
-	// Act: a complete request with a body, a pause longer than the body
-	// timeout, a second request.
-	if _, err := fmt.Fprint(c, "POST / HTTP/1.1\r\nHost: test\r\nContent-Length: 1\r\n\r\nx"); err != nil {
-		t.Fatal(err)
-	}
-	_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
-	resp, err := http.ReadResponse(bufio.NewReader(c), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _ = io.Copy(io.Discard, resp.Body)
-	_ = resp.Body.Close()
-	time.Sleep(2 * limits.body)
-	code, err := request(c, "/", 5*time.Second)
+		// Act: a complete request with a body, a pause longer than the body
+		// timeout, a second request.
+		if _, err := fmt.Fprint(c, "POST / HTTP/1.1\r\nHost: test\r\nContent-Length: 1\r\n\r\nx"); err != nil {
+			t.Fatal(err)
+		}
+		_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
+		resp, err := http.ReadResponse(bufio.NewReader(c), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		time.Sleep(2 * limits.body)
+		code, err := request(c, "/", 5*time.Second)
 
-	// Assert
-	if err != nil || code != http.StatusOK {
-		t.Errorf("second request: status %d, err %v", code, err)
-	}
+		// Assert
+		if err != nil || code != http.StatusOK {
+			t.Errorf("second request: status %d, err %v", code, err)
+		}
+	})
 }
 
 func TestIdleKeepAliveConnectionIsClosed(t *testing.T) {
@@ -343,7 +352,7 @@ func TestSiteCutsOffAClientThatDoesNotReadEventsJSON(t *testing.T) {
 	if _, err := fmt.Fprint(stuck, "GET /data/events.json HTTP/1.1\r\nHost: test\r\n\r\n"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the stuck connection", func() bool { open, _, _ := s.conns.Load().stats(); return open == 1 })
+	waitFor(t, s.conns.Load(), "the stuck connection", func() bool { open, _, _ := s.conns.Load().stats(); return open == 1 })
 	code, err := request(dial(t, ln), "/healthz", 10*time.Second)
 
 	// Assert: the visitor is served without the stuck client going away.
@@ -371,7 +380,7 @@ func TestHealthListenerAnswersWhileTheSiteIsFull(t *testing.T) {
 	if _, err := fmt.Fprint(dial(t, ln), "GET / HTTP/1.1\r\n"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the stuck connection", func() bool { open, _, _ := s.conns.Load().stats(); return open == 1 })
+	waitFor(t, s.conns.Load(), "the stuck connection", func() bool { open, _, _ := s.conns.Load().stats(); return open == 1 })
 
 	// Act
 	_, siteErr := request(dial(t, ln), "/healthz", 300*time.Millisecond)
