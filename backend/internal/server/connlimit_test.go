@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"openlitfass/backend/internal/settings"
 )
 
 func listenLocal(t *testing.T) net.Listener {
@@ -426,6 +428,7 @@ func TestTurnedAwayConnectionsAreLoggedAtMostOncePerInterval(t *testing.T) {
 	// Arrange
 	logged := captureLog(t)
 	limiter := newConnLimiter(8, 2)
+	limiter.logIP = settings.LogClientIPFull
 	addr := netip.MustParseAddr("203.0.113.7")
 
 	// Act: three refusals in quick succession.
@@ -442,9 +445,71 @@ func TestTurnedAwayConnectionsAreLoggedAtMostOncePerInterval(t *testing.T) {
 	if n := strings.Count(out, "connection limit:"); n != 1 {
 		t.Fatalf("%d log lines, want 1:\n%s", n, out)
 	}
-	for _, want := range []string{"turned away 1 connection(s)", "203.0.113.7", "maxConnectionsPerClient to 0"} {
+	for _, want := range []string{"turned away 1 connection(s)", "203.0.113.7", "warning: connection limit:", "maxConnectionsPerClient to 0"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log lacks %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestClientForLog(t *testing.T) {
+	tests := []struct {
+		name, addr, mode, want string
+	}{
+		{"ipv4 truncated by default", "203.0.113.77", "", "203.0.113.0/24"},
+		{"ipv4 truncated", "203.0.113.77", settings.LogClientIPTruncated, "203.0.113.0/24"},
+		{"ipv6 truncated", "2001:db8:1234:5678:9abc:def0:1234:5678", settings.LogClientIPTruncated, "2001:db8:1234::/48"},
+		{"ipv4 in ipv6 is truncated as ipv4", "::ffff:203.0.113.77", settings.LogClientIPTruncated, "203.0.113.0/24"},
+		{"full ipv4", "203.0.113.77", settings.LogClientIPFull, "203.0.113.77"},
+		{"full ipv6", "2001:db8::1", settings.LogClientIPFull, "2001:db8::1"},
+		{"off", "203.0.113.77", settings.LogClientIPOff, ""},
+		{"unknown mode counts as truncated", "203.0.113.77", "bogus", "203.0.113.0/24"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := clientForLog(netip.MustParseAddr(tt.addr), tt.mode)
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("clientForLog(%s, %q) = %q, want %q", tt.addr, tt.mode, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRefusalLogHonoursTheClientAddressMode(t *testing.T) {
+	tests := []struct {
+		mode      string
+		want      string
+		wantNot   string
+		wantCount string
+	}{
+		{"", "203.0.113.0/24", "203.0.113.7", "turned away 1 connection(s) with 503 since the last report, the latest from"},
+		{settings.LogClientIPFull, "203.0.113.7", "203.0.113.0/24", "the latest from"},
+		{settings.LogClientIPOff, "turned away 1 connection(s) with 503 since the last report,", "203.0.113", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.mode, func(t *testing.T) {
+			// Arrange
+			logged := captureLog(t)
+			limiter := newConnLimiter(8, 2)
+			limiter.logIP = tt.mode
+			limiter.mu.Lock()
+			limiter.unlogged = 1
+			limiter.mu.Unlock()
+
+			// Act
+			limiter.logRefusal(netip.MustParseAddr("203.0.113.7"))
+
+			// Assert
+			out := logged.String()
+			if !strings.Contains(out, tt.want) || strings.Contains(out, tt.wantNot) || !strings.Contains(out, tt.wantCount) {
+				t.Errorf("log = %s\nwant %q, not %q, with %q", out, tt.want, tt.wantNot, tt.wantCount)
+			}
+			if tt.mode == settings.LogClientIPOff && strings.Contains(out, "the latest from") {
+				t.Errorf("off mode names a client: %s", out)
+			}
+		})
 	}
 }

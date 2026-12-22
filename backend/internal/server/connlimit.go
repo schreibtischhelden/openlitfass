@@ -53,6 +53,9 @@ type connLimiter struct {
 	minIdle   time.Duration
 	// exempt reports the addresses perClient does not apply to.
 	exempt func(netip.Addr) bool
+	// logIP is how logRefusal names the client (settings.LogClientIP*);
+	// empty means truncated.
+	logIP string
 
 	mu       sync.Mutex
 	open     int
@@ -213,7 +216,33 @@ func (l *connLimiter) logRefusal(addr netip.Addr) {
 	n := l.unlogged
 	l.unlogged, l.loggedAt = 0, now
 	l.mu.Unlock()
-	log.Printf("connection limit: turned away %d connection(s) with 503 since the last report, the latest from %s, which already held maxConnectionsPerClient (%d) connections while the site's port was crowded; behind Cloudflare, another CDN or a proxy with a public address, set maxConnectionsPerClient to 0", n, addr, l.perClient)
+	from := ""
+	if c := clientForLog(addr, l.logIP); c != "" {
+		from = ", the latest from " + c
+	}
+	log.Printf("warning: connection limit: turned away %d connection(s) with 503 since the last report%s, which already held maxConnectionsPerClient (%d) connections while the site's port was crowded; behind Cloudflare, another CDN or a proxy with a public address, set maxConnectionsPerClient to 0", n, from, l.perClient)
+}
+
+// clientForLog names addr for the log as mode says: the whole address, the
+// network around it (IPv4 /24, IPv6 /48) or, with settings.LogClientIPOff,
+// nothing. An unknown mode counts as truncated.
+func clientForLog(addr netip.Addr, mode string) string {
+	addr = addr.Unmap()
+	switch mode {
+	case settings.LogClientIPOff:
+		return ""
+	case settings.LogClientIPFull:
+		return addr.String()
+	}
+	bits := 48
+	if addr.Is4() {
+		bits = 24
+	}
+	p, err := addr.Prefix(bits)
+	if err != nil {
+		return ""
+	}
+	return p.String()
 }
 
 // release uncounts a closed connection of addr.

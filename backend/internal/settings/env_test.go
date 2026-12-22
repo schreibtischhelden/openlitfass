@@ -24,7 +24,7 @@ func captureLog(t *testing.T) *bytes.Buffer {
 // into a test.
 func clearSettingsEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvHTTPCacheMaxMB, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvMaxConnectionsPerClient, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus, EnvUpdateCheck} {
+	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvHTTPCacheMaxMB, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvMaxConnectionsPerClient, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus, EnvUpdateCheck, EnvHeaderTimeout, EnvBodyTimeout, EnvIdleTimeout, EnvStallTimeout, EnvCrowdedStallTimeout, EnvMinRateGrace, EnvMinRate, EnvMaxHeaderBytes, EnvLogClientIP} {
 		t.Setenv(key, "")
 	}
 }

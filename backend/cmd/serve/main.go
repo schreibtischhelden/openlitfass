@@ -8,7 +8,7 @@
 //
 //	serve [-version] [-addr :8080] [-interval 6h] [-metrics-addr :9090] [-health-addr 127.0.0.1:8081]
 //	      [-web DIR] [-public DIR]
-//	      [-static-pages] [-sitemap] [-embed] [INSTANCE_DIR]
+//	      [-static-pages] [-sitemap] [-embed] [-log-client-ip full|truncated|off] [INSTANCE_DIR]
 //
 // Flags fall back to environment variables (see internal/settings/env.go):
 // $OL_LISTEN_ADDR, $OL_METRICS_ADDR, $OL_HEALTH_ADDR, $OL_WEB_DIR, $OL_PUBLIC_DIR,
@@ -20,7 +20,10 @@
 // sitemap, embed); see
 // settings.ResolveSettings. $OL_MAX_CONNECTIONS (instance.json maxConnections)
 // caps the open connections of the site's port,
-// (maxConnectionsPerClient) those of one client address while it is crowded. -interval 0 only serves (data updated elsewhere,
+// (maxConnectionsPerClient) those of one client address while it is crowded. The timeouts and size limits of that port are
+// settings too (OL_HEADER_TIMEOUT, OL_BODY_TIMEOUT, OL_IDLE_TIMEOUT, OL_STALL_TIMEOUT,
+// OL_CROWDED_STALL_TIMEOUT, OL_MIN_RATE_GRACE, OL_MIN_RATE, OL_MAX_HEADER_BYTES) and
+// OL_LOG_CLIENT_IP says how client addresses are logged. -interval 0 only serves (data updated elsewhere,
 // e.g. CI).
 package main
 
@@ -49,7 +52,8 @@ func main() {
 	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
 	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
 	embed := flag.Bool("embed", false, "embed.html for iframes on other websites (default: $OL_EMBED, else instance.json embed)")
-	if done, code := cli.Parse(flag.CommandLine, "Serves an openLitfass instance and refreshes it on an interval.", "serve [-addr :8080] [-interval 6h] [-metrics-addr ADDR] [-health-addr ADDR] [-web DIR] [-public DIR] [-static-pages] [-sitemap] [-embed] [INSTANCE_DIR]", os.Args[1:], os.Stdout, os.Stderr); done {
+	logClientIP := flag.String("log-client-ip", "", "how client addresses appear in the log: full, truncated (IPv4 /24, IPv6 /48) or off (default: $OL_LOG_CLIENT_IP, else instance.json logClientIp, else truncated)")
+	if done, code := cli.Parse(flag.CommandLine, "Serves an openLitfass instance and refreshes it on an interval.", "serve [-addr :8080] [-interval 6h] [-metrics-addr ADDR] [-health-addr ADDR] [-web DIR] [-public DIR] [-static-pages] [-sitemap] [-embed] [-log-client-ip MODE] [INSTANCE_DIR]", os.Args[1:], os.Stdout, os.Stderr); done {
 		os.Exit(code)
 	}
 
@@ -67,6 +71,8 @@ func main() {
 			flags.Sitemap = sitemap
 		case "embed":
 			flags.Embed = embed
+		case "log-client-ip":
+			flags.LogClientIP = logClientIP
 		}
 	})
 
@@ -99,6 +105,7 @@ func main() {
 		Instance: inst, WebDir: webDirResolved, PublicDir: *publicDir, MetricsAddr: *metricsAddr, HealthAddr: healthAddrResolved,
 		Interval: resolved.FetchInterval.Value, Options: resolved.SiteOptions(), FetchSettings: resolved.Fetch(),
 		MaxConnections: resolved.MaxConnections.Value, MaxConnectionsPerClient: resolved.MaxConnectionsPerClient.Value,
+		Limits: resolved.Serve(), LogClientIP: resolved.LogClientIP.Value,
 		Disable: resolved.Disabled(),
 	}
 	log.Printf("%s, instance %q (%s)", settings.VersionString(), inst.Config.Name, inst.Dir)

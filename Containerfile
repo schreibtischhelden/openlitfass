@@ -87,6 +87,12 @@ EXPOSE 8080
 # 503 at once (overrides instance.json "maxConnectionsPerClient"). Private
 # and loopback addresses are exempt; set 0 behind Cloudflare, another CDN
 # or a proxy with a public address.
+# Optional: the limits of the site's listener are OL_HEADER_TIMEOUT=10s,
+# OL_BODY_TIMEOUT=10s, OL_IDLE_TIMEOUT=3m, OL_STALL_TIMEOUT=30s,
+# OL_CROWDED_STALL_TIMEOUT=5s, OL_MIN_RATE_GRACE=1m, OL_MIN_RATE=8192 (bytes
+# per second) and OL_MAX_HEADER_BYTES=65536 (each overrides the matching
+# instance.json field, see the docs). OL_LOG_CLIENT_IP=full|truncated|off
+# says how client addresses appear in the log (default truncated).
 # Optional: OL_HTTP_CACHE=false switches off the HTTP cache in
 # /instance/cache/http (overrides instance.json "httpCache").
 # Optional: OL_ALLOW_PRIVATE_ADDRESSES=true lets sources connect to
