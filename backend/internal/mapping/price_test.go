@@ -48,12 +48,11 @@ func TestPriceLabelled(t *testing.T) {
 		},
 		{"regex frei", PriceRule{DoorPath: "t", DoorRegex: `(?i)eintritt\W{0,3}(frei)|(\d+)\s*€`, UnknownIfMissing: true}, `{"t":"Eintritt: frei"}`, "free=true amount=- advance=- door=-"},
 		{"regex without match", PriceRule{DoorPath: "t", DoorRegex: `(\d+)\s*€`, UnknownIfMissing: true}, `{"t":"Eintritt auf Spende"}`, "free=false amount=- advance=- door=-"},
-		{"invalid regex", PriceRule{DoorPath: "t", DoorRegex: `(`, UnknownIfMissing: true}, `{"t":"5 €"}`, "free=false amount=- advance=- door=-"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			got := tt.rule.resolve(item(t, tt.in))
+			got := compilePrice(t, tt.rule).resolve(item(t, tt.in))
 
 			// Assert
 			if s := priceString(got); s != tt.want {
@@ -127,7 +126,7 @@ func TestPriceDecimalComma(t *testing.T) {
 }
 
 func TestPriceAmountRegex(t *testing.T) {
-	r := PriceRule{AmountPath: "text", AmountRegex: `(?i)eintritt\W{0,3}(frei)|(\d+(?:,\d+)?)\s*€`, UnknownIfMissing: true}
+	r := compilePrice(t, PriceRule{AmountPath: "text", AmountRegex: `(?i)eintritt\W{0,3}(frei)|(\d+(?:,\d+)?)\s*€`, UnknownIfMissing: true})
 	cases := []struct {
 		text    string
 		free    bool
@@ -155,4 +154,14 @@ func TestPriceAmountRegex(t *testing.T) {
 			}
 		}
 	}
+}
+
+// compilePrice compiles the regexes of r like SourceMapping.Compile does.
+func compilePrice(t *testing.T, r PriceRule) PriceRule {
+	t.Helper()
+	m := SourceMapping{Price: r}
+	if err := m.Compile(); err != nil {
+		t.Fatal(err)
+	}
+	return m.Price
 }

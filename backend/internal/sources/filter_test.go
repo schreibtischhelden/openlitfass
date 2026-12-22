@@ -1,6 +1,7 @@
 package sources
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -121,7 +122,10 @@ func TestFilterEventsPostponedImpliesCancelled(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, model.Local)
 	events := []model.Event{{Title: "Konzert", Date: "2026-12-20", Postponed: true}}
 
-	kept := filterEvents(events, config.SourceConfig{Name: "s"}, now, nil)
+	kept, err := filterEvents(events, config.SourceConfig{Name: "s"}, now, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if len(kept) != 1 || !kept[0].Cancelled {
 		t.Errorf("postponed event should be kept and cancelled: %+v", kept)
@@ -145,10 +149,10 @@ func TestCommonFiltersIncludeExclude(t *testing.T) {
 		t.Errorf("kept %+v, want only Ausstellung", got)
 	}
 
-	// Invalid rules are skipped; an include list without valid rules keeps all.
-	bad := config.SourceConfig{Name: "t", Include: []config.MatchRule{{Field: "ort", Regex: "x"}, {Field: "title", Regex: "("}}}
+	// A rule with an unknown field is skipped; an include list without valid rules keeps all.
+	bad := config.SourceConfig{Name: "t", Include: []config.MatchRule{{Field: "ort", Regex: "x"}}}
 	if got := applyCommonFilters(evs, bad); len(got) != len(evs) {
-		t.Errorf("invalid include rules: kept %d of %d", len(got), len(evs))
+		t.Errorf("include rule with unknown field: kept %d of %d", len(got), len(evs))
 	}
 }
 
@@ -321,12 +325,11 @@ func TestCommonFiltersCategoryRulesFirstMatchAndFilters(t *testing.T) {
 	}
 }
 
-func TestCommonFiltersInvalidCategoryRulesSkipped(t *testing.T) {
+func TestCommonFiltersUnusableCategoryRulesSkipped(t *testing.T) {
 	cfg := config.SourceConfig{
 		Name: "t",
 		CategoryRules: []config.CategoryRule{
 			{Field: "ort", Regex: "x", Category: "A"},
-			{Field: "title", Regex: "(", Category: "B"},
 			{Field: "title", Regex: "x", Category: " "},
 			{Field: "title", Regex: "x", Category: "C"},
 		},
@@ -336,7 +339,7 @@ func TestCommonFiltersInvalidCategoryRulesSkipped(t *testing.T) {
 	got := applyCommonFilters(evs, cfg)
 
 	if len(got) != 1 || got[0].Category != "C" {
-		t.Errorf("kept %+v, want category C from the only valid rule", got)
+		t.Errorf("kept %+v, want category C from the only usable rule", got)
 	}
 }
 
@@ -372,5 +375,47 @@ func TestCommonFiltersDropImagesUnlessAllowed(t *testing.T) {
 	}
 	if got := applyCommonFilters(evs, config.SourceConfig{Images: true}); got[0].Image != "https://example.org/a.jpg" {
 		t.Errorf("images on: got %q", got[0].Image)
+	}
+}
+
+// applyCommonFilters applies the filters of cfg as of now; the regexes of cfg
+// must be valid.
+func applyCommonFilters(events []model.Event, cfg config.SourceConfig) []model.Event {
+	got, err := filterEvents(events, cfg, time.Now(), nil)
+	if err != nil {
+		panic(err)
+	}
+	return got
+}
+
+type stubSource227 struct{ calls int }
+
+func (f *stubSource227) Name() string { return "t" }
+func (f *stubSource227) Fetch(context.Context) ([]model.Event, error) {
+	f.calls++
+	return []model.Event{{Title: "x", Date: "2999-01-01"}}, nil
+}
+
+func TestCommonFiltersInvalidRegexFailsSource(t *testing.T) {
+	bad := "("
+	tests := map[string]config.SourceConfig{
+		"include":       {Name: "t", Include: []config.MatchRule{{Field: "title", Regex: bad}}},
+		"exclude":       {Name: "t", Exclude: []config.MatchRule{{Field: "title", Regex: bad}}},
+		"categoryRules": {Name: "t", CategoryRules: []config.CategoryRule{{Field: "title", Regex: bad, Category: "Musik"}}},
+	}
+	for kind, cfg := range tests {
+		inner := &stubSource227{}
+		_, err := withCommonFilters(inner, cfg).Fetch(context.Background())
+		if err == nil {
+			t.Fatalf("%s: invalid regex did not fail the source", kind)
+		}
+		for _, want := range []string{`source "t"`, kind, `"("`, "missing closing )"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: error %q lacks %q", kind, err, want)
+			}
+		}
+		if inner.calls != 0 {
+			t.Errorf("%s: source fetched although its rules are invalid", kind)
+		}
 	}
 }

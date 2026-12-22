@@ -40,6 +40,10 @@ type PriceRule struct {
 	AdvanceRegex string `json:"advanceRegex,omitempty"`
 	DoorPath     string `json:"doorPath,omitempty"`
 	DoorRegex    string `json:"doorRegex,omitempty"`
+
+	// amountRe, advanceRe and doorRe are the regexes compiled by
+	// SourceMapping.Compile.
+	amountRe, advanceRe, doorRe *regexp.Regexp
 }
 
 // Labelled reports whether the rule maps an advance or a door price.
@@ -53,12 +57,8 @@ func (r PriceRule) resolve(item interface{}) model.Price {
 	if r.Labelled() {
 		return r.resolveLabelled(item)
 	}
-	if r.AmountRegex != "" && r.AmountPath != "" {
-		re, err := regexp.Compile(r.AmountRegex)
-		if err != nil {
-			return model.Price{Free: false, Amount: nil}
-		}
-		v := RegexValue(re, String(item, r.AmountPath))
+	if r.amountRe != nil && r.AmountPath != "" {
+		v := RegexValue(r.amountRe, String(item, r.AmountPath))
 		if v == "" {
 			if r.UnknownIfMissing {
 				return model.Price{Free: false, Amount: nil}
@@ -95,8 +95,8 @@ func (r PriceRule) resolveLabelled(item interface{}) model.Price {
 	if r.FreePath != "" && Bool(item, r.FreePath) {
 		return model.Price{Free: true}
 	}
-	adv, advFound := labelledAmount(item, r.AdvancePath, r.AdvanceRegex)
-	door, doorFound := labelledAmount(item, r.DoorPath, r.DoorRegex)
+	adv, advFound := labelledAmount(item, r.AdvancePath, r.advanceRe)
+	door, doorFound := labelledAmount(item, r.DoorPath, r.doorRe)
 	var p model.Price
 	if advFound && adv > 0 {
 		p.Advance = &adv
@@ -125,23 +125,19 @@ func hasValue(item interface{}, path string) bool {
 
 // labelledAmount resolves one advance or door price; found is false when the
 // path or the regex yields nothing, or a value without regex isn't a number.
-func labelledAmount(item interface{}, path, regex string) (amount float64, found bool) {
-	amount, found = rawLabelledAmount(item, path, regex)
+func labelledAmount(item interface{}, path string, re *regexp.Regexp) (amount float64, found bool) {
+	amount, found = rawLabelledAmount(item, path, re)
 	if math.IsNaN(amount) || math.IsInf(amount, 0) {
 		return 0, false
 	}
 	return amount, found
 }
 
-func rawLabelledAmount(item interface{}, path, regex string) (amount float64, found bool) {
+func rawLabelledAmount(item interface{}, path string, re *regexp.Regexp) (amount float64, found bool) {
 	if path == "" {
 		return 0, false
 	}
-	if regex != "" {
-		re, err := regexp.Compile(regex)
-		if err != nil {
-			return 0, false
-		}
+	if re != nil {
 		v := strings.TrimSpace(RegexValue(re, String(item, path)))
 		if v == "" {
 			return 0, false

@@ -110,9 +110,9 @@ func parseHTMLEvents(body string, cfg config.SourceConfig, now time.Time) ([]mod
 	}
 	base, _ := url.Parse(cfg.URL)
 
-	m := mapping.SourceMapping{}
-	if cfg.Mapping != nil {
-		m = *cfg.Mapping
+	m, err := compiledMapping(cfg)
+	if err != nil {
+		return nil, err
 	}
 
 	items := itemSel.QueryAll(doc)
