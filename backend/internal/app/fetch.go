@@ -106,8 +106,10 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 		),
 		Clock:     clk,
 		MaxEvents: cfg.MaxEventsPerSource,
+		Status:    &sources.StatusLog{},
 	}
-	all, unloaded := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile(), run)
+	loaded, unloaded := sources.Load(inst.SourcesDir())
+	all := sources.All(loaded, inst.InboxDir(), inst.HolidaysFile(), run)
 	res.Sources = len(all)
 	if len(all) == 0 {
 		log.Printf("no sources configured; leaving %s untouched", outPath)
@@ -133,7 +135,7 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 		return res, errInterrupted
 	}
 
-	areas := sourceAreas(inst)
+	areas := sourceAreas(loaded.Configs)
 	areaPlaces := loadAreaPlaces(inst, areas, clk)
 
 	var events []model.Event
@@ -191,7 +193,7 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 
 	// A source that could not even be loaded counts as failed, so its
 	// events don't vanish over a broken file or directory (logged by
-	// sources.All).
+	// sources.Load).
 	for _, f := range unloaded.Files {
 		failed[f.Name] = true
 		res.PerSource = append(res.PerSource, SourceRun{Name: f.Name, Err: f.Err})
@@ -242,7 +244,7 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 	categoryConfig.ApplyAttributes(events)
 	final, err := writer.WriteWith(outPath, events, writer.Options{
 		BaseURL:     inst.Config.BaseURL,
-		Priority:    sourcePriorities(inst),
+		Priority:    sourcePriorities(loaded.Configs),
 		FuzzyMerge:  inst.Config.FuzzyMerge,
 		Previous:    prev,
 		GeneratedAt: clk.Now(),
@@ -258,9 +260,9 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 		return res, fmt.Errorf("write categories: %w", err)
 	}
 
-	// Public source list for the frontend. Re-read after the run so
-	// lastSuccess reflects this run. Best-effort.
-	if err := writer.WriteSources(inst.Path("data", "sources.json"), sourceInfos(inst), clk.Now()); err != nil {
+	// Public source list for the frontend. Takes the statuses written during
+	// the run, so lastSuccess reflects this run. Best-effort.
+	if err := writer.WriteSources(inst.Path("data", "sources.json"), sourceInfos(loaded.Configs, run.Status), clk.Now()); err != nil {
 		log.Printf("warning: write sources: %v", err)
 	}
 
@@ -289,8 +291,7 @@ func previousSources(prev []model.Event) []string {
 }
 
 // sourcePriorities maps source name -> "priority" from its source file.
-func sourcePriorities(inst instance.Instance) map[string]int {
-	configs, _ := config.Load(inst.SourcesDir())
+func sourcePriorities(configs []config.SourceConfig) map[string]int {
 	p := make(map[string]int, len(configs))
 	for _, c := range configs {
 		p[c.Name] = c.Priority
@@ -300,11 +301,7 @@ func sourcePriorities(inst instance.Instance) map[string]int {
 
 // sourceInfos lists every enabled configured source plus the inbox, in the
 // public shape of data/sources.json.
-func sourceInfos(inst instance.Instance) []writer.SourceInfo {
-	configs, err := config.Load(inst.SourcesDir())
-	if err != nil {
-		log.Printf("warning: reload sources for sources.json: %v", err)
-	}
+func sourceInfos(configs []config.SourceConfig, statuses *sources.StatusLog) []writer.SourceInfo {
 	infos := make([]writer.SourceInfo, 0, len(configs))
 	for _, c := range configs {
 		if c.Disabled {
@@ -317,8 +314,12 @@ func sourceInfos(inst instance.Instance) []writer.SourceInfo {
 		if info.Homepage == "" && c.Type == "openlitfass" {
 			info.Homepage = c.URL
 		}
-		if c.Status != nil {
-			info.LastSuccess = c.Status.LastSuccess
+		status := c.Status
+		if st, ok := statuses.Status(c.Path); ok {
+			status = &st
+		}
+		if status != nil {
+			info.LastSuccess = status.LastSuccess
 		}
 		infos = append(infos, info)
 	}

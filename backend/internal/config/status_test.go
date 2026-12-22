@@ -18,7 +18,7 @@ func TestRecordAttemptKeepsContentAndPerm(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := RecordAttempt(path, errors.New("timeout")); err != nil {
+	if _, err := RecordAttempt(path, errors.New("timeout")); err != nil {
 		t.Fatal(err)
 	}
 

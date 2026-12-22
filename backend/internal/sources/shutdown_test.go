@@ -40,7 +40,7 @@ func TestStatusTrackingRecordsNothingOnShutdown(t *testing.T) {
 			defer stop()
 
 			// Act
-			_, err := withStatusTracking(failingSource{context.Canceled}, path).Fetch(child)
+			_, err := withStatusTracking(failingSource{context.Canceled}, path, nil).Fetch(child)
 
 			// Assert
 			if err == nil {

@@ -87,7 +87,8 @@ func TestSourceAreasAndPlaces(t *testing.T) {
 	inst := instance.Instance{Dir: dir}
 
 	// Act
-	areas := sourceAreas(inst)
+	loaded, _ := config.LoadDir(inst.SourcesDir())
+	areas := sourceAreas(loaded.Configs)
 	pl := loadAreaPlaces(inst, areas, model.FixedClock(time.UTC, testNow))
 
 	// Assert

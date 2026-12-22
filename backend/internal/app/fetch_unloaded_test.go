@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
@@ -176,5 +178,43 @@ func TestFetchWarnsAboutMissingSourcesAndInbox(t *testing.T) {
 		if !strings.Contains(logged.String(), want) {
 			t.Errorf("log = %q, want %q", logged, want)
 		}
+	}
+}
+
+func TestFetchWritesLastSuccessOfThisRunToSourcesJSON(t *testing.T) {
+	// Arrange: one working source whose file has no status yet; the run
+	// reads the source files once, before it writes the status back.
+	inst, _ := testInstance(t)
+	arrangeUnloaded(t, inst)
+	open := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, `[{"id":"o1","title":"Offen-Termin","start":"2030-06-17 10:00"}]`)
+	}))
+	defer open.Close()
+	writeJSONSource(t, inst, "open", open.URL+"/events")
+
+	// Act
+	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert
+	file, err := os.ReadFile(filepath.Join(inst.SourcesDir(), "open.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c config.SourceConfig
+	if err := json.Unmarshal(file, &c); err != nil || c.Status == nil || c.Status.LastSuccess == "" {
+		t.Fatalf("status not written to open.json: %v %s", err, file)
+	}
+	out, err := os.ReadFile(inst.Path("data", "sources.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), `"lastSuccess": "`+c.Status.LastSuccess+`"`) && !strings.Contains(string(out), `"lastSuccess":"`+c.Status.LastSuccess+`"`) {
+		t.Errorf("sources.json lacks lastSuccess %s:\n%s", c.Status.LastSuccess, out)
 	}
 }
