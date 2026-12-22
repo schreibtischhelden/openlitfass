@@ -627,3 +627,66 @@ func TestPacerWaitsForTheLongerCrawlDelay(t *testing.T) {
 		t.Errorf("request had %s of its time limit left, want the wait not to count", left)
 	}
 }
+
+func TestStepsFailedRequestIsLoggedOnlyWhenPartialResultsAreKept(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	day := time.Now().AddDate(0, 0, 2).Format("02.01.2006")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/list", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `<a class="more" href="/detail/1">1</a><a class="more" href="/detail/2">2</a>`)
+	})
+	mux.HandleFunc("/detail/", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimPrefix(r.URL.Path, "/detail/")
+		if id == "2" || (id == "1" && r.URL.Query().Get("fail") == "all") {
+			http.Error(w, "boom", http.StatusInternalServerError)
+			return
+		}
+		fmt.Fprintf(w, `<article data-ident="d%s"><h2>Detail %s</h2><p class="info">%s / 10:00 Uhr / Hof</p></article>`, id, id, day)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	build := func(suffix string) config.Source {
+		return stepConfig(t, `{
+  "type": "html",
+  "steps": [{ "url": "`+srv.URL+`/list", "collect": { "links": { "selector": "a.more", "attr": "href" } } }],
+  "url": "{item}`+suffix+`",
+  "forEach": { "var": "links" },`+widgetItemFields+`
+}`)
+	}
+
+	t.Run("partial results: logged once here", func(t *testing.T) {
+		l, buf := captureLog()
+		run := runAt(liveClock)
+		run.Log = l
+
+		// Act
+		evs, err := newStepSource(build(""), newTypedSource, run).Fetch(context.Background())
+
+		// Assert
+		if err != nil || len(evs) != 1 {
+			t.Fatalf("got %d events, err %v; want 1 event and no error", len(evs), err)
+		}
+		if n := strings.Count(buf.String(), "request failed"); n != 1 {
+			t.Errorf("logged %d times, want once:\n%s", n, buf)
+		}
+	})
+
+	t.Run("nothing kept: returned, not logged", func(t *testing.T) {
+		l, buf := captureLog()
+		run := runAt(liveClock)
+		run.Log = l
+		cfg := build("?fail=all")
+
+		// Act
+		_, err := newStepSource(cfg, newTypedSource, run).Fetch(context.Background())
+
+		// Assert
+		if err == nil {
+			t.Fatal("want the error of the failed requests")
+		}
+		if strings.Contains(buf.String(), "request failed") {
+			t.Errorf("error is returned, so it must not be logged here too:\n%s", buf)
+		}
+	})
+}

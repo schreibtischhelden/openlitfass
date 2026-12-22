@@ -138,6 +138,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	var events []model.Event
 	seen := map[string]bool{}
 	var firstErr error
+	var failed []error
 	for i, u := range urls {
 		c := s.cfg
 		c.URL = u
@@ -182,10 +183,17 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		if firstErr == nil {
 			firstErr = err
 		}
-		s.run.logger().Warn("request failed", slog.String("source", s.cfg.Name), logging.Err(err))
+		failed = append(failed, err)
 	}
 	if len(events) == 0 && firstErr != nil {
+		// app.Fetch logs the error returned here; logging it too would
+		// report it twice.
 		return nil, firstErr
+	}
+	// Only the failures of a run that keeps partial results are logged
+	// here; nobody else sees them.
+	for _, err := range failed {
+		s.run.logger().Warn("request failed, keeping the events of the others", slog.String("source", s.cfg.Name), logging.Err(err))
 	}
 	return events, nil
 }
