@@ -91,3 +91,36 @@ func TestTDMRepCheckedOnRedirectTarget(t *testing.T) {
 		t.Errorf("err = %v, reached = %v; want a tdm block on the redirect target", err, reached)
 	}
 }
+
+func TestParseTDMRepSkipsInvalidLocation(t *testing.T) {
+	body := []byte(`[
+		{"location": "/%ff", "tdm-reservation": 1},
+		{"location": "/a%c3", "tdm-reservation": 1},
+		{"location": "/%zz*", "tdm-reservation": 1},
+		{"location": "/keep", "tdm-reservation": 1}
+	]`)
+	rules := parseTDMRep(body)
+	var matching int
+	for _, r := range rules {
+		if r.location.MatchString("/keep/x") {
+			matching++
+		}
+		if r.location.MatchString("/other") {
+			t.Errorf("rule %v must not match /other", r.location)
+		}
+	}
+	if matching != 1 {
+		t.Errorf("rule for /keep matched %d times, want 1 (rules: %d)", matching, len(rules))
+	}
+}
+
+func FuzzParseTDMRep(f *testing.F) {
+	f.Add([]byte(`[{"location":"/%ff","tdm-reservation":1}]`))
+	f.Add([]byte(`[{"location":"/a/*$","tdm-reservation":true},{"location":"*","tdm-reservation":"0"}]`))
+	f.Add([]byte(`not json`))
+	f.Fuzz(func(_ *testing.T, body []byte) {
+		for _, r := range parseTDMRep(body) {
+			r.location.MatchString("/a/b?c=d")
+		}
+	})
+}
