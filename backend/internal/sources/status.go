@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"log"
+	"sync"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/model"
@@ -20,13 +21,14 @@ import (
 // after common filters, timeout and panic recovery have all had a chance to
 // run - a timeout or a recovered panic is exactly the kind of failure this
 // is meant to surface.
-func withStatusTracking(inner Source, path string) Source {
-	return &statusTrackingSource{inner: inner, path: path}
+func withStatusTracking(inner Source, path string, statuses *StatusLog) Source {
+	return &statusTrackingSource{inner: inner, path: path, statuses: statuses}
 }
 
 type statusTrackingSource struct {
-	inner Source
-	path  string
+	inner    Source
+	path     string
+	statuses *StatusLog
 }
 
 func (s *statusTrackingSource) Name() string { return s.inner.Name() }
@@ -38,7 +40,10 @@ func (s *statusTrackingSource) Fetch(ctx context.Context) ([]model.Event, error)
 		// about the source, so its file stays as it is.
 		return events, err
 	}
-	if recordErr := config.RecordAttempt(s.path, err); recordErr != nil {
+	st, recordErr := config.RecordAttempt(s.path, err)
+	if recordErr == nil {
+		s.statuses.record(s.path, st)
+	} else {
 		// Failing to write status is never fatal for the run itself - the
 		// fetched events (or the original fetch error) still take
 		// precedence. Just log it so a broken/read-only source file is
@@ -46,4 +51,35 @@ func (s *statusTrackingSource) Fetch(ctx context.Context) ([]model.Event, error)
 		log.Printf("source %q: recording status in %s failed: %v", s.Name(), s.path, recordErr)
 	}
 	return events, err
+}
+
+// StatusLog collects the statuses the sources of one run wrote back into
+// their files, by file path, so the caller knows this run's lastSuccess
+// without reading the files again. Safe for concurrent use.
+type StatusLog struct {
+	mu       sync.Mutex
+	statuses map[string]config.SourceStatus
+}
+
+func (l *StatusLog) record(path string, st config.SourceStatus) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.statuses == nil {
+		l.statuses = map[string]config.SourceStatus{}
+	}
+	l.statuses[path] = st
+}
+
+// Status returns the status recorded for the source file at path.
+func (l *StatusLog) Status(path string) (config.SourceStatus, bool) {
+	if l == nil {
+		return config.SourceStatus{}, false
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	st, ok := l.statuses[path]
+	return st, ok
 }

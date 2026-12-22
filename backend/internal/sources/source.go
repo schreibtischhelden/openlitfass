@@ -35,19 +35,42 @@ type Run struct {
 	Client    *httpfetch.Client
 	Clock     model.Clock
 	MaxEvents int
+	// Status, when set, receives the status each source wrote back into its
+	// file.
+	Status *StatusLog
 }
 
-// All loads every *.json file in sourcesDir (<instance>/sources/) and
-// builds one Source per entry — adding an RSS or
-// JSON source is adding one file to that directory, no Go code needed. See
-// <instance>/sources/*.example.json and https://docs.openlitfass.org/?page=sources.
+// Load reads the source files of sourcesDir (<instance>/sources/) once for a
+// run and logs what is wrong with them, once: a missing directory is a
+// warning, as it may be a wrongly mounted instance directory; a directory
+// that can't be listed and a source file that can't be loaded (unreadable,
+// empty, invalid) are errors. Both are also returned in Unloaded, so the
+// caller keeps the events of those sources of the previous run instead of
+// letting them vanish.
+func Load(sourcesDir string) (config.Loaded, Unloaded) {
+	var unloaded Unloaded
+	loaded, err := config.LoadDir(sourcesDir)
+	switch {
+	case err != nil:
+		log.Printf("error: sources directory %s cannot be listed, no source is fetched this run and the sources of the previous run keep their events: %v", sourcesDir, err)
+		unloaded.DirErr = err
+	case loaded.Missing:
+		log.Printf("warning: sources directory %s does not exist, no source is fetched", sourcesDir)
+	}
+	for _, s := range loaded.Skipped {
+		log.Printf("error: source %q skipped, its file %s cannot be loaded, it keeps its events of the previous run: %v", s.Name, s.Path, s.Err)
+	}
+	unloaded.Files = loaded.Skipped
+	return loaded, unloaded
+}
+
+// All builds one Source per config of loaded (see Load), plus the inbox -
+// adding an RSS or JSON source is adding one file to <instance>/sources/,
+// no Go code needed. See <instance>/sources/*.example.json and
+// https://docs.openlitfass.org/?page=sources.
 //
-// A missing or empty sources directory yields no configured sources, only
-// the inbox; a missing one is logged as a warning, as it may be a wrongly
-// mounted instance directory. A directory that can't be listed and a source
-// file that can't be loaded (unreadable, empty, invalid) are logged as
-// errors and returned in Unloaded, so the caller keeps their events of the
-// previous run instead of letting them vanish.
+// No configured sources, a missing or empty sources directory included,
+// yields only the inbox.
 //
 // A source with "disabled": true in its config file is skipped entirely -
 // no fetch attempt, no status write - so a broken or paused source can be
@@ -93,25 +116,10 @@ type Run struct {
 // day lists their recurring events refer to. run is what the sources of
 // this fetch run share: the HTTP client, the instance timezone and clock
 // every source and filter works with, and the event limit per source.
-func All(sourcesDir, inboxDir, holidaysFile string, run Run) ([]Source, Unloaded) {
-	dir := sourcesDir
+func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source {
 	clk := run.Clock
 	// A host whose source timed out is skipped for the rest of this run.
 	timedOut := newHostTimeouts()
-
-	var unloaded Unloaded
-	loaded, err := config.LoadDir(dir)
-	switch {
-	case err != nil:
-		log.Printf("error: sources directory %s cannot be listed, no source is fetched this run and the sources of the previous run keep their events: %v", dir, err)
-		unloaded.DirErr = err
-	case loaded.Missing:
-		log.Printf("warning: sources directory %s does not exist, no source is fetched", dir)
-	}
-	for _, s := range loaded.Skipped {
-		log.Printf("error: source %q skipped, its file %s cannot be loaded, it keeps its events of the previous run: %v", s.Name, s.Path, s.Err)
-	}
-	unloaded.Files = loaded.Skipped
 
 	var all, paced []Source
 	for _, c := range loaded.Configs {
@@ -158,7 +166,7 @@ func All(sourcesDir, inboxDir, holidaysFile string, run Run) ([]Source, Unloaded
 		lane := laneKey(c.URL)
 		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c, clk), run.MaxEvents), timeout), lane, timedOut)
 		if c.Path != "" {
-			wrapped = withStatusTracking(wrapped, c.Path)
+			wrapped = withStatusTracking(wrapped, c.Path, run.Status)
 		}
 		wrapped = withLane(wrapped, lane)
 		if isPaced {
@@ -183,7 +191,7 @@ func All(sourcesDir, inboxDir, holidaysFile string, run Run) ([]Source, Unloaded
 	// editors, who decide about the image themselves.
 	all = append(all, harden(withCommonFilters(NewInboxSource(inboxDir, holidaysFile, clk), config.SourceConfig{Name: "inbox", Images: true}, clk)))
 
-	return append(all, paced...), unloaded
+	return append(all, paced...)
 }
 
 // Unloaded is what All could not load. The caller counts these sources as

@@ -29,7 +29,8 @@ type SourceStatus struct {
 }
 
 // RecordAttempt writes the outcome of a fetch attempt back into path's own
-// JSON, updating only the "status" field. fetchErr is nil on success.
+// JSON, updating only the "status" field, and returns the status it wrote.
+// fetchErr is nil on success.
 //
 // It re-reads path fresh from disk rather than reusing an in-memory
 // SourceConfig, so it never re-derives/writes a "name" that the file didn't
@@ -42,14 +43,14 @@ type SourceStatus struct {
 // modeled by SourceConfig are dropped. Given the schema is the single
 // source of truth for what a source file may contain, that's an accepted
 // trade-off for keeping this simple.
-func RecordAttempt(path string, fetchErr error) error {
+func RecordAttempt(path string, fetchErr error) (SourceStatus, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", path, err)
+		return SourceStatus{}, fmt.Errorf("read %s: %w", path, err)
 	}
 	var c SourceConfig
 	if err := json.Unmarshal(data, &c); err != nil {
-		return fmt.Errorf("parse %s: %w", path, err)
+		return SourceStatus{}, fmt.Errorf("parse %s: %w", path, err)
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339)
@@ -73,10 +74,10 @@ func RecordAttempt(path string, fetchErr error) error {
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(c); err != nil {
-		return fmt.Errorf("marshal %s: %w", path, err)
+		return SourceStatus{}, fmt.Errorf("marshal %s: %w", path, err)
 	}
 	if err := atomicfile.WriteFile(path, buf.Bytes(), 0o644); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return SourceStatus{}, fmt.Errorf("write %s: %w", path, err)
 	}
-	return nil
+	return status, nil
 }
