@@ -54,7 +54,6 @@ FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25d
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 COPY --from=build /out/fetch /out/build-site /out/serve /usr/local/bin/
 COPY web/ /opt/openlitfass/web/
-ENV OL_WEB_DIR=/opt/openlitfass/web
 LABEL org.opencontainers.image.title="openLitfass" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.description="Die digitale Litfaßsäule für deinen Kiez: fetch + build-site"
@@ -65,9 +64,12 @@ LABEL org.opencontainers.image.title="openLitfass" \
 # `fetch` / `build-site` explicitly.
 WORKDIR /instance
 EXPOSE 8080
-# The image sets none of the optional OL_ settings below: an OL_ variable
-# overrides the same setting in instance.json (staticPages, sitemap,
-# httpCache, ...), so a baked-in default would hide it.
+# The image sets no ENV defaults at all: an OL_ variable overrides the same
+# setting in instance.json (staticPages, sitemap, httpCache, ...), so a
+# baked-in default would hide it. The tools find the frontend at the
+# built-in /opt/openlitfass/web (OL_WEB_DIR or -web override it) and
+# serve opens the health listener on 127.0.0.1:8081 unless OL_HEALTH_ADDR
+# is set.
 # Optional: OL_METRICS_ADDR=:9090 serves /metrics and the detailed /healthz on
 # their own port (do not publish it). Without it neither is served; /healthz
 # on 8080 only says whether the site is up.
@@ -101,12 +103,12 @@ EXPOSE 8080
 # The health check has a listener of its own, reachable only from inside the
 # container: the site's port holds a bounded number of connections, and a
 # check that waits behind them would report a busy site as unhealthy. It
-# answers what /healthz on 8080 answers. With OL_HEALTH_ADDR set to nothing
-# the listener is off and the check uses the site's port, which then must
-# keep its /healthz (OL_PUBLIC_HEALTHZ not false).
-ENV OL_HEALTH_ADDR=127.0.0.1:8081
+# answers what /healthz on 8080 answers. serve listens on 127.0.0.1:8081
+# unless OL_HEALTH_ADDR is set; set to nothing, the listener is off and
+# the check uses the site's port, which then must keep its /healthz
+# (OL_PUBLIC_HEALTHZ not false).
 HEALTHCHECK --interval=1m --timeout=5s --start-period=30s \
-  CMD wget -qO- "http://${OL_HEALTH_ADDR:-127.0.0.1:8080}/healthz" >/dev/null || exit 1
+  CMD a="${OL_HEALTH_ADDR-127.0.0.1:8081}"; wget -qO- "http://${a:-127.0.0.1:8080}/healthz" >/dev/null || exit 1
 # Unprivileged by default, so a container escape does not get root. The
 # mounted instance directory must be writable by this user, or the container
 # is started with --user (CI workflows pass the runner's own user).
