@@ -25,7 +25,7 @@ func TestParseInstanceEventsTakesOverOwnEventsOnly(t *testing.T) {
 	cfg := config.SourceConfig{Name: "nachbar", URL: "https://nachbar.example"}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"})
+	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"}, testLoc)
 
 	// Assert
 	if err != nil {
@@ -63,7 +63,7 @@ func TestParseInstanceEventsKeepsMainCategoryThroughFilters(t *testing.T) {
 	cfg := config.SourceConfig{Name: "nachbar"}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://n.example"})
+	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://n.example"}, testLoc)
 	got = applyCommonFilters(got, cfg)
 
 	// Assert
@@ -77,7 +77,7 @@ func TestParseInstanceEventsKeepsOwnLink(t *testing.T) {
 	body := `{"events":[{"id":"a","title":"A","date":"2030-01-01","url":"https://venue.example/a"}]}`
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{BaseURL: "https://n.example"})
+	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{BaseURL: "https://n.example"}, testLoc)
 
 	// Assert
 	if err != nil || len(got) != 1 || got[0].URL != "https://venue.example/a" {
@@ -90,7 +90,7 @@ func TestParseInstanceEventsRefusesNewerFormat(t *testing.T) {
 	body := fmt.Sprintf(`{"format":%d,"events":[]}`, EventsFormat+1)
 
 	// Act
-	_, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{})
+	_, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{}, testLoc)
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "newer") {
@@ -100,7 +100,7 @@ func TestParseInstanceEventsRefusesNewerFormat(t *testing.T) {
 
 func TestParseInstanceEventsRefusesOtherJSON(t *testing.T) {
 	// Act
-	_, err := parseInstanceEvents([]byte(`[1,2,3]`), config.SourceConfig{Name: "n"}, remoteSite{})
+	_, err := parseInstanceEvents([]byte(`[1,2,3]`), config.SourceConfig{Name: "n"}, remoteSite{}, testLoc)
 
 	// Assert
 	if err == nil {
@@ -117,7 +117,7 @@ func TestParseInstanceEventsConvertsTimezone(t *testing.T) {
 	]}`
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{Timezone: "Europe/London"})
+	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "n"}, remoteSite{Timezone: "Europe/London"}, testLoc)
 
 	// Assert
 	if err != nil {
@@ -133,7 +133,7 @@ func TestParseInstanceEventsConvertsTimezone(t *testing.T) {
 
 func TestParseInstanceEventsRefusesUnknownTimezone(t *testing.T) {
 	// Act
-	_, err := parseInstanceEvents([]byte(`{"events":[]}`), config.SourceConfig{Name: "n"}, remoteSite{Timezone: "Mars/Olympus"})
+	_, err := parseInstanceEvents([]byte(`{"events":[]}`), config.SourceConfig{Name: "n"}, remoteSite{Timezone: "Mars/Olympus"}, testLoc)
 
 	// Assert
 	if err == nil {
@@ -181,7 +181,7 @@ func TestInstanceSourceFetch(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	src := NewInstanceSource(config.SourceConfig{Name: "kiez", Type: "openlitfass", URL: srv.URL + "/kiez"})
+	src := NewInstanceSource(config.SourceConfig{Name: "kiez", Type: "openlitfass", URL: srv.URL + "/kiez"}, liveClock)
 
 	// Act
 	got, err := src.Fetch(context.Background())
@@ -212,7 +212,7 @@ func TestInstanceSourceWorksWithoutSiteJSON(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer srv.Close()
-	src := NewInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL})
+	src := NewInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL}, liveClock)
 
 	// Act
 	got, err := src.Fetch(context.Background())
@@ -230,7 +230,7 @@ func TestInstanceSourceFailsWithoutEventsJSON(t *testing.T) {
 	// Arrange
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
-	src := NewInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL})
+	src := NewInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL}, liveClock)
 
 	// Act
 	_, err := src.Fetch(context.Background())
@@ -242,7 +242,7 @@ func TestInstanceSourceFailsWithoutEventsJSON(t *testing.T) {
 }
 
 func TestInstanceSourceIsRegistered(t *testing.T) {
-	if _, ok := newTypedSource(config.SourceConfig{Type: "openlitfass"}).(*InstanceSource); !ok {
+	if _, ok := newTypedSource(config.SourceConfig{Type: "openlitfass"}, liveClock).(*InstanceSource); !ok {
 		t.Fatal(`type "openlitfass" is not wired up in newTypedSource`)
 	}
 }
@@ -260,7 +260,7 @@ func TestParseInstanceEventsCoordinates(t *testing.T) {
 	site := remoteSite{BaseURL: "https://nachbar.example/", placeGeo: geo}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "nachbar"}, site)
+	got, err := parseInstanceEvents([]byte(body), config.SourceConfig{Name: "nachbar"}, site, testLoc)
 
 	// Assert
 	if err != nil {
@@ -296,7 +296,7 @@ func TestParseInstanceEventsReadsAdvanceAndDoor(t *testing.T) {
 	cfg := config.SourceConfig{Name: "nachbar", URL: "https://nachbar.example"}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"})
+	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"}, testLoc)
 
 	// Assert
 	if err != nil {

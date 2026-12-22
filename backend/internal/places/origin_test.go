@@ -4,17 +4,21 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"openlitfass/backend/internal/model"
 )
 
-func withNow(t *testing.T, s string) {
+func withNow(t *testing.T, s string) model.Clock {
 	t.Helper()
 	at, err := time.Parse(time.RFC3339, s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := now
-	now = func() time.Time { return at }
-	t.Cleanup(func() { now = old })
+	loc, err := model.LoadLocation(model.DefaultTimezone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return model.FixedClock(loc, at)
 }
 
 func originPlaces(place string) string {
@@ -23,12 +27,12 @@ func originPlaces(place string) string {
 
 func TestLoadKeepsOrigin(t *testing.T) {
 	// Arrange
-	withNow(t, "2026-12-14T12:00:00Z")
+	clk := withNow(t, "2026-12-14T12:00:00Z")
 	body := originPlaces(`{"id":"antonplatz","name":"Wochenmarkt","type":"Markt","hours":"Tu,Fr 09:00-18:00",
 		"origin":{"hours":{"name":"OpenStreetMap","url":"https://www.openstreetmap.org/way/1","checked":"2026-11-22","unconfirmed":true}}}`)
 
 	// Act
-	f, err := Load(write(t, body))
+	f, err := Load(write(t, body), clk)
 
 	// Assert
 	if err != nil {
@@ -41,7 +45,7 @@ func TestLoadKeepsOrigin(t *testing.T) {
 }
 
 func TestLoadValidatesOrigin(t *testing.T) {
-	withNow(t, "2026-12-14T23:30:00Z") // already 15 December in Berlin
+	clk := withNow(t, "2026-12-14T23:30:00Z") // already 15 December in Berlin
 	for name, tc := range map[string]struct{ origin, want string }{
 		"unknown key":   {`"lat":{"name":"OSM"}`, `origin "lat": not a place detail`},
 		"empty field":   {`"season":{"name":"OSM"}`, `origin "season": the place has no season`},
@@ -56,7 +60,7 @@ func TestLoadValidatesOrigin(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			body := originPlaces(`{"id":"a","name":"x","type":"Markt","address":"Antonplatz","hours":"Mo 10:00-12:00","origin":{` + tc.origin + `}}`)
-			_, err := Load(write(t, body))
+			_, err := Load(write(t, body), clk)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("error = %v, want it to contain %q", err, tc.want)
 			}
@@ -66,12 +70,12 @@ func TestLoadValidatesOrigin(t *testing.T) {
 
 func TestLoadOriginCheckedToleratesOneDay(t *testing.T) {
 	// Arrange: 14 December in the instance zone, so the 15th is tomorrow.
-	withNow(t, "2026-12-14T08:00:00Z")
+	clk := withNow(t, "2026-12-14T08:00:00Z")
 	body := originPlaces(`{"id":"a","name":"x","type":"Markt","hours":"Mo 10:00-12:00",
 		"origin":{"hours":{"name":"OSM","checked":"2026-12-15"}}}`)
 
 	// Act
-	_, err := Load(write(t, body))
+	_, err := Load(write(t, body), clk)
 
 	// Assert
 	if err != nil {

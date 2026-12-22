@@ -17,6 +17,7 @@ import (
 	"context"
 	"log"
 	"os"
+	"time"
 
 	"openlitfass/backend/internal/app"
 	"openlitfass/backend/internal/instance"
@@ -29,11 +30,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("load instance: %v", err)
 	}
-	log.Printf("instance %q (%s), timezone %s", inst.Config.Name, inst.Dir, inst.Config.Timezone)
+	log.Printf("instance %q (%s), timezone %s", inst.Config.Name, inst.Dir, inst.Location)
 	resolved := settings.ResolveSettings(inst.Config, settings.Flags{})
 	log.Printf("settings: %s", resolved)
 
-	res, err := app.Fetch(context.Background(), inst, resolved.Fetch())
+	res, err := app.Fetch(context.Background(), inst, resolved.Fetch(), time.Now)
 	update.CheckForUpdate(context.Background())
 	if err != nil {
 		log.Fatal(err)

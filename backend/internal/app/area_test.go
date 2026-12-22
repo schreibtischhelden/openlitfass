@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/instance"
@@ -84,7 +85,7 @@ func TestSourceAreasAndPlaces(t *testing.T) {
 
 	// Act
 	areas := sourceAreas(inst)
-	pl := loadAreaPlaces(inst, areas)
+	pl := loadAreaPlaces(inst, areas, model.FixedClock(time.UTC, testNow))
 
 	// Assert
 	if len(areas) != 1 || areas["nah"] == nil {
@@ -93,7 +94,7 @@ func TestSourceAreasAndPlaces(t *testing.T) {
 	if pl == nil || len(pl.Places) != 1 {
 		t.Errorf("places not loaded: %+v", pl)
 	}
-	if loadAreaPlaces(inst, nil) != nil {
+	if loadAreaPlaces(inst, nil, model.FixedClock(time.UTC, testNow)) != nil {
 		t.Error("places.json should only be read when a source sets an area")
 	}
 }

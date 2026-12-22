@@ -19,45 +19,6 @@ import (
 // instance.json.
 const DefaultTimezone = "Europe/Berlin"
 
-// Local is the instance's timezone: every event's Date/StartTime/EndTime is
-// wall-clock time in this zone. Exported so the mapping package can
-// time.ParseInLocation raw source timestamps directly into local wall-clock
-// time (see internal/mapping). Set once at startup via SetTimezone (see
-// cmd/fetch), before any source runs; defaults to DefaultTimezone.
-var Local = mustLoad(DefaultTimezone)
-
-func mustLoad(name string) *time.Location {
-	loc, err := time.LoadLocation(name)
-	if err != nil {
-		// Should be unreachable thanks to the time/tzdata import above, but
-		// fall back to UTC rather than panicking if it ever happens.
-		return time.UTC
-	}
-	return loc
-}
-
-// SetTimezone switches Local to the IANA zone name (e.g. "Europe/Vienna").
-// An empty name keeps the current value.
-func SetTimezone(name string) error {
-	if name == "" {
-		return nil
-	}
-	loc, err := time.LoadLocation(name)
-	if err != nil {
-		return err
-	}
-	Local = loc
-	return nil
-}
-
-// LocalParts converts t to the instance timezone (Local) and splits it into
-// the date (YYYY-MM-DD) and clock time (HH:MM) strings the frontend expects
-// for Event.Date / Event.StartTime / Event.EndTime.
-func LocalParts(t time.Time) (date, clock string) {
-	lt := t.In(Local)
-	return lt.Format("2006-01-02"), lt.Format("15:04")
-}
-
 // Location describes where an event takes place.
 type Location struct {
 	Name    string   `json:"name"`
@@ -143,9 +104,9 @@ type Event struct {
 	// duplicates. Can be empty; such events are kept unless
 	// categoryFilter.deny contains "".
 	Categories []string `json:"categories,omitempty"`
-	Date       string   `json:"date"`      // YYYY-MM-DD, instance-local (model.Local)
-	StartTime  string   `json:"startTime"` // HH:MM, instance-local (model.Local)
-	EndTime    string   `json:"endTime"`   // HH:MM, instance-local (model.Local)
+	Date       string   `json:"date"`      // YYYY-MM-DD, instance-local (Clock.Loc)
+	StartTime  string   `json:"startTime"` // HH:MM, instance-local (Clock.Loc)
+	EndTime    string   `json:"endTime"`   // HH:MM, instance-local (Clock.Loc)
 	Location   Location `json:"location"`
 	Price      Price    `json:"price"`
 	Organizer  string   `json:"organizer,omitempty"`

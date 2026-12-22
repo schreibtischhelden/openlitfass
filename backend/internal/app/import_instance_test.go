@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/sources"
@@ -20,7 +19,7 @@ func TestImportedEventsTravelOneHop(t *testing.T) {
 	// Arrange: the other instance publishes one event of its own and one it
 	// took over from a third instance.
 	inst, _ := testInstance(t)
-	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	future := testNow.AddDate(0, 0, 3).Format("2006-01-02")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/data/events.json":
@@ -47,7 +46,7 @@ func TestImportedEventsTravelOneHop(t *testing.T) {
 	}
 
 	// Act
-	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{AllowPrivateAddresses: true}); err != nil {
+	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 

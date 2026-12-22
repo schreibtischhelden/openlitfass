@@ -27,7 +27,7 @@ func TestFetchDropsSourceBlockedByRobotsTxt(t *testing.T) {
 	// Arrange: "open" may be fetched, "closed" is disallowed by robots.txt
 	// and has an upcoming event from an earlier run.
 	inst, _ := testInstance(t)
-	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	future := testNow.AddDate(0, 0, 3).Format("2006-01-02")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/robots.txt":
@@ -59,7 +59,7 @@ func TestFetchDropsSourceBlockedByRobotsTxt(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -88,7 +88,7 @@ func TestFetchKeepsEventsOfRateLimitedSource(t *testing.T) {
 	// Arrange: "busy" answers 429 and has an upcoming event from an earlier
 	// run; "open" on another server still works.
 	inst, _ := testInstance(t)
-	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	future := testNow.AddDate(0, 0, 3).Format("2006-01-02")
 	busy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/robots.txt" {
 			http.NotFound(w, r)
@@ -123,7 +123,7 @@ func TestFetchKeepsEventsOfRateLimitedSource(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -162,7 +162,7 @@ func writeJSONSource(t *testing.T, inst instance.Instance, name, url string) {
 func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 	// Arrange: a feed with an ETag; the second run gets 304.
 	inst, web := testInstance(t)
-	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	future := testNow.AddDate(0, 0, 3).Format("2006-01-02")
 	body := fmt.Sprintf(`[{"id":"e1","title":"Cached","start":"%s 10:00"}]`, future)
 	notModified := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -180,12 +180,12 @@ func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 	}))
 	defer srv.Close()
 	writeJSONSource(t, inst, "feed", srv.URL+"/events")
-	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}); err != nil {
+	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -198,7 +198,7 @@ func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 		t.Errorf("cache/http holds %d file(s), want 1", len(entries))
 	}
 	out := filepath.Join(t.TempDir(), "public")
-	if err := site.BuildSite(inst, web, out, settings.SiteOptions{}); err != nil {
+	if err := site.BuildSite(inst, web, out, settings.SiteOptions{}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(out, "cache")); !os.IsNotExist(err) {
@@ -217,7 +217,7 @@ func TestFetchWithHTTPCacheOffWritesNoCache(t *testing.T) {
 	writeJSONSource(t, inst, "feed", srv.URL+"/events")
 
 	// Act
-	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: false, AllowPrivateAddresses: true}); err != nil {
+	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: false, AllowPrivateAddresses: true}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 
@@ -231,7 +231,7 @@ func TestFetchRefusesPrivateAddressByDefault(t *testing.T) {
 	// Arrange: a source on loopback with an upcoming event from an earlier
 	// run; the settings leave AllowPrivateAddresses at its default.
 	inst, _ := testInstance(t)
-	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	future := testNow.AddDate(0, 0, 3).Format("2006-01-02")
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		requests.Add(1)
@@ -253,7 +253,7 @@ func TestFetchRefusesPrivateAddressByDefault(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{HTTPCache: true}, fixedNow)
 
 	// Assert: an ordinary failure - no request, no opt-out, earlier events kept.
 	if err != nil {
@@ -285,7 +285,7 @@ func TestFetchKeepsRunningWhenASourceIsOverItsLimits(t *testing.T) {
 	// 50 items a source may deliver and has an upcoming event from an
 	// earlier run; "many" has 8 valid events; "open" is an ordinary source.
 	inst, _ := testInstance(t)
-	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	future := testNow.AddDate(0, 0, 3).Format("2006-01-02")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/flood":
@@ -321,7 +321,7 @@ func TestFetchKeepsRunningWhenASourceIsOverItsLimits(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, settings.FetchSettings{AllowPrivateAddresses: true, MaxEventsPerSource: 5})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{AllowPrivateAddresses: true, MaxEventsPerSource: 5}, fixedNow)
 
 	// Assert: the flooding source failed and keeps its previous event, the
 	// large one is cut to 5 events, the ordinary one is complete.
@@ -351,7 +351,7 @@ func TestFetchPrunesHTTPCacheAfterARunThatEndsAtTheTimeLimit(t *testing.T) {
 	// at its time limit. The cache already holds two entries of earlier
 	// runs; together with the feed they exceed the 1 MiB limit.
 	inst, _ := testInstance(t)
-	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	future := testNow.AddDate(0, 0, 3).Format("2006-01-02")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/feed":
@@ -381,7 +381,7 @@ func TestFetchPrunesHTTPCacheAfterARunThatEndsAtTheTimeLimit(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, settings.FetchSettings{Timeout: time.Second, HTTPCache: true, HTTPCacheMaxMB: 1, AllowPrivateAddresses: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{Timeout: time.Second, HTTPCache: true, HTTPCacheMaxMB: 1, AllowPrivateAddresses: true}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -408,7 +408,7 @@ func TestFetchHangingHostDoesNotStarveTheSourcesBehindIt(t *testing.T) {
 	// sources on another host, and a run limit shorter than the hanging
 	// sources' limits added up.
 	inst, _ := testInstance(t)
-	future := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	future := testNow.AddDate(0, 0, 3).Format("2006-01-02")
 	var hungRequests atomic.Int32
 	release := make(chan struct{})
 	hung := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -450,7 +450,7 @@ func TestFetchHangingHostDoesNotStarveTheSourcesBehindIt(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), inst, settings.FetchSettings{Timeout: 3 * time.Second, HTTPCache: true, AllowPrivateAddresses: true})
+	res, err := Fetch(context.Background(), inst, settings.FetchSettings{Timeout: 3 * time.Second, HTTPCache: true, AllowPrivateAddresses: true}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -526,7 +526,7 @@ func TestFetchLogEscapesControlCharactersFromSourceServers(t *testing.T) {
 	logged := captureLog(t)
 
 	// Act
-	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{AllowPrivateAddresses: true}); err != nil {
+	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 

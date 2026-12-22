@@ -15,6 +15,7 @@ package main
 import (
 	"flag"
 	"log"
+	"time"
 
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
@@ -51,7 +52,7 @@ func main() {
 	if out == "" {
 		out = inst.Path("public")
 	}
-	if err := site.BuildSite(inst, *webDir, out, resolved.SiteOptions()); err != nil {
+	if err := site.BuildSite(inst, *webDir, out, resolved.SiteOptions(), time.Now); err != nil {
 		log.Fatal(err)
 	}
 }

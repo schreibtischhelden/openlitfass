@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"openlitfass/backend/internal/model"
 )
 
 type icalProp struct {
@@ -184,17 +182,18 @@ func parseCalendar(s string) (events []vevent, calTZ string) {
 }
 
 // parseICalTime returns the instant and whether it is a date-only value.
-func parseICalTime(p icalProp, calTZ string) (time.Time, bool, error) {
+// A date or floating time without TZID or calTZ is in loc, the instance
+// timezone.
+func parseICalTime(p icalProp, calTZ string, loc *time.Location) (time.Time, bool, error) {
 	v := strings.TrimSpace(p.value)
 	if strings.EqualFold(p.params["VALUE"], "DATE") || len(v) == 8 {
-		t, err := time.ParseInLocation("20060102", v, model.Local)
+		t, err := time.ParseInLocation("20060102", v, loc)
 		return t, true, err
 	}
 	if strings.HasSuffix(v, "Z") {
 		t, err := time.Parse("20060102T150405Z", v)
 		return t, false, err
 	}
-	loc := model.Local
 	tz := p.params["TZID"]
 	if tz == "" {
 		tz = calTZ

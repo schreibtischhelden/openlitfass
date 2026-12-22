@@ -316,23 +316,23 @@ func TestEverySourceTypeSendsTheUserAgent(t *testing.T) {
 		fetch func(ctx context.Context) error
 	}{
 		{"rss", "/rss", func(ctx context.Context) error {
-			_, err := NewRSSSource(config.SourceConfig{Name: "rss", URL: rec.URL + "/rss", Mapping: m}).Fetch(ctx)
+			_, err := NewRSSSource(config.SourceConfig{Name: "rss", URL: rec.URL + "/rss", Mapping: m}, liveClock).Fetch(ctx)
 			return err
 		}},
 		{"json", "/json", func(ctx context.Context) error {
-			_, err := NewJSONSource(config.SourceConfig{Name: "json", URL: rec.URL + "/json", Mapping: m}).Fetch(ctx)
+			_, err := NewJSONSource(config.SourceConfig{Name: "json", URL: rec.URL + "/json", Mapping: m}, liveClock).Fetch(ctx)
 			return err
 		}},
 		{"html", "/html", func(ctx context.Context) error {
-			_, err := NewHTMLSource(config.SourceConfig{Name: "html", URL: rec.URL + "/html", ItemSelector: "div", Mapping: m}).Fetch(ctx)
+			_, err := NewHTMLSource(config.SourceConfig{Name: "html", URL: rec.URL + "/html", ItemSelector: "div", Mapping: m}, liveClock).Fetch(ctx)
 			return err
 		}},
 		{"ical", "/ical", func(ctx context.Context) error {
-			_, err := NewICalSource(config.SourceConfig{Name: "ical", URL: rec.URL + "/ical"}).Fetch(ctx)
+			_, err := NewICalSource(config.SourceConfig{Name: "ical", URL: rec.URL + "/ical"}, liveClock).Fetch(ctx)
 			return err
 		}},
 		{"wcs", "/wp-admin/admin-ajax.php", func(ctx context.Context) error {
-			_, err := NewWCSSource(config.SourceConfig{Name: "wcs", URL: rec.URL}).Fetch(ctx)
+			_, err := NewWCSSource(config.SourceConfig{Name: "wcs", URL: rec.URL}, liveClock).Fetch(ctx)
 			return err
 		}},
 		{"step", "/step", func(ctx context.Context) error {
@@ -363,7 +363,7 @@ func TestEverySourceTypeSendsTheUserAgent(t *testing.T) {
 func TestBlockedSourceReportsTheReason(t *testing.T) {
 	// Arrange
 	rec := newUARecorder(t, "User-agent: openLitfass\nDisallow: /\n")
-	src := NewJSONSource(config.SourceConfig{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}})
+	src := NewJSONSource(config.SourceConfig{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}}, liveClock)
 
 	// Act
 	_, err := src.Fetch(context.Background())
@@ -419,7 +419,7 @@ func TestSourcesRejectAnOversizedResponse(t *testing.T) {
 			cfg := stepConfig(t, `{"type": "`+typ+`", "url": "`+srv.URL+`/feed", "itemSelector": ".event"}`)
 
 			// Act
-			_, err := newTypedSource(cfg).Fetch(context.Background())
+			_, err := newTypedSource(cfg, liveClock).Fetch(context.Background())
 
 			// Assert
 			if !errors.Is(err, httpfetch.ErrResponseTooLarge) {
@@ -449,7 +449,7 @@ func TestHTTPCacheServesAMultiStepSourceUnchanged(t *testing.T) {
 	ctx, stats := httpfetch.WithFetchStats(context.Background())
 
 	// Act
-	evs, err := newStepSource(cfg, newTypedSource).Fetch(ctx)
+	evs, err := newStepSource(cfg, newTypedSource, liveClock).Fetch(ctx)
 
 	// Assert
 	if err != nil {
@@ -486,7 +486,7 @@ func TestStepSourceStopsAtARateLimit(t *testing.T) {
   "forEach": {"var": "ids", "param": "id"},
   "mapping": {"title": {"path": "title"}}
 }`)
-	src := newStepSource(cfg, newTypedSource)
+	src := newStepSource(cfg, newTypedSource, liveClock)
 
 	// Act
 	_, err := src.Fetch(context.Background())

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
@@ -15,11 +14,12 @@ import (
 )
 
 type RSSSource struct {
-	cfg config.SourceConfig
+	cfg   config.SourceConfig
+	clock model.Clock
 }
 
-func NewRSSSource(cfg config.SourceConfig) *RSSSource {
-	return &RSSSource{cfg: cfg}
+func NewRSSSource(cfg config.SourceConfig, clk model.Clock) *RSSSource {
+	return &RSSSource{cfg: cfg, clock: clk}
 }
 
 func (s *RSSSource) Name() string { return s.cfg.Name }
@@ -72,11 +72,11 @@ func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
-	return parseRSS(body, s.cfg, time.Now().UTC())
+	return parseRSS(body, s.cfg, s.clock.Frozen())
 }
 
 // parseRSS maps the items of an RSS feed through cfg.Mapping.
-func parseRSS(body []byte, cfg config.SourceConfig, now time.Time) ([]model.Event, error) {
+func parseRSS(body []byte, cfg config.SourceConfig, clk model.Clock) ([]model.Event, error) {
 	if err := checkMarkupSize(body, maxXMLTags); err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func parseRSS(body []byte, cfg config.SourceConfig, now time.Time) ([]model.Even
 				putRSSValue(item, key+"@"+strings.ToLower(a.Name.Local), a.Value)
 			}
 		}
-		events = append(events, mapping.BuildEvent(item, &m, cfg.Name, now))
+		events = append(events, mapping.BuildEvent(item, &m, cfg.Name, clk))
 	}
 	return events, nil
 }

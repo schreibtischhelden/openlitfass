@@ -180,7 +180,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		body := "<rss><channel>" + strings.Repeat("<item/>", items) + "</channel></rss>"
 
 		// Act
-		_, err := parseRSS([]byte(body), config.SourceConfig{Name: "t", Mapping: titleMapping}, now)
+		_, err := parseRSS([]byte(body), config.SourceConfig{Name: "t", Mapping: titleMapping}, fixedClock(now))
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -192,7 +192,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		cfg := config.SourceConfig{Name: "t", URL: "https://example.org/", ItemSelector: "li", Mapping: titleMapping}
 
 		// Act
-		_, err := parseHTMLEvents(body, cfg, now)
+		_, err := parseHTMLEvents(body, cfg, fixedClock(now))
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -204,7 +204,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		from, to := icalWindow("2026-12-01", 30)
 
 		// Act
-		_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, now)
+		_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now))
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -220,7 +220,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		from, to := icalWindow("2026-12-01", 30)
 
 		// Act
-		_, err := parseICal(cal(series.String()), config.SourceConfig{Name: "t"}, from, to, now)
+		_, err := parseICal(cal(series.String()), config.SourceConfig{Name: "t"}, from, to, fixedClock(now))
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -231,7 +231,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		body := "[" + strings.Repeat("{},", items-1) + "{}]"
 
 		// Act
-		_, err := parseWCS([]byte(body), config.SourceConfig{Name: "t"}, now)
+		_, err := parseWCS([]byte(body), config.SourceConfig{Name: "t"}, fixedClock(now))
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -246,12 +246,12 @@ func TestResponsesFailOverTheStructureLimit(t *testing.T) {
 	}{
 		{"rss", func() error {
 			body := "<rss><channel><item>" + strings.Repeat("<a/>", maxXMLTags) + "</item></channel></rss>"
-			_, err := parseRSS([]byte(body), config.SourceConfig{Name: "t"}, now)
+			_, err := parseRSS([]byte(body), config.SourceConfig{Name: "t"}, fixedClock(now))
 			return err
 		}},
 		{"html", func() error {
 			body := strings.Repeat("<i>x", maxHTMLTags+1)
-			_, err := parseHTMLEvents(body, config.SourceConfig{Name: "t", ItemSelector: "li"}, now)
+			_, err := parseHTMLEvents(body, config.SourceConfig{Name: "t", ItemSelector: "li"}, fixedClock(now))
 			return err
 		}},
 		{"html step", func() error {
@@ -267,7 +267,7 @@ func TestResponsesFailOverTheStructureLimit(t *testing.T) {
 		{"ical", func() error {
 			body := cal(strings.Repeat("A:\n", maxICalLines))
 			from, to := icalWindow("2026-12-01", 30)
-			_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, now)
+			_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now))
 			return err
 		}},
 	}

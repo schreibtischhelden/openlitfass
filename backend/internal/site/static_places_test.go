@@ -5,10 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"openlitfass/backend/internal/instance"
-	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/settings"
 )
 
@@ -18,7 +16,7 @@ func TestBuildSitePlaces(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	tomorrow := time.Now().In(model.Local).AddDate(0, 0, 1).Format("2006-01-02")
+	tomorrow := testNow.AddDate(0, 0, 1).Format("2006-01-02")
 	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
 	  {"id":"film-1","title":"Film am Hof","date":"`+tomorrow+`","startTime":"20:00","location":{"name":"KINO Hof"},"price":{"free":true,"amount":null}},
@@ -31,7 +29,7 @@ func TestBuildSitePlaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(root, "out")
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 	if pj := readFile(t, filepath.Join(out, "data", "places.json")); !strings.Contains(pj, `"id": "hof"`) {
@@ -75,7 +73,7 @@ func TestBuildSitePlaceReferences(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	tomorrow := time.Now().In(model.Local).AddDate(0, 0, 1).Format("2006-01-02")
+	tomorrow := testNow.AddDate(0, 0, 1).Format("2006-01-02")
 	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez"}`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
 	  {"id":"rad-1","title":"Radreparatur","date":"`+tomorrow+`","location":{"name":"Haus, Weg 78"},"place":"vow:5809","price":{"free":true,"amount":null}},
@@ -92,7 +90,7 @@ func TestBuildSitePlaceReferences(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true})
+	err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -138,13 +136,13 @@ func TestBuildSitePlaceHours(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true})
+	err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow)
 
 	// Assert
 	if err != nil {
 		t.Fatal(err)
 	}
-	year := time.Now().In(model.Local).Year()
+	year := testNow.Year()
 	pj := readFile(t, filepath.Join(out, "data", "places.json"))
 	for _, want := range []string{`"hoursRules"`, `"hoursView"`, fmt.Sprintf(`"%d-12-25"`, year), fmt.Sprintf(`"%d-12-25"`, year+1)} {
 		if !strings.Contains(pj, want) {
@@ -185,7 +183,7 @@ func TestBuildSitePlaceOrigin(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true})
+	err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -220,7 +218,7 @@ func TestBuildSitePlaceHoursUnknownHolidayList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := BuildSite(inst, webDir, filepath.Join(root, "out"), settings.SiteOptions{}); err == nil || !strings.Contains(err.Error(), "feiertage") {
+	if err := BuildSite(inst, webDir, filepath.Join(root, "out"), settings.SiteOptions{}, fixedNow); err == nil || !strings.Contains(err.Error(), "feiertage") {
 		t.Errorf("got %v, want an error about the missing day list", err)
 	}
 }

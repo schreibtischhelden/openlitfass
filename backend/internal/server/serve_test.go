@@ -302,7 +302,7 @@ func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := *s.current.Load()
-	s.fetch = func(context.Context, instance.Instance, settings.FetchSettings) (app.FetchResult, error) {
+	s.fetch = func(context.Context, instance.Instance, settings.FetchSettings, func() time.Time) (app.FetchResult, error) {
 		panic("boom")
 	}
 	logged := captureLog(t)
@@ -330,7 +330,7 @@ func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
 	}
 
 	// The next run starts as usual.
-	s.fetch = func(context.Context, instance.Instance, settings.FetchSettings) (app.FetchResult, error) {
+	s.fetch = func(context.Context, instance.Instance, settings.FetchSettings, func() time.Time) (app.FetchResult, error) {
 		return app.FetchResult{}, nil
 	}
 	s.FetchAndRebuild(context.Background())

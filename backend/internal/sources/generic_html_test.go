@@ -54,7 +54,7 @@ func TestHTMLSourceJEventsList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evs, err := parseHTMLEvents(string(body), cfg, time.Now())
+	evs, err := parseHTMLEvents(string(body), cfg, liveClock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestHTMLSourceJEventsList(t *testing.T) {
 
 func TestHTMLSourceNoMatchIsAnError(t *testing.T) {
 	cfg := config.SourceConfig{Name: "t", URL: "https://x.example/", ItemSelector: ".gone"}
-	if _, err := parseHTMLEvents("<html><body><p>neu gestaltet</p></body></html>", cfg, time.Now()); err == nil {
+	if _, err := parseHTMLEvents("<html><body><p>neu gestaltet</p></body></html>", cfg, liveClock); err == nil {
 		t.Error("a selector that matches nothing should be reported (site redesign), not silently return zero events")
 	}
 }
@@ -176,7 +176,7 @@ func TestHTMLSourceSectionSelector(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	evs, err := parseHTMLEvents(page, cfg, now)
+	evs, err := parseHTMLEvents(page, cfg, fixedClock(now))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestHTMLSourceCoordinates(t *testing.T) {
 	}
 
 	// Act
-	evs, err := parseHTMLEvents(page, cfg, time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC))
+	evs, err := parseHTMLEvents(page, cfg, fixedClock(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)))
 
 	// Assert
 	if err != nil {

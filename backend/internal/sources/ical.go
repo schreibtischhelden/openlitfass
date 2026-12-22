@@ -40,11 +40,12 @@ import (
 // title/address or LOCATION -> location (else "locationDefault"). iCal has
 // no price field, so the price is unknown (nothing shown).
 type ICalSource struct {
-	cfg config.SourceConfig
+	cfg   config.SourceConfig
+	clock model.Clock
 }
 
-func NewICalSource(cfg config.SourceConfig) *ICalSource {
-	return &ICalSource{cfg: cfg}
+func NewICalSource(cfg config.SourceConfig, clk model.Clock) *ICalSource {
+	return &ICalSource{cfg: cfg, clock: clk}
 }
 
 func (s *ICalSource) Name() string { return s.cfg.Name }
@@ -83,14 +84,15 @@ func (s *ICalSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if days <= 0 {
 		days = defaultICalWindowDays
 	}
-	now := time.Now()
-	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, model.Local)
+	clk := s.clock.Frozen()
+	now := clk.LocalNow()
+	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, clk.Loc)
 	to := from.AddDate(0, 0, days+1)
 
-	return parseICal(string(body), s.cfg, from, to, now.UTC())
+	return parseICal(string(body), s.cfg, from, to, clk)
 }
 
-func parseICal(body string, cfg config.SourceConfig, from, to time.Time, now time.Time) ([]model.Event, error) {
+func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk model.Clock) ([]model.Event, error) {
 	if err := checkICalSize(body); err != nil {
 		return nil, err
 	}
@@ -110,7 +112,7 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, now tim
 	overridden := map[string]map[int64]bool{}
 	for _, v := range vevents {
 		if rid, ok := v.first("RECURRENCE-ID"); ok {
-			if t, _, err := parseICalTime(rid, calTZ); err == nil {
+			if t, _, err := parseICalTime(rid, calTZ, clk.Loc); err == nil {
 				uid := v.text("UID")
 				if overridden[uid] == nil {
 					overridden[uid] = map[int64]bool{}
@@ -139,7 +141,7 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, now tim
 		if !ok {
 			continue
 		}
-		start, allDay, err := parseICalTime(dtstart, calTZ)
+		start, allDay, err := parseICalTime(dtstart, calTZ, clk.Loc)
 		if err != nil {
 			log.Printf("source %q: skipping event %q: DTSTART: %v", cfg.Name, v.text("SUMMARY"), err)
 			continue
@@ -147,7 +149,7 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, now tim
 
 		var length time.Duration
 		if dtend, ok := v.first("DTEND"); ok {
-			if end, _, err := parseICalTime(dtend, calTZ); err == nil {
+			if end, _, err := parseICalTime(dtend, calTZ, clk.Loc); err == nil {
 				length = end.Sub(start)
 			}
 		} else if dur, ok := v.first("DURATION"); ok {
@@ -164,7 +166,7 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, now tim
 		starts := []time.Time{start}
 		if recurring {
 			// An occurrence that began before the window can still run into it.
-			starts = expandRRule(start, rr.value, exdates(v, calTZ), from.Add(-max(length, 0)), to)
+			starts = expandRRule(start, rr.value, exdates(v, calTZ, clk.Loc), from.Add(-max(length, 0)), to, clk.Loc)
 		}
 
 		for _, occ := range starts {
@@ -174,7 +176,7 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, now tim
 			if recurring && overridden[uid][occ.Unix()] {
 				continue // replaced by its own RECURRENCE-ID event
 			}
-			ev := buildICalEvent(v, cfg, occ, length, allDay, now)
+			ev := buildICalEvent(v, cfg, occ, length, allDay, clk)
 			ev.Cancelled = strings.EqualFold(strings.TrimSpace(v.text("STATUS")), "CANCELLED")
 			// Stable per-occurrence ids; an override keeps the id of the
 			// occurrence it replaces.
@@ -182,13 +184,13 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, now tim
 			case recurring:
 				ev.Source.SourceID = uid + "|" + occ.UTC().Format("20060102T150405")
 			case isOverride:
-				if t, _, err := parseICalTime(rid, calTZ); err == nil {
+				if t, _, err := parseICalTime(rid, calTZ, clk.Loc); err == nil {
 					ev.Source.SourceID = uid + "|" + t.UTC().Format("20060102T150405")
 				}
 			case plainUIDs[uid] > 1:
 				ev.Source.SourceID = uid + "|" + occ.UTC().Format("20060102T150405")
 			}
-			events = append(events, splitDays(ev, occ, length, allDay, from, to)...)
+			events = append(events, splitDays(ev, occ, length, allDay, from, to, clk.Loc)...)
 			// Recurring and multi-day events count with every day they add,
 			// for the calendar as a whole: maxOccurrences only bounds one
 			// event.
@@ -200,13 +202,13 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, now tim
 	return events, nil
 }
 
-func exdates(v vevent, calTZ string) map[int64]bool {
+func exdates(v vevent, calTZ string, loc *time.Location) map[int64]bool {
 	out := map[int64]bool{}
 	for _, p := range v.props["EXDATE"] {
 		for _, val := range strings.Split(p.value, ",") {
 			q := p
 			q.value = val
-			if t, _, err := parseICalTime(q, calTZ); err == nil {
+			if t, _, err := parseICalTime(q, calTZ, loc); err == nil {
 				out[t.Unix()] = true
 			}
 		}
@@ -214,7 +216,7 @@ func exdates(v vevent, calTZ string) map[int64]bool {
 	return out
 }
 
-func buildICalEvent(v vevent, cfg config.SourceConfig, start time.Time, length time.Duration, allDay bool, now time.Time) model.Event {
+func buildICalEvent(v vevent, cfg config.SourceConfig, start time.Time, length time.Duration, allDay bool, clk model.Clock) model.Event {
 	ev := model.Event{
 		Title:          textclean.CleanText(v.text("SUMMARY")),
 		Description:    textclean.CleanMultiline(v.text("DESCRIPTION")),
@@ -224,7 +226,7 @@ func buildICalEvent(v vevent, cfg config.SourceConfig, start time.Time, length t
 		Price:          model.Price{Free: false, Amount: nil},
 		FamilyFriendly: cfg.FamilyFriendly,
 		Source:         model.SourceRef{Name: cfg.Name, SourceID: v.text("UID")},
-		LastSeen:       now,
+		LastSeen:       clk.Now().UTC(),
 	}
 	if cats := v.text("CATEGORIES"); cats != "" {
 		ev.Category = textclean.CleanText(strings.SplitN(cats, ",", 2)[0])
@@ -261,12 +263,12 @@ func buildICalEvent(v vevent, cfg config.SourceConfig, start time.Time, length t
 		ev.Date = start.Format("2006-01-02")
 		return ev
 	}
-	ev.Date, ev.StartTime = model.LocalParts(start)
+	ev.Date, ev.StartTime = clk.LocalParts(start)
 	// Some exporters (e.g. Events Manager) set DTEND == DTSTART when there's
 	// no real end time: treat a zero/negative length as "no end".
 	if length > 0 {
 		end := start.Add(length)
-		endDate, endTime := model.LocalParts(end)
+		endDate, endTime := clk.LocalParts(end)
 		if endDate == ev.Date {
 			ev.EndTime = endTime
 		}
@@ -352,7 +354,7 @@ func icalImage(v vevent) string {
 //
 // A timed event shorter than 24 hours (a party 22:00 - 03:00) stays one
 // event on its start day.
-func splitDays(ev model.Event, start time.Time, length time.Duration, allDay bool, from, to time.Time) []model.Event {
+func splitDays(ev model.Event, start time.Time, length time.Duration, allDay bool, from, to time.Time, loc *time.Location) []model.Event {
 	var first, last time.Time
 	if allDay {
 		// DTEND of an all-day event is exclusive; round so a DURATION in
@@ -366,16 +368,16 @@ func splitDays(ev model.Event, start time.Time, length time.Duration, allDay boo
 		if length < 24*time.Hour {
 			return []model.Event{ev}
 		}
-		first = start.In(model.Local)
-		last = start.Add(length - time.Nanosecond).In(model.Local)
+		first = start.In(loc)
+		last = start.Add(length - time.Nanosecond).In(loc)
 	}
 
-	fromDay := from.In(model.Local).Format("2006-01-02")
-	toDay := to.In(model.Local).Format("2006-01-02") // exclusive
+	fromDay := from.In(loc).Format("2006-01-02")
+	toDay := to.In(loc).Format("2006-01-02") // exclusive
 	lastDay := last.Format("2006-01-02")
 	id := ev.Source.SourceID
 	var out []model.Event
-	for d := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, model.Local); ; d = d.AddDate(0, 0, 1) {
+	for d := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, loc); ; d = d.AddDate(0, 0, 1) {
 		day := d.Format("2006-01-02")
 		if day > lastDay || day >= toDay {
 			break

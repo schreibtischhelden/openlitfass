@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/model"
 )
 
 func TestWindowMonths(t *testing.T) {
@@ -25,7 +24,7 @@ func TestWindowMonths(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			// Arrange
-			now, err := time.ParseInLocation("2006-01-02 15:04", tc.today+" 23:30", model.Local)
+			now, err := time.ParseInLocation("2006-01-02 15:04", tc.today+" 23:30", testLoc)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -42,7 +41,7 @@ func TestWindowMonths(t *testing.T) {
 }
 
 func TestMainURLsMonths(t *testing.T) {
-	now := time.Date(2026, 12, 20, 12, 0, 0, 0, model.Local)
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, testLoc)
 	cases := map[string]struct {
 		url     string
 		forEach config.ForEach

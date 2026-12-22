@@ -29,11 +29,12 @@ import (
 // how it reports times (see parseWCSLocal) that a generic mapper shouldn't
 // have to special-case.
 type WCSSource struct {
-	cfg config.SourceConfig
+	cfg   config.SourceConfig
+	clock model.Clock
 }
 
-func NewWCSSource(cfg config.SourceConfig) *WCSSource {
-	return &WCSSource{cfg: cfg}
+func NewWCSSource(cfg config.SourceConfig, clk model.Clock) *WCSSource {
+	return &WCSSource{cfg: cfg, clock: clk}
 }
 
 func (s *WCSSource) Name() string { return s.cfg.Name }
@@ -64,8 +65,9 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		daysAhead = 30
 	}
 
-	todayStr, _ := model.LocalParts(time.Now())
-	today, err := time.ParseInLocation("2006-01-02", todayStr, model.Local)
+	clk := s.clock.Frozen()
+	todayStr := clk.Today()
+	today, err := time.ParseInLocation("2006-01-02", todayStr, clk.Loc)
 	if err != nil {
 		return nil, fmt.Errorf("determine today: %w", err)
 	}
@@ -99,14 +101,14 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 
-	return parseWCS(body, s.cfg, time.Now().UTC())
+	return parseWCS(body, s.cfg, clk)
 }
 
 // parseWCS maps the plugin's answer, a JSON array of events (or null).
 // The array is decoded one event at a time, so an answer with very many
 // entries is counted (checkItemCount) before memory is spent on them, and
 // entries without a usable start take up none.
-func parseWCS(body []byte, cfg config.SourceConfig, now time.Time) ([]model.Event, error) {
+func parseWCS(body []byte, cfg config.SourceConfig, clk model.Clock) ([]model.Event, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	tok, err := dec.Token()
 	if err != nil {
@@ -133,14 +135,14 @@ func parseWCS(body []byte, cfg config.SourceConfig, now time.Time) ([]model.Even
 		// flagged, see model.Event.Cancelled.
 		cancelled := !e.Visible
 
-		start, err := parseWCSLocal(e.Start)
+		start, err := parseWCSLocal(e.Start, clk.Loc)
 		if err != nil {
 			continue
 		}
-		date, startTime := model.LocalParts(start)
+		date, startTime := clk.LocalParts(start)
 		endTime := ""
-		if end, err := parseWCSLocal(e.End); err == nil {
-			_, endTime = model.LocalParts(end)
+		if end, err := parseWCSLocal(e.End, clk.Loc); err == nil {
+			_, endTime = clk.LocalParts(end)
 		}
 
 		category := ""
@@ -182,7 +184,7 @@ func parseWCS(body []byte, cfg config.SourceConfig, now time.Time) ([]model.Even
 				Name:     cfg.Name,
 				SourceID: fmt.Sprintf("%d-%d", e.ID, e.Timestamp),
 			},
-			LastSeen: now,
+			LastSeen: clk.Now().UTC(),
 		})
 	}
 	return events, nil
@@ -219,7 +221,7 @@ func wcsLocation(locationDefault, room string) model.Location {
 // "16:30–18:00" matched the raw digits directly; a genuine UTC->local
 // conversion would have shifted them by +2h in summer). So only the first
 // 19 characters ("2006-01-02T15:04:05") are parsed, as instance-local time
-// (model.Local), ignoring the (incorrect) offset suffix entirely. This
+// (loc), ignoring the (incorrect) offset suffix entirely. This
 // assumes the venue is in the instance's timezone.
 //
 // This is a verified one-off for THIS plugin, not a general rule - do not
@@ -231,9 +233,9 @@ func wcsLocation(locationDefault, room string) model.Location {
 // instead of the venue's - so "the digits are already local" is never a
 // safe default assumption, only something to confirm per source. See
 // https://docs.openlitfass.org/?page=source-types#weekly-class-schedule-wcs for the long version.
-func parseWCSLocal(s string) (time.Time, error) {
+func parseWCSLocal(s string, loc *time.Location) (time.Time, error) {
 	if len(s) < 19 {
 		return time.Time{}, fmt.Errorf("timestamp too short: %q", s)
 	}
-	return time.ParseInLocation("2006-01-02T15:04:05", s[:19], model.Local)
+	return time.ParseInLocation("2006-01-02T15:04:05", s[:19], loc)
 }

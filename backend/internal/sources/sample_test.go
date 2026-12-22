@@ -176,7 +176,6 @@ func TestRunSampleICal(t *testing.T) {
 }
 
 func TestRunSampleTimezone(t *testing.T) {
-	before := model.Local
 	opts := sampleOpts()
 	opts.Timezone = "America/New_York"
 
@@ -187,9 +186,6 @@ func TestRunSampleTimezone(t *testing.T) {
 
 	if got := res.Kept[0].StartTime; got != "13:00" {
 		t.Errorf("StartTime = %q, want 13:00 (New York)", got)
-	}
-	if model.Local != before {
-		t.Errorf("model.Local = %v after RunSample, want %v", model.Local, before)
 	}
 }
 

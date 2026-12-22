@@ -57,11 +57,9 @@ var originFields = map[string]func(Place) string{
 	"url":          func(p Place) string { return p.URL },
 }
 
-// now is replaced in tests.
-var now = time.Now
-
-// checkOrigin validates p.Origin; the error names the field key.
-func checkOrigin(p Place) error {
+// checkOrigin validates p.Origin; the error names the field key. A
+// "checked" date may lie at most one day after today of clk.
+func checkOrigin(p Place, clk model.Clock) error {
 	keys := make([]string, 0, len(p.Origin))
 	for k := range p.Origin {
 		keys = append(keys, k)
@@ -83,14 +81,14 @@ func checkOrigin(p Place) error {
 			return fmt.Errorf("origin %q: url %q must be an absolute http or https URL", k, o.URL)
 		}
 		if o.Checked != "" {
-			d, err := time.ParseInLocation("2006-01-02", o.Checked, model.Local)
+			d, err := time.ParseInLocation("2006-01-02", o.Checked, clk.Loc)
 			if err != nil {
 				return fmt.Errorf("origin %q: checked %q must be a date YYYY-MM-DD", k, o.Checked)
 			}
 			// One day of slack: a build just after midnight, or on a
 			// runner in another zone, must not fail on today's date.
-			today := now().In(model.Local)
-			limit := time.Date(today.Year(), today.Month(), today.Day()+1, 0, 0, 0, 0, model.Local)
+			today := clk.LocalNow()
+			limit := time.Date(today.Year(), today.Month(), today.Day()+1, 0, 0, 0, 0, clk.Loc)
 			if d.After(limit) {
 				return fmt.Errorf("origin %q: checked %q is in the future", k, o.Checked)
 			}

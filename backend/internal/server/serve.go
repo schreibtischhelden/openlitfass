@@ -65,6 +65,9 @@ type Server struct {
 	Options settings.SiteOptions
 	// FetchSettings are passed to every fetch run (see settings.Settings.Fetch).
 	FetchSettings settings.FetchSettings
+	// Now is the clock of fetch runs and builds, in the instance timezone
+	// (Instance.Location); nil means time.Now.
+	Now func() time.Time
 
 	// limits are the timeouts of the site's listener; the zero value means
 	// defaultServerLimits.
@@ -75,7 +78,7 @@ type Server struct {
 	conns   atomic.Pointer[connLimiter]
 
 	// fetch replaces app.Fetch in tests.
-	fetch func(context.Context, instance.Instance, settings.FetchSettings) (app.FetchResult, error)
+	fetch func(context.Context, instance.Instance, settings.FetchSettings, func() time.Time) (app.FetchResult, error)
 
 	mu      sync.Mutex
 	status  Status
@@ -118,7 +121,7 @@ func (s *Server) Rebuild() error {
 		return err
 	}
 	dir := filepath.Join(s.PublicDir, "build-"+time.Now().UTC().Format("20060102T150405.000000000"))
-	if err := site.BuildSite(s.Instance, s.WebDir, dir, s.Options); err != nil {
+	if err := site.BuildSite(s.Instance, s.WebDir, dir, s.Options, s.clock()); err != nil {
 		if err := os.RemoveAll(dir); err != nil {
 			log.Printf("remove failed build %s: %v", dir, err)
 		}
@@ -197,7 +200,7 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 	if fetch == nil {
 		fetch = app.Fetch
 	}
-	res, err := fetch(ctx, s.Instance, s.FetchSettings)
+	res, err := fetch(ctx, s.Instance, s.FetchSettings, s.clock())
 	s.setStatus(func(st *Status) {
 		now := time.Now()
 		st.LastFetch = &now
@@ -434,6 +437,14 @@ func (s *Server) Handler() http.Handler {
 		serveFile(w, r, noListing{http.Dir(*dir)})
 	})
 	return s.countRequests(checkRequest(mux))
+}
+
+// clock is Now, or time.Now if it is not set.
+func (s *Server) clock() func() time.Time {
+	if s.Now != nil {
+		return s.Now
+	}
+	return time.Now
 }
 
 // recordPanickedRun marks the run that just panicked as failed in the

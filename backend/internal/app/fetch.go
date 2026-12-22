@@ -71,11 +71,12 @@ func openHTTPCache(inst instance.Instance, cfg settings.FetchSettings) *httpfetc
 // (broken category registry, write failure). "Nothing to write" is not an
 // error: Written is false then, and Failed tells whether that's because
 // sources failed.
-func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettings) (res FetchResult, err error) {
-	if err := model.SetTimezone(inst.Config.Timezone); err != nil {
-		return res, fmt.Errorf("instance timezone %q: %w", inst.Config.Timezone, err)
-	}
-
+//
+// now is the clock of the run (time.Now in production); together with
+// inst.Location it decides "today" for every source, the carry-over and
+// the generation stamps.
+func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time) (res FetchResult, err error) {
+	clk := model.Clock{Loc: inst.Location, Now: now}
 	outPath := inst.EventsOutput()
 	// Loaded and validated up front, before spending time fetching, so a
 	// typo in the registry fails fast.
@@ -88,7 +89,7 @@ func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettin
 	httpfetch.SetAllowPrivateAddresses(cfg.AllowPrivateAddresses)
 	sources.SetMaxEventsPerSource(cfg.MaxEventsPerSource)
 	sources.StartRun()
-	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile())
+	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile(), clk)
 	res.Sources = len(all)
 	if len(all) == 0 {
 		log.Printf("no sources configured; leaving %s untouched", outPath)
@@ -116,7 +117,7 @@ func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettin
 	outcomes := sources.FetchAll(ctx, all)
 
 	areas := sourceAreas(inst)
-	areaPlaces := loadAreaPlaces(inst, areas)
+	areaPlaces := loadAreaPlaces(inst, areas, clk)
 
 	var events []model.Event
 	failed := map[string]bool{}
@@ -179,7 +180,7 @@ func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettin
 	// One blocked by an opt-out does not: the publisher asked not to be
 	// fetched.
 	if len(failed) > 0 && len(events) > 0 {
-		today, _ := model.LocalParts(time.Now())
+		today := clk.Today()
 		for _, name := range res.Failed {
 			if !failed[name] {
 				continue // blocked: no carry-over
@@ -204,10 +205,11 @@ func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettin
 
 	categoryConfig.ApplyAttributes(events)
 	final, err := writer.WriteWith(outPath, events, writer.Options{
-		BaseURL:    inst.Config.BaseURL,
-		Priority:   sourcePriorities(inst),
-		FuzzyMerge: inst.Config.FuzzyMerge,
-		Previous:   prev,
+		BaseURL:     inst.Config.BaseURL,
+		Priority:    sourcePriorities(inst),
+		FuzzyMerge:  inst.Config.FuzzyMerge,
+		Previous:    prev,
+		GeneratedAt: clk.Now(),
 	})
 	if err != nil {
 		return res, fmt.Errorf("write output: %w", err)
@@ -216,13 +218,13 @@ func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettin
 
 	// Load-bearing: the category menu and card icons depend on this file
 	// being in sync with events.json.
-	if err := writer.WriteCategories(inst.CategoriesOutput(), categoryConfig, final); err != nil {
+	if err := writer.WriteCategories(inst.CategoriesOutput(), categoryConfig, final, clk.Now()); err != nil {
 		return res, fmt.Errorf("write categories: %w", err)
 	}
 
 	// Public source list for the frontend. Re-read after the run so
 	// lastSuccess reflects this run. Best-effort.
-	if err := writer.WriteSources(inst.Path("data", "sources.json"), sourceInfos(inst)); err != nil {
+	if err := writer.WriteSources(inst.Path("data", "sources.json"), sourceInfos(inst), clk.Now()); err != nil {
 		log.Printf("warning: write sources: %v", err)
 	}
 

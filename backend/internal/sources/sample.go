@@ -16,7 +16,7 @@ import (
 // SampleOptions configures RunSample.
 type SampleOptions struct {
 	// Timezone is the instance's IANA zone (instance.json "timezone").
-	// Empty keeps model.Local.
+	// Empty is model.DefaultTimezone.
 	Timezone string
 	// Now is the time the run takes as now: for the mapping (dates without
 	// a year, LastSeen) and for "today" in the common filters. Zero means
@@ -70,10 +70,6 @@ const sampleURL = "https://sample.invalid/"
 //
 // A config error (invalid JSON, unknown preset, unsupported type) and an
 // error of the parser are returned as error.
-//
-// RunSample sets model.Local to opts.Timezone for its duration, so it must
-// not run concurrently with other code of this package that uses
-// model.Local.
 func RunSample(source, sample []byte, opts SampleOptions) (SampleResult, error) {
 	cfg, err := config.ParseSource(source, opts.Presets)
 	if err != nil {
@@ -81,23 +77,22 @@ func RunSample(source, sample []byte, opts SampleOptions) (SampleResult, error) 
 	}
 	res := SampleResult{Config: cfg}
 
-	prevLocal := model.Local
-	defer func() { model.Local = prevLocal }()
-	if err := model.SetTimezone(opts.Timezone); err != nil {
-		return res, fmt.Errorf("timezone %q: %w", opts.Timezone, err)
+	loc, err := model.LoadLocation(opts.Timezone)
+	if err != nil {
+		return res, fmt.Errorf("timezone: %w", err)
 	}
-
-	now := opts.Now
-	if now.IsZero() {
-		now = time.Now()
+	clk := model.SystemClock(loc)
+	if !opts.Now.IsZero() {
+		clk = model.FixedClock(loc, opts.Now)
 	}
+	clk = clk.Frozen()
 
-	events, err := parseSample(cfg, sample, now)
+	events, err := parseSample(cfg, sample, clk)
 	if err != nil {
 		return res, err
 	}
 	res.Events = events
-	kept, err := filterEvents(events, cfg, now, func(e model.Event, reason string) {
+	kept, err := filterEvents(events, cfg, clk, func(e model.Event, reason string) {
 		res.Dropped = append(res.Dropped, DroppedEvent{Event: e, Reason: reason})
 	})
 	if err != nil {
@@ -109,12 +104,12 @@ func RunSample(source, sample []byte, opts SampleOptions) (SampleResult, error) 
 
 // parseSample turns sample into events as Fetch of cfg.Type would turn
 // the response.
-func parseSample(cfg config.SourceConfig, sample []byte, now time.Time) ([]model.Event, error) {
+func parseSample(cfg config.SourceConfig, sample []byte, clk model.Clock) ([]model.Event, error) {
 	switch cfg.Type {
 	case "html":
-		return parseHTMLEvents(string(sample), cfg, now.UTC())
+		return parseHTMLEvents(string(sample), cfg, clk)
 	case "rss":
-		return parseRSS(sample, cfg, now.UTC())
+		return parseRSS(sample, cfg, clk)
 	case "json":
 		cfg.NextPath = ""
 		if cfg.URL == "" {
@@ -123,7 +118,7 @@ func parseSample(cfg config.SourceConfig, sample []byte, now time.Time) ([]model
 		// The page parsing of a json source lives in fetchPage, together
 		// with its request, so the sample is served through a client.
 		client := &http.Client{Transport: sampleResponder(sample)}
-		return NewJSONSource(cfg).fetch(context.Background(), client, now.UTC())
+		return NewJSONSource(cfg, clk).fetch(context.Background(), client, clk)
 	case "ical":
 		body := string(sample)
 		if !strings.Contains(body, "BEGIN:VCALENDAR") {
@@ -131,7 +126,7 @@ func parseSample(cfg config.SourceConfig, sample []byte, now time.Time) ([]model
 		}
 		from := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 		to := time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
-		return parseICal(body, cfg, from, to, now.UTC())
+		return parseICal(body, cfg, from, to, clk)
 	}
 	return nil, fmt.Errorf("type %q is not supported by RunSample (html, json, rss, ical)", cfg.Type)
 }

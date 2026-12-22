@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"time"
 
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/model"
@@ -83,7 +82,8 @@ type staticPage struct {
 
 // buildStatic writes the static pages (termine/) into out.
 // Missing templates (an older or customised web dir) only skip the pages.
-func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML, events []staticEvent) error {
+// clk gives the "Stand" line and the zone of the structured data.
+func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML, events []staticEvent, clk model.Clock) error {
 	tdir := filepath.Join(webDir, templatesDir)
 	if _, err := os.Stat(filepath.Join(tdir, "event.html")); errors.Is(err, fs.ErrNotExist) {
 		log.Printf("static pages: no templates in %s, skipped", tdir)
@@ -103,7 +103,7 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 	}
 	base := staticPage{Config: inst.Config, Logo: logo, SiteURL: siteURL, Root: "../",
 		CustomScript: fileExists(filepath.Join(out, CustomScriptFile)),
-		Generated:    time.Now().In(model.Local).Format("02.01.2006, 15:04")}
+		Generated:    clk.LocalNow().Format("02.01.2006, 15:04")}
 	if base.Title == "" {
 		base.Title = base.Name
 	}
@@ -135,7 +135,7 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 		p.PageTitle = ev.Title + " – " + ev.DateLong + " – " + base.Name
 		p.MetaDesc = ev.Summary
 		p.Canonical = abs(StaticDir + "/" + ev.Page)
-		p.JSONLD = eventJSONLD(*ev, p.Canonical)
+		p.JSONLD = eventJSONLD(*ev, p.Canonical, clk.Loc)
 		if err := renderTo(tmpl, "event.html", p, filepath.Join(dir, ev.Page)); err != nil {
 			return fmt.Errorf("%s: %w", ev.Page, err)
 		}
@@ -148,14 +148,14 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 	return nil
 }
 
-// loadStaticEvents reads data/events.json: upcoming events (from today on)
+// loadStaticEvents reads data/events.json: upcoming events (from today of clk on)
 // whose ID is usable as file name, sorted by date and time.
-func loadStaticEvents(inst instance.Instance) ([]staticEvent, error) {
+func loadStaticEvents(inst instance.Instance, clk model.Clock) ([]staticEvent, error) {
 	all, err := writer.LoadPrevious(inst.EventsOutput())
 	if err != nil {
 		return nil, fmt.Errorf("load events: %w", err)
 	}
-	today := time.Now().In(model.Local).Format("2006-01-02")
+	today := clk.Today()
 	var events []staticEvent
 	for _, e := range all {
 		if e.Date < today {
@@ -185,12 +185,12 @@ type startDay struct {
 	More    int // upcoming events not shown
 }
 
-func newStartDay(events []staticEvent) *startDay {
+func newStartDay(events []staticEvent, clk model.Clock) *startDay {
 	days := groupDays(events)
 	if len(days) == 0 {
 		return nil
 	}
-	today := time.Now().In(model.Local).Format("2006-01-02")
+	today := clk.Today()
 	return &startDay{staticDay: days[0], IsToday: days[0].Events[0].Date == today,
 		More: len(events) - len(days[0].Events)}
 }

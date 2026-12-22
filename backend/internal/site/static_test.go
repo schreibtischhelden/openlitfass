@@ -5,10 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"openlitfass/backend/internal/instance"
-	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/settings"
 )
 
@@ -38,7 +36,7 @@ func TestBuildSiteStaticPages(t *testing.T) {
 	}
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	tomorrow := time.Now().In(model.Local).AddDate(0, 0, 1).Format("2006-01-02")
+	tomorrow := testNow.AddDate(0, 0, 1).Format("2006-01-02")
 	writeFile(t, filepath.Join(instDir, "instance.json"),
 		`{"name":"Testkiez","baseUrl":"https://example.org/","imprintUrl":"impressum.html"}`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
@@ -54,7 +52,7 @@ func TestBuildSiteStaticPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(root, "out")
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 
@@ -127,7 +125,7 @@ func TestBuildSiteDefaultsWithoutExtras(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	tomorrow := time.Now().In(model.Local).AddDate(0, 0, 1).Format("2006-01-02")
+	tomorrow := testNow.AddDate(0, 0, 1).Format("2006-01-02")
 	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Schlicht","baseUrl":"https://example.org"}`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
 	  {"id":"lesung-abc123","title":"Lesung","date":"`+tomorrow+`","location":{"name":""},"price":{"free":true,"amount":null}}]}`)
@@ -136,7 +134,7 @@ func TestBuildSiteDefaultsWithoutExtras(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(root, "out")
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{}); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{StaticDir, "sitemap.xml", "robots.txt"} {
@@ -157,7 +155,7 @@ func TestBuildSiteCustomScript(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	tomorrow := time.Now().In(model.Local).AddDate(0, 0, 1).Format("2006-01-02")
+	tomorrow := testNow.AddDate(0, 0, 1).Format("2006-01-02")
 	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Zählkiez"}`)
 	writeFile(t, filepath.Join(instDir, "site", CustomScriptFile), `console.log("hi")`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
@@ -169,7 +167,7 @@ func TestBuildSiteCustomScript(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true}); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 
@@ -196,7 +194,7 @@ func TestBuildSiteWritesAliasPages(t *testing.T) {
 	}
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	tomorrow := time.Now().In(model.Local).AddDate(0, 0, 1).Format("2006-01-02")
+	tomorrow := testNow.AddDate(0, 0, 1).Format("2006-01-02")
 	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
 	  {"id":"sweeney-todd-1a2b3c4d","title":"Sweeney Todd","date":"`+tomorrow+`","startTime":"19:30",
@@ -210,7 +208,7 @@ func TestBuildSiteWritesAliasPages(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 

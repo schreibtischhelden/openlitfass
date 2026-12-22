@@ -23,11 +23,11 @@ func sourceAreas(inst instance.Instance) map[string]*config.Area {
 
 // loadAreaPlaces reads places.json for the area filter, only when a source
 // sets "area". Without it, events count only with their own coordinates.
-func loadAreaPlaces(inst instance.Instance, areas map[string]*config.Area) *places.File {
+func loadAreaPlaces(inst instance.Instance, areas map[string]*config.Area, clk model.Clock) *places.File {
 	if len(areas) == 0 {
 		return nil
 	}
-	pl, err := places.Load(inst.Path(places.FileName))
+	pl, err := places.Load(inst.Path(places.FileName), clk)
 	if err != nil {
 		log.Printf("warning: %s: %v (area filters use only the events' own coordinates)", places.FileName, err)
 		return nil

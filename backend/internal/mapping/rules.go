@@ -92,8 +92,9 @@ func RegexValue(re *regexp.Regexp, s string) string {
 //
 // German month names and abbreviations ("Nov.", "März", "Dezember") are
 // translated to the English ones Go's parser knows when a layout uses
-// month names.
-func (r FieldRule) resolveTimeClock(item interface{}) (t time.Time, hasClock bool, ok bool) {
+// month names. A string without zone is wall-clock time in clk.Loc; one
+// without a year gets its year from clk (see inferYear).
+func (r FieldRule) resolveTimeClock(item interface{}, clk model.Clock) (t time.Time, hasClock bool, ok bool) {
 	s := strings.TrimSpace(r.resolveString(item))
 	if s == "" {
 		return time.Time{}, false, false
@@ -106,12 +107,12 @@ func (r FieldRule) resolveTimeClock(item interface{}) (t time.Time, hasClock boo
 		}
 		// ParseInLocation: if s carries an explicit offset/zone matching the
 		// layout (e.g. RFC3339 with "Z" or "+02:00"), that wins; otherwise s
-		// is interpreted as instance-local time (model.Local). Covers both
+		// is interpreted as instance-local time (clk.Loc). Covers both
 		// "source gives UTC/offset timestamps" and "source gives naive local
 		// strings".
-		if t, err := time.ParseInLocation(layout, in, model.Local); err == nil {
+		if t, err := time.ParseInLocation(layout, in, clk.Loc); err == nil {
 			if !strings.Contains(layout, "2006") && !strings.Contains(layout, "06") {
-				t = inferYear(t, time.Now().In(model.Local))
+				t = inferYear(t, clk.LocalNow())
 			}
 			return t, layoutHasClock(layout), true
 		}
@@ -122,10 +123,11 @@ func (r FieldRule) resolveTimeClock(item interface{}) (t time.Time, hasClock boo
 // inferYear completes a date parsed without a year ("FR | 20.11."): event
 // listings only show upcoming dates, so it's this year unless that lies
 // more than a month in the past - then it's next year (a December page
-// listing "12.01." means January of the next year).
+// listing "12.01." means January of the next year). now is in the
+// instance zone.
 func inferYear(t, now time.Time) time.Time {
 	y := now.Year()
-	d := time.Date(y, t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, model.Local)
+	d := time.Date(y, t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, now.Location())
 	if d.Before(now.AddDate(0, -1, 0)) {
 		d = d.AddDate(1, 0, 0)
 	}
@@ -233,7 +235,7 @@ func (r BoolRule) resolve(item interface{}) bool {
 // For timing, either:
 //   - set Start (with Format) and optionally End, for sources that give a
 //     single parseable timestamp — this is the recommended path, since it
-//     goes through model.LocalParts and always produces correctly
+//     goes through model.Clock.LocalParts and always produces correctly
 //     zoned Date/StartTime/EndTime; or
 //   - set Date/StartTime/EndTime directly for sources that already hand you
 //     those exact strings (they're used as-is/regex-extracted, not
@@ -291,13 +293,15 @@ type SourceMapping struct {
 // BuildEvent applies m to a single generic item (an unmarshalled JSON node,
 // or the tag-name map built from an RSS <item>) and produces a model.Event.
 // sourceName becomes Event.Source.Name and feeds the stable id derivation.
+// clk gives the instance zone and the time taken as now (LastSeen, dates
+// without a year).
 //
 // Text fields are run through textclean.CleanText/CleanMultiline (HTML tags and
 // entities, soft hyphens, whitespace) - feeds and CMS APIs routinely ship
 // HTML where the event model expects plain text. URL and Image are kept only
 // as absolute http(s) URLs (URL also as a mailto address), see
 // textclean.SafeURL.
-func BuildEvent(item interface{}, m *SourceMapping, sourceName string, now time.Time) model.Event {
+func BuildEvent(item interface{}, m *SourceMapping, sourceName string, clk model.Clock) model.Event {
 	ev := model.Event{
 		Title:       textclean.CleanText(m.Title.resolveString(item)),
 		Description: textclean.CleanMultiline(m.Description.resolveString(item)),
@@ -321,20 +325,20 @@ func BuildEvent(item interface{}, m *SourceMapping, sourceName string, now time.
 			Name:     sourceName,
 			SourceID: m.SourceID.resolveString(item),
 		},
-		LastSeen: now,
+		LastSeen: clk.Now().UTC(),
 	}
 
 	if lat, lng, ok := resolveCoords(item, m.LocationLat, m.LocationLng); ok {
 		ev.Location.Lat, ev.Location.Lng = &lat, &lng
 	}
 
-	if start, hasClock, ok := m.Start.resolveTimeClock(item); ok {
-		date, startTime := model.LocalParts(start)
+	if start, hasClock, ok := m.Start.resolveTimeClock(item, clk); ok {
+		date, startTime := clk.LocalParts(start)
 		ev.Date = date
 		if hasClock { // a date-only layout matched: all-day event
 			ev.StartTime = startTime
-			if end, endClock, ok := m.End.resolveTimeClock(item); ok && endClock && end.After(start) {
-				_, endTime := model.LocalParts(end)
+			if end, endClock, ok := m.End.resolveTimeClock(item, clk); ok && endClock && end.After(start) {
+				_, endTime := clk.LocalParts(end)
 				ev.EndTime = endTime
 			}
 		}
