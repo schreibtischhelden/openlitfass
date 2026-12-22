@@ -123,8 +123,8 @@ type Flags struct {
 	LogLevel *string
 }
 
-// FetchSettings are the settings one fetch run needs.
-type FetchSettings struct {
+// Fetch holds the settings one fetch run needs.
+type Fetch struct {
 	Timeout   time.Duration
 	Contact   string
 	HTTPCache bool
@@ -144,9 +144,9 @@ func (s Settings) SiteOptions() SiteOptions {
 	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value, Embed: s.Embed.Value}
 }
 
-// Fetch are the settings of a fetch run.
-func (s Settings) Fetch() FetchSettings {
-	return FetchSettings{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value}
+// Fetch returns the settings of a fetch run.
+func (s Settings) Fetch() Fetch {
+	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value}
 }
 
 // Disabled are the monitoring endpoints that are switched off.

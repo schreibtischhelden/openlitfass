@@ -68,7 +68,7 @@ type Server struct {
 	// settings.Settings.SiteOptions).
 	Options settings.SiteOptions
 	// FetchSettings are passed to every fetch run (see settings.Settings.Fetch).
-	FetchSettings settings.FetchSettings
+	FetchSettings settings.Fetch
 	// Now is the clock of fetch runs and builds, in the instance timezone
 	// (Instance.Location); nil means time.Now.
 	Now func() time.Time
@@ -100,7 +100,7 @@ type Server struct {
 	tasks sync.WaitGroup
 
 	// fetch replaces app.Fetch in tests.
-	fetch func(context.Context, instance.Instance, settings.FetchSettings, func() time.Time) (app.FetchResult, error)
+	fetch func(context.Context, instance.Instance, settings.Fetch, func() time.Time) (app.FetchResult, error)
 	// client makes the requests of every fetch run, so its per-host state
 	// (Retry-After, robots.txt and tdmrep.json) carries over from run to run.
 	clientOnce sync.Once
@@ -239,7 +239,7 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 	fetch := s.fetch
 	if fetch == nil {
 		s.clientOnce.Do(func() { s.client = httpfetch.New() })
-		fetch = func(ctx context.Context, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time) (app.FetchResult, error) {
+		fetch = func(ctx context.Context, inst instance.Instance, cfg settings.Fetch, now func() time.Time) (app.FetchResult, error) {
 			return app.Fetch(ctx, s.client, inst, cfg, now, s.log())
 		}
 	}

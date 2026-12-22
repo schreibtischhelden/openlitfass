@@ -72,7 +72,7 @@ func TestFetchKeepsEventsWhenSourcesDirCannotBeListed(t *testing.T) {
 	logger, logged := captureLog()
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{}, fixedNow, logger)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{}, fixedNow, logger)
 
 	// Assert
 	if err != nil {
@@ -118,7 +118,7 @@ func TestFetchKeepsEventsOfSourceFilesThatCannotBeLoaded(t *testing.T) {
 	logger, logged := captureLog()
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow, logger)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{AllowPrivateAddresses: true}, fixedNow, logger)
 
 	// Assert
 	if err != nil {
@@ -162,7 +162,7 @@ func TestFetchWarnsAboutMissingSourcesAndInbox(t *testing.T) {
 	logger, logged := captureLog()
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{}, fixedNow, logger)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{}, fixedNow, logger)
 
 	// Assert
 	if err != nil {
@@ -198,7 +198,7 @@ func TestFetchWritesLastSuccessOfThisRunToSourcesJSON(t *testing.T) {
 	writeJSONSource(t, inst, "open", open.URL+"/events")
 
 	// Act
-	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow, nil); err != nil {
+	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{AllowPrivateAddresses: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 
