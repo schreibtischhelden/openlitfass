@@ -395,45 +395,45 @@ func TestDropSeen(t *testing.T) {
 		return model.Event{Source: model.SourceRef{SourceID: id}, Date: date, StartTime: start, Title: title}
 	}
 	cases := map[string]struct {
-		pages     [][]model.Event
-		byContent bool
-		want      int
+		pages [][]model.Event
+		match seenMatch
+		want  int
 	}{
 		"same source id in two pages": {
 			[][]model.Event{{ev("a", "2027-01-31", "20:00", "A")}, {ev("a", "2027-01-31", "20:00", "A"), ev("b", "2027-02-02", "", "B")}},
-			false, 2,
+			sameKey, 2,
 		},
 		"without ids, same date, time and title": {
 			[][]model.Event{{ev("", "2027-01-31", "20:00", "A")}, {ev("", "2027-01-31", "20:00", "A")}},
-			false, 1,
+			sameKey, 1,
 		},
 		"without ids, other start time": {
 			[][]model.Event{{ev("", "2027-01-31", "20:00", "A")}, {ev("", "2027-01-31", "21:00", "A")}},
-			false, 2,
+			sameKey, 2,
 		},
 		"an id never matches a derived key": {
 			[][]model.Event{{ev("2027-01-31|20:00|A|", "x", "", "")}, {ev("", "2027-01-31", "20:00", "A")}},
-			false, 2,
+			sameKey, 2,
 		},
 		"other id, same content, ids only": {
 			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("b", "2027-02-04", "19:00", "A")}},
-			false, 2,
+			sameKey, 2,
 		},
 		"other id, same content in a later page": {
 			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("b", "2027-02-04", "19:00", "A")}, {ev("c", "2027-02-04", "19:00", "A")}},
-			true, 1,
+			sameKeyOrContent, 1,
 		},
 		"other id, same content in the same page": {
 			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A"), ev("b", "2027-02-04", "19:00", "A")}},
-			true, 2,
+			sameKeyOrContent, 2,
 		},
 		"other id, other start time": {
 			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("b", "2027-02-04", "20:00", "A")}},
-			true, 2,
+			sameKeyOrContent, 2,
 		},
 		"with and without id, same content in a later page": {
 			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("", "2027-02-04", "19:00", "A")}},
-			true, 1,
+			sameKeyOrContent, 1,
 		},
 	}
 	for name, tc := range cases {
@@ -444,7 +444,7 @@ func TestDropSeen(t *testing.T) {
 
 			// Act
 			for _, page := range tc.pages {
-				got = append(got, dropSeen(page, seen, tc.byContent)...)
+				got = append(got, dropSeen(page, seen, tc.match)...)
 			}
 
 			// Assert

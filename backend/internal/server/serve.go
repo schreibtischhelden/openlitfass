@@ -150,7 +150,7 @@ func (s *Server) Rebuild() error {
 		return err
 	}
 	dir := filepath.Join(s.PublicDir, "build-"+time.Now().UTC().Format("20060102T150405.000000000"))
-	if err := site.BuildSite(s.Instance, s.WebDir, dir, s.Options, s.clock(), s.log()); err != nil {
+	if err := site.Build(s.Instance, s.WebDir, dir, s.Options, s.clock(), s.log()); err != nil {
 		if err := os.RemoveAll(dir); err != nil {
 			s.log().Warn("failed build not removed", slog.String("dir", dir), logging.Err(err))
 		}
@@ -165,7 +165,10 @@ func (s *Server) Rebuild() error {
 		s.log().Warn("build not fully compressed", slog.String("dir", dir), logging.Err(err))
 	}
 	_, statErr := os.Stat(filepath.Join(dir, site.CustomScriptFile))
-	policy := site.ContentPolicy(statErr == nil)
+	policy := site.ContentPolicy()
+	if statErr == nil {
+		policy = site.ContentPolicyWithCustomScript()
+	}
 	s.policy.Store(&policy)
 	old := s.current.Swap(&dir)
 	ev := s.loadEventStats()
@@ -195,7 +198,7 @@ func (s *Server) Rebuild() error {
 	return nil
 }
 
-// removeBuild deletes a build directory, but only one BuildSite created.
+// removeBuild deletes a build directory, but only one site.Build created.
 func removeBuild(dir string, l *slog.Logger) {
 	if _, err := os.Stat(filepath.Join(dir, site.BuildMarker)); err == nil {
 		if err := os.RemoveAll(dir); err != nil {
@@ -227,7 +230,10 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 	defer func() {
 		if p := recover(); p != nil {
 			s.log().Error("fetch run panicked", slog.Any("panic", p), slog.String("stack", string(debug.Stack())))
-			s.recordPanickedRun(fmt.Sprintf("panic: %v", p), counted)
+			s.recordPanickedRun(fmt.Sprintf("panic: %v", p))
+			if !counted {
+				s.countFailedRun()
+			}
 		}
 	}()
 	fetch := s.fetch
@@ -448,14 +454,12 @@ func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
 	return srv, limiter.listener(ln)
 }
 
-// writeHealth answers a health check: 200 when ok, 503 otherwise, with
-// body as JSON.
-func writeHealth(w http.ResponseWriter, ok bool, body any) {
+// writeHealth answers a health check with the status code and body as
+// JSON.
+func writeHealth(w http.ResponseWriter, code int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}
+	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(body)
 }
 
@@ -501,7 +505,11 @@ func (s *Server) MetricsHandler() http.Handler {
 	if !s.Disable.DetailedStatus {
 		mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 			st := s.Status()
-			writeHealth(w, st.Serving, st)
+			code := http.StatusServiceUnavailable
+			if st.Serving {
+				code = http.StatusOK
+			}
+			writeHealth(w, code, st)
 		})
 	}
 	return mux
@@ -516,7 +524,7 @@ func (s *Server) serving() bool {
 // publicLive answers /livez: 200 as long as the process runs and can
 // answer, independent of builds and shutdown (liveness).
 func (s *Server) publicLive(w http.ResponseWriter, _ *http.Request) {
-	writeHealth(w, true, struct {
+	writeHealth(w, http.StatusOK, struct {
 		Alive bool `json:"alive"`
 	}{true})
 }
@@ -524,8 +532,11 @@ func (s *Server) publicLive(w http.ResponseWriter, _ *http.Request) {
 // publicHealth answers /healthz the way anyone may see it: only whether
 // the site is up (503 before the first build and once shutdown has started).
 func (s *Server) publicHealth(w http.ResponseWriter, _ *http.Request) {
-	serving := s.serving()
-	writeHealth(w, serving, struct {
+	serving, code := s.serving(), http.StatusServiceUnavailable
+	if serving {
+		code = http.StatusOK
+	}
+	writeHealth(w, code, struct {
 		Serving bool `json:"serving"`
 	}{serving})
 }
@@ -558,7 +569,7 @@ func (s *Server) Handler() http.Handler {
 		setCacheHeaders(w, r.URL.Path)
 		policy := s.policy.Load()
 		if policy == nil {
-			strict := site.ContentPolicy(false)
+			strict := site.ContentPolicy()
 			policy = &strict
 		}
 		securityHeaders(w, r.URL.Path, *policy)
@@ -576,18 +587,19 @@ func (s *Server) clock() func() time.Time {
 }
 
 // recordPanickedRun marks the run that just panicked as failed in the
-// status and, unless the run was already counted, in the metrics. The
-// short message goes into the status, the stack only into the log.
-func (s *Server) recordPanickedRun(msg string, counted bool) {
+// status. The short message goes into the status, the stack only into the
+// log.
+func (s *Server) recordPanickedRun(msg string) {
 	s.setStatus(func(st *Status) {
 		now := time.Now()
 		st.LastFetch = &now
 		st.LastFetchOK = false
 		st.LastError = msg
 	})
-	if counted {
-		return
-	}
+}
+
+// countFailedRun counts a run as failed in the metrics.
+func (s *Server) countFailedRun() {
 	s.mu.Lock()
 	s.metrics.init()
 	s.metrics.fetchRuns["error"]++

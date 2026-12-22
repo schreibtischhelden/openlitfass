@@ -194,35 +194,56 @@ func MultiLine(s string) string {
 }
 
 // SafeURL returns raw, trimmed, if it is an absolute http or https URL with
-// a host and no user information (or, with allowMailto, a mailto address)
-// and contains no whitespace or control characters; otherwise "". A link
-// such as "https://weissens.ee@evil.example/" reads like the instance's own
-// address, and credentials in a feed's link would be published; such a link
-// is dropped rather than stripped, as the rest of it cannot be trusted
-// either. URLs come from foreign
-// feeds: a "javascript:" or "data:" link, or one carrying a line break,
-// must not reach data/events.json, where the front end, the static pages,
-// the iCalendar export and third parties read it.
-func SafeURL(raw string, allowMailto bool) string {
+// a host and no user information and contains no whitespace or control
+// characters; otherwise "". A link such as "https://weissens.ee@evil.example/"
+// reads like the instance's own address, and credentials in a feed's link
+// would be published; such a link is dropped rather than stripped, as the
+// rest of it cannot be trusted either. URLs come from foreign feeds: a
+// "javascript:" or "data:" link, or one carrying a line break, must not
+// reach data/events.json, where the front end, the static pages, the
+// iCalendar export and third parties read it.
+func SafeURL(raw string) string {
+	s, u := checkURL(raw)
+	if u == nil || u.Scheme == "mailto" {
+		return ""
+	}
+	return s
+}
+
+// SafeLinkOrMailto is SafeURL that also accepts a mailto address, for an
+// event's link (an image is never a mailto address).
+func SafeLinkOrMailto(raw string) string {
+	s, u := checkURL(raw)
+	if u == nil {
+		return ""
+	}
+	return s
+}
+
+// checkURL trims raw and parses it. It returns the parsed URL only if the
+// trimmed string contains no whitespace or control characters and is an
+// http or https URL with a host and no user information, or a mailto
+// address; otherwise nil.
+func checkURL(raw string) (string, *url.URL) {
 	s := strings.TrimSpace(raw)
 	if s == "" || strings.IndexFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
-		return ""
+		return "", nil
 	}
 	u, err := url.Parse(s)
 	if err != nil {
-		return ""
+		return "", nil
 	}
 	switch u.Scheme {
 	case "http", "https":
 		if u.Host == "" || u.User != nil {
-			return ""
+			return "", nil
 		}
 	case "mailto":
-		if !allowMailto || u.Opaque == "" {
-			return ""
+		if u.Opaque == "" {
+			return "", nil
 		}
 	default:
-		return ""
+		return "", nil
 	}
-	return s
+	return s, u
 }

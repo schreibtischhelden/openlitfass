@@ -300,15 +300,15 @@ type SourceMapping struct {
 // entities, soft hyphens, whitespace) - feeds and CMS APIs routinely ship
 // HTML where the event model expects plain text. URL and Image are kept only
 // as absolute http(s) URLs (URL also as a mailto address), see
-// textclean.SafeURL.
+// textclean.SafeURL and textclean.SafeLinkOrMailto.
 func BuildEvent(item interface{}, m *SourceMapping, sourceName string, clk model.Clock) model.Event {
 	ev := model.Event{
 		Title:       textclean.CleanText(m.Title.resolveString(item)),
 		Description: textclean.CleanMultiline(m.Description.resolveString(item)),
 		Category:    textclean.CleanText(m.Category.resolveString(item)),
 		Organizer:   textclean.CleanText(m.Organizer.resolveString(item)),
-		URL:         textclean.SafeURL(m.URL.resolveString(item), true),
-		Image:       textclean.SafeURL(m.Image.resolveString(item), false),
+		URL:         textclean.SafeLinkOrMailto(m.URL.resolveString(item)),
+		Image:       textclean.SafeURL(m.Image.resolveString(item)),
 		Location: model.Location{
 			Name:    textclean.CleanText(m.LocationName.resolveString(item)),
 			Address: textclean.CleanText(m.LocationAddress.resolveString(item)),

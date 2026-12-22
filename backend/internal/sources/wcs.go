@@ -18,7 +18,7 @@ import (
 	"openlitfass/backend/internal/textclean"
 )
 
-// WCSSource fetches events from a WordPress site running the "Weekly Class
+// wcsSource fetches events from a WordPress site running the "Weekly Class
 // Schedule" plugin (by CurlyThemes) via its admin-ajax.php endpoint — the
 // same request its own frontend Vue widget makes, found by inspecting the
 // browser's network tab (there's no documented public API for this plugin).
@@ -28,16 +28,16 @@ import (
 // filter, a computed rolling date-range window, and a genuine data quirk in
 // how it reports times (see parseWCSLocal) that a generic mapper shouldn't
 // have to special-case.
-type WCSSource struct {
+type wcsSource struct {
 	cfg config.SourceConfig
 	run Run
 }
 
-func NewWCSSource(cfg config.SourceConfig, run Run) *WCSSource {
-	return &WCSSource{cfg: cfg, run: run}
+func newWCSSource(cfg config.SourceConfig, run Run) *wcsSource {
+	return &wcsSource{cfg: cfg, run: run}
 }
 
-func (s *WCSSource) Name() string { return s.cfg.Name }
+func (s *wcsSource) Name() string { return s.cfg.Name }
 
 type wcsTerm struct {
 	Slug string `json:"slug"`
@@ -59,7 +59,7 @@ type wcsEvent struct {
 	} `json:"terms"`
 }
 
-func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
+func (s *wcsSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	daysAhead := s.cfg.DaysAhead
 	if daysAhead <= 0 {
 		daysAhead = 30

@@ -17,7 +17,7 @@ import (
 	"openlitfass/backend/internal/strictjson"
 )
 
-// InboxSource turns hand-authored JSON files in the instance's inbox/
+// inboxSource turns hand-authored JSON files in the instance's inbox/
 // directory into events (commit a file, it shows up in data/events.json on
 // the next run; see https://docs.openlitfass.org/?page=inbox for the file format) - the
 // manual counterpart to the automated rss/json/wcs sources, for one-off
@@ -40,22 +40,22 @@ import (
 // file in place and re-reading it every run is what makes the event
 // persist; date-based deletion is the earliest point where removing the
 // file has no visible effect.
-type InboxSource struct {
+type inboxSource struct {
 	dir          string
 	holidaysPath string
 	clock        model.Clock
 	log          *slog.Logger
 }
 
-// NewInboxSource reads inbox files from dir; holidaysPath is the instance's
+// newInboxSource reads inbox files from dir; holidaysPath is the instance's
 // holidays.json with the named day lists for "repeat" (may be missing);
 // clk decides which files are past; l receives the log lines (nil: not
 // logged).
-func NewInboxSource(dir, holidaysPath string, clk model.Clock, l *slog.Logger) *InboxSource {
-	return &InboxSource{dir: dir, holidaysPath: holidaysPath, clock: clk, log: logging.OrDiscard(l)}
+func newInboxSource(dir, holidaysPath string, clk model.Clock, l *slog.Logger) *inboxSource {
+	return &inboxSource{dir: dir, holidaysPath: holidaysPath, clock: clk, log: logging.OrDiscard(l)}
 }
 
-func (s *InboxSource) Name() string { return "inbox" }
+func (s *inboxSource) Name() string { return "inbox" }
 
 // Fetch reads every *.json file in dir (skipping *.example.json templates),
 // parses each into a model.Event, and deletes any whose event date has
@@ -68,7 +68,7 @@ func (s *InboxSource) Name() string { return "inbox" }
 // nothing is silently lost) rather than failing the whole run - the same
 // resilience pattern used throughout internal/config and internal/sources
 // for other kinds of bad input.
-func (s *InboxSource) Fetch(_ context.Context) ([]model.Event, error) {
+func (s *inboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 	entries, err := os.ReadDir(s.dir)
 	if os.IsNotExist(err) {
 		s.log.Warn("inbox directory does not exist, no inbox events", slog.String("dir", s.dir))
@@ -319,13 +319,13 @@ func parseInboxFile(path string, now time.Time, today string, lists days.Lists) 
 		return nil, "", err
 	}
 	if wrap.Repeat == nil {
-		ev, err := parseInboxEvent(data, path, now, true)
+		ev, err := parseInboxEvent(data, path, now)
 		if err != nil {
 			return nil, "", err
 		}
 		return []model.Event{ev}, ev.Date, nil
 	}
-	tmpl, err := parseInboxEvent(data, path, now, false)
+	tmpl, err := parseInboxTemplate(data, path, now)
 	if err != nil {
 		return nil, "", err
 	}
@@ -342,9 +342,22 @@ func parseInboxFile(path string, now time.Time, today string, lists days.Lists) 
 	return evs, last, nil
 }
 
-// parseInboxEvent decodes the event fields of one inbox file; needDate is
-// false for repeating files (their dates come from "repeat").
-func parseInboxEvent(data []byte, path string, now time.Time, needDate bool) (model.Event, error) {
+// parseInboxEvent decodes the event fields of a one-off inbox file, which
+// must carry a valid "date".
+func parseInboxEvent(data []byte, path string, now time.Time) (model.Event, error) {
+	ev, err := parseInboxTemplate(data, path, now)
+	if err != nil {
+		return model.Event{}, err
+	}
+	if _, err := time.Parse("2006-01-02", ev.Date); err != nil {
+		return model.Event{}, fmt.Errorf(`invalid "date" (want YYYY-MM-DD): %w`, err)
+	}
+	return ev, nil
+}
+
+// parseInboxTemplate decodes the event fields of one inbox file without
+// checking "date": a repeating file takes its dates from "repeat".
+func parseInboxTemplate(data []byte, path string, now time.Time) (model.Event, error) {
 
 	// Decoded separately (not just via the model.Event unmarshal below) so
 	// we can tell "price omitted entirely" apart from "price explicitly
@@ -373,12 +386,6 @@ func parseInboxEvent(data []byte, path string, now time.Time, needDate bool) (mo
 	if strings.TrimSpace(ev.Title) == "" {
 		return model.Event{}, errors.New(`missing "title"`)
 	}
-	if needDate {
-		if _, err := time.Parse("2006-01-02", ev.Date); err != nil {
-			return model.Event{}, fmt.Errorf(`invalid "date" (want YYYY-MM-DD): %w`, err)
-		}
-	}
-
 	// The filename (without extension) is this event's stable identity
 	// across runs within the inbox (Dedupe) - if the file itself sets "id"
 	// explicitly, writer.Write respects that instead (only fills it in if

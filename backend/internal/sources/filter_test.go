@@ -359,24 +359,22 @@ func TestCommonFiltersUnusableCategoryRulesSkipped(t *testing.T) {
 func TestKeptImage(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		raw     string
-		allowed bool
-		want    string
+		raw  string
+		want string
 	}{
-		{"https://example.org/a.jpg", true, "https://example.org/a.jpg"},
-		{"  https://example.org/a b.jpg ", true, "https://example.org/a%20b.jpg"},
-		{"https://example.org/a.jpg", false, ""},
-		{"http://example.org/a.jpg", true, ""},
-		{"/img/a.jpg", true, ""},
-		{"data:image/png;base64,AAAA", true, ""},
-		{"javascript:alert(1)", true, ""},
-		{"https://user:pw@example.org/a.jpg", true, ""},
-		{"https:///a.jpg", true, ""},
-		{"", true, ""},
+		{"https://example.org/a.jpg", "https://example.org/a.jpg"},
+		{"  https://example.org/a b.jpg ", "https://example.org/a%20b.jpg"},
+		{"http://example.org/a.jpg", ""},
+		{"/img/a.jpg", ""},
+		{"data:image/png;base64,AAAA", ""},
+		{"javascript:alert(1)", ""},
+		{"https://user:pw@example.org/a.jpg", ""},
+		{"https:///a.jpg", ""},
+		{"", ""},
 	}
 	for _, tt := range tests {
-		if got := keptImage(tt.raw, tt.allowed); got != tt.want {
-			t.Errorf("keptImage(%q, %v) = %q, want %q", tt.raw, tt.allowed, got, tt.want)
+		if got := keptImage(tt.raw); got != tt.want {
+			t.Errorf("keptImage(%q) = %q, want %q", tt.raw, got, tt.want)
 		}
 	}
 }

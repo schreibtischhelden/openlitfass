@@ -16,17 +16,15 @@ import (
 
 // buildSitemap writes sitemap.xml and, unless the instance brings its own
 // (site/robots.txt), a robots.txt pointing to it. Sitemaps need absolute
-// URLs, so without baseUrl nothing is written. events are the static event
-// pages to list (nil when static pages are off: only the start page).
-//
-//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
-func buildSitemap(inst instance.Instance, out string, events []staticEvent, withPages bool, placeIDs []string, clk model.Clock, l *slog.Logger) error {
+// URLs, so without baseUrl nothing is written. pages are the static pages
+// to list, nil when static pages are off: then only the start page.
+func buildSitemap(inst instance.Instance, out string, pages *sitemapPages, clk model.Clock, l *slog.Logger) error {
 	siteURL := strings.TrimRight(inst.Config.BaseURL, "/")
 	if siteURL == "" {
 		l.Warn("sitemap: no baseUrl in instance.json, skipped")
 		return nil
 	}
-	if err := writeSitemap(filepath.Join(out, "sitemap.xml"), siteURL, events, withPages, placeIDs, clk.Today()); err != nil {
+	if err := writeSitemap(filepath.Join(out, "sitemap.xml"), siteURL, pages, clk.Today()); err != nil {
 		return fmt.Errorf("sitemap.xml: %w", err)
 	}
 	robots := filepath.Join(out, "robots.txt")
@@ -36,7 +34,11 @@ func buildSitemap(inst instance.Instance, out string, events []staticEvent, with
 			return err
 		}
 	}
-	l.Debug("sitemap written", slog.Int("event_pages", len(events)))
+	events := 0
+	if pages != nil {
+		events = len(pages.events)
+	}
+	l.Debug("sitemap written", slog.Int("event_pages", events))
 	return nil
 }
 
@@ -46,6 +48,13 @@ func buildSitemap(inst instance.Instance, out string, events []staticEvent, with
 // readable list for people is termine/. An XSL version (with event details
 // in an own namespace) is in the git history (commit ab98aff), for a later
 // JavaScript-only variant (e.g. via an XSLT polyfill).
+
+// sitemapPages are the static pages a sitemap lists besides the start
+// page: the event pages and the place pages.
+type sitemapPages struct {
+	events   []staticEvent
+	placeIDs []string
+}
 
 type sitemapURL struct {
 	Loc     string `xml:"loc"`
@@ -58,25 +67,29 @@ type sitemapSet struct {
 	URLs    []sitemapURL `xml:"url"`
 }
 
-// writeSitemap writes the sitemap; today is the lastmod of the start page.
-//
-//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
-func writeSitemap(path, siteURL string, events []staticEvent, withPages bool, placeIDs []string, today string) error {
+// writeSitemap writes the sitemap; today is the lastmod of the start page
+// and the overview pages. pages is nil when static pages are off.
+func writeSitemap(path, siteURL string, pages *sitemapPages, today string) error {
 	set := sitemapSet{XMLNS: "http://www.sitemaps.org/schemas/sitemap/0.9", URLs: []sitemapURL{
 		{Loc: siteURL + "/", LastMod: today},
 	}}
-	if withPages {
-		set.URLs = append(set.URLs, sitemapURL{Loc: siteURL + "/" + StaticDir + "/", LastMod: today})
+	if pages == nil {
+		return writeSitemapFile(path, set)
 	}
-	for _, e := range events {
+	set.URLs = append(set.URLs, sitemapURL{Loc: siteURL + "/" + StaticDir + "/", LastMod: today})
+	for _, e := range pages.events {
 		set.URLs = append(set.URLs, sitemapURL{Loc: siteURL + "/" + StaticDir + "/" + e.Page})
 	}
-	if withPages && len(placeIDs) > 0 {
+	if len(pages.placeIDs) > 0 {
 		set.URLs = append(set.URLs, sitemapURL{Loc: siteURL + "/" + PlacesDir + "/", LastMod: today})
-		for _, id := range placeIDs {
+		for _, id := range pages.placeIDs {
 			set.URLs = append(set.URLs, sitemapURL{Loc: siteURL + "/" + PlacesDir + "/" + id + ".html"})
 		}
 	}
+	return writeSitemapFile(path, set)
+}
+
+func writeSitemapFile(path string, set sitemapSet) error {
 	data, err := xml.MarshalIndent(set, "", "  ")
 	if err != nil {
 		return err

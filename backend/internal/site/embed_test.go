@@ -46,12 +46,12 @@ func embedInstance(t *testing.T) (instance.Instance, string, string) {
 	return inst, webDir, filepath.Join(root, "out")
 }
 
-func TestBuildSiteEmbed(t *testing.T) {
+func TestBuildEmbed(t *testing.T) {
 	// Arrange
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
+	err := Build(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -91,12 +91,12 @@ func TestBuildSiteEmbed(t *testing.T) {
 	}
 }
 
-func TestBuildSiteEmbedOffByDefault(t *testing.T) {
+func TestBuildEmbedOffByDefault(t *testing.T) {
 	// Arrange
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil)
+	err := Build(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -107,12 +107,12 @@ func TestBuildSiteEmbedOffByDefault(t *testing.T) {
 	}
 }
 
-func TestBuildSiteEmbedWithSitemapListsNoEventPages(t *testing.T) {
+func TestBuildEmbedWithSitemapListsNoEventPages(t *testing.T) {
 	// Arrange
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true, Sitemap: true}, fixedNow, nil)
+	err := Build(inst, webDir, out, settings.SiteOptions{Embed: true, Sitemap: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -123,7 +123,7 @@ func TestBuildSiteEmbedWithSitemapListsNoEventPages(t *testing.T) {
 	}
 }
 
-func TestBuildSiteEmbedCapsEvents(t *testing.T) {
+func TestBuildEmbedCapsEvents(t *testing.T) {
 	// Arrange
 	inst, webDir, out := embedInstance(t)
 	tomorrow := testNow.AddDate(0, 0, 1).Format("2006-01-02")
@@ -139,7 +139,7 @@ func TestBuildSiteEmbedCapsEvents(t *testing.T) {
 	writeFile(t, inst.EventsOutput(), b.String())
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
+	err := Build(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -150,12 +150,12 @@ func TestBuildSiteEmbedCapsEvents(t *testing.T) {
 	}
 }
 
-func TestBuildSiteEmbedSubscribeLink(t *testing.T) {
+func TestBuildEmbedSubscribeLink(t *testing.T) {
 	// Arrange
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
+	err := Build(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {

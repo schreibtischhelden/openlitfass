@@ -8,7 +8,7 @@ import (
 	"openlitfass/backend/internal/instance"
 )
 
-func TestResolveSettingsRejectsInvalidValues(t *testing.T) {
+func TestResolveRejectsInvalidValues(t *testing.T) {
 	tests := []struct {
 		name  string
 		env   map[string]string
@@ -46,7 +46,7 @@ func TestResolveSettingsRejectsInvalidValues(t *testing.T) {
 			}
 
 			// Act
-			_, err := ResolveSettings(tt.cfg, tt.flags)
+			_, err := Resolve(tt.cfg, tt.flags)
 
 			// Assert
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
@@ -56,7 +56,7 @@ func TestResolveSettingsRejectsInvalidValues(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsReportsAllInvalidValuesAtOnce(t *testing.T) {
+func TestResolveReportsAllInvalidValuesAtOnce(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
 	t.Setenv(EnvMaxConnections, "-5")
@@ -64,7 +64,7 @@ func TestResolveSettingsReportsAllInvalidValuesAtOnce(t *testing.T) {
 	cfg := instance.Config{HTTPCacheMaxMB: -1}
 
 	// Act
-	_, err := ResolveSettings(cfg, Flags{FetchInterval: ptr(-time.Second)})
+	_, err := Resolve(cfg, Flags{FetchInterval: ptr(-time.Second)})
 
 	// Assert
 	if err == nil {
@@ -80,17 +80,17 @@ func TestResolveSettingsReportsAllInvalidValuesAtOnce(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsAcceptsUpperBounds(t *testing.T) {
+func TestResolveAcceptsUpperBounds(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
 	cfg := instance.Config{HTTPCacheMaxMB: maxHTTPCacheMaxMB, MaxConnections: maxConnectionsCap, FetchIntervalMinutes: ptr(maxIntervalMinutes)}
 
 	// Act
-	s, err := ResolveSettings(cfg, Flags{})
+	s, err := Resolve(cfg, Flags{})
 
 	// Assert
 	if err != nil {
-		t.Fatalf("ResolveSettings: %v", err)
+		t.Fatalf("Resolve: %v", err)
 	}
 	if s.HTTPCacheMaxMB.Value != maxHTTPCacheMaxMB || s.FetchInterval.Value != maxDurationSetting {
 		t.Errorf("got cache %d MiB, interval %s", s.HTTPCacheMaxMB.Value, s.FetchInterval.Value)

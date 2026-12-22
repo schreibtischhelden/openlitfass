@@ -130,7 +130,10 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	}
 
 	// Month pages can repeat an event under another id, see dropSeen.
-	byContent := s.cfg.ForEach != nil && s.cfg.ForEach.Var == monthsVar
+	match := sameKey
+	if s.cfg.ForEach != nil && s.cfg.ForEach.Var == monthsVar {
+		match = sameKeyOrContent
+	}
 
 	var events []model.Event
 	seen := map[string]bool{}
@@ -152,7 +155,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 			})
 		}
 		if err == nil {
-			evs = dropSeen(evs, seen, byContent)
+			evs = dropSeen(evs, seen, match)
 			// The requests of one run count together.
 			if err := checkItemCount(len(events)+len(evs), s.run.MaxEvents); err != nil {
 				return nil, err
@@ -187,19 +190,31 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	return events, nil
 }
 
+// seenMatch says which earlier events make dropSeen drop an event.
+type seenMatch int
+
+const (
+	// sameKey drops an event whose key an earlier one had.
+	sameKey seenMatch = iota
+	// sameKeyOrContent also drops an event whose content an event of an
+	// earlier request had.
+	sameKeyOrContent
+)
+
 // dropSeen removes the events whose key is already in seen and adds the
 // keys of the others. Several requests of one source can return the same
 // event - a series in every month page of an iCal export, an event that
 // spans two months - and it should count once against the limits. The key
 // is the one merge.Dedupe merges by within a source.
 //
-// With byContent an event is also dropped when an earlier request
+// With sameKeyOrContent an event is also dropped when an earlier request
 // returned one with the same date, start time, title and venue under
 // another id. Some month-paged exports (WordPress My Calendar) give a
 // series a new UID in every month page and repeat its RRULE, so each page
 // expands into the same dates again. Events of one request are never
 // compared by content: two entries a publisher lists side by side stay.
-func dropSeen(evs []model.Event, seen map[string]bool, byContent bool) []model.Event {
+func dropSeen(evs []model.Event, seen map[string]bool, match seenMatch) []model.Event {
+	byContent := match == sameKeyOrContent
 	out := evs[:0]
 	var contents []string
 	for i := range evs {

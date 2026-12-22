@@ -17,20 +17,20 @@ import (
 // maxPages.
 const defaultMaxPages = 10
 
-type JSONSource struct {
+type jsonSource struct {
 	cfg config.SourceConfig
 	run Run
 }
 
-func NewJSONSource(cfg config.SourceConfig, run Run) *JSONSource {
-	return &JSONSource{cfg: cfg, run: run}
+func newJSONSource(cfg config.SourceConfig, run Run) *jsonSource {
+	return &jsonSource{cfg: cfg, run: run}
 }
 
-func (s *JSONSource) Name() string { return s.cfg.Name }
+func (s *jsonSource) Name() string { return s.cfg.Name }
 
 // Fetch reads cfg.URL and, if cfg.NextPath is set, follows the next-page
 // URLs (see config.SourceConfig.NextPath for when it stops).
-func (s *JSONSource) Fetch(ctx context.Context) ([]model.Event, error) {
+func (s *jsonSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	return s.fetch(ctx, s.run.Client.HTTPClient(), s.run.Clock.Frozen())
 }
 
@@ -38,7 +38,7 @@ func (s *JSONSource) Fetch(ctx context.Context) ([]model.Event, error) {
 // mapping takes as now (RunSample serves a sample through client).
 //
 //nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
-func (s *JSONSource) fetch(ctx context.Context, client *http.Client, clk model.Clock) ([]model.Event, error) {
+func (s *jsonSource) fetch(ctx context.Context, client *http.Client, clk model.Clock) ([]model.Event, error) {
 	// Mapping is a pointer (see config.SourceConfig doc comment) so "wcs"
 	// sources don't carry an empty mapping block; "rss"/"json" sources
 	// always set it, but fall back to the zero value defensively rather
@@ -102,7 +102,7 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, clk model.C
 	return events, nil
 }
 
-func (s *JSONSource) fetchPage(ctx context.Context, client *http.Client, url string) (interface{}, []interface{}, error) {
+func (s *jsonSource) fetchPage(ctx context.Context, client *http.Client, url string) (interface{}, []interface{}, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("build request: %w", err)

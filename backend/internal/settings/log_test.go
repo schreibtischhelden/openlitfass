@@ -8,7 +8,7 @@ import (
 	"openlitfass/backend/internal/instance"
 )
 
-func TestResolveSettingsLog(t *testing.T) {
+func TestResolveLog(t *testing.T) {
 	tests := []struct {
 		name                  string
 		flagFormat, flagLevel *string
@@ -44,7 +44,7 @@ func TestResolveSettingsLog(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsLogRejectsInvalidValues(t *testing.T) {
+func TestResolveLogRejectsInvalidValues(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
 	t.Setenv(EnvLogFormat, "xml")
@@ -52,11 +52,11 @@ func TestResolveSettingsLogRejectsInvalidValues(t *testing.T) {
 	cfg := instance.Config{LogFormat: "yaml", LogLevel: "trace"}
 
 	// Act
-	_, err := ResolveSettings(cfg, Flags{LogFormat: ptr(""), LogLevel: ptr("loud")})
+	_, err := Resolve(cfg, Flags{LogFormat: ptr(""), LogLevel: ptr("loud")})
 
 	// Assert
 	if err == nil {
-		t.Fatal("ResolveSettings accepted invalid log settings")
+		t.Fatal("Resolve accepted invalid log settings")
 	}
 	for _, want := range []string{`OL_LOG_FORMAT: invalid value "xml"`, `OL_LOG_LEVEL: invalid value "verbose"`, `instance.json logFormat: invalid value "yaml"`, `instance.json logLevel: invalid value "trace"`, `-log-format: invalid value ""`, `-log-level: invalid value "loud"`} {
 		if !strings.Contains(err.Error(), want) {

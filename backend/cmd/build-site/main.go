@@ -1,5 +1,5 @@
 // Command build-site assembles the deployable static site for an instance
-// (see internal/site.BuildSite).
+// (see internal/site.Build).
 //
 // Usage:
 //
@@ -11,7 +11,7 @@
 // exits with status 2), INSTANCE_DIR to $OL_INSTANCE_DIR. -static-pages,
 // -sitemap and -embed fall back to $OL_STATIC_PAGES, $OL_SITEMAP_GENERATOR
 // and $OL_EMBED, then to instance.json staticPages, sitemap and embed (all
-// off by default; see settings.ResolveSettings). -out defaults to <instance>/public.
+// off by default; see settings.Resolve). -out defaults to <instance>/public.
 // -log-format and -log-level fall back to $OL_LOG_FORMAT and $OL_LOG_LEVEL,
 // then to instance.json logFormat and logLevel (default text, info).
 package main
@@ -63,7 +63,7 @@ func main() {
 	if err != nil {
 		cli.FatalInstance(settings.EarlyLogger(os.Stderr, flags), err)
 	}
-	resolved, err := settings.ResolveSettings(inst.Config, flags)
+	resolved, err := settings.Resolve(inst.Config, flags)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
 		os.Exit(cli.ExitUsage)
@@ -74,7 +74,7 @@ func main() {
 	if out == "" {
 		out = inst.Path("public")
 	}
-	if err := site.BuildSite(inst, webDirResolved, out, resolved.SiteOptions(), time.Now, logger); err != nil {
+	if err := site.Build(inst, webDirResolved, out, resolved.SiteOptions(), time.Now, logger); err != nil {
 		logger.Error("site not built", logging.Err(err))
 		os.Exit(1)
 	}

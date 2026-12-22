@@ -57,7 +57,7 @@ func TestStartLoggingAndLogSettings(t *testing.T) {
 	// Arrange
 	t.Setenv(settings.EnvLogFormat, "json")
 	t.Setenv(settings.EnvLogLevel, "")
-	s, err := settings.ResolveSettings(instance.Config{LogFormat: "text"}, settings.Flags{})
+	s, err := settings.Resolve(instance.Config{LogFormat: "text"}, settings.Flags{})
 	if err != nil {
 		t.Fatal(err)
 	}

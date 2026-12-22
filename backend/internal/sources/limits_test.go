@@ -171,7 +171,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		clk := fixedClock(now)
 
 		// Act
-		_, err := NewJSONSource(cfg, Run{Clock: clk, MaxEvents: maxEvents}).fetch(context.Background(), client, clk)
+		_, err := newJSONSource(cfg, Run{Clock: clk, MaxEvents: maxEvents}).fetch(context.Background(), client, clk)
 
 		// Assert
 		wantItemLimitError(t, err)

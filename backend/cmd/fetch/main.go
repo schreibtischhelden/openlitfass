@@ -7,7 +7,7 @@
 //
 // $OL_FETCH_TIMEOUT, $OL_HTTP_CACHE, $OL_USER_AGENT_CONTACT,
 // $OL_ALLOW_PRIVATE_ADDRESSES and $OL_MAX_EVENTS_PER_SOURCE override
-// the same settings in instance.json (see settings.ResolveSettings).
+// the same settings in instance.json (see settings.Resolve).
 // -log-format and -log-level ($OL_LOG_FORMAT, $OL_LOG_LEVEL, instance.json
 // logFormat and logLevel) set the format and the lowest level of the log on
 // stderr.
@@ -51,7 +51,7 @@ func main() {
 	if err != nil {
 		cli.FatalInstance(settings.EarlyLogger(os.Stderr, flags), err)
 	}
-	resolved, err := settings.ResolveSettings(inst.Config, flags)
+	resolved, err := settings.Resolve(inst.Config, flags)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
 		os.Exit(cli.ExitUsage)
@@ -74,7 +74,7 @@ func main() {
 		stop()
 		os.Exit(130)
 	}
-	update.CheckForUpdate(ctx, logger)
+	update.Check(ctx, logger)
 	if err != nil {
 		logger.Error("fetch failed", logging.Err(err))
 		os.Exit(1)

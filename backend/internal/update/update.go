@@ -54,9 +54,9 @@ func Enabled(l *slog.Logger) bool {
 	return true
 }
 
-// CheckForUpdate runs one update check if Enabled, for
-// one-shot commands such as fetch. Failures are only logged, to l.
-func CheckForUpdate(ctx context.Context, l *slog.Logger) {
+// Check runs one update check if Enabled, for one-shot commands such as
+// fetch. Failures are only logged, to l.
+func Check(ctx context.Context, l *slog.Logger) {
 	if Enabled(l) {
 		newUpdateChecker(l).run(ctx)
 	}

@@ -30,7 +30,7 @@ func readFile(t *testing.T, path string) string {
 }
 
 //nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
-func TestBuildSiteStaticPages(t *testing.T) {
+func TestBuildStaticPages(t *testing.T) {
 	webDir, err := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestBuildSiteStaticPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(root, "out")
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
+	if err := Build(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -122,7 +122,7 @@ func TestBuildSiteStaticPages(t *testing.T) {
 }
 
 // Default (no OL_STATIC_PAGES / OL_SITEMAP_GENERATOR): no SEO extras.
-func TestBuildSiteDefaultsWithoutExtras(t *testing.T) {
+func TestBuildDefaultsWithoutExtras(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
@@ -135,7 +135,7 @@ func TestBuildSiteDefaultsWithoutExtras(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(root, "out")
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
+	if err := Build(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{StaticDir, "sitemap.xml", "robots.txt"} {
@@ -151,7 +151,7 @@ func TestBuildSiteDefaultsWithoutExtras(t *testing.T) {
 	}
 }
 
-func TestBuildSiteCustomScript(t *testing.T) {
+func TestBuildCustomScript(t *testing.T) {
 	// Arrange
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
@@ -168,7 +168,7 @@ func TestBuildSiteCustomScript(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil); err != nil {
+	if err := Build(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -187,7 +187,7 @@ func TestBuildSiteCustomScript(t *testing.T) {
 	}
 }
 
-func TestBuildSiteWritesAliasPages(t *testing.T) {
+func TestBuildWritesAliasPages(t *testing.T) {
 	// Arrange
 	webDir, err := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	if err != nil {
@@ -209,7 +209,7 @@ func TestBuildSiteWritesAliasPages(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
+	if err := Build(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 

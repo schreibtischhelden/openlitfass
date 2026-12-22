@@ -84,10 +84,10 @@ func FuzzBuildEvent(f *testing.F) {
 		if textclean.MultiLine(ev.Description) != ev.Description {
 			t.Errorf("control character in description %q", ev.Description)
 		}
-		if textclean.SafeURL(ev.URL, true) != ev.URL {
+		if textclean.SafeLinkOrMailto(ev.URL) != ev.URL {
 			t.Errorf("unsafe url %q", ev.URL)
 		}
-		if textclean.SafeURL(ev.Image, false) != ev.Image {
+		if textclean.SafeURL(ev.Image) != ev.Image {
 			t.Errorf("unsafe image url %q", ev.Image)
 		}
 		if ev.Price.Free && ev.Price.Amount != nil {

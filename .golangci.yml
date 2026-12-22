@@ -60,7 +60,6 @@ linters:
         - G306
   exclusions:
     presets:
-      - comments
       - common-false-positives
       - std-error-handling
     rules:

@@ -44,11 +44,14 @@ import (
 // FileName is the places file in the instance directory.
 const FileName = "places.json"
 
+// Type is a kind of place in "types" of the places file: its display name
+// and icon.
 type Type struct {
 	Name string   `json:"name"`
 	Icon []string `json:"icon"`
 }
 
+// Place is one entry in "places" of the places file.
 type Place struct {
 	ID           string   `json:"id"`
 	Name         string   `json:"name"`
@@ -80,6 +83,7 @@ type Place struct {
 	HoursView  []openinghours.Period `json:"hoursView,omitempty"`
 }
 
+// File is the places file (places.json), as Load returns it.
 type File struct {
 	Types  []Type  `json:"types"`
 	Places []Place `json:"places"`
@@ -131,7 +135,7 @@ func Load(path string, clk model.Clock) (*File, error) {
 			return nil, fmt.Errorf("%s: place id %q is used twice", path, p.ID)
 		case strings.TrimSpace(p.Name) == "":
 			return nil, fmt.Errorf("%s: place %q has no name", path, p.ID)
-		case p.URL != "" && textclean.SafeURL(p.URL, false) == "":
+		case p.URL != "" && textclean.SafeURL(p.URL) == "":
 			return nil, fmt.Errorf("%s: place %q: url must be a plain http(s) address without user information", path, p.ID)
 		case !types[p.Type]:
 			return nil, fmt.Errorf("%s: place %q: type %q is not one of the listed types", path, p.ID, p.Type)

@@ -189,7 +189,7 @@ func TestInstanceSourceFetch(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	src := NewInstanceSource(config.SourceConfig{Name: "kiez", Type: "openlitfass", URL: srv.URL + "/kiez"}, runAt(liveClock))
+	src := newInstanceSource(config.SourceConfig{Name: "kiez", Type: "openlitfass", URL: srv.URL + "/kiez"}, runAt(liveClock))
 
 	// Act
 	got, err := src.Fetch(context.Background())
@@ -221,7 +221,7 @@ func TestInstanceSourceWorksWithoutSiteJSON(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer srv.Close()
-	src := NewInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL}, runAt(liveClock))
+	src := newInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL}, runAt(liveClock))
 
 	// Act
 	got, err := src.Fetch(context.Background())
@@ -240,7 +240,7 @@ func TestInstanceSourceFailsWithoutEventsJSON(t *testing.T) {
 	// Arrange
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
-	src := NewInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL}, runAt(liveClock))
+	src := newInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL}, runAt(liveClock))
 
 	// Act
 	_, err := src.Fetch(context.Background())
@@ -253,7 +253,7 @@ func TestInstanceSourceFailsWithoutEventsJSON(t *testing.T) {
 
 func TestInstanceSourceIsRegistered(t *testing.T) {
 	t.Parallel()
-	if _, ok := newTypedSource(config.SourceConfig{Type: "openlitfass"}, runAt(liveClock)).(*InstanceSource); !ok {
+	if _, ok := newTypedSource(config.SourceConfig{Type: "openlitfass"}, runAt(liveClock)).(*instanceSource); !ok {
 		t.Fatal(`type "openlitfass" is not wired up in newTypedSource`)
 	}
 }

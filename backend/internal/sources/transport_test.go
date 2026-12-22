@@ -317,23 +317,23 @@ func TestEverySourceTypeSendsTheUserAgent(t *testing.T) {
 		fetch func(ctx context.Context) error
 	}{
 		{"rss", "/rss", func(ctx context.Context) error {
-			_, err := NewRSSSource(config.SourceConfig{Name: "rss", URL: rec.URL + "/rss", Mapping: m}, run).Fetch(ctx)
+			_, err := newRSSSource(config.SourceConfig{Name: "rss", URL: rec.URL + "/rss", Mapping: m}, run).Fetch(ctx)
 			return err
 		}},
 		{"json", "/json", func(ctx context.Context) error {
-			_, err := NewJSONSource(config.SourceConfig{Name: "json", URL: rec.URL + "/json", Mapping: m}, run).Fetch(ctx)
+			_, err := newJSONSource(config.SourceConfig{Name: "json", URL: rec.URL + "/json", Mapping: m}, run).Fetch(ctx)
 			return err
 		}},
 		{"html", "/html", func(ctx context.Context) error {
-			_, err := NewHTMLSource(config.SourceConfig{Name: "html", URL: rec.URL + "/html", ItemSelector: "div", Mapping: m}, run).Fetch(ctx)
+			_, err := newHTMLSource(config.SourceConfig{Name: "html", URL: rec.URL + "/html", ItemSelector: "div", Mapping: m}, run).Fetch(ctx)
 			return err
 		}},
 		{"ical", "/ical", func(ctx context.Context) error {
-			_, err := NewICalSource(config.SourceConfig{Name: "ical", URL: rec.URL + "/ical"}, run).Fetch(ctx)
+			_, err := newICalSource(config.SourceConfig{Name: "ical", URL: rec.URL + "/ical"}, run).Fetch(ctx)
 			return err
 		}},
 		{"wcs", "/wp-admin/admin-ajax.php", func(ctx context.Context) error {
-			_, err := NewWCSSource(config.SourceConfig{Name: "wcs", URL: rec.URL}, run).Fetch(ctx)
+			_, err := newWCSSource(config.SourceConfig{Name: "wcs", URL: rec.URL}, run).Fetch(ctx)
 			return err
 		}},
 		{"step", "/step", func(ctx context.Context) error {
@@ -365,7 +365,7 @@ func TestBlockedSourceReportsTheReason(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := newUARecorder(t, "User-agent: openLitfass\nDisallow: /\n")
-	src := NewJSONSource(config.SourceConfig{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}}, runAt(liveClock))
+	src := newJSONSource(config.SourceConfig{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}}, runAt(liveClock))
 
 	// Act
 	_, err := src.Fetch(context.Background())

@@ -118,7 +118,7 @@ func parseSample(cfg config.SourceConfig, sample []byte, clk model.Clock) ([]mod
 		// The page parsing of a json source lives in fetchPage, together
 		// with its request, so the sample is served through a client.
 		client := &http.Client{Transport: sampleResponder(sample)}
-		return NewJSONSource(cfg, Run{Clock: clk}).fetch(context.Background(), client, clk)
+		return newJSONSource(cfg, Run{Clock: clk}).fetch(context.Background(), client, clk)
 	case "ical":
 		body := string(sample)
 		if !strings.Contains(body, "BEGIN:VCALENDAR") {

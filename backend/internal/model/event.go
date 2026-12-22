@@ -185,8 +185,9 @@ type Event struct {
 
 	// Imported marks an event taken over from another openLitfass instance
 	// ("type": "openlitfass") that no source of this instance reports
-	// itself. Such events are not passed on to further instances (see
-	// sources.InstanceSource), so an event travels at most one hop.
+	// itself. Such events are not passed on to further instances (see the
+	// openlitfass source in package sources), so an event travels at most
+	// one hop.
 	Imported bool `json:"imported,omitempty"`
 
 	Source   SourceRef `json:"-"`

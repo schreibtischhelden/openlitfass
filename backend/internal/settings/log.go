@@ -43,7 +43,7 @@ func (s Settings) Logger(w io.Writer) *slog.Logger {
 
 // EarlyLogger is the logger of a command before instance.json is read:
 // format and level come from the flags and the OL_ variables only, an
-// invalid value is left for ResolveSettings to report.
+// invalid value is left for Resolve to report.
 func EarlyLogger(w io.Writer, f Flags) *slog.Logger {
 	pick := func(flag *string, env, def string, parse func(string) (string, error)) string {
 		raw := os.Getenv(env)

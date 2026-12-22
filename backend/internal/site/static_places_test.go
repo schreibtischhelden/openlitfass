@@ -12,7 +12,7 @@ import (
 
 // places.json: data/places.json for the app, orte/ pages with the events
 // held there, sitemap entries.
-func TestBuildSitePlaces(t *testing.T) {
+func TestBuildPlaces(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
@@ -29,7 +29,7 @@ func TestBuildSitePlaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(root, "out")
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
+	if err := Build(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 	if pj := readFile(t, filepath.Join(out, "data", "places.json")); !strings.Contains(pj, `"id": "hof"`) {
@@ -68,7 +68,7 @@ func TestBuildSitePlaces(t *testing.T) {
 // Place references: an event that names a place (id or ref) belongs to that
 // place only, even if another place's match terms fit; data/events.json in
 // the built site carries the resolved placeId for the app.
-func TestBuildSitePlaceReferences(t *testing.T) {
+func TestBuildPlaceReferences(t *testing.T) {
 	// Arrange
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
@@ -90,7 +90,7 @@ func TestBuildSitePlaceReferences(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
+	err = Build(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -116,7 +116,7 @@ func TestBuildSitePlaceReferences(t *testing.T) {
 	}
 }
 
-func TestBuildSitePlaceHours(t *testing.T) {
+func TestBuildPlaceHours(t *testing.T) {
 	// Arrange
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
@@ -136,7 +136,7 @@ func TestBuildSitePlaceHours(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
+	err = Build(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -163,7 +163,7 @@ func TestBuildSitePlaceHours(t *testing.T) {
 	}
 }
 
-func TestBuildSitePlaceOrigin(t *testing.T) {
+func TestBuildPlaceOrigin(t *testing.T) {
 	// Arrange
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
@@ -183,7 +183,7 @@ func TestBuildSitePlaceOrigin(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
+	err = Build(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -207,7 +207,7 @@ func TestBuildSitePlaceOrigin(t *testing.T) {
 	}
 }
 
-func TestBuildSitePlaceHoursUnknownHolidayList(t *testing.T) {
+func TestBuildPlaceHoursUnknownHolidayList(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
@@ -218,7 +218,7 @@ func TestBuildSitePlaceHoursUnknownHolidayList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := BuildSite(inst, webDir, filepath.Join(root, "out"), settings.SiteOptions{}, fixedNow, nil); err == nil || !strings.Contains(err.Error(), "feiertage") {
+	if err := Build(inst, webDir, filepath.Join(root, "out"), settings.SiteOptions{}, fixedNow, nil); err == nil || !strings.Contains(err.Error(), "feiertage") {
 		t.Errorf("got %v, want an error about the missing day list", err)
 	}
 }

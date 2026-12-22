@@ -1,4 +1,4 @@
-// Package site assembles the static site of an instance (BuildSite): the
+// Package site assembles the static site of an instance (Build): the
 // core front end, the instance's theme and data, and the optional static
 // pages, calendar feeds, sitemap and embed page.
 package site
@@ -22,7 +22,7 @@ import (
 	"openlitfass/backend/internal/settings"
 )
 
-// BuildMarker marks an output directory created by BuildSite; only such
+// BuildMarker marks an output directory created by Build; only such
 // directories are ever wiped.
 const BuildMarker = ".openlitfass-build"
 
@@ -54,7 +54,7 @@ func skipWebFile(rel string) bool {
 	return rel == "index.html" || strings.HasPrefix(rel, templatesDir+"/") || strings.HasSuffix(rel, ".test.js")
 }
 
-// BuildSite assembles the deployable static site for an instance into out:
+// Build assembles the deployable static site for an instance into out:
 //
 //  1. the core frontend (webDir, everything except index.html and tests)
 //  2. overlaid with <instance>/site/ (theme.css, logo.svg, fonts, ...)
@@ -68,14 +68,14 @@ func skipWebFile(rel string) bool {
 //  6. calendar feeds and per-event .ics files (kalender/, see feeds.go)
 //  7. data/site.json, manifest.webmanifest, sw.js with a build id
 //
-// out is wiped first, but only if BuildSite created it (BuildMarker) or it
+// out is wiped first, but only if Build created it (BuildMarker) or it
 // is empty/missing. now is the clock of the build (time.Now in production);
 // together with inst.Location it decides "today" for the static pages,
 // feeds, sitemap and embed.
 // l receives the log of the build (nil: nothing is logged).
 //
 //nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
-func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOptions, now func() time.Time, l *slog.Logger) error {
+func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions, now func() time.Time, l *slog.Logger) error {
 	l = logging.OrDiscard(l)
 	clk := model.Clock{Loc: inst.Location, Now: now}.Frozen()
 	if err := prepareOut(out, inst.Dir, webDir); err != nil {
@@ -147,11 +147,11 @@ func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOpt
 		}
 	}
 	if opts.Sitemap {
-		var pages []staticEvent
+		var pages *sitemapPages
 		if opts.StaticPages {
-			pages = events
+			pages = &sitemapPages{events: events, placeIDs: placeIDs}
 		}
-		if err := buildSitemap(inst, out, pages, opts.StaticPages, placeIDs, clk, l); err != nil {
+		if err := buildSitemap(inst, out, pages, clk, l); err != nil {
 			return err
 		}
 	}
@@ -374,7 +374,7 @@ func stampServiceWorker(path string, now time.Time) error {
 		return err
 	}
 	id := now.UTC().Format("20060102T150405")
-	return os.WriteFile(path, []byte(strings.ReplaceAll(string(data), "__BUILD_ID__", id)), 0o644) //nolint:gosec // path is sw.js inside the build directory created by BuildSite
+	return os.WriteFile(path, []byte(strings.ReplaceAll(string(data), "__BUILD_ID__", id)), 0o644) //nolint:gosec // path is sw.js inside the build directory created by Build
 }
 
 func fileExists(path string) bool {

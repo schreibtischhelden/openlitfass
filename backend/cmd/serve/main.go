@@ -19,7 +19,7 @@
 // to $OL_FETCH_INTERVAL, $OL_STATIC_PAGES, $OL_SITEMAP_GENERATOR and
 // $OL_EMBED, then to instance.json (fetchIntervalMinutes, staticPages,
 // sitemap, embed); see
-// settings.ResolveSettings. $OL_MAX_CONNECTIONS (instance.json maxConnections)
+// settings.Resolve. $OL_MAX_CONNECTIONS (instance.json maxConnections)
 // caps the open connections of the site's port,
 // (maxConnectionsPerClient) those of one client address while it is crowded. The timeouts and size limits of that port are
 // settings too (OL_HEADER_TIMEOUT, OL_BODY_TIMEOUT, OL_IDLE_TIMEOUT, OL_STALL_TIMEOUT,
@@ -94,7 +94,7 @@ func main() {
 	if err != nil {
 		cli.FatalInstance(settings.EarlyLogger(os.Stderr, flags), err)
 	}
-	resolved, err := settings.ResolveSettings(inst.Config, flags)
+	resolved, err := settings.Resolve(inst.Config, flags)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
 		os.Exit(cli.ExitUsage)

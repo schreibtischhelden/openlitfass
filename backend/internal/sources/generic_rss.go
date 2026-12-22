@@ -13,16 +13,16 @@ import (
 	"openlitfass/backend/internal/model"
 )
 
-type RSSSource struct {
+type rssSource struct {
 	cfg config.SourceConfig
 	run Run
 }
 
-func NewRSSSource(cfg config.SourceConfig, run Run) *RSSSource {
-	return &RSSSource{cfg: cfg, run: run}
+func newRSSSource(cfg config.SourceConfig, run Run) *rssSource {
+	return &rssSource{cfg: cfg, run: run}
 }
 
-func (s *RSSSource) Name() string { return s.cfg.Name }
+func (s *rssSource) Name() string { return s.cfg.Name }
 
 type rssFeed struct {
 	Channel struct {
@@ -54,7 +54,7 @@ func putRSSValue(item map[string]interface{}, key, v string) {
 	item[key] = v
 }
 
-func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
+func (s *rssSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.cfg.URL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)

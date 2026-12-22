@@ -18,9 +18,9 @@ import (
 	"openlitfass/backend/internal/writer"
 )
 
-// Calendar feeds: build-site writes iCalendar files that calendar apps can
-// subscribe to (webcal://), and one file per event for the app's
-// "In Kalender" button:
+// FeedsDir is the directory of the calendar feeds: build-site writes
+// iCalendar files that calendar apps can subscribe to (webcal://), and one
+// file per event for the app's "In Kalender" button:
 //
 //	kalender/alle.ics               every upcoming event
 //	kalender/kategorie/<slug>.ics   one per category in categories.json

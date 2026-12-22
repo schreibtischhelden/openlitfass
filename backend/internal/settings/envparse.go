@@ -77,7 +77,7 @@ func EnvOr(key, def string) string {
 
 // EnvBool parses $key as a boolean (true/false, 1/0, …); unset or empty
 // gives def. An invalid value gives def and an error naming key and value
-// for the caller to log; callers that may stop on it use ResolveSettings,
+// for the caller to log; callers that may stop on it use Resolve,
 // which reports it as an error.
 func EnvBool(key string, def bool) (bool, error) {
 	v := os.Getenv(key)

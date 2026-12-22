@@ -70,7 +70,7 @@ func TestInboxRepeatFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "alt.json"), []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	evs, err := NewInboxSource(dir, "", testClock, nil).Fetch(context.Background())
+	evs, err := newInboxSource(dir, "", testClock, nil).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestInboxPriceNormalized(t *testing.T) {
 	data := []byte(`{"title":"Konzert","date":"2030-05-01","price":{"amount":9,"advance":11.34,"door":0}}`)
 
 	// Act
-	ev, err := parseInboxEvent(data, "konzert.json", time.Date(2030, 4, 1, 0, 0, 0, 0, time.UTC), true)
+	ev, err := parseInboxEvent(data, "konzert.json", time.Date(2030, 4, 1, 0, 0, 0, 0, time.UTC))
 
 	// Assert
 	if err != nil {
@@ -214,7 +214,7 @@ func TestInboxOpenEndedFileStays(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	evs, err := NewInboxSource(inbox, holidays, testClock, nil).Fetch(context.Background())
+	evs, err := newInboxSource(inbox, holidays, testClock, nil).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestInboxOpenEndedFileStays(t *testing.T) {
 	if err := os.WriteFile(holidays, []byte(`{"feiertage": ["weihnachten"]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewInboxSource(inbox, holidays, testClock, nil).Fetch(context.Background()); err == nil {
+	if _, err := newInboxSource(inbox, holidays, testClock, nil).Fetch(context.Background()); err == nil {
 		t.Error("a broken holidays.json should fail the source")
 	}
 }
@@ -245,8 +245,8 @@ func TestInboxLogsMissingAndEmptyDirectory(t *testing.T) {
 	logger := logging.New(&buf, logging.FormatText, logging.LevelDebug)
 
 	// Act
-	_, errMissing := NewInboxSource(missing, "", testClock, logger).Fetch(context.Background())
-	_, errEmpty := NewInboxSource(empty, "", testClock, logger).Fetch(context.Background())
+	_, errMissing := newInboxSource(missing, "", testClock, logger).Fetch(context.Background())
+	_, errEmpty := newInboxSource(empty, "", testClock, logger).Fetch(context.Background())
 
 	// Assert
 	if errMissing != nil || errEmpty != nil {
@@ -279,7 +279,7 @@ func TestInboxRefusesUnknownFields(t *testing.T) {
 			logger, buf := captureLog()
 
 			// Act
-			evs, err := NewInboxSource(dir, "", testClock, logger).Fetch(context.Background())
+			evs, err := newInboxSource(dir, "", testClock, logger).Fetch(context.Background())
 
 			// Assert: the file is left in place and gives no event
 			if err != nil || len(evs) != 0 {
@@ -306,7 +306,7 @@ func TestInboxKnownFieldsStillLoad(t *testing.T) {
 	}
 
 	// Act
-	evs, err := NewInboxSource(dir, "", testClock, nil).Fetch(context.Background())
+	evs, err := newInboxSource(dir, "", testClock, nil).Fetch(context.Background())
 
 	// Assert
 	if err != nil || len(evs) != 1 {

@@ -144,7 +144,11 @@ func applyFilters(events []model.Event, cfg config.SourceConfig, rules filterRul
 		if e.Postponed {
 			e.Cancelled = true
 		}
-		e.Image = keptImage(e.Image, cfg.Images)
+		if cfg.Images {
+			e.Image = keptImage(e.Image)
+		} else {
+			e.Image = ""
+		}
 		if e.Place == "" {
 			e.Place = cfg.Place
 		}
@@ -341,12 +345,12 @@ func markCancelledByTitle(e *model.Event) {
 	}
 }
 
-// keptImage returns raw if the source allows images and raw is an absolute
-// https URL with a host, "" otherwise. Plain http would be blocked or
-// rewritten as mixed content on an https site, and anything else (data:,
-// javascript:, relative paths) has no business in og:image or an <img>.
-func keptImage(raw string, allowed bool) string {
-	if !allowed || raw == "" {
+// keptImage returns raw if it is an absolute https URL with a host, ""
+// otherwise. Plain http would be blocked or rewritten as mixed content on
+// an https site, and anything else (data:, javascript:, relative paths) has
+// no business in og:image or an <img>.
+func keptImage(raw string) string {
+	if raw == "" {
 		return ""
 	}
 	u, err := url.Parse(strings.TrimSpace(raw))

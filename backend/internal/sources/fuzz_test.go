@@ -157,7 +157,11 @@ func FuzzInboxEvent(f *testing.F) {
 		if err := json.Unmarshal([]byte(data), &wrap); err != nil {
 			return
 		}
-		ev, err := parseInboxEvent([]byte(data), "inbox/fuzz.json", now, wrap.Repeat == nil)
+		parse := parseInboxEvent
+		if wrap.Repeat != nil {
+			parse = parseInboxTemplate
+		}
+		ev, err := parse([]byte(data), "inbox/fuzz.json", now)
 		if err != nil {
 			return
 		}

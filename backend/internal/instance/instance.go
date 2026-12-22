@@ -75,7 +75,7 @@ type Config struct {
 	FuzzyMerge bool `json:"fuzzyMerge,omitempty"`
 
 	// The settings below can also be set as OL_ environment variables,
-	// which win over instance.json (resolved by settings.ResolveSettings).
+	// which win over instance.json (resolved by settings.Resolve).
 
 	// StaticPages renders a page per event (termine/) and pre-renders the
 	// start page. Off by default; OL_STATIC_PAGES overrides it.
@@ -246,13 +246,30 @@ func (i Instance) Path(elem ...string) string {
 	return filepath.Join(append([]string{i.Dir}, elem...)...)
 }
 
-func (i Instance) SourcesDir() string       { return i.Path("sources") }
-func (i Instance) InboxDir() string         { return i.Path("inbox") }
+// SourcesDir holds one configuration file per source (sources/*.json).
+func (i Instance) SourcesDir() string { return i.Path("sources") }
+
+// InboxDir holds the hand-written event files (inbox/*.json).
+func (i Instance) InboxDir() string { return i.Path("inbox") }
+
+// CategoryRegistry is the category file (categories.json).
 func (i Instance) CategoryRegistry() string { return i.Path("categories.json") }
-func (i Instance) HolidaysFile() string     { return i.Path("holidays.json") }
-func (i Instance) SiteDir() string          { return i.Path("site") }
-func (i Instance) DataDir() string          { return i.Path("data") }
-func (i Instance) EventsOutput() string     { return i.Path("data", "events.json") }
+
+// HolidaysFile holds the named day lists (holidays.json).
+func (i Instance) HolidaysFile() string { return i.Path("holidays.json") }
+
+// SiteDir holds the instance's theme, logo and pages (site/).
+func (i Instance) SiteDir() string { return i.Path("site") }
+
+// DataDir holds the files fetch generates (data/), committed with the
+// instance.
+func (i Instance) DataDir() string { return i.Path("data") }
+
+// EventsOutput is the events file fetch writes (data/events.json).
+func (i Instance) EventsOutput() string { return i.Path("data", "events.json") }
+
+// CategoriesOutput is the category menu fetch writes
+// (data/categories.json).
 func (i Instance) CategoriesOutput() string { return i.Path("data", "categories.json") }
 
 // HTTPCacheDir holds the HTTP cache of the sources. It is neither
