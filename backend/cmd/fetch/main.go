@@ -3,7 +3,7 @@
 // internal/app.Fetch). Intended for CI workflows; `serve` does the same on
 // a schedule. Works the same locally:
 //
-//	go run ./cmd/fetch ../path/to/instance     (or $OL_INSTANCE_DIR, else ".")
+//	go run ./cmd/fetch [-version] ../path/to/instance     (or $OL_INSTANCE_DIR, else ".")
 //
 // $OL_FETCH_TIMEOUT, $OL_HTTP_CACHE, $OL_USER_AGENT_CONTACT,
 // $OL_ALLOW_PRIVATE_ADDRESSES and $OL_MAX_EVENTS_PER_SOURCE override
@@ -15,18 +15,25 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log"
 	"os"
 	"time"
 
 	"openlitfass/backend/internal/app"
+	"openlitfass/backend/internal/cli"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/update"
 )
 
 func main() {
-	inst, err := instance.Load(instance.Dir(os.Args[1:]))
+	fs := flag.NewFlagSet("fetch", flag.ContinueOnError)
+	if done, code := cli.Parse(fs, "Runs every source of an openLitfass instance and writes its data/ directory.", "fetch [INSTANCE_DIR]", os.Args[1:], os.Stdout, os.Stderr); done {
+		os.Exit(code)
+	}
+
+	inst, err := instance.Load(instance.Dir(fs.Args()))
 	if err != nil {
 		log.Fatalf("load instance: %v", err)
 	}

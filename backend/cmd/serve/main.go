@@ -6,7 +6,7 @@
 //
 // Usage:
 //
-//	serve [-addr :8080] [-interval 6h] [-metrics-addr :9090] [-health-addr 127.0.0.1:8081]
+//	serve [-version] [-addr :8080] [-interval 6h] [-metrics-addr :9090] [-health-addr 127.0.0.1:8081]
 //	      [-web DIR] [-public DIR]
 //	      [-static-pages] [-sitemap] [-embed] [INSTANCE_DIR]
 //
@@ -30,6 +30,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"openlitfass/backend/internal/cli"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/server"
 	"openlitfass/backend/internal/settings"
@@ -45,7 +46,9 @@ func main() {
 	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
 	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
 	embed := flag.Bool("embed", false, "embed.html for iframes on other websites (default: $OL_EMBED, else instance.json embed)")
-	flag.Parse()
+	if done, code := cli.Parse(flag.CommandLine, "Serves an openLitfass instance and refreshes it on an interval.", "serve [-addr :8080] [-interval 6h] [-metrics-addr ADDR] [-health-addr ADDR] [-web DIR] [-public DIR] [-static-pages] [-sitemap] [-embed] [INSTANCE_DIR]", os.Args[1:], os.Stdout, os.Stderr); done {
+		os.Exit(code)
+	}
 
 	var flags settings.Flags
 	flag.Visit(func(f *flag.Flag) {
@@ -75,7 +78,7 @@ func main() {
 		MaxConnections: resolved.MaxConnections.Value, MaxConnectionsPerClient: resolved.MaxConnectionsPerClient.Value,
 		Disable: resolved.Disabled(),
 	}
-	log.Printf("openLitfass %s, instance %q (%s)", settings.Version, inst.Config.Name, inst.Dir)
+	log.Printf("%s, instance %q (%s)", settings.VersionString(), inst.Config.Name, inst.Dir)
 	log.Printf("settings: %s", resolved)
 	err = s.Run(ctx, *addr)
 	stop()
