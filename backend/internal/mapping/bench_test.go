@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 	"testing"
-	"time"
 )
 
 // BenchmarkMap maps 200 items of a JSON or RSS source whose rules use regexes.
@@ -37,7 +36,7 @@ func BenchmarkMap(b *testing.B) {
 			"start":    "2026-12-24T19:00:00",
 		}
 	}
-	now := time.Now()
+	now := testClock
 	b.ReportAllocs()
 	for b.Loop() {
 		for _, it := range items {

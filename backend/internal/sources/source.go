@@ -71,8 +71,9 @@ type Source interface {
 //
 // inboxDir (<instance>/inbox/) holds hand-authored single-event files, see
 // https://docs.openlitfass.org/?page=inbox; holidaysFile (<instance>/holidays.json) holds the named
-// day lists their recurring events refer to.
-func All(sourcesDir, inboxDir, holidaysFile string) []Source {
+// day lists their recurring events refer to. clk is the instance timezone
+// and clock every source and filter works with.
+func All(sourcesDir, inboxDir, holidaysFile string, clk model.Clock) []Source {
 	dir := sourcesDir
 
 	configs, err := config.Load(dir)
@@ -88,7 +89,7 @@ func All(sourcesDir, inboxDir, holidaysFile string) []Source {
 			continue
 		}
 
-		src := newTypedSource(c)
+		src := newTypedSource(c, clk)
 		if src == nil {
 			log.Printf("source %q: unknown type %q, skipping", c.Name, c.Type)
 			continue
@@ -96,7 +97,7 @@ func All(sourcesDir, inboxDir, holidaysFile string) []Source {
 		timeout := sourceTimeout(c.TimeoutSeconds)
 		isPaced := false
 		if usesSteps(&c) {
-			src = newStepSource(c, newTypedSource)
+			src = newStepSource(c, newTypedSource, clk)
 			// The step source limits each request itself; the run's
 			// context bounds the whole source.
 			isPaced = c.RequestDelaySeconds > 0
@@ -124,7 +125,7 @@ func All(sourcesDir, inboxDir, holidaysFile string) []Source {
 			src = withAuth(src, c)
 		}
 		lane := laneKey(c.URL)
-		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c)), timeout), lane)
+		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c, clk)), timeout), lane)
 		if c.Path != "" {
 			wrapped = withStatusTracking(wrapped, c.Path)
 		}
@@ -137,7 +138,7 @@ func All(sourcesDir, inboxDir, holidaysFile string) []Source {
 	}
 
 	// Add hand-written sources here, e.g.:
-	// all = append(all, harden(withCommonFilters(NewSomeICalSource(...), someConfig)))
+	// all = append(all, harden(withCommonFilters(NewSomeICalSource(..., clk), someConfig, clk)))
 
 	// The inbox: hand-authored single-event JSON files (see
 	// https://docs.openlitfass.org/?page=inbox), the manual counterpart to the fetched
@@ -149,27 +150,27 @@ func All(sourcesDir, inboxDir, holidaysFile string) []Source {
 	// events" rule actually applies) and harden, like every other source.
 	// Images: true because an inbox file is written by the instance's own
 	// editors, who decide about the image themselves.
-	all = append(all, harden(withCommonFilters(NewInboxSource(inboxDir, holidaysFile), config.SourceConfig{Name: "inbox", Images: true})))
+	all = append(all, harden(withCommonFilters(NewInboxSource(inboxDir, holidaysFile, clk), config.SourceConfig{Name: "inbox", Images: true}, clk)))
 
 	return append(all, paced...)
 }
 
 // newTypedSource builds the fetcher for c.Type, or returns nil for an
 // unknown type.
-func newTypedSource(c config.SourceConfig) Source {
+func newTypedSource(c config.SourceConfig, clk model.Clock) Source {
 	switch c.Type {
 	case "rss":
-		return NewRSSSource(c)
+		return NewRSSSource(c, clk)
 	case "json":
-		return NewJSONSource(c)
+		return NewJSONSource(c, clk)
 	case "html":
-		return NewHTMLSource(c)
+		return NewHTMLSource(c, clk)
 	case "ical":
-		return NewICalSource(c)
+		return NewICalSource(c, clk)
 	case "wcs":
-		return NewWCSSource(c)
+		return NewWCSSource(c, clk)
 	case "openlitfass":
-		return NewInstanceSource(c)
+		return NewInstanceSource(c, clk)
 	}
 	return nil
 }

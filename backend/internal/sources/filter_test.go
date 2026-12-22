@@ -119,10 +119,10 @@ func TestMarkCancelledByTitlePostponed(t *testing.T) {
 }
 
 func TestFilterEventsPostponedImpliesCancelled(t *testing.T) {
-	now := time.Date(2026, 12, 1, 12, 0, 0, 0, model.Local)
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, testLoc)
 	events := []model.Event{{Title: "Konzert", Date: "2026-12-20", Postponed: true}}
 
-	kept, err := filterEvents(events, config.SourceConfig{Name: "s"}, now, nil)
+	kept, err := filterEvents(events, config.SourceConfig{Name: "s"}, fixedClock(now), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,10 +378,10 @@ func TestCommonFiltersDropImagesUnlessAllowed(t *testing.T) {
 	}
 }
 
-// applyCommonFilters applies the filters of cfg as of now; the regexes of cfg
+// applyCommonFilters applies the filters of cfg as of testNow; the regexes of cfg
 // must be valid.
 func applyCommonFilters(events []model.Event, cfg config.SourceConfig) []model.Event {
-	got, err := filterEvents(events, cfg, time.Now(), nil)
+	got, err := filterEvents(events, cfg, testClock, nil)
 	if err != nil {
 		panic(err)
 	}
@@ -405,7 +405,7 @@ func TestCommonFiltersInvalidRegexFailsSource(t *testing.T) {
 	}
 	for kind, cfg := range tests {
 		inner := &stubSource227{}
-		_, err := withCommonFilters(inner, cfg).Fetch(context.Background())
+		_, err := withCommonFilters(inner, cfg, testClock).Fetch(context.Background())
 		if err == nil {
 			t.Fatalf("%s: invalid regex did not fail the source", kind)
 		}
@@ -417,5 +417,41 @@ func TestCommonFiltersInvalidRegexFailsSource(t *testing.T) {
 		if inner.calls != 0 {
 			t.Errorf("%s: source fetched although its rules are invalid", kind)
 		}
+	}
+}
+
+// staticSource returns its events.
+type staticSource []model.Event
+
+func (s staticSource) Name() string                                 { return "static" }
+func (s staticSource) Fetch(context.Context) ([]model.Event, error) { return s, nil }
+
+// "Past" is decided by the clock in the instance timezone, also outside
+// Berlin: 04:59 UTC is still 21 December in New York, 05:01 UTC is not.
+func TestCommonFiltersDropPastAroundMidnightInInstanceZone(t *testing.T) {
+	newYork := mustLoadLocation("America/New_York")
+	src := staticSource{{Title: "Spätfilm", Date: "2026-12-21", StartTime: "23:45"}, {Title: "Frühstück", Date: "2026-12-22"}}
+	for name, tt := range map[string]struct {
+		now  time.Time
+		want int
+	}{
+		"before midnight": {time.Date(2026, 12, 22, 4, 59, 0, 0, time.UTC), 2},
+		"after midnight":  {time.Date(2026, 12, 22, 5, 1, 0, 0, time.UTC), 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			filtered := withCommonFilters(src, config.SourceConfig{Name: "static"}, model.FixedClock(newYork, tt.now))
+
+			// Act
+			kept, err := filtered.Fetch(context.Background())
+
+			// Assert
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(kept) != tt.want {
+				t.Errorf("kept %d events, want %d: %+v", len(kept), tt.want, kept)
+			}
+		})
 	}
 }

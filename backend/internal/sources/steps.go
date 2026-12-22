@@ -29,15 +29,16 @@ func usesSteps(cfg *config.SourceConfig) bool {
 // cfg.Type built by build. The typed sources stay unaware of steps.
 type stepSource struct {
 	cfg   config.SourceConfig
-	build func(config.SourceConfig) Source
+	build func(config.SourceConfig, model.Clock) Source
+	clock model.Clock
 	// delay and requestTimeout pace the requests (cfg.RequestDelaySeconds);
 	// both zero means no pacing and no per-request limit.
 	delay          time.Duration
 	requestTimeout time.Duration
 }
 
-func newStepSource(cfg config.SourceConfig, build func(config.SourceConfig) Source) *stepSource {
-	s := &stepSource{cfg: cfg, build: build}
+func newStepSource(cfg config.SourceConfig, build func(config.SourceConfig, model.Clock) Source, clk model.Clock) *stepSource {
+	s := &stepSource{cfg: cfg, build: build, clock: clk}
 	if cfg.RequestDelaySeconds > 0 {
 		s.delay = time.Duration(cfg.RequestDelaySeconds) * time.Second
 		s.requestTimeout = sourceTimeout(cfg.TimeoutSeconds)
@@ -87,7 +88,8 @@ func (p *pacer) do(ctx context.Context, rawURL string, request func(context.Cont
 
 func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	p := &pacer{delay: s.delay, timeout: s.requestTimeout, readyAt: httpfetch.ReadyAt}
-	vars := baseVars(s.cfg.DaysAhead, time.Now())
+	clk := s.clock.Frozen()
+	vars := baseVars(s.cfg.DaysAhead, clk.LocalNow())
 	// linkFrom is, per collected variable, the URL of the step that
 	// collected it: a variable used as a whole URL (a collected link) must
 	// stay on that step's host (httpfetch.CheckFollowUpURL).
@@ -142,7 +144,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		if err == nil {
 			err = p.do(ctx, u, func(ctx context.Context) error {
 				var err error
-				evs, err = s.build(c).Fetch(ctx)
+				evs, err = s.build(c, clk).Fetch(ctx)
 				return err
 			})
 		}

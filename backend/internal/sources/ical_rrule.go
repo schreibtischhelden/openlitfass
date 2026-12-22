@@ -18,8 +18,9 @@ var weekdays = map[string]time.Weekday{
 // COUNT is honoured, but not returned and not held against
 // maxOccurrences: a series that began years ago still shows its dates in
 // the window. Unsupported rule parts make it fall back to the first
-// occurrence only, with a log line.
-func expandRRule(start time.Time, rule string, ex map[int64]bool, from, to time.Time) []time.Time {
+// occurrence only, with a log line. A floating UNTIL is in loc, the
+// instance timezone.
+func expandRRule(start time.Time, rule string, ex map[int64]bool, from, to time.Time, loc *time.Location) []time.Time {
 	parts := map[string]string{}
 	for _, kv := range strings.Split(rule, ";") {
 		if k, v, ok := strings.Cut(kv, "="); ok {
@@ -37,7 +38,7 @@ func expandRRule(start time.Time, rule string, ex map[int64]bool, from, to time.
 	}
 	until := to
 	if u := parts["UNTIL"]; u != "" {
-		if t, _, err := parseICalTime(icalProp{value: u, params: map[string]string{}}, ""); err == nil {
+		if t, _, err := parseICalTime(icalProp{value: u, params: map[string]string{}}, "", loc); err == nil {
 			if len(u) == 8 {
 				t = t.AddDate(0, 0, 1) // date-only UNTIL is inclusive
 			} else {

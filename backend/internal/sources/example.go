@@ -11,12 +11,14 @@ import (
 // NOT registered in All() (see source.go) so it has no effect on real runs.
 // Copy this file when wiring up a real source: implement Name() and Fetch(),
 // normalize into model.Event, set Source.Name/Source.SourceID (used to
-// derive a stable Event.ID and to dedupe), and use model.LocalParts to turn
+// derive a stable Event.ID and to dedupe), and use Clock.LocalParts to turn
 // a time.Time into the Date/StartTime/EndTime strings the frontend expects.
-type ExampleSource struct{}
+type ExampleSource struct {
+	clock model.Clock
+}
 
-func NewExampleSource() *ExampleSource {
-	return &ExampleSource{}
+func NewExampleSource(clk model.Clock) *ExampleSource {
+	return &ExampleSource{clock: clk}
 }
 
 func (s *ExampleSource) Name() string {
@@ -24,12 +26,12 @@ func (s *ExampleSource) Name() string {
 }
 
 func (s *ExampleSource) Fetch(_ context.Context) ([]model.Event, error) {
-	now := time.Now().UTC()
+	now := s.clock.Now().UTC()
 	start := now.Add(48 * time.Hour).Truncate(time.Hour)
 	end := start.Add(2 * time.Hour)
 
-	date, startTime := model.LocalParts(start)
-	_, endTime := model.LocalParts(end)
+	date, startTime := s.clock.LocalParts(start)
+	_, endTime := s.clock.LocalParts(end)
 
 	events := []model.Event{
 		{

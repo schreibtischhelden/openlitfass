@@ -51,10 +51,10 @@ func FuzzParseICal(f *testing.F) {
 	f.Add(cal("BEGIN:VEVENT\r\nUID:m\r\nDTSTART;TZID=Europe/Berlin:20261212T140000\r\nRRULE:FREQ=MONTHLY;INTERVAL=2;BYDAY=2SA,-1FR\r\nEXDATE;TZID=Europe/Berlin:20261225T140000\r\nSUMMARY:Monatlich\r\nEND:VEVENT\r\n",
 		"BEGIN:VEVENT\r\nUID:n\r\nDTSTART:20261231T100000Z\r\nRRULE:FREQ=MONTHLY;BYMONTHDAY=31,-1;COUNT=5\r\nSUMMARY:Monatsende\r\nEND:VEVENT\r\n"), "")
 	from, to := icalWindow("2026-12-01", 90)
-	now := time.Date(2026, 12, 1, 12, 0, 0, 0, model.Local)
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, testLoc)
 	fromDay, toDay := from.Format("2006-01-02"), to.Format("2006-01-02")
 	f.Fuzz(func(t *testing.T, body, utcAs string) {
-		evs, err := parseICal(body, config.SourceConfig{Name: "fuzz", ICalUTCAs: utcAs}, from, to, now)
+		evs, err := parseICal(body, config.SourceConfig{Name: "fuzz", ICalUTCAs: utcAs}, from, to, fixedClock(now))
 		if err != nil {
 			return
 		}
@@ -78,9 +78,9 @@ func FuzzParseHTMLEvents(f *testing.F) {
 	f.Add(readSeed(f, "testdata/jevents-list.html"))
 	f.Add(`<div id="jevents_body"><div class="schatten"><div class="headline"><h2>x</h2><p>a</p><p>18:00 - 1:00</p></div></div></div>`)
 	f.Add(`<div id="jevents_body"><div class="schatten">`)
-	now := time.Date(2026, 12, 3, 12, 0, 0, 0, model.Local)
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, testLoc)
 	f.Fuzz(func(t *testing.T, body string) {
-		evs, err := parseHTMLEvents(body, cfg, now)
+		evs, err := parseHTMLEvents(body, cfg, fixedClock(now))
 		if err != nil {
 			return
 		}
@@ -159,7 +159,7 @@ func FuzzInboxEvent(f *testing.F) {
 	f.Add(`{"title":"Markt","repeat":{"weekdays":["mi"],"from":"04-01","until":"10-31","dates":["*-01"]}}`)
 	f.Add(`{"title":" ","date":"2026-02-30"}`)
 	f.Add(`{"title":"x","date":"2026-12-05","price":{}}`)
-	now := time.Date(2026, 12, 3, 12, 0, 0, 0, model.Local)
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, testLoc)
 	f.Fuzz(func(t *testing.T, data string) {
 		var wrap struct {
 			Repeat *inboxRepeat `json:"repeat"`
@@ -195,15 +195,15 @@ func FuzzWCS(f *testing.F) {
 	f.Add("2026-12-04", "<p")
 	f.Add("2026-13-45T25:61:61Z", "&#x1F600;<br/>")
 	f.Fuzz(func(t *testing.T, ts, excerpt string) {
-		if tm, err := parseWCSLocal(ts); err == nil {
-			date, _ := model.LocalParts(tm)
+		if tm, err := parseWCSLocal(ts, testLoc); err == nil {
+			date, _ := model.LocalParts(tm, testLoc)
 			checkDate(t, "wcs", date)
 		}
 		body, err := json.Marshal([]map[string]string{{"title": "Kurs", "start": ts, "excerpt": excerpt}})
 		if err != nil {
 			t.Skip()
 		}
-		events, err := parseWCS(body, config.SourceConfig{Name: "wcs"}, time.Now())
+		events, err := parseWCS(body, config.SourceConfig{Name: "wcs"}, liveClock)
 		if err != nil {
 			t.Fatalf("parseWCS(%s): %v", body, err)
 		}

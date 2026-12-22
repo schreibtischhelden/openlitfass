@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/textclean"
 )
 
@@ -53,7 +54,7 @@ func FuzzBuildEvent(f *testing.F) {
 	if err := m.Compile(); err != nil {
 		f.Fatal(err)
 	}
-	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	now := model.FixedClock(testClock.Loc, time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC))
 	f.Fuzz(func(t *testing.T, item, layout string) {
 		var node interface{}
 		if err := json.Unmarshal([]byte(item), &node); err != nil {

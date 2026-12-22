@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/model"
 )
 
 // defaultStepDays is the length of the {today}..{until} window when a
@@ -24,12 +23,12 @@ const monthsVar = "months"
 
 // baseVars are the placeholders available without any step: {today} and
 // {until} (today + daysAhead, instance-local, YYYY-MM-DD) and the list
-// "months" (see monthsVar).
+// "months" (see monthsVar). now is in the instance timezone.
 func baseVars(daysAhead int, now time.Time) map[string][]string {
 	if daysAhead <= 0 {
 		daysAhead = defaultStepDays
 	}
-	today := now.In(model.Local)
+	today := now
 	until := today.AddDate(0, 0, daysAhead)
 	return map[string][]string{
 		"today":   {today.Format("2006-01-02")},

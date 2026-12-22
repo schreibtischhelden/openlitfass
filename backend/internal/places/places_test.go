@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"openlitfass/backend/internal/model"
 )
@@ -19,7 +20,7 @@ func write(t *testing.T, body string) string {
 }
 
 func TestLoadMissingIsNotAnError(t *testing.T) {
-	f, err := Load(filepath.Join(t.TempDir(), FileName))
+	f, err := load(filepath.Join(t.TempDir(), FileName))
 	if err != nil || f != nil {
 		t.Errorf("got %v, %v; want nil, nil", f, err)
 	}
@@ -36,11 +37,11 @@ func TestLoadValidates(t *testing.T) {
 		"url with userinfo": `{` + types + `,"places":[{"id":"a","name":"x","type":"Park","url":"https://weissens.ee@evil.example/"}]}`,
 		"url not http":      `{` + types + `,"places":[{"id":"a","name":"x","type":"Park","url":"javascript:alert(1)"}]}`,
 	} {
-		if _, err := Load(write(t, body)); err == nil {
+		if _, err := load(write(t, body)); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
 	}
-	f, err := Load(write(t, `{`+types+`,"places":[{"id":"weisser-see","name":"Weißer See","type":"Park"}]}`))
+	f, err := load(write(t, `{`+types+`,"places":[{"id":"weisser-see","name":"Weißer See","type":"Park"}]}`))
 	if err != nil || len(f.Places) != 1 {
 		t.Fatalf("valid file: %v, %+v", err, f)
 	}
@@ -78,7 +79,7 @@ func TestLoadValidatesRefs(t *testing.T) {
 		"ref is an id":   `[{"id":"a","name":"x","type":"Park"},{"id":"b","name":"y","type":"Park","refs":["a"]}]`,
 		"ref used twice": `[{"id":"a","name":"x","type":"Park","refs":["vow:1"]},{"id":"b","name":"y","type":"Park","refs":["vow:1"]}]`,
 	} {
-		if _, err := Load(write(t, `{`+types+`,"places":`+places+`}`)); err == nil {
+		if _, err := load(write(t, `{`+types+`,"places":`+places+`}`)); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
 	}
@@ -86,7 +87,7 @@ func TestLoadValidatesRefs(t *testing.T) {
 
 func TestPlaceForResolutionOrder(t *testing.T) {
 	// Arrange
-	f, err := Load(write(t, `{"types":[{"name":"Treff","icon":["M0 0"]}],"places":[
+	f, err := load(write(t, `{"types":[{"name":"Treff","icon":["M0 0"]}],"places":[
 	  {"id":"kubiz","name":"KuBiZ","type":"Treff","match":["Bernkasteler Str. 78"]},
 	  {"id":"bike-kitchen","name":"Bike Kitchen","type":"Treff","refs":["vow:5809"]}]}`))
 	if err != nil {
@@ -148,7 +149,7 @@ func TestAssignSetsPlaceIDAndReportsUnknownRefsOnce(t *testing.T) {
 
 func TestLoadHours(t *testing.T) {
 	types := `"types":[{"name":"Park","icon":["M0 0"]}]`
-	f, err := Load(write(t, `{`+types+`,"publicHolidays":"feiertage","places":[{"id":"a","name":"x","type":"Park","hours":"Mo-Fr 10:00-18:00; PH off","hoursView":[{"rows":[]}]}]}`))
+	f, err := load(write(t, `{`+types+`,"publicHolidays":"feiertage","places":[{"id":"a","name":"x","type":"Park","hours":"Mo-Fr 10:00-18:00; PH off","hoursView":[{"rows":[]}]}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,8 +161,17 @@ func TestLoadHours(t *testing.T) {
 		"bad hours":           `{` + types + `,"places":[{"id":"a","name":"x","type":"Park","hours":"Mo-Fr 9-18"}]}`,
 		"PH without holidays": `{` + types + `,"places":[{"id":"a","name":"x","type":"Park","hours":"PH off"}]}`,
 	} {
-		if _, err := Load(write(t, body)); err == nil {
+		if _, err := load(write(t, body)); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
 	}
+}
+
+// load is Load with a fixed clock in the default zone.
+func load(path string) (*File, error) {
+	loc, err := model.LoadLocation(model.DefaultTimezone)
+	if err != nil {
+		return nil, err
+	}
+	return Load(path, model.FixedClock(loc, time.Date(2026, 12, 14, 12, 0, 0, 0, loc)))
 }

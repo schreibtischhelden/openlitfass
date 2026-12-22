@@ -24,7 +24,7 @@ func TestEventJSONLDStatusAndAvailability(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			ld := eventJSONLD(staticEvent{Event: tt.ev}, "")
+			ld := eventJSONLD(staticEvent{Event: tt.ev}, "", testLoc)
 
 			// Assert
 			if ld["eventStatus"] != "https://schema.org/"+tt.status {
@@ -71,7 +71,7 @@ func TestPriceTextAndOffers(t *testing.T) {
 
 			// Act
 			se := newStaticEvent(ev)
-			ld := eventJSONLD(se, "")
+			ld := eventJSONLD(se, "", testLoc)
 
 			// Assert
 			if se.PriceText != tt.wantText {

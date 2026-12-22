@@ -58,12 +58,13 @@ func longDateDE(date string) string {
 }
 
 // isoDateTime renders date + clock as ISO 8601 with the instance's UTC
-// offset ("2026-11-21T19:00:00+01:00"), or the bare date without a time.
-func isoDateTime(date, clock string) string {
+// offset in loc ("2026-11-21T19:00:00+01:00"), or the bare date without a
+// time.
+func isoDateTime(date, clock string, loc *time.Location) string {
 	if clock == "" {
 		return date
 	}
-	t, err := time.ParseInLocation("2006-01-02 15:04", date+" "+clock, model.Local)
+	t, err := time.ParseInLocation("2006-01-02 15:04", date+" "+clock, loc)
 	if err != nil {
 		return date
 	}

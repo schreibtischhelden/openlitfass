@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/model"
@@ -26,7 +25,7 @@ func embedInstance(t *testing.T) (instance.Instance, string, string) {
 	}
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	day := func(n int) string { return time.Now().In(model.Local).AddDate(0, 0, n).Format("2006-01-02") }
+	day := func(n int) string { return testNow.AddDate(0, 0, n).Format("2006-01-02") }
 	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
 	  {"id":"film-1","title":"Film <am> Hof","category":"Kino","date":"`+day(1)+`","startTime":"20:00","location":{"name":"KINO Hof"},"price":{"free":true,"amount":null},"cancelled":true},
@@ -51,7 +50,7 @@ func TestBuildSiteEmbed(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true})
+	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -96,7 +95,7 @@ func TestBuildSiteEmbedOffByDefault(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{})
+	err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -112,7 +111,7 @@ func TestBuildSiteEmbedWithSitemapListsNoEventPages(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true, Sitemap: true})
+	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true, Sitemap: true}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -126,7 +125,7 @@ func TestBuildSiteEmbedWithSitemapListsNoEventPages(t *testing.T) {
 func TestBuildSiteEmbedCapsEvents(t *testing.T) {
 	// Arrange
 	inst, webDir, out := embedInstance(t)
-	tomorrow := time.Now().In(model.Local).AddDate(0, 0, 1).Format("2006-01-02")
+	tomorrow := testNow.AddDate(0, 0, 1).Format("2006-01-02")
 	var b strings.Builder
 	b.WriteString(`{"events":[`)
 	for i := 0; i < maxEmbedEvents+3; i++ {
@@ -139,7 +138,7 @@ func TestBuildSiteEmbedCapsEvents(t *testing.T) {
 	writeFile(t, inst.EventsOutput(), b.String())
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true})
+	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -155,7 +154,7 @@ func TestBuildSiteEmbedSubscribeLink(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true})
+	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -191,7 +190,7 @@ func TestBuildEmbedWithoutFeedsHasNoSubscribeLink(t *testing.T) {
 	}
 
 	// Act
-	err := buildEmbed(inst, webDir, out, nil, nil)
+	err := buildEmbed(inst, webDir, out, nil, nil, model.FixedClock(testLoc, testNow))
 
 	// Assert
 	if err != nil {

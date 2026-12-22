@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"time"
 
 	"golang.org/x/net/html"
 
@@ -28,11 +27,12 @@ import (
 // Site-specific knowledge stays in the instance's source file; this type is
 // generic.
 type HTMLSource struct {
-	cfg config.SourceConfig
+	cfg   config.SourceConfig
+	clock model.Clock
 }
 
-func NewHTMLSource(cfg config.SourceConfig) *HTMLSource {
-	return &HTMLSource{cfg: cfg}
+func NewHTMLSource(cfg config.SourceConfig, clk model.Clock) *HTMLSource {
+	return &HTMLSource{cfg: cfg, clock: clk}
 }
 
 func (s *HTMLSource) Name() string { return s.cfg.Name }
@@ -55,7 +55,7 @@ func (s *HTMLSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
-	return parseHTMLEvents(string(body), s.cfg, time.Now().UTC())
+	return parseHTMLEvents(string(body), s.cfg, s.clock.Frozen())
 }
 
 type compiledExtract struct {
@@ -65,7 +65,7 @@ type compiledExtract struct {
 	re   *regexp.Regexp
 }
 
-func parseHTMLEvents(body string, cfg config.SourceConfig, now time.Time) ([]model.Event, error) {
+func parseHTMLEvents(body string, cfg config.SourceConfig, clk model.Clock) ([]model.Event, error) {
 	if cfg.ItemSelector == "" {
 		return nil, fmt.Errorf(`html source %q: "itemSelector" is required`, cfg.Name)
 	}
@@ -144,7 +144,7 @@ func parseHTMLEvents(body string, cfg config.SourceConfig, now time.Time) ([]mod
 		for _, r := range rules {
 			values[r.name] = extractValue(it, r, base)
 		}
-		events = append(events, mapping.BuildEvent(values, &m, cfg.Name, now))
+		events = append(events, mapping.BuildEvent(values, &m, cfg.Name, clk))
 	}
 	return events, nil
 }

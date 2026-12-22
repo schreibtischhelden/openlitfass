@@ -6,11 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/mapping"
-	"openlitfass/backend/internal/model"
 )
 
 // pagedServer serves /page/1../page/n; each page has two events on the
@@ -64,12 +62,12 @@ func jsonCfg(url string) config.SourceConfig {
 }
 
 func day(offset int) string {
-	return time.Now().In(model.Local).AddDate(0, 0, offset).Format("2006-01-02")
+	return testNow.AddDate(0, 0, offset).Format("2006-01-02")
 }
 
 func TestJSONFollowsPages(t *testing.T) {
 	srv, hits := pagedServer(t, [][]string{{day(1), day(2)}, {day(3), day(4)}, {day(5), day(6)}})
-	evs, err := NewJSONSource(jsonCfg(srv.URL + "/page/1")).Fetch(context.Background())
+	evs, err := NewJSONSource(jsonCfg(srv.URL+"/page/1"), testClock).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +80,7 @@ func TestJSONStopsBeyondWindow(t *testing.T) {
 	srv, hits := pagedServer(t, [][]string{{day(1), day(2)}, {day(40), day(41)}, {day(80), day(81)}})
 	cfg := jsonCfg(srv.URL + "/page/1")
 	cfg.DaysAhead = 30
-	if _, err := NewJSONSource(cfg).Fetch(context.Background()); err != nil {
+	if _, err := NewJSONSource(cfg, testClock).Fetch(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if *hits != 2 {
@@ -94,7 +92,7 @@ func TestJSONRespectsMaxPages(t *testing.T) {
 	srv, hits := pagedServer(t, [][]string{{day(1)}, {day(2)}, {day(3)}, {day(4)}})
 	cfg := jsonCfg(srv.URL + "/page/1")
 	cfg.MaxPages = 2
-	evs, err := NewJSONSource(cfg).Fetch(context.Background())
+	evs, err := NewJSONSource(cfg, testClock).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +106,7 @@ func TestJSONKeepsEarlierPagesOnLaterFailure(t *testing.T) {
 	cfg := jsonCfg(srv.URL + "/page/1")
 	// Point "next" at a 404 by serving only one page but forcing a bogus next URL.
 	cfg.NextPath = "events.0.id" // resolves to "1-0", an invalid URL
-	evs, err := NewJSONSource(cfg).Fetch(context.Background())
+	evs, err := NewJSONSource(cfg, testClock).Fetch(context.Background())
 	if err != nil {
 		t.Fatalf("later page failure should not fail the source: %v", err)
 	}
@@ -135,7 +133,7 @@ func TestJSONKeepsNumericIDs(t *testing.T) {
 	cfg := jsonCfg(srv.URL + "/events")
 	cfg.NextPath = ""
 	cfg.Mapping.Price = mapping.PriceRule{AmountPath: "price"}
-	evs, err := NewJSONSource(cfg).Fetch(context.Background())
+	evs, err := NewJSONSource(cfg, testClock).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

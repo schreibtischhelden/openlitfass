@@ -22,6 +22,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"openlitfass/backend/internal/model"
 )
 
 // Config is the content of <instance>/instance.json.
@@ -162,6 +164,9 @@ const DefaultFetchTimeout = 5 * time.Minute
 type Instance struct {
 	Dir    string
 	Config Config
+	// Location is the zone of Config.Timezone (model.DefaultTimezone if
+	// unset), loaded and checked by Load.
+	Location *time.Location
 }
 
 // Load reads <dir>/instance.json. It is required: without it there is no
@@ -181,6 +186,10 @@ func Load(dir string) (Instance, error) {
 	if strings.TrimSpace(c.Name) == "" {
 		return Instance{}, fmt.Errorf(`%s: "name" is required`, path)
 	}
+	loc, err := model.LoadLocation(c.Timezone)
+	if err != nil {
+		return Instance{}, fmt.Errorf(`%s: "timezone": %w`, path, err)
+	}
 	if c.Title == "" {
 		c.Title = c.Name
 	}
@@ -190,7 +199,7 @@ func Load(dir string) (Instance, error) {
 	if c.ShortName == "" {
 		c.ShortName = c.Name
 	}
-	return Instance{Dir: dir, Config: c}, nil
+	return Instance{Dir: dir, Config: c, Location: loc}, nil
 }
 
 // Path joins elem onto the instance directory.

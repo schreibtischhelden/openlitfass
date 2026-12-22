@@ -16,7 +16,7 @@ import (
 func TestHTMLSourceAndStepAreScrapedPages(t *testing.T) {
 	// Arrange
 	srv := optOutSite{header: hdr("X-Robots-Tag", "noindex"), contentType: "text/html", body: htmlPage("")}.start(t)
-	src := NewHTMLSource(config.SourceConfig{Name: "page", URL: srv.URL + "/events", ItemSelector: "p"})
+	src := NewHTMLSource(config.SourceConfig{Name: "page", URL: srv.URL + "/events", ItemSelector: "p"}, liveClock)
 	step := config.Step{URL: srv.URL + "/list", Collect: map[string]config.CollectRule{"ids": {Selector: "p"}}}
 
 	// Act
@@ -35,7 +35,7 @@ func TestAuthStatusBlocksWithoutOverride(t *testing.T) {
 			// Arrange: every override is set; none applies to auth.
 			srv := optOutSite{status: status}.start(t)
 			src := withIgnoreRobots(withIgnoreTdm(withIgnoreNoindex(
-				NewJSONSource(config.SourceConfig{Name: "members", URL: srv.URL + "/events", Mapping: &mapping.SourceMapping{}}))))
+				NewJSONSource(config.SourceConfig{Name: "members", URL: srv.URL + "/events", Mapping: &mapping.SourceMapping{}}, liveClock))))
 
 			// Act
 			_, err := src.Fetch(context.Background())
@@ -68,7 +68,7 @@ func TestIgnoreTdmSkipsTheCheck(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	src := withIgnoreTdm(NewJSONSource(config.SourceConfig{Name: "allowed", URL: srv.URL + "/events", Mapping: &mapping.SourceMapping{}}))
+	src := withIgnoreTdm(NewJSONSource(config.SourceConfig{Name: "allowed", URL: srv.URL + "/events", Mapping: &mapping.SourceMapping{}}, liveClock))
 
 	// Act
 	_, err := src.Fetch(context.Background())
@@ -86,7 +86,7 @@ func TestIgnoreNoindexSkipsTheCheck(t *testing.T) {
 	// Arrange
 	srv := optOutSite{header: hdr("X-Robots-Tag", "noindex", "X-Robots-Tag", "openlitfass: noarchive"), contentType: "text/html",
 		body: htmlPage(`<meta name="robots" content="noarchive"><meta name="openlitfass" content="noindex">`)}.start(t)
-	src := withIgnoreNoindex(NewHTMLSource(config.SourceConfig{Name: "allowed", URL: srv.URL + "/events", ItemSelector: "p"}))
+	src := withIgnoreNoindex(NewHTMLSource(config.SourceConfig{Name: "allowed", URL: srv.URL + "/events", ItemSelector: "p"}, liveClock))
 
 	// Act
 	_, err := src.Fetch(context.Background())
@@ -100,7 +100,7 @@ func TestIgnoreNoindexSkipsTheCheck(t *testing.T) {
 func TestIgnoreTdmDoesNotSkipNoindex(t *testing.T) {
 	// Arrange
 	srv := optOutSite{header: hdr("tdm-reservation", "1", "X-Robots-Tag", "openlitfass: noindex")}.start(t)
-	src := withIgnoreTdm(NewJSONSource(config.SourceConfig{Name: "half", URL: srv.URL + "/events", Mapping: &mapping.SourceMapping{}}))
+	src := withIgnoreTdm(NewJSONSource(config.SourceConfig{Name: "half", URL: srv.URL + "/events", Mapping: &mapping.SourceMapping{}}, liveClock))
 
 	// Act
 	_, err := src.Fetch(context.Background())
@@ -114,7 +114,7 @@ func TestIgnoreTdmDoesNotSkipNoindex(t *testing.T) {
 func TestIgnoreRobotsSkipsTheCheck(t *testing.T) {
 	// Arrange
 	rec := newUARecorder(t, "User-agent: *\nDisallow: /\n")
-	src := withIgnoreRobots(NewJSONSource(config.SourceConfig{Name: "allowed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}}))
+	src := withIgnoreRobots(NewJSONSource(config.SourceConfig{Name: "allowed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}}, liveClock))
 
 	// Act
 	_, err := src.Fetch(context.Background())

@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"openlitfass/backend/internal/ics"
 	"openlitfass/backend/internal/instance"
@@ -46,7 +45,7 @@ type feedIndex struct {
 // buildFeeds writes the calendar files into out. It reads the events from
 // out/data/events.json, after assignPlaces has set their places. No
 // events.json (an instance that has never fetched) means no feeds.
-func buildFeeds(inst instance.Instance, out string, pl *places.File) (*feedIndex, error) {
+func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.Clock) (*feedIndex, error) {
 	data, err := os.ReadFile(filepath.Join(out, "data", "events.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -58,7 +57,7 @@ func buildFeeds(inst instance.Instance, out string, pl *places.File) (*feedIndex
 	if err := json.Unmarshal(data, &o); err != nil {
 		return nil, fmt.Errorf("read events.json: %w", err)
 	}
-	today := time.Now().In(model.Local).Format("2006-01-02")
+	today := clk.Today()
 	var events []model.Event
 	for _, e := range o.Events {
 		if e.Date >= today {
@@ -67,7 +66,7 @@ func buildFeeds(inst instance.Instance, out string, pl *places.File) (*feedIndex
 	}
 	stamp := o.GeneratedAt
 	if stamp.IsZero() {
-		stamp = time.Now()
+		stamp = clk.Now()
 	}
 
 	c := inst.Config
@@ -76,7 +75,7 @@ func buildFeeds(inst instance.Instance, out string, pl *places.File) (*feedIndex
 		Description: c.Description,
 		Host:        feedHost(c.BaseURL),
 		SiteURL:     siteURL,
-		Location:    model.Local,
+		Location:    clk.Loc,
 		Stamp:       stamp,
 	}
 	write := func(rel string, cal ics.Calendar) error {

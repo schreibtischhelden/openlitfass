@@ -99,7 +99,7 @@ func titles(t *testing.T, cfg config.SourceConfig) []string {
 	if !usesSteps(&cfg) {
 		t.Fatal("config does not use steps")
 	}
-	evs, err := newStepSource(cfg, newTypedSource).Fetch(context.Background())
+	evs, err := newStepSource(cfg, newTypedSource, liveClock).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestStepsCollectIDsAndBatch(t *testing.T) {
 	if want := "Event ev_1,Event ev_2,Event ev_3"; strings.Join(got, ",") != want {
 		t.Errorf("titles = %v, want %s", got, want)
 	}
-	now := time.Now().In(model.Local) // the instance's day, as baseVars uses
+	now := time.Now().In(testLoc) // the instance's day, as baseVars uses
 	today := now.Format("2006-01-02")
 	until := now.AddDate(0, 0, 10).Format("2006-01-02")
 	want := []string{
@@ -224,7 +224,7 @@ func TestStepsErrors(t *testing.T) {
 			cfg := stepConfig(t, tc.src)
 
 			// Act
-			_, err := newStepSource(cfg, newTypedSource).Fetch(context.Background())
+			_, err := newStepSource(cfg, newTypedSource, liveClock).Fetch(context.Background())
 
 			// Assert
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -271,7 +271,7 @@ const pacedWidgetConfig = `{
 func TestStepsRequestDelaySpacesRequests(t *testing.T) {
 	// Arrange
 	ws := newWidgetServer(t)
-	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource)
+	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource, liveClock)
 	s.delay = 80 * time.Millisecond
 
 	// Act
@@ -294,7 +294,7 @@ func TestStepsRequestDelaySpacesRequests(t *testing.T) {
 func TestStepsRequestTimeoutAppliesPerRequest(t *testing.T) {
 	// Arrange
 	ws := newWidgetServer(t)
-	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "slowFor=500ms&slowID=ev_2")), newTypedSource)
+	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "slowFor=500ms&slowID=ev_2")), newTypedSource, liveClock)
 	s.delay = time.Millisecond
 	s.requestTimeout = 150 * time.Millisecond
 
@@ -317,7 +317,7 @@ func TestStepsRequestTimeoutAppliesPerRequest(t *testing.T) {
 func TestStepsRequestDelayStopsWhenContextEnds(t *testing.T) {
 	// Arrange
 	ws := newWidgetServer(t)
-	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource)
+	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource, liveClock)
 	s.delay = 5 * time.Second
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
@@ -336,11 +336,11 @@ func TestStepsRequestDelayStopsWhenContextEnds(t *testing.T) {
 }
 
 func TestNewStepSourcePacing(t *testing.T) {
-	paced := newStepSource(config.SourceConfig{RequestDelaySeconds: 5, TimeoutSeconds: 30}, newTypedSource)
+	paced := newStepSource(config.SourceConfig{RequestDelaySeconds: 5, TimeoutSeconds: 30}, newTypedSource, liveClock)
 	if paced.delay != 5*time.Second || paced.requestTimeout != 30*time.Second {
 		t.Errorf("delay %s, request timeout %s; want 5s and 30s", paced.delay, paced.requestTimeout)
 	}
-	plain := newStepSource(config.SourceConfig{TimeoutSeconds: 30}, newTypedSource)
+	plain := newStepSource(config.SourceConfig{TimeoutSeconds: 30}, newTypedSource, liveClock)
 	if plain.delay != 0 || plain.requestTimeout != 0 {
 		t.Errorf("without requestDelaySeconds: delay %s, request timeout %s; want none", plain.delay, plain.requestTimeout)
 	}
@@ -362,7 +362,7 @@ func TestAllRunsPacedSourcesLast(t *testing.T) {
 	}
 
 	// Act
-	all := All(dir, filepath.Join(dir, "inbox"), filepath.Join(dir, "holidays.json"))
+	all := All(dir, filepath.Join(dir, "inbox"), filepath.Join(dir, "holidays.json"), liveClock)
 
 	// Assert
 	var names []string
@@ -444,7 +444,7 @@ func TestStepsMonthPagedICal(t *testing.T) {
 	// request; a daily series shows up in every month page.
 	var mu sync.Mutex
 	var requests []string
-	tomorrow := time.Now().In(model.Local).AddDate(0, 0, 1).Format("20060102")
+	tomorrow := time.Now().In(testLoc).AddDate(0, 0, 1).Format("20060102")
 	mux := http.NewServeMux()
 	mux.HandleFunc("/feed/", func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -465,7 +465,7 @@ func TestStepsMonthPagedICal(t *testing.T) {
   "daysAhead": 70,
   "forEach": { "var": "months" }
 }`)
-	months := windowMonths(time.Now().In(model.Local), time.Now().In(model.Local).AddDate(0, 0, 70))
+	months := windowMonths(time.Now().In(testLoc), time.Now().In(testLoc).AddDate(0, 0, 70))
 
 	// Act
 	got := titles(t, cfg)
@@ -498,7 +498,7 @@ func TestStepsMonthPagedICalNewUIDPerMonth(t *testing.T) {
 	// Arrange: like WordPress My Calendar, every month page lists a
 	// weekly series under another UID, starting at that month's first
 	// date and with the same RRULE.
-	loc := model.Local
+	loc := testLoc
 	now := time.Now().In(loc)
 	first := time.Date(now.Year(), now.Month(), now.Day(), 19, 0, 0, 0, loc).AddDate(0, 0, 1)
 	mux := http.NewServeMux()
@@ -525,7 +525,7 @@ func TestStepsMonthPagedICalNewUIDPerMonth(t *testing.T) {
 }`)
 
 	// Act
-	events, err := newStepSource(cfg, newTypedSource).Fetch(context.Background())
+	events, err := newStepSource(cfg, newTypedSource, liveClock).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -572,7 +572,7 @@ func TestStepsCollectMonthsIsRefused(t *testing.T) {
   "url": "`+ws.URL+`/items?object[]={year}", "forEach": {"var": "months"},`+widgetItemFields+`}`)
 
 	// Act
-	_, err := newStepSource(cfg, newTypedSource).Fetch(context.Background())
+	_, err := newStepSource(cfg, newTypedSource, liveClock).Fetch(context.Background())
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "built in") {

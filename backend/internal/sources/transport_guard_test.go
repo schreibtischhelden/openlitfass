@@ -19,7 +19,7 @@ func TestPrivateAddressRefusedForSourceURL(t *testing.T) {
 	guardOn(t)
 
 	// Act
-	_, err := NewJSONSource(jsonCfg(internal.URL + "/secret.json")).Fetch(context.Background())
+	_, err := NewJSONSource(jsonCfg(internal.URL+"/secret.json"), testClock).Fetch(context.Background())
 
 	// Assert
 	if privateAddressError(err) == nil || hits.Load() != 0 {
@@ -42,7 +42,7 @@ func TestPrivateAddressRefusedForRedirect(t *testing.T) {
 	guardOn(t, pub)
 
 	// Act
-	evs, err := NewJSONSource(jsonCfg(pub.URL + "/events.json")).Fetch(context.Background())
+	evs, err := NewJSONSource(jsonCfg(pub.URL+"/events.json"), testClock).Fetch(context.Background())
 
 	// Assert
 	if privateAddressError(err) == nil || len(evs) != 0 || hits.Load() != 0 {
@@ -63,7 +63,7 @@ func TestPrivateAddressRefusedForRedirectWithRobotsIgnored(t *testing.T) {
 	guardOn(t, pub)
 
 	// Act
-	_, err := NewJSONSource(jsonCfg(pub.URL + "/events.json")).Fetch(httpfetch.WithRobotsIgnored(context.Background()))
+	_, err := NewJSONSource(jsonCfg(pub.URL+"/events.json"), testClock).Fetch(httpfetch.WithRobotsIgnored(context.Background()))
 
 	// Assert
 	if privateAddressError(err) == nil || hits.Load() != 0 {
@@ -80,7 +80,7 @@ func TestPrivateAddressRefusedForNextPath(t *testing.T) {
 	guardOn(t, pub)
 
 	// Act
-	evs, err := NewJSONSource(jsonCfg(pub.URL + "/events.json")).Fetch(context.Background())
+	evs, err := NewJSONSource(jsonCfg(pub.URL+"/events.json"), testClock).Fetch(context.Background())
 
 	// Assert: the first page is kept, as for any later page that fails.
 	if err != nil || len(evs) != 1 || evs[0].Title != "Public" || hits.Load() != 0 {
@@ -106,7 +106,7 @@ func TestPrivateAddressRefusedForCollectedItemURL(t *testing.T) {
 }`)
 
 	// Act
-	evs, err := newStepSource(cfg, newTypedSource).Fetch(context.Background())
+	evs, err := newStepSource(cfg, newTypedSource, testClock).Fetch(context.Background())
 
 	// Assert
 	if privateAddressError(err) == nil || len(evs) != 0 || hits.Load() != 0 {
@@ -124,7 +124,7 @@ func TestPrivateAddressesAllowedWithSwitch(t *testing.T) {
 	httpfetch.SetAllowPrivateAddresses(true)
 
 	// Act
-	evs, err := NewJSONSource(jsonCfg(pub.URL + "/events.json")).Fetch(context.Background())
+	evs, err := NewJSONSource(jsonCfg(pub.URL+"/events.json"), testClock).Fetch(context.Background())
 
 	// Assert
 	if err != nil || len(evs) != 1 || hits.Load() == 0 {
@@ -145,7 +145,7 @@ func TestSourceFailsOnRedirectToAnotherHost(t *testing.T) {
 	})
 
 	// Act
-	evs, err := NewJSONSource(jsonCfg(srv.URL + "/events.json")).Fetch(context.Background())
+	evs, err := NewJSONSource(jsonCfg(srv.URL+"/events.json"), testClock).Fetch(context.Background())
 
 	// Assert
 	var off *httpfetch.OffHostError
@@ -172,7 +172,7 @@ func TestNextPathToAnotherHostIsNotRequested(t *testing.T) {
 	logged := captureLog(t)
 
 	// Act
-	evs, err := NewJSONSource(jsonCfg(srv.URL + "/events.json")).Fetch(context.Background())
+	evs, err := NewJSONSource(jsonCfg(srv.URL+"/events.json"), testClock).Fetch(context.Background())
 
 	// Assert: the first page is kept, as for any later page that fails.
 	if err != nil || len(evs) != 1 || reached.Load() {
@@ -206,7 +206,7 @@ func TestCollectedLinkToAnotherHostIsNotRequested(t *testing.T) {
 	captureLog(t)
 
 	// Act
-	evs, err := newStepSource(cfg, newTypedSource).Fetch(context.Background())
+	evs, err := newStepSource(cfg, newTypedSource, testClock).Fetch(context.Background())
 
 	// Assert
 	var off *httpfetch.OffHostError

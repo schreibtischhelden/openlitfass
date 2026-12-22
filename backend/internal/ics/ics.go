@@ -46,7 +46,7 @@ type Calendar struct {
 	// without URL.
 	SiteURL string
 	// Location is the instance time zone the events' wall-clock times
-	// are in.
+	// are in; required (nil is taken as UTC).
 	Location *time.Location
 	// Stamp is DTSTAMP of every component: when the data was fetched.
 	Stamp time.Time
@@ -59,7 +59,7 @@ type Calendar struct {
 // folded at 75 octets).
 func Render(c Calendar) []byte {
 	if c.Location == nil {
-		c.Location = model.Local
+		c.Location = time.UTC
 	}
 	w := &lineWriter{}
 	w.line("BEGIN:VCALENDAR")

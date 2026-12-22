@@ -145,7 +145,7 @@ func TestSourceWithAuthEnvEndToEnd(t *testing.T) {
 			logs := captureLog(t)
 
 			// Act
-			all := All(dir, filepath.Join(dir, "no-inbox"), "")
+			all := All(dir, filepath.Join(dir, "no-inbox"), "", testClock)
 			events, err := all[0].Fetch(context.Background())
 
 			// Assert

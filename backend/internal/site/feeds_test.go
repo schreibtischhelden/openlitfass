@@ -6,10 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"openlitfass/backend/internal/instance"
-	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/settings"
 )
 
@@ -18,7 +16,7 @@ func TestBuildSiteCalendarFeeds(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	day := func(n int) string { return time.Now().In(model.Local).AddDate(0, 0, n).Format("2006-01-02") }
+	day := func(n int) string { return testNow.AddDate(0, 0, n).Format("2006-01-02") }
 	ev := func(id, title, cat, date, start, place string) string {
 		return `{"id":"` + id + `","title":"` + title + `","category":"` + cat + `","date":"` + date + `","startTime":"` + start +
 			`","location":{"name":"` + place + `"},"price":{"free":true,"amount":null}}`
@@ -45,7 +43,7 @@ func TestBuildSiteCalendarFeeds(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = BuildSite(inst, webDir, out, settings.SiteOptions{})
+	err = BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow)
 
 	// Assert
 	if err != nil {
@@ -118,7 +116,7 @@ func TestBuildSiteWithoutEventsHasNoFeeds(t *testing.T) {
 	}
 	out := filepath.Join(root, "out")
 
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{}); err != nil {
+	if err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 

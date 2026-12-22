@@ -34,11 +34,12 @@ import (
 // points to the event on the other instance. Times are converted when the
 // other instance runs in a different timezone.
 type InstanceSource struct {
-	cfg config.SourceConfig
+	cfg   config.SourceConfig
+	clock model.Clock
 }
 
-func NewInstanceSource(cfg config.SourceConfig) *InstanceSource {
-	return &InstanceSource{cfg: cfg}
+func NewInstanceSource(cfg config.SourceConfig, clk model.Clock) *InstanceSource {
+	return &InstanceSource{cfg: cfg, clock: clk}
 }
 
 func (s *InstanceSource) Name() string { return s.cfg.Name }
@@ -105,7 +106,7 @@ func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		site.BaseURL = base
 	}
 	site.placeGeo = s.fetchPlaceGeo(ctx, base)
-	return parseInstanceEvents(body, s.cfg, site)
+	return parseInstanceEvents(body, s.cfg, site, s.clock.Loc)
 }
 
 // fetchPlaceGeo reads the coordinates of the other instance's places, so
@@ -175,7 +176,9 @@ func instanceBase(raw string) (string, error) {
 	return u.String(), nil
 }
 
-func parseInstanceEvents(body []byte, cfg config.SourceConfig, site remoteSite) ([]model.Event, error) {
+// parseInstanceEvents maps the other instance's events.json; their times move
+// from the zone of its site.json to loc, the instance timezone.
+func parseInstanceEvents(body []byte, cfg config.SourceConfig, site remoteSite, loc *time.Location) ([]model.Event, error) {
 	var in remoteEvents
 	if err := json.Unmarshal(body, &in); err != nil {
 		return nil, fmt.Errorf("%s is not an openLitfass events.json: %w", cfg.URL, err)
@@ -216,7 +219,7 @@ func parseInstanceEvents(body []byte, cfg config.SourceConfig, site remoteSite) 
 		e.Place, e.PlaceID = "", ""
 		e.Categories = mainCategoryFirst(e.Category, e.Categories)
 		e.Price = e.Price.Normalize()
-		convertTimezone(&e, from, model.Local)
+		convertTimezone(&e, from, loc)
 		e.Imported = true
 		out = append(out, e)
 	}

@@ -22,7 +22,11 @@ func scriptInstance(t *testing.T) (instance.Instance, string) {
 		t.Fatal(err)
 	}
 	instDir := filepath.Join(t.TempDir(), "inst")
-	day := time.Now().In(model.Local).AddDate(0, 0, 1).Format("2006-01-02")
+	loc, err := model.LoadLocation(model.DefaultTimezone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := time.Now().In(loc).AddDate(0, 0, 1).Format("2006-01-02")
 	files := map[string]string{
 		"instance.json": `{"name":"Testkiez","baseUrl":"https://example.org"}`,
 		filepath.Join("data", "events.json"): `{"events":[

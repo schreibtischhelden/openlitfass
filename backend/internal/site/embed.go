@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"openlitfass/backend/internal/categories"
 	"openlitfass/backend/internal/instance"
@@ -84,8 +83,9 @@ type embedPage struct {
 
 // buildEmbed writes embed.html into out. events are the upcoming events
 // (loadStaticEvents) with their places assigned. A missing template (an
-// older or customised web dir) only skips the page.
-func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent, feeds *feedIndex) error {
+// older or customised web dir) only skips the page. clk decides the
+// embedDays window.
+func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent, feeds *feedIndex, clk model.Clock) error {
 	path := filepath.Join(webDir, templatesDir, "embed.html")
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		log.Printf("embed: no template %s, skipped", path)
@@ -99,7 +99,7 @@ func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent
 	if err != nil {
 		return err
 	}
-	until := time.Now().In(model.Local).AddDate(0, 0, embedDays).Format("2006-01-02")
+	until := clk.LocalNow().AddDate(0, 0, embedDays).Format("2006-01-02")
 	p := embedPage{Config: inst.Config, AppURL: "./"}
 	if err := p.setFeeds(feeds); err != nil {
 		return err

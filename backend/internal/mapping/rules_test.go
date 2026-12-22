@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"openlitfass/backend/internal/model"
 )
 
 func item(t *testing.T, s string) interface{} {
@@ -80,7 +82,7 @@ func TestStartGermanMonthsAndDateOnly(t *testing.T) {
 		{`{"t":"e","d":"14","m":"Januar","y":"2027","s":"16:00","e":"17:30"}`, "2027-01-14", "16:00", "17:30"},
 	}
 	for _, tt := range tests {
-		ev := BuildEvent(item(t, tt.in), &m, "s", time.Now())
+		ev := BuildEvent(item(t, tt.in), &m, "s", testClock)
 		if ev.Date != tt.date || ev.StartTime != tt.start || ev.EndTime != tt.end {
 			t.Errorf("%s -> %s %q %q, want %s %q %q", tt.in, ev.Date, ev.StartTime, ev.EndTime, tt.date, tt.start, tt.end)
 		}
@@ -146,7 +148,7 @@ func TestPlaceRef(t *testing.T) {
 	m := &SourceMapping{PlaceRef: FieldRule{Template: "brotfabrik:{venue.id}"}}
 
 	// Act
-	ev := BuildEvent(item(t, `{"venue":{"id":42}}`), m, "brotfabrik", time.Now())
+	ev := BuildEvent(item(t, `{"venue":{"id":42}}`), m, "brotfabrik", testClock)
 
 	// Assert
 	if ev.Place != "brotfabrik:42" {
@@ -220,7 +222,7 @@ func TestLocationCoords(t *testing.T) {
 			}
 
 			// Act
-			ev := BuildEvent(v, m, "src", time.Now())
+			ev := BuildEvent(v, m, "src", testClock)
 
 			// Assert
 			gotOK := ev.Location.Lat != nil && ev.Location.Lng != nil
@@ -245,7 +247,7 @@ func TestLocationCoordsRegexAndMarshal(t *testing.T) {
 	}
 
 	// Act
-	ev := BuildEvent(item(t, `{"map":"https://maps.example/?q=52.55,13.46"}`), m, "src", time.Now())
+	ev := BuildEvent(item(t, `{"map":"https://maps.example/?q=52.55,13.46"}`), m, "src", testClock)
 	data, err := json.Marshal(m)
 
 	// Assert
@@ -276,7 +278,7 @@ func TestBuildEventStatusRules(t *testing.T) {
 	}
 	for _, tt := range tests {
 		// Act
-		ev := BuildEvent(item(t, tt.in), &m, "s", time.Now())
+		ev := BuildEvent(item(t, tt.in), &m, "s", testClock)
 
 		// Assert
 		if ev.SoldOut != tt.soldOut || ev.Postponed != tt.postponed || ev.Cancelled != tt.cancelled {
@@ -321,7 +323,7 @@ func TestBuildEventDropsUnsafeURLs(t *testing.T) {
 	}
 
 	// Act
-	ev := BuildEvent(item, &m, "test", time.Now())
+	ev := BuildEvent(item, &m, "test", testClock)
 
 	// Assert
 	if ev.URL != "" || ev.Image != "" {
@@ -356,3 +358,12 @@ func TestCompileValidRegexNoMatchKeepsDefault(t *testing.T) {
 		t.Errorf("got %q, want the default", got)
 	}
 }
+
+// testClock is a fixed clock in the default zone.
+var testClock = func() model.Clock {
+	loc, err := model.LoadLocation(model.DefaultTimezone)
+	if err != nil {
+		panic(err)
+	}
+	return model.FixedClock(loc, time.Date(2026, 11, 20, 12, 0, 0, 0, loc))
+}()

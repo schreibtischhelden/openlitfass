@@ -1,9 +1,14 @@
 package site
 
-import "openlitfass/backend/internal/openinghours"
+import (
+	"time"
 
-// eventJSONLD is the schema.org Event shown to search engines.
-func eventJSONLD(e staticEvent, canonical string) map[string]any {
+	"openlitfass/backend/internal/openinghours"
+)
+
+// eventJSONLD is the schema.org Event shown to search engines; loc is the
+// instance timezone.
+func eventJSONLD(e staticEvent, canonical string, loc *time.Location) map[string]any {
 	status := "https://schema.org/EventScheduled"
 	switch {
 	case e.Postponed:
@@ -15,12 +20,12 @@ func eventJSONLD(e staticEvent, canonical string) map[string]any {
 		"@context":            "https://schema.org",
 		"@type":               "Event",
 		"name":                e.Title,
-		"startDate":           isoDateTime(e.Date, e.StartTime),
+		"startDate":           isoDateTime(e.Date, e.StartTime, loc),
 		"eventStatus":         status,
 		"eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
 	}
 	if e.EndTime != "" && e.EndTime > e.StartTime {
-		ld["endDate"] = isoDateTime(e.Date, e.EndTime)
+		ld["endDate"] = isoDateTime(e.Date, e.EndTime, loc)
 	}
 	if e.Description != "" {
 		ld["description"] = e.Description

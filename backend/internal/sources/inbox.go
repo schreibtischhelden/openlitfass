@@ -41,12 +41,14 @@ import (
 type InboxSource struct {
 	dir          string
 	holidaysPath string
+	clock        model.Clock
 }
 
 // NewInboxSource reads inbox files from dir; holidaysPath is the instance's
-// holidays.json with the named day lists for "repeat" (may be missing).
-func NewInboxSource(dir, holidaysPath string) *InboxSource {
-	return &InboxSource{dir: dir, holidaysPath: holidaysPath}
+// holidays.json with the named day lists for "repeat" (may be missing);
+// clk decides which files are past.
+func NewInboxSource(dir, holidaysPath string, clk model.Clock) *InboxSource {
+	return &InboxSource{dir: dir, holidaysPath: holidaysPath, clock: clk}
 }
 
 func (s *InboxSource) Name() string { return "inbox" }
@@ -76,8 +78,9 @@ func (s *InboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 		return nil, err
 	}
 
-	today, _ := model.LocalParts(time.Now())
-	now := time.Now().UTC()
+	clk := s.clock.Frozen()
+	today := clk.Today()
+	now := clk.Now().UTC()
 
 	var events []model.Event
 	for _, e := range entries {

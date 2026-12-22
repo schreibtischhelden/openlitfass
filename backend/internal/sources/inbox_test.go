@@ -63,7 +63,7 @@ func TestInboxRepeatFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "alt.json"), []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	evs, err := NewInboxSource(dir, "").Fetch(context.Background())
+	evs, err := NewInboxSource(dir, "", testClock).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestInboxOpenEndedFileStays(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	evs, err := NewInboxSource(inbox, holidays).Fetch(context.Background())
+	evs, err := NewInboxSource(inbox, holidays, testClock).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestInboxOpenEndedFileStays(t *testing.T) {
 	if err := os.WriteFile(holidays, []byte(`{"feiertage": ["weihnachten"]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewInboxSource(inbox, holidays).Fetch(context.Background()); err == nil {
+	if _, err := NewInboxSource(inbox, holidays, testClock).Fetch(context.Background()); err == nil {
 		t.Error("a broken holidays.json should fail the source")
 	}
 }

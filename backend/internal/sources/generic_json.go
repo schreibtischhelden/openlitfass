@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"time"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
@@ -19,11 +18,12 @@ import (
 const defaultMaxPages = 10
 
 type JSONSource struct {
-	cfg config.SourceConfig
+	cfg   config.SourceConfig
+	clock model.Clock
 }
 
-func NewJSONSource(cfg config.SourceConfig) *JSONSource {
-	return &JSONSource{cfg: cfg}
+func NewJSONSource(cfg config.SourceConfig, clk model.Clock) *JSONSource {
+	return &JSONSource{cfg: cfg, clock: clk}
 }
 
 func (s *JSONSource) Name() string { return s.cfg.Name }
@@ -31,12 +31,12 @@ func (s *JSONSource) Name() string { return s.cfg.Name }
 // Fetch reads cfg.URL and, if cfg.NextPath is set, follows the next-page
 // URLs (see config.SourceConfig.NextPath for when it stops).
 func (s *JSONSource) Fetch(ctx context.Context) ([]model.Event, error) {
-	return s.fetch(ctx, httpfetch.Client(), time.Now().UTC())
+	return s.fetch(ctx, httpfetch.Client(), s.clock.Frozen())
 }
 
-// fetch is Fetch with the client that makes the requests and the time the
+// fetch is Fetch with the client that makes the requests and the clock the
 // mapping takes as now (RunSample serves a sample through client).
-func (s *JSONSource) fetch(ctx context.Context, client *http.Client, now time.Time) ([]model.Event, error) {
+func (s *JSONSource) fetch(ctx context.Context, client *http.Client, clk model.Clock) ([]model.Event, error) {
 	// Mapping is a pointer (see config.SourceConfig doc comment) so "wcs"
 	// sources don't carry an empty mapping block; "rss"/"json" sources
 	// always set it, but fall back to the zero value defensively rather
@@ -53,7 +53,7 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, now time.Ti
 			maxPages = defaultMaxPages
 		}
 	}
-	maxDate := windowEnd(s.cfg.DaysAhead)
+	maxDate := windowEnd(s.cfg.DaysAhead, clk)
 
 	var events []model.Event
 	url := s.cfg.URL
@@ -76,7 +76,7 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, now time.Ti
 		}
 		beyond := len(list) > 0
 		for _, item := range list {
-			ev := mapping.BuildEvent(item, &m, s.cfg.Name, now)
+			ev := mapping.BuildEvent(item, &m, s.cfg.Name, clk)
 			events = append(events, ev)
 			if maxDate == "" || ev.Date == "" || ev.Date <= maxDate {
 				beyond = false
@@ -145,12 +145,12 @@ func (s *JSONSource) fetchPage(ctx context.Context, client *http.Client, url str
 }
 
 // windowEnd returns the last date (YYYY-MM-DD, instance-local) inside a
-// daysAhead window starting today, or "" for no window.
-func windowEnd(daysAhead int) string {
+// daysAhead window starting today of clk, or "" for no window.
+func windowEnd(daysAhead int, clk model.Clock) string {
 	if daysAhead <= 0 {
 		return ""
 	}
-	return time.Now().In(model.Local).AddDate(0, 0, daysAhead).Format("2006-01-02")
+	return clk.LocalNow().AddDate(0, 0, daysAhead).Format("2006-01-02")
 }
 
 // compiledMapping returns a copy of cfg's mapping with its regexes compiled

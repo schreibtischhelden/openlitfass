@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/mapping"
@@ -28,7 +27,7 @@ func TestRSSAttributesForImages(t *testing.T) {
 		Start: mapping.FieldRule{Path: "pubdate", Format: "RFC1123Z"},
 		Image: mapping.FieldRule{Path: "enclosure@url"},
 	}
-	evs, err := NewRSSSource(config.SourceConfig{Name: "rss", URL: srv.URL, Mapping: m}).Fetch(context.Background())
+	evs, err := NewRSSSource(config.SourceConfig{Name: "rss", URL: srv.URL, Mapping: m}, liveClock).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +36,7 @@ func TestRSSAttributesForImages(t *testing.T) {
 	}
 
 	m.Image = mapping.FieldRule{Path: "content@url"}
-	evs, _ = NewRSSSource(config.SourceConfig{Name: "rss", URL: srv.URL, Mapping: m}).Fetch(context.Background())
+	evs, _ = NewRSSSource(config.SourceConfig{Name: "rss", URL: srv.URL, Mapping: m}, liveClock).Fetch(context.Background())
 	if len(evs) != 1 || evs[0].Image != "https://example.org/m.jpg" {
 		t.Fatalf("content@url (media:content): got %+v", evs)
 	}
@@ -60,7 +59,7 @@ func TestInvalidMappingRegexFailsSource(t *testing.T) {
 	}
 	for name, tt := range tests {
 		m := tt.m
-		_, err := parseRSS([]byte(feed), config.SourceConfig{Name: "t", Mapping: &m}, time.Now())
+		_, err := parseRSS([]byte(feed), config.SourceConfig{Name: "t", Mapping: &m}, liveClock)
 		if err == nil {
 			t.Fatalf("%s: invalid regex did not fail the source", name)
 		}
@@ -75,7 +74,7 @@ func TestInvalidMappingRegexFailsSource(t *testing.T) {
 func TestValidMappingRegexWithoutMatchKeepsDefault(t *testing.T) {
 	const feed = `<rss><channel><item><title>Konzert</title></item></channel></rss>`
 	m := mapping.SourceMapping{Category: mapping.FieldRule{Path: "title", Regex: `\d+`, Default: "Sonstiges"}}
-	got, err := parseRSS([]byte(feed), config.SourceConfig{Name: "t", Mapping: &m}, time.Now())
+	got, err := parseRSS([]byte(feed), config.SourceConfig{Name: "t", Mapping: &m}, liveClock)
 	if err != nil || len(got) != 1 || got[0].Category != "Sonstiges" {
 		t.Errorf("got %+v, %v; want category Sonstiges", got, err)
 	}

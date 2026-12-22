@@ -80,6 +80,9 @@ type Options struct {
 	// stay valid as aliases of the events that continue them (see
 	// merge.KeepPreviousIDs).
 	Previous []model.Event
+	// GeneratedAt is the "generatedAt" stamp of the file; zero means
+	// time.Now().
+	GeneratedAt time.Time
 }
 
 // Write is WriteWith without the fuzzy merge.
@@ -150,7 +153,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 
 	out := Output{
 		Format:      Format,
-		GeneratedAt: time.Now().UTC(),
+		GeneratedAt: generatedAt(opts.GeneratedAt),
 		Events:      events,
 	}
 
@@ -183,9 +186,10 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 //
 // Pass Write's returned event list here, not the raw pre-validation one, so
 // data/categories.json reflects exactly what's in data/events.json.
-func WriteCategories(path string, cfg categories.Config, events []model.Event) error {
+// generated is its "generatedAt" stamp.
+func WriteCategories(path string, cfg categories.Config, events []model.Event, generated time.Time) error {
 	out := CategoriesOutput{
-		GeneratedAt: time.Now().UTC(),
+		GeneratedAt: generated.UTC(),
 		Categories:  cfg.Build(events),
 	}
 
@@ -223,9 +227,9 @@ type SourcesOutput struct {
 	Sources     []SourceInfo `json:"sources"`
 }
 
-// WriteSources writes data/sources.json.
-func WriteSources(path string, sources []SourceInfo) error {
-	out := SourcesOutput{GeneratedAt: time.Now().UTC(), Sources: sources}
+// WriteSources writes data/sources.json, stamped with generated.
+func WriteSources(path string, sources []SourceInfo, generated time.Time) error {
+	out := SourcesOutput{GeneratedAt: generated.UTC(), Sources: sources}
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal sources: %w", err)
@@ -237,4 +241,12 @@ func WriteSources(path string, sources []SourceInfo) error {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
+}
+
+// generatedAt is t in UTC, or the current time if t is zero.
+func generatedAt(t time.Time) time.Time {
+	if t.IsZero() {
+		t = time.Now()
+	}
+	return t.UTC()
 }

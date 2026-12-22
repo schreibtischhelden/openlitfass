@@ -41,16 +41,17 @@ type staticPlaceGroup struct {
 }
 
 // writePlaces writes data/places.json for the frontend. Without an instance
-// places.json nothing is written and the app hides its places view.
-func writePlaces(inst instance.Instance, out string) (*places.File, error) {
-	pl, err := places.Load(inst.Path(places.FileName))
+// places.json nothing is written and the app hides its places view. clk
+// decides the holiday years and checks the origins (see places.Load).
+func writePlaces(inst instance.Instance, out string, clk model.Clock) (*places.File, error) {
+	pl, err := places.Load(inst.Path(places.FileName), clk)
 	if err != nil || pl == nil {
 		return nil, err
 	}
 	if pl.PublicHolidays != "" {
 		// This and the next year: the site is rebuilt at least daily, and
 		// "opens on …" looks a week ahead at most.
-		y := time.Now().In(model.Local).Year()
+		y := clk.LocalNow().Year()
 		pl.HolidayDates, err = days.HolidayDates(inst.HolidaysFile(), pl.PublicHolidays,
 			time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(y+1, 12, 31, 0, 0, 0, 0, time.UTC))
 		if err != nil {
@@ -65,7 +66,7 @@ func writePlaces(inst instance.Instance, out string) (*places.File, error) {
 
 // buildPlacePages renders orte/index.html and orte/<id>.html (with
 // OL_STATIC_PAGES). events are the upcoming events (loadStaticEvents).
-func buildPlacePages(inst instance.Instance, webDir, out string, logo template.HTML, pl *places.File, events []staticEvent) error {
+func buildPlacePages(inst instance.Instance, webDir, out string, logo template.HTML, pl *places.File, events []staticEvent, clk model.Clock) error {
 	tdir := filepath.Join(webDir, templatesDir)
 	if _, err := os.Stat(filepath.Join(tdir, "place.html")); errors.Is(err, fs.ErrNotExist) {
 		log.Printf("place pages: no templates in %s, skipped", tdir)
@@ -89,7 +90,7 @@ func buildPlacePages(inst instance.Instance, webDir, out string, logo template.H
 	}
 	base := staticPage{Config: inst.Config, Logo: logo, SiteURL: siteURL, Root: "../",
 		CustomScript: fileExists(filepath.Join(out, CustomScriptFile)),
-		Generated:    time.Now().In(model.Local).Format("02.01.2006, 15:04")}
+		Generated:    clk.LocalNow().Format("02.01.2006, 15:04")}
 	if base.Title == "" {
 		base.Title = base.Name
 	}

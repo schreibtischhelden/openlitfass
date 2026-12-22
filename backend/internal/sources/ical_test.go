@@ -7,11 +7,10 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
-	"openlitfass/backend/internal/model"
 )
 
 func icalWindow(from string, days int) (time.Time, time.Time) {
-	f, _ := time.ParseInLocation("2006-01-02", from, model.Local)
+	f, _ := time.ParseInLocation("2006-01-02", from, testLoc)
 	return f, f.AddDate(0, 0, days)
 }
 
@@ -25,7 +24,7 @@ func TestICalEventsManagerExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	from, to := icalWindow("2026-11-20", 365)
-	evs, err := parseICal(string(body), config.SourceConfig{Name: "fb"}, from, to, time.Now())
+	evs, err := parseICal(string(body), config.SourceConfig{Name: "fb"}, from, to, liveClock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +66,7 @@ func TestICalTimeForms(t *testing.T) {
 		"BEGIN:VEVENT\r\nUID:alarm\r\nSUMMARY:With alarm\r\nDTSTART:20261206T100000\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nSUMMARY:not the title\r\nEND:VALARM\r\nEND:VEVENT\r\n",
 	)
 	from, to := icalWindow("2026-11-20", 60)
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, time.Now())
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
 	got := map[string]string{}
 	for _, e := range evs {
 		got[e.Source.SourceID] = e.Title + "|" + e.Date + "|" + e.StartTime + "|" + e.EndTime
@@ -109,7 +108,7 @@ func TestICalGeo(t *testing.T) {
 	from, to := icalWindow("2026-11-20", 60)
 
 	// Act
-	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, time.Now())
+	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
 
 	// Assert
 	if err != nil || len(evs) != 6 {
@@ -135,7 +134,7 @@ func TestICalSharedUIDWithoutRRule(t *testing.T) {
 		"BEGIN:VEVENT\r\nUID:single\r\nSUMMARY:Einzeln\r\nDTSTART:20261201T100000\r\nEND:VEVENT\r\n",
 	)
 	from, to := icalWindow("2026-11-20", 60)
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, time.Now())
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
 	ids := map[string]bool{}
 	for _, e := range evs {
 		ids[e.Source.SourceID] = true
@@ -151,7 +150,7 @@ func TestICalMultiDayAllDayEventRunsEveryDay(t *testing.T) {
 	from, to := icalWindow("2026-12-29", 30)
 
 	// Act
-	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, time.Now())
+	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
 
 	// Assert
 	if err != nil {
@@ -173,7 +172,7 @@ func TestICalMultiDayTimedEventKeepsStartTimeOnFirstDay(t *testing.T) {
 	from, to := icalWindow("2026-11-27", 30)
 
 	// Act
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, time.Now())
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
 
 	// Assert
 	var got []string
@@ -195,7 +194,7 @@ func TestICalShortEventsStaySingle(t *testing.T) {
 	from, to := icalWindow("2026-11-27", 30)
 
 	// Act
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, time.Now())
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
 
 	// Assert
 	if len(evs) != 2 || evs[0].Source.SourceID != "party" || evs[1].Source.SourceID != "day" {
@@ -209,7 +208,7 @@ func TestICalMultiDayEventEndsAtWindow(t *testing.T) {
 	from, to := icalWindow("2026-11-27", 10)
 
 	// Act
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, time.Now())
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
 
 	// Assert
 	if len(evs) != 10 || evs[0].Date != "2026-11-27" || evs[9].Date != "2026-12-06" {
@@ -237,7 +236,7 @@ const brokenExport = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" +
 
 func TestICalLenientBrokenExport(t *testing.T) {
 	from, to := icalWindow("2026-09-01", 120)
-	evs, err := parseICal(brokenExport, config.SourceConfig{Name: "k", Organizer: "Fallback"}, from, to, time.Now())
+	evs, err := parseICal(brokenExport, config.SourceConfig{Name: "k", Organizer: "Fallback"}, from, to, liveClock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +271,7 @@ func TestICalUTCAs(t *testing.T) {
 		"local":  {"09:00", "10:00", "09:00"},
 	}
 	for opt, want := range tests {
-		evs, err := parseICal(brokenExport, config.SourceConfig{Name: "k", ICalUTCAs: opt}, from, to, time.Now())
+		evs, err := parseICal(brokenExport, config.SourceConfig{Name: "k", ICalUTCAs: opt}, from, to, liveClock)
 		if err != nil {
 			t.Fatalf("%s: %v", opt, err)
 		}
@@ -281,7 +280,7 @@ func TestICalUTCAs(t *testing.T) {
 			t.Errorf("icalUTCAs %s: got %v, want %v", opt, got, want)
 		}
 	}
-	if _, err := parseICal(brokenExport, config.SourceConfig{Name: "k", ICalUTCAs: "MEZ"}, from, to, time.Now()); err == nil {
+	if _, err := parseICal(brokenExport, config.SourceConfig{Name: "k", ICalUTCAs: "MEZ"}, from, to, liveClock); err == nil {
 		t.Error("invalid icalUTCAs must be an error")
 	}
 }
@@ -293,7 +292,7 @@ func TestICalImage(t *testing.T) {
 		"BEGIN:VEVENT\r\nUID:inline\r\nSUMMARY:Inline\r\nDTSTART:20261201T170000Z\r\nATTACH;FMTTYPE=image/png;ENCODING=BASE64;VALUE=BINARY:AAAA\r\nEND:VEVENT\r\n",
 	)
 	from, to := icalWindow("2026-11-20", 60)
-	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, time.Now())
+	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
 	if err != nil {
 		t.Fatal(err)
 	}

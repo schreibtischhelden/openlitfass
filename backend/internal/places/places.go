@@ -95,8 +95,9 @@ type File struct {
 var validID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,80}$`)
 
 // Load reads and checks places.json. A missing file is not an error: it
-// returns (nil, nil) and the instance simply has no places view.
-func Load(path string) (*File, error) {
+// returns (nil, nil) and the instance simply has no places view. clk is
+// "today" for the "checked" dates of the origins.
+func Load(path string, clk model.Clock) (*File, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -131,7 +132,7 @@ func Load(path string) (*File, error) {
 		}
 		ids[p.ID] = true
 		pl := &f.Places[i]
-		if err := checkOrigin(p); err != nil {
+		if err := checkOrigin(p, clk); err != nil {
 			return nil, fmt.Errorf("%s: place %q: %w", path, p.ID, err)
 		}
 		pl.HoursRules, pl.HoursView = nil, nil

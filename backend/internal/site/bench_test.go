@@ -8,10 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"openlitfass/backend/internal/instance"
-	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/settings"
 )
 
@@ -43,7 +41,7 @@ func BenchmarkBuildSite(b *testing.B) {
 		Location    map[string]any `json:"location"`
 		Price       map[string]any `json:"price"`
 	}
-	start := time.Now().In(model.Local)
+	start := testNow
 	events := make([]event, 0, 500)
 	for i := range 500 {
 		events = append(events, event{
@@ -77,7 +75,7 @@ func BenchmarkBuildSite(b *testing.B) {
 
 	b.ReportAllocs()
 	for b.Loop() {
-		if err := BuildSite(inst, webDir, out, opts); err != nil {
+		if err := BuildSite(inst, webDir, out, opts, fixedNow); err != nil {
 			b.Fatal(err)
 		}
 	}

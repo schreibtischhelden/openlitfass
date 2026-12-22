@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/model"
@@ -19,13 +18,13 @@ import (
 // (site/robots.txt), a robots.txt pointing to it. Sitemaps need absolute
 // URLs, so without baseUrl nothing is written. events are the static event
 // pages to list (nil when static pages are off: only the start page).
-func buildSitemap(inst instance.Instance, out string, events []staticEvent, withPages bool, placeIDs []string) error {
+func buildSitemap(inst instance.Instance, out string, events []staticEvent, withPages bool, placeIDs []string, clk model.Clock) error {
 	siteURL := strings.TrimRight(inst.Config.BaseURL, "/")
 	if siteURL == "" {
 		log.Printf("sitemap: no baseUrl in instance.json, skipped")
 		return nil
 	}
-	if err := writeSitemap(filepath.Join(out, "sitemap.xml"), siteURL, events, withPages, placeIDs); err != nil {
+	if err := writeSitemap(filepath.Join(out, "sitemap.xml"), siteURL, events, withPages, placeIDs, clk.Today()); err != nil {
 		return fmt.Errorf("sitemap.xml: %w", err)
 	}
 	robots := filepath.Join(out, "robots.txt")
@@ -57,8 +56,8 @@ type sitemapSet struct {
 	URLs    []sitemapURL `xml:"url"`
 }
 
-func writeSitemap(path, siteURL string, events []staticEvent, withPages bool, placeIDs []string) error {
-	today := time.Now().In(model.Local).Format("2006-01-02")
+// writeSitemap writes the sitemap; today is the lastmod of the start page.
+func writeSitemap(path, siteURL string, events []staticEvent, withPages bool, placeIDs []string, today string) error {
 	set := sitemapSet{XMLNS: "http://www.sitemaps.org/schemas/sitemap/0.9", URLs: []sitemapURL{
 		{Loc: siteURL + "/", LastMod: today},
 	}}

@@ -20,9 +20,9 @@ import (
 // isn't in cfg.Categories (if set) are dropped. This lets every source
 // declare these as plain config instead of every fetcher reimplementing
 // them (or forgetting to).
-func withCommonFilters(inner Source, cfg config.SourceConfig) Source {
+func withCommonFilters(inner Source, cfg config.SourceConfig, clk model.Clock) Source {
 	rules, err := compileFilterRules(cfg)
-	return &filteringSource{inner: inner, cfg: cfg, rules: rules, err: err}
+	return &filteringSource{inner: inner, cfg: cfg, rules: rules, err: err, clock: clk}
 }
 
 type filteringSource struct {
@@ -32,6 +32,8 @@ type filteringSource struct {
 	// an invalid regex among them, which fails every fetch.
 	rules filterRules
 	err   error
+	// clock decides which events are past.
+	clock model.Clock
 }
 
 func (f *filteringSource) Name() string { return f.inner.Name() }
@@ -44,7 +46,7 @@ func (f *filteringSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, err
 	}
-	return applyFilters(events, f.cfg, f.rules, time.Now(), nil), nil
+	return applyFilters(events, f.cfg, f.rules, f.clock, nil), nil
 }
 
 // Reasons filterEvents reports for a dropped event, named after the rule
@@ -59,15 +61,15 @@ const (
 )
 
 // filterEvents compiles the filter rules of cfg and applies them with "today"
-// taken from now; an invalid regex is an error. dropped, if not nil, is called
+// taken from clk; an invalid regex is an error. dropped, if not nil, is called
 // for every event a rule drops, with the event as far as it was processed and
 // one of the Drop* reasons.
-func filterEvents(events []model.Event, cfg config.SourceConfig, now time.Time, dropped func(model.Event, string)) ([]model.Event, error) {
+func filterEvents(events []model.Event, cfg config.SourceConfig, clk model.Clock, dropped func(model.Event, string)) ([]model.Event, error) {
 	rules, err := compileFilterRules(cfg)
 	if err != nil {
 		return nil, err
 	}
-	return applyFilters(events, cfg, rules, now, dropped), nil
+	return applyFilters(events, cfg, rules, clk, dropped), nil
 }
 
 // filterRules are the compiled include, exclude and category rules of a source.
@@ -94,17 +96,17 @@ func compileFilterRules(cfg config.SourceConfig) (filterRules, error) {
 	return r, nil
 }
 
-func applyFilters(events []model.Event, cfg config.SourceConfig, rules filterRules, now time.Time, dropped func(model.Event, string)) []model.Event {
+func applyFilters(events []model.Event, cfg config.SourceConfig, rules filterRules, clk model.Clock, dropped func(model.Event, string)) []model.Event {
 	drop := func(e model.Event, reason string) {
 		if dropped != nil {
 			dropped(e, reason)
 		}
 	}
-	today, _ := model.LocalParts(now)
+	today := clk.Today()
 
 	var maxDate string
 	if cfg.DaysAhead > 0 {
-		if t, err := time.ParseInLocation("2006-01-02", today, model.Local); err == nil {
+		if t, err := time.ParseInLocation("2006-01-02", today, clk.Loc); err == nil {
 			maxDate = t.AddDate(0, 0, cfg.DaysAhead).Format("2006-01-02")
 		}
 	}

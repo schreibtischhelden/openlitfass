@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/settings"
 )
 
@@ -67,8 +68,11 @@ func skipWebFile(rel string) bool {
 //  7. data/site.json, manifest.webmanifest, sw.js with a build id
 //
 // out is wiped first, but only if BuildSite created it (BuildMarker) or it
-// is empty/missing.
-func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOptions) error {
+// is empty/missing. now is the clock of the build (time.Now in production);
+// together with inst.Location it decides "today" for the static pages,
+// feeds, sitemap and embed.
+func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOptions, now func() time.Time) error {
+	clk := model.Clock{Loc: inst.Location, Now: now}.Frozen()
 	if err := prepareOut(out, inst.Dir, webDir); err != nil {
 		return fmt.Errorf("prepare %s: %w", out, err)
 	}
@@ -99,19 +103,19 @@ func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOpt
 	var events []staticEvent
 	var start *startDay
 	if opts.StaticPages || opts.Embed {
-		if events, err = loadStaticEvents(inst); err != nil {
+		if events, err = loadStaticEvents(inst, clk); err != nil {
 			return err
 		}
 	}
 	if opts.StaticPages {
-		start = newStartDay(events)
+		start = newStartDay(events, clk)
 	}
 	if err := renderIndex(webDir, inst, logo, start, opts, filepath.Join(out, "index.html")); err != nil {
 		return fmt.Errorf("render index.html: %w", err)
 	}
 	// Places (<instance>/places.json, optional): data/places.json for the
 	// app, with OL_STATIC_PAGES also orte/ pages.
-	pl, err := writePlaces(inst, out)
+	pl, err := writePlaces(inst, out, clk)
 	if err != nil {
 		return fmt.Errorf("places: %w", err)
 	}
@@ -119,17 +123,17 @@ func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOpt
 		return fmt.Errorf("places: %w", err)
 	}
 	withPlaceGeo(events, pl)
-	feeds, err := buildFeeds(inst, out, pl)
+	feeds, err := buildFeeds(inst, out, pl, clk)
 	if err != nil {
 		return fmt.Errorf("calendar feeds: %w", err)
 	}
 	var placeIDs []string
 	if opts.StaticPages {
-		if err := buildStatic(inst, webDir, out, logo, events); err != nil {
+		if err := buildStatic(inst, webDir, out, logo, events, clk); err != nil {
 			return fmt.Errorf("static pages: %w", err)
 		}
 		if pl != nil {
-			if err := buildPlacePages(inst, webDir, out, logo, pl, events); err != nil {
+			if err := buildPlacePages(inst, webDir, out, logo, pl, events, clk); err != nil {
 				return fmt.Errorf("place pages: %w", err)
 			}
 			for _, p := range pl.Places {
@@ -142,12 +146,12 @@ func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOpt
 		if opts.StaticPages {
 			pages = events
 		}
-		if err := buildSitemap(inst, out, pages, opts.StaticPages, placeIDs); err != nil {
+		if err := buildSitemap(inst, out, pages, opts.StaticPages, placeIDs, clk); err != nil {
 			return err
 		}
 	}
 	if opts.Embed {
-		if err := buildEmbed(inst, webDir, out, events, feeds); err != nil {
+		if err := buildEmbed(inst, webDir, out, events, feeds, clk); err != nil {
 			return fmt.Errorf("embed: %w", err)
 		}
 	}
@@ -157,7 +161,7 @@ func BuildSite(inst instance.Instance, webDir, out string, opts settings.SiteOpt
 	if err := writeJSON(filepath.Join(out, "manifest.webmanifest"), manifest(inst.Config, out)); err != nil {
 		return fmt.Errorf("write manifest: %w", err)
 	}
-	if err := stampServiceWorker(filepath.Join(out, "sw.js")); err != nil {
+	if err := stampServiceWorker(filepath.Join(out, "sw.js"), clk.Now()); err != nil {
 		return fmt.Errorf("service worker: %w", err)
 	}
 	log.Printf("built site for %q in %s", inst.Config.Name, out)
@@ -354,8 +358,8 @@ func manifest(c instance.Config, out string) map[string]any {
 
 // stampServiceWorker replaces the __BUILD_ID__ placeholder in sw.js with a
 // per-build value, so every deploy gets a new cache name and old caches are
-// dropped (see web/sw.js).
-func stampServiceWorker(path string) error {
+// dropped (see web/sw.js). The id is the build time now.
+func stampServiceWorker(path string, now time.Time) error {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -363,7 +367,7 @@ func stampServiceWorker(path string) error {
 	if err != nil {
 		return err
 	}
-	id := time.Now().UTC().Format("20060102T150405")
+	id := now.UTC().Format("20060102T150405")
 	return os.WriteFile(path, []byte(strings.ReplaceAll(string(data), "__BUILD_ID__", id)), 0o644) //nolint:gosec // path is sw.js inside the build directory created by BuildSite
 }
 
