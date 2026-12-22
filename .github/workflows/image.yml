@@ -5,8 +5,10 @@ name: Image
 # Container Registry as ghcr.io/<owner>/<repo>. Instances never compile
 # anything - their workflow just runs this image (see https://docs.openlitfass.org/?page=setup).
 #
-# Tags: latest (main), sha-<short> (every main build), and v1.2.3 / 1.2
-# for git tags like v1.2.3.
+# Tags: v1.2.3, 1.2 and latest for git tags like v1.2.3 (latest only for a
+# release that is not a pre-release); main, edge (same digest, the newest
+# unreleased build) and sha-<short> for every main build. Pin a version or a
+# digest; latest is the newest release, not main.
 #
 # Every push carries an SBOM and BuildKit provenance in the image index and
 # a signed build-provenance attestation (Sigstore, stored with the
@@ -65,10 +67,13 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=edge,branch=main
+            type=raw,value=edge,enable={{is_default_branch}}
             type=sha
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
+          # latest: added by the action for release tags only (flavor default).
+          flavor: latest=auto
 
       # amd64 for hosted runners/servers, arm64 for small self-hosted boxes
       # (Raspberry Pi & co.).

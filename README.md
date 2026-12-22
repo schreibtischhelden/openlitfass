@@ -64,7 +64,11 @@ six hours (see [Run as a container](https://docs.openlitfass.org/?page=setup#run
 
 Prebuilt images for amd64 and arm64 are published as
 `ghcr.io/schreibtischhelden/openlitfass` by
-[`.github/workflows/image.yml`](.github/workflows/image.yml).
+[`.github/workflows/image.yml`](.github/workflows/image.yml). `latest` and
+`1.2` / `1.2.3` are releases; `main` and `edge` are the newest, unreleased
+build of `main`, and `sha-<commit>` is one exact build of it. Pin a version
+(and its digest) for anything that should keep running; see
+[Updating](https://docs.openlitfass.org/?page=updating#choosing-an-image-tag).
 
 ## Licence
 
