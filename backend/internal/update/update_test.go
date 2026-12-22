@@ -217,3 +217,23 @@ func TestVersionLess(t *testing.T) {
 		}
 	}
 }
+
+func TestRunLogsStackOfPanickingClient(t *testing.T) {
+	// Arrange
+	rec := &logRecorder{}
+	c := testChecker("http://example.invalid", "0.10.0", rec)
+	c.client = &http.Client{Transport: panicTransport{}}
+
+	// Act
+	c.run(context.Background())
+
+	// Assert
+	got := rec.all()
+	if !strings.Contains(got, "error: update check panicked: kaputt") || !strings.Contains(got, "goroutine") {
+		t.Errorf("log = %q, want the error line and a stack", got)
+	}
+}
+
+type panicTransport struct{}
+
+func (panicTransport) RoundTrip(*http.Request) (*http.Response, error) { panic("kaputt") }
