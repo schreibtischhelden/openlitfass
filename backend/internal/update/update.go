@@ -10,6 +10,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
@@ -101,7 +102,7 @@ func runUpdateChecks(ctx context.Context, c *updateChecker, delay, interval time
 func (c *updateChecker) run(ctx context.Context) {
 	defer func() {
 		if r := recover(); r != nil {
-			c.logf("update check failed: %v", r)
+			c.logf("error: update check panicked: %v\n%s", r, debug.Stack())
 		}
 	}()
 	if err := c.check(ctx); err != nil && ctx.Err() == nil {

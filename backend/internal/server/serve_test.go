@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"openlitfass/backend/internal/app"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/site"
@@ -289,5 +291,50 @@ func TestLogEndpointsWarnsWhenNoHealthzIsLeft(t *testing.T) {
 				t.Errorf("warning = %t, want %t; log:\n%s", warned, tt.wantWarn, logs)
 			}
 		})
+	}
+}
+
+func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
+	// Arrange
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+	if err := s.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	before := *s.current.Load()
+	s.fetch = func(context.Context, instance.Instance, settings.FetchSettings) (app.FetchResult, error) {
+		panic("boom")
+	}
+	logged := captureLog(t)
+
+	// Act
+	s.FetchAndRebuild(context.Background())
+
+	// Assert
+	if got := *s.current.Load(); got != before {
+		t.Errorf("build = %q, want the previous %q", got, before)
+	}
+	if r := get(t, s.Handler(), "/"); r.StatusCode != http.StatusOK {
+		t.Errorf("site status = %d, want 200", r.StatusCode)
+	}
+	st := s.status
+	if st.LastError != "panic: boom" || st.LastFetchOK {
+		t.Errorf("status = %+v, want lastError %q and a failed fetch", st, "panic: boom")
+	}
+	if s.metrics.fetchRuns["error"] != 1 {
+		t.Errorf("fetchRuns = %v, want one error", s.metrics.fetchRuns)
+	}
+	out := logged.String()
+	if !strings.Contains(out, "error: fetch run panicked: boom") || !strings.Contains(out, "goroutine") {
+		t.Errorf("log lacks the error line or the stack: %q", out)
+	}
+
+	// The next run starts as usual.
+	s.fetch = func(context.Context, instance.Instance, settings.FetchSettings) (app.FetchResult, error) {
+		return app.FetchResult{}, nil
+	}
+	s.FetchAndRebuild(context.Background())
+	if s.status.LastError != "" {
+		t.Errorf("lastError after a good run = %q, want empty", s.status.LastError)
 	}
 }
