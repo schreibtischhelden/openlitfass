@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"openlitfass/backend/internal/app"
 	"openlitfass/backend/internal/httpfetch"
@@ -43,7 +44,7 @@ func TestMetrics(t *testing.T) {
 	body, _ := io.ReadAll(r.Body)
 	out := string(body)
 	for _, want := range []string{
-		`openlitfass_info{version="dev",instance="test.events"} 1`,
+		`openlitfass_info{version="dev",instance_name="test.events"} 1`,
 		"openlitfass_up 1",
 		"openlitfass_events 2",
 		"openlitfass_events_cancelled 1",
@@ -147,5 +148,69 @@ func TestMetricsReportHTTPCacheHits(t *testing.T) {
 	// Assert
 	if want := `openlitfass_source_http_cache_hits{source="feed"} 3`; !strings.Contains(b.String(), want+"\n") {
 		t.Errorf("missing %q in:\n%s", want, b.String())
+	}
+}
+
+func TestMetricsRequestDurationHistogram(t *testing.T) {
+	// Arrange
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+	s.metrics.init()
+	s.metrics.observeDuration("2xx", 3*time.Millisecond)
+	s.metrics.observeDuration("2xx", 10*time.Millisecond) // on a bound: counts in le=0.01
+	s.metrics.observeDuration("2xx", 20*time.Second)      // only +Inf
+	s.metrics.observeDuration("5xx", 600*time.Millisecond)
+	if len(durationHist{}.counts) != len(durationBuckets)+1 {
+		t.Fatal("durationHist.counts does not match durationBuckets")
+	}
+
+	// Act
+	var b strings.Builder
+	s.WriteMetrics(&b)
+	out := b.String()
+
+	// Assert
+	for _, want := range []string{
+		"# TYPE openlitfass_http_request_duration_seconds histogram",
+		`openlitfass_http_request_duration_seconds_bucket{code="2xx",le="0.005"} 1`,
+		`openlitfass_http_request_duration_seconds_bucket{code="2xx",le="0.01"} 2`,
+		`openlitfass_http_request_duration_seconds_bucket{code="2xx",le="10"} 2`,
+		`openlitfass_http_request_duration_seconds_bucket{code="2xx",le="+Inf"} 3`,
+		`openlitfass_http_request_duration_seconds_sum{code="2xx"} 20.013`,
+		`openlitfass_http_request_duration_seconds_count{code="2xx"} 3`,
+		`openlitfass_http_request_duration_seconds_bucket{code="5xx",le="0.5"} 0`,
+		`openlitfass_http_request_duration_seconds_bucket{code="5xx",le="1"} 1`,
+		`openlitfass_http_request_duration_seconds_count{code="3xx"} 0`,
+	} {
+		if !strings.Contains(out, want+"\n") {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if n := strings.Count(out, "# TYPE openlitfass_http_request_duration_seconds "); n != 1 {
+		t.Errorf("TYPE lines = %d, want 1", n)
+	}
+}
+
+func TestMetricsRuntimeSeries(t *testing.T) {
+	// Arrange
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+
+	// Act
+	var b strings.Builder
+	s.WriteMetrics(&b)
+	out := b.String()
+
+	// Assert: every series has its type and a sample.
+	for _, rs := range runtimeSeriesList {
+		if !strings.Contains(out, "# TYPE "+rs.name+" "+rs.typ+"\n") {
+			t.Errorf("missing TYPE line for %s %s", rs.name, rs.typ)
+		}
+		if !strings.Contains(out, "\n"+rs.name+" ") {
+			t.Errorf("missing sample for %s", rs.name)
+		}
+	}
+	if strings.Contains(out, "\nopenlitfass_go_goroutines 0\n") {
+		t.Error("goroutines = 0")
 	}
 }
