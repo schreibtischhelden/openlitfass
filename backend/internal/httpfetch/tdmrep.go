@@ -150,7 +150,8 @@ func parseTDMRep(body []byte) []tdmrepRule {
 
 // locationPattern compiles a TDMRep location: a path prefix in which "*"
 // matches any characters and a final "$" anchors the end, as in
-// robots.txt.
+// robots.txt. A location that cannot be compiled gives nil, like an
+// unusable one.
 func locationPattern(loc string) *regexp.Regexp {
 	if !strings.HasPrefix(loc, "/") && !strings.HasPrefix(loc, "*") {
 		return nil
@@ -168,5 +169,9 @@ func locationPattern(loc string) *regexp.Regexp {
 	if anchored {
 		expr += "$"
 	}
-	return regexp.MustCompile(expr)
+	re, err := regexp.Compile(expr)
+	if err != nil { // e.g. %ff unescapes to invalid UTF-8
+		return nil
+	}
+	return re
 }
