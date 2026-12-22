@@ -7,13 +7,7 @@
 // side changes.
 package model
 
-import (
-	"time"
-
-	// Embeds the IANA time zone database into the binary so time.LoadLocation
-	// works even on minimal images (e.g. golang:alpine) that lack tzdata.
-	_ "time/tzdata"
-)
+import "time"
 
 // DefaultTimezone is used when an instance doesn't set "timezone" in its
 // instance.json.

@@ -27,6 +27,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // the IANA zone database, for minimal images without tzdata
 
 	"openlitfass/backend/internal/app"
 	"openlitfass/backend/internal/cli"
