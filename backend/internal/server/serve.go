@@ -24,6 +24,7 @@ import (
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/site"
+	"openlitfass/backend/internal/sources"
 	"openlitfass/backend/internal/update"
 )
 
@@ -77,6 +78,12 @@ type Server struct {
 	current atomic.Pointer[string] // live build directory
 	policy  atomic.Pointer[string] // ContentPolicy of the live build
 	conns   atomic.Pointer[connLimiter]
+
+	// lifetime ends when Run shuts down; background goroutines (the cleanup
+	// of old builds) stop with it. nil means they only stop on their own.
+	lifetime context.Context
+	// tasks owns every goroutine Run starts; Run waits for it.
+	tasks sync.WaitGroup
 
 	// fetch replaces app.Fetch in tests.
 	fetch func(context.Context, instance.Instance, settings.FetchSettings, func() time.Time) (app.FetchResult, error)
@@ -156,11 +163,16 @@ func (s *Server) Rebuild() error {
 	s.metrics.events = ev
 	s.mu.Unlock()
 	if old != nil && *old != dir {
-		// Give in-flight requests a moment before removing the old build.
-		go func(p string) {
-			time.Sleep(30 * time.Second)
+		// Give in-flight requests a moment before removing the old build;
+		// on shutdown there are none left, so it goes at once.
+		p := *old
+		s.tasks.Go(func() {
+			select {
+			case <-s.lifetimeDone():
+			case <-time.After(oldBuildGrace):
+			}
 			removeBuild(p)
-		}(*old)
+		})
 	}
 	s.cleanupStale(dir)
 	return nil
@@ -209,6 +221,10 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 		}
 	}
 	res, err := fetch(ctx, s.Instance, s.FetchSettings, s.clock())
+	if errors.Is(err, sources.ErrShutdown) {
+		log.Printf("fetch: cancelled by shutdown, nothing written")
+		return
+	}
 	s.setStatus(func(st *Status) {
 		now := time.Now()
 		st.LastFetch = &now
@@ -242,15 +258,41 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 	}
 }
 
+// shutdownTimeout bounds the shutdown of Run. Shorter than the 10 s grace
+// period Docker gives a container before SIGKILL, so the process ends on
+// its own terms.
+const shutdownTimeout = 8 * time.Second
+
+// oldBuildGrace is how long the previous build stays on disk after a new
+// one went live, for requests still being served from it.
+const oldBuildGrace = 30 * time.Second
+
+// lifetimeDone is closed when Run shuts down; never, if Run is not running.
+func (s *Server) lifetimeDone() <-chan struct{} {
+	if s.lifetime == nil {
+		return nil
+	}
+	return s.lifetime.Done()
+}
+
 // Run serves on addr until ctx is cancelled. It builds from existing data
 // first (so the site is up within seconds), then fetches right away and
 // every Interval.
+//
+// On shutdown a running fetch is cancelled and writes nothing (see
+// app.Fetch); Run waits for every goroutine it started and returns within
+// shutdownTimeout.
 func (s *Server) Run(ctx context.Context, addr string) error {
 	if s.PublicDir == "" {
 		// Not "public": that is build-site's default output, which wipes
 		// its directory on every run.
 		s.PublicDir = s.Instance.Path(".openlitfass-serve")
 	}
+	// Ends with Run, also on an error of a listener, and stops everything
+	// started below.
+	ctx, stopAll := context.WithCancel(ctx)
+	defer stopAll()
+	s.lifetime = ctx
 	if err := s.Rebuild(); err != nil {
 		log.Printf("initial build from existing data failed: %v", err)
 	}
@@ -258,76 +300,101 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", addr)
 	if err != nil {
+		s.tasks.Wait()
 		return err
 	}
+	var healthLn net.Listener
+	if s.HealthAddr != "" {
+		if healthLn, err = lc.Listen(ctx, "tcp", s.HealthAddr); err != nil {
+			_ = ln.Close()
+			s.tasks.Wait()
+			return err
+		}
+	}
+
 	srv, limited := s.publicServer(ln)
 	errc := make(chan error, 3)
-	go func() {
+	s.tasks.Go(func() {
 		log.Printf("serving %q on %s, at most %d connections at a time", s.Instance.Config.Name, addr, s.conns.Load().limit)
 		if err := srv.Serve(limited); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errc <- err
 		}
-	}()
+	})
 	s.logEndpoints()
 	var metricsSrv *http.Server
 	if s.metricsListenerOn() {
 		metricsSrv = internalServer(s.MetricsAddr, s.MetricsHandler())
-		go func() {
+		s.tasks.Go(func() {
 			if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- err
 			}
-		}()
+		})
 	}
 
 	var healthSrv *http.Server
-	if s.HealthAddr != "" {
-		healthLn, err := lc.Listen(ctx, "tcp", s.HealthAddr)
-		if err != nil {
-			return err
-		}
+	if healthLn != nil {
 		healthSrv = internalServer(s.HealthAddr, s.HealthHandler())
-		go func() {
+		s.tasks.Go(func() {
 			log.Printf("health check on %s/healthz", s.HealthAddr)
 			if err := healthSrv.Serve(healthLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- err
 			}
-		}()
+		})
 	}
 
 	if update.Enabled() {
-		go update.Run(ctx)
+		s.tasks.Go(func() { update.Run(ctx) })
 	}
 
 	if s.Interval > 0 {
-		go func() {
+		s.tasks.Go(func() {
+			timer := time.NewTimer(0)
+			defer timer.Stop()
 			for {
 				s.FetchAndRebuild(ctx)
 				next := time.Now().Add(s.Interval)
 				s.setStatus(func(st *Status) { st.NextFetch = &next })
+				timer.Reset(s.Interval)
 				select {
 				case <-ctx.Done():
 					return
-				case <-time.After(s.Interval):
+				case <-timer.C:
 				}
 			}
-		}()
+		})
 	}
 
+	var runErr error
 	select {
-	case err := <-errc:
-		return err
+	case runErr = <-errc:
 	case <-ctx.Done():
 	}
-	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 	log.Printf("shutting down")
-	if metricsSrv != nil {
-		_ = metricsSrv.Shutdown(shutdown)
+	stopAll()
+	shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	for _, hs := range []*http.Server{metricsSrv, healthSrv, srv} {
+		if hs == nil {
+			continue
+		}
+		if err := hs.Shutdown(shutdown); err != nil && runErr == nil {
+			runErr = err
+		}
 	}
-	if healthSrv != nil {
-		_ = healthSrv.Shutdown(shutdown)
+	done := make(chan struct{})
+	go func() {
+		s.tasks.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-shutdown.Done():
+		log.Printf("shutdown: background tasks still running after %s, giving up", shutdownTimeout)
+		if runErr == nil {
+			runErr = shutdown.Err()
+		}
 	}
-	return srv.Shutdown(shutdown)
+	return runErr
 }
 
 // publicServer returns the server for the site and ln with the connection

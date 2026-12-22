@@ -77,7 +77,13 @@ func openHTTPCache(inst instance.Instance, cfg settings.FetchSettings) *httpfetc
 // keeps it for as long as it fetches. now is the clock of the run
 // (time.Now in production); together with inst.Location it decides
 // "today" for every source, the carry-over and the generation stamps.
+//
+// If ctx is cancelled while the run is going (a shutdown), the run writes
+// nothing - no data files, no source status - and returns an error that
+// wraps sources.ErrShutdown; the next run starts over.
 func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time) (res FetchResult, err error) {
+	ctx, stopRun := shutdownContext(ctx)
+	defer stopRun()
 	clk := model.Clock{Loc: inst.Location, Now: now}
 	outPath := inst.EventsOutput()
 	// Loaded and validated up front, before spending time fetching, so a
@@ -121,6 +127,9 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 	// outcomes come back in the order of all, so what follows does not
 	// depend on which source finished first.
 	outcomes := sources.FetchAll(ctx, all)
+	if sources.Interrupted(ctx) {
+		return res, errInterrupted
+	}
 
 	areas := sourceAreas(inst)
 	areaPlaces := loadAreaPlaces(inst, areas, clk)
@@ -209,6 +218,9 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 		return res, nil
 	}
 
+	if sources.Interrupted(ctx) {
+		return res, errInterrupted
+	}
 	categoryConfig.ApplyAttributes(events)
 	final, err := writer.WriteWith(outPath, events, writer.Options{
 		BaseURL:     inst.Config.BaseURL,
@@ -300,5 +312,24 @@ func pruneHTTPCache(cache *httpfetch.HTTPCache, complete bool) {
 	}
 	if res.UsedOverSize > 0 {
 		log.Printf("warning: http cache: the responses of this run alone exceed the size limit; removed %d of them (raise %s or httpCacheMaxMB)", res.UsedOverSize, settings.EnvHTTPCacheMaxMB)
+	}
+}
+
+// errInterrupted is what Fetch returns when its context was cancelled.
+var errInterrupted = fmt.Errorf("fetch interrupted: %w", sources.ErrShutdown)
+
+// shutdownContext returns a context that carries the values of parent and
+// is cancelled with the cause sources.ErrShutdown when parent is done, so
+// the sources can tell a shutdown from a time limit. The run's own time
+// limit is derived from it later and keeps its own cause.
+func shutdownContext(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancelCause(context.WithoutCancel(parent))
+	if parent.Err() != nil {
+		cancel(sources.ErrShutdown) // not left to the goroutine of AfterFunc
+	}
+	stop := context.AfterFunc(parent, func() { cancel(sources.ErrShutdown) })
+	return ctx, func() {
+		stop()
+		cancel(nil)
 	}
 }

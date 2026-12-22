@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -9,10 +10,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"openlitfass/backend/internal/app"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/site"
@@ -336,5 +339,81 @@ func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
 	s.FetchAndRebuild(context.Background())
 	if s.status.LastError != "" {
 		t.Errorf("lastError after a good run = %q, want empty", s.status.LastError)
+	}
+}
+
+func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
+	// Arrange: a source that never answers, and an events.json and source
+	// file that must stay as they are.
+	inst, web := testInstance(t)
+	hang := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer hang.Close()
+	srcPath := filepath.Join(inst.SourcesDir(), "hang.json")
+	if err := os.MkdirAll(inst.SourcesDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := `{"type":"json","url":"` + hang.URL + `","mapping":{"sourceId":{"path":"id"},"title":{"path":"title"},"start":{"path":"start","format":"2006-01-02 15:04"}}}`
+	if err := os.WriteFile(srcPath, []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(inst.CategoryRegistry(), []byte(`{"fallback":"Sonstiges","categories":[{"name":"Sonstiges","icon":["M0 0"]}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	eventsBefore, _ := os.ReadFile(inst.EventsOutput())
+	var fetchStarted, fetchEnded atomic.Bool
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), Interval: time.Hour,
+		FetchSettings: settings.FetchSettings{AllowPrivateAddresses: true}}
+	s.fetch = func(ctx context.Context, i instance.Instance, c settings.FetchSettings, now func() time.Time) (app.FetchResult, error) {
+		fetchStarted.Store(true)
+		defer fetchEnded.Store(true)
+		return app.Fetch(ctx, httpfetch.New(), i, c, now)
+	}
+	// An old build that waits for its removal when the shutdown comes.
+	if err := s.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	old := *s.current.Load()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	runDone := make(chan error, 1)
+	go func() { runDone <- s.Run(ctx, "127.0.0.1:0") }()
+	deadline := time.Now().Add(5 * time.Second)
+	for !fetchStarted.Load() && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// Act
+	started := time.Now()
+	cancel()
+	var err error
+	select {
+	case err = <-runDone:
+	case <-time.After(shutdownTimeout + 2*time.Second):
+		t.Fatal("Run did not return after the shutdown")
+	}
+
+	// Assert
+	if err != nil {
+		t.Errorf("Run = %v, want nil", err)
+	}
+	if took := time.Since(started); took > shutdownTimeout {
+		t.Errorf("shutdown took %s, want at most %s", took, shutdownTimeout)
+	}
+	if !fetchEnded.Load() {
+		t.Error("Run returned while the fetch was still running")
+	}
+	if got, _ := os.ReadFile(inst.EventsOutput()); !bytes.Equal(got, eventsBefore) {
+		t.Errorf("events.json changed:\n%s", got)
+	}
+	if got, _ := os.ReadFile(srcPath); string(got) != cfg {
+		t.Errorf("source file changed:\n%s", got)
+	}
+	if st := s.Status(); st.LastError != "" {
+		t.Errorf("lastError = %q, want none", st.LastError)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Errorf("old build still there (stat: %v), want it removed at shutdown", err)
 	}
 }
