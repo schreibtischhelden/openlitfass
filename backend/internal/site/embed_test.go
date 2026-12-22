@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/settings"
 )
@@ -50,7 +51,7 @@ func TestBuildSiteEmbed(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow)
+	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -95,7 +96,7 @@ func TestBuildSiteEmbedOffByDefault(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow)
+	err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -111,7 +112,7 @@ func TestBuildSiteEmbedWithSitemapListsNoEventPages(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true, Sitemap: true}, fixedNow)
+	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true, Sitemap: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -138,7 +139,7 @@ func TestBuildSiteEmbedCapsEvents(t *testing.T) {
 	writeFile(t, inst.EventsOutput(), b.String())
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow)
+	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -154,7 +155,7 @@ func TestBuildSiteEmbedSubscribeLink(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow)
+	err := BuildSite(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -190,7 +191,7 @@ func TestBuildEmbedWithoutFeedsHasNoSubscribeLink(t *testing.T) {
 	}
 
 	// Act
-	err := buildEmbed(inst, webDir, out, nil, nil, model.FixedClock(testLoc, testNow))
+	err := buildEmbed(inst, webDir, out, nil, nil, model.FixedClock(testLoc, testNow), logging.OrDiscard(nil))
 
 	// Assert
 	if err != nil {

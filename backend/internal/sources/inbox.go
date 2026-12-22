@@ -5,13 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"openlitfass/backend/internal/days"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 )
 
@@ -42,13 +43,15 @@ type InboxSource struct {
 	dir          string
 	holidaysPath string
 	clock        model.Clock
+	log          *slog.Logger
 }
 
 // NewInboxSource reads inbox files from dir; holidaysPath is the instance's
 // holidays.json with the named day lists for "repeat" (may be missing);
-// clk decides which files are past.
-func NewInboxSource(dir, holidaysPath string, clk model.Clock) *InboxSource {
-	return &InboxSource{dir: dir, holidaysPath: holidaysPath, clock: clk}
+// clk decides which files are past; l receives the log lines (nil: not
+// logged).
+func NewInboxSource(dir, holidaysPath string, clk model.Clock, l *slog.Logger) *InboxSource {
+	return &InboxSource{dir: dir, holidaysPath: holidaysPath, clock: clk, log: logging.OrDiscard(l)}
 }
 
 func (s *InboxSource) Name() string { return "inbox" }
@@ -67,7 +70,7 @@ func (s *InboxSource) Name() string { return "inbox" }
 func (s *InboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 	entries, err := os.ReadDir(s.dir)
 	if os.IsNotExist(err) {
-		log.Printf("warning: inbox directory %s does not exist, no inbox events", s.dir)
+		s.log.Warn("inbox directory does not exist, no inbox events", slog.String("dir", s.dir))
 		return nil, nil
 	}
 	if err != nil {
@@ -98,7 +101,7 @@ func (s *InboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 
 		evs, last, err := parseInboxFile(path, now, today, lists)
 		if err != nil {
-			log.Printf("inbox %s: %v (left in place, fix and re-commit)", path, err)
+			s.log.Error("inbox file invalid, left in place: fix and re-commit", slog.String("file", path), logging.Err(err))
 			continue
 		}
 
@@ -107,16 +110,16 @@ func (s *InboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 			// so there's nothing left for this file to contribute. Clean it
 			// up instead of leaving it to accumulate indefinitely.
 			if err := os.Remove(path); err != nil {
-				log.Printf("inbox %s: last date %s has passed but couldn't remove file: %v", path, last, err)
+				s.log.Warn("inbox file past its last date, could not remove it", slog.String("file", path), slog.String("last_date", last), logging.Err(err))
 			} else {
-				log.Printf("inbox %s: last date %s has passed, removed", path, last)
+				s.log.Info("inbox file past its last date, removed", slog.String("file", path), slog.String("last_date", last))
 			}
 			continue
 		}
 
 		events = append(events, evs...)
 	}
-	log.Printf("inbox %s: %d event(s) loaded", s.dir, len(events))
+	s.log.Info("inbox loaded", slog.String("dir", s.dir), slog.Int("events", len(events)))
 	return events, nil
 }
 

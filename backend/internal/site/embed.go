@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -85,10 +85,10 @@ type embedPage struct {
 // (loadStaticEvents) with their places assigned. A missing template (an
 // older or customised web dir) only skips the page. clk decides the
 // embedDays window.
-func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent, feeds *feedIndex, clk model.Clock) error {
+func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent, feeds *feedIndex, clk model.Clock, l *slog.Logger) error {
 	path := filepath.Join(webDir, templatesDir, "embed.html")
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		log.Printf("embed: no template %s, skipped", path)
+		l.Warn("embed: no template, skipped", slog.String("file", path))
 		return nil
 	}
 	tmpl, err := template.ParseFiles(path)
@@ -131,7 +131,7 @@ func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent
 	if err := renderTo(tmpl, "embed.html", p, filepath.Join(out, EmbedFile)); err != nil {
 		return fmt.Errorf("%s: %w", EmbedFile, err)
 	}
-	log.Printf("embed: %d events, %d not listed", n, p.More)
+	l.Debug("embed written", slog.Int("events", n), slog.Int("not_listed", p.More))
 	return nil
 }
 

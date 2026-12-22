@@ -34,7 +34,7 @@ func TestKeepInArea(t *testing.T) {
 	}
 
 	// Act
-	got := keepInArea("nachbar", events, area, pl)
+	got := keepInArea("nachbar", events, area, pl, nil)
 
 	// Assert
 	want := []string{"inside", "by reference", "by match"}
@@ -58,11 +58,11 @@ func TestKeepInAreaWithoutPlaces(t *testing.T) {
 		{Title: "inside", Location: model.Location{Lat: ptr(52.551), Lng: ptr(13.471)}},
 		{Title: "unlocated", Location: model.Location{Name: "Bibliothek"}},
 	}
-	got := keepInArea("s", events, area, nil)
+	got := keepInArea("s", events, area, nil, nil)
 	if len(got) != 1 || got[0].Title != "inside" {
 		t.Errorf("got %+v", got)
 	}
-	if out := keepInArea("s", events, nil, nil); len(out) != 2 {
+	if out := keepInArea("s", events, nil, nil, nil); len(out) != 2 {
 		t.Error("without an area every event stays")
 	}
 }
@@ -89,7 +89,7 @@ func TestSourceAreasAndPlaces(t *testing.T) {
 	// Act
 	loaded, _ := config.LoadDir(inst.SourcesDir())
 	areas := sourceAreas(loaded.Configs)
-	pl := loadAreaPlaces(inst, areas, model.FixedClock(time.UTC, testNow))
+	pl := loadAreaPlaces(inst, areas, model.FixedClock(time.UTC, testNow), nil)
 
 	// Assert
 	if len(areas) != 1 || areas["nah"] == nil {
@@ -98,7 +98,7 @@ func TestSourceAreasAndPlaces(t *testing.T) {
 	if pl == nil || len(pl.Places) != 1 {
 		t.Errorf("places not loaded: %+v", pl)
 	}
-	if loadAreaPlaces(inst, nil, model.FixedClock(time.UTC, testNow)) != nil {
+	if loadAreaPlaces(inst, nil, model.FixedClock(time.UTC, testNow), nil) != nil {
 		t.Error("places.json should only be read when a source sets an area")
 	}
 }

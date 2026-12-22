@@ -3,7 +3,6 @@ package sources
 import (
 	"bytes"
 	"context"
-	"log"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/days"
+	"openlitfass/backend/internal/logging"
 )
 
 func TestInboxRepeatOccurrences(t *testing.T) {
@@ -69,7 +69,7 @@ func TestInboxRepeatFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "alt.json"), []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	evs, err := NewInboxSource(dir, "", testClock).Fetch(context.Background())
+	evs, err := NewInboxSource(dir, "", testClock, nil).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestInboxOpenEndedFileStays(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	evs, err := NewInboxSource(inbox, holidays, testClock).Fetch(context.Background())
+	evs, err := NewInboxSource(inbox, holidays, testClock, nil).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestInboxOpenEndedFileStays(t *testing.T) {
 	if err := os.WriteFile(holidays, []byte(`{"feiertage": ["weihnachten"]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewInboxSource(inbox, holidays, testClock).Fetch(context.Background()); err == nil {
+	if _, err := NewInboxSource(inbox, holidays, testClock, nil).Fetch(context.Background()); err == nil {
 		t.Error("a broken holidays.json should fail the source")
 	}
 }
@@ -241,21 +241,19 @@ func TestInboxLogsMissingAndEmptyDirectory(t *testing.T) {
 	}
 	missing := filepath.Join(root, "no-inbox")
 	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
+	logger := logging.New(&buf, logging.FormatText, logging.LevelDebug)
 
 	// Act
-	_, errMissing := NewInboxSource(missing, "", testClock).Fetch(context.Background())
-	_, errEmpty := NewInboxSource(empty, "", testClock).Fetch(context.Background())
+	_, errMissing := NewInboxSource(missing, "", testClock, logger).Fetch(context.Background())
+	_, errEmpty := NewInboxSource(empty, "", testClock, logger).Fetch(context.Background())
 
 	// Assert
 	if errMissing != nil || errEmpty != nil {
 		t.Fatalf("errors = %v, %v; want none", errMissing, errEmpty)
 	}
 	for _, want := range []string{
-		"warning: inbox directory " + missing + " does not exist",
-		"inbox " + empty + ": 0 event(s) loaded",
+		`level=WARN msg="inbox directory does not exist, no inbox events" dir=` + missing,
+		`level=INFO msg="inbox loaded" dir=` + empty + " events=0",
 	} {
 		if !strings.Contains(buf.String(), want) {
 			t.Errorf("log = %q, want %q", buf.String(), want)

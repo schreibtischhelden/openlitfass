@@ -9,7 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"openlitfass/backend/internal/logging"
 )
 
 // The HTTP cache keeps the last 200 response of every GET request that
@@ -61,6 +63,7 @@ const (
 type HTTPCache struct {
 	dir      string
 	maxBytes int64
+	log      *slog.Logger
 
 	mu   sync.Mutex
 	used map[string]bool
@@ -68,15 +71,16 @@ type HTTPCache struct {
 
 // OpenHTTPCache creates dir if needed and returns a cache stored there,
 // which Prune keeps at most maxBytes large (DefaultHTTPCacheMaxBytes if
-// maxBytes is not positive).
-func OpenHTTPCache(dir string, maxBytes int64) (*HTTPCache, error) {
+// maxBytes is not positive). Entries it cannot read or write are logged to
+// l (nil: not logged).
+func OpenHTTPCache(dir string, maxBytes int64, l *slog.Logger) (*HTTPCache, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("http cache: %w", err)
 	}
 	if maxBytes <= 0 {
 		maxBytes = DefaultHTTPCacheMaxBytes
 	}
-	return &HTTPCache{dir: dir, maxBytes: maxBytes, used: map[string]bool{}}, nil
+	return &HTTPCache{dir: dir, maxBytes: maxBytes, log: logging.OrDiscard(l), used: map[string]bool{}}, nil
 }
 
 // PruneResult says what Prune removed and what is left.
@@ -220,7 +224,7 @@ func (c *HTTPCache) load(key string, req *http.Request) *cacheEntry {
 		err = errors.New("entry belongs to another request")
 	}
 	if err != nil {
-		log.Printf("http cache: discarding entry for %q: %v", req.URL.Redacted(), err) //nolint:gosec // %q escapes control characters
+		c.log.Warn("http cache: discarding entry", logging.Text("url", req.URL.Redacted()), logging.Err(err))
 		c.remove(key)
 		return nil
 	}
@@ -286,7 +290,7 @@ func (c *HTTPCache) store(key string, e *cacheEntry) error {
 
 func (c *HTTPCache) remove(key string) {
 	if err := os.Remove(c.path(key)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Printf("http cache: %v", err)
+		c.log.Warn("http cache: could not remove entry", logging.Err(err))
 	}
 }
 
@@ -380,12 +384,12 @@ func (c *HTTPCache) revalidated(key string, entry *cacheEntry, resp *http.Respon
 	entry.meta.Header = header
 	if entry.etag() != oldETag || entry.lastModified() != oldLM {
 		if err := c.store(key, entry); err != nil {
-			log.Printf("http cache: %q: %v", resp.Request.URL.Redacted(), err)
+			c.log.Warn("http cache: could not store entry", logging.Text("url", resp.Request.URL.Redacted()), logging.Err(err))
 		}
 	} else if now := time.Now(); os.Chtimes(c.path(key), now, now) != nil {
 		// Prune would take the entry for older than it is; it is still
 		// served, and stored anew if it gets removed.
-		log.Printf("http cache: %q: could not mark the entry as used", resp.Request.URL.Redacted())
+		c.log.Warn("http cache: could not mark entry as used", logging.Text("url", resp.Request.URL.Redacted()))
 	}
 	countCacheHit(resp.Request.Context())
 
@@ -430,7 +434,7 @@ func (c *HTTPCache) fresh(key string, req *http.Request, resp *http.Response) (*
 		Stored: time.Now().UTC(),
 	}}
 	if err := c.store(key, entry); err != nil {
-		log.Printf("http cache: %q: %v", req.URL.Redacted(), err) //nolint:gosec // %q escapes control characters
+		c.log.Warn("http cache: could not store entry", logging.Text("url", req.URL.Redacted()), logging.Err(err))
 	}
 	return resp, nil
 }

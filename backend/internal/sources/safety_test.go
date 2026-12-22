@@ -3,10 +3,10 @@ package sources
 import (
 	"bytes"
 	"context"
-	"log"
 	"strings"
 	"testing"
 
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 )
 
@@ -22,15 +22,13 @@ func (s stubSource) Fetch(context.Context) ([]model.Event, error) { return s.fn(
 func TestPanicRecoveryLogsStackAndKeepsErrorShort(t *testing.T) {
 	// Arrange
 	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
+	logger := logging.New(&buf, logging.FormatText, logging.LevelDebug)
 	bad := withPanicRecovery(stubSource{name: "bad", fn: func() []model.Event {
 		var s []model.Event
 		_ = s[3]
 		return nil
-	}})
-	good := withPanicRecovery(stubSource{name: "good", fn: func() []model.Event { return []model.Event{{}} }})
+	}}, logger)
+	good := withPanicRecovery(stubSource{name: "good", fn: func() []model.Event { return []model.Event{{}} }}, logger)
 
 	// Act
 	_, badErr := bad.Fetch(context.Background())
@@ -41,7 +39,7 @@ func TestPanicRecoveryLogsStackAndKeepsErrorShort(t *testing.T) {
 		t.Errorf("err = %v, want a one-line panic message", badErr)
 	}
 	out := buf.String()
-	if strings.Count(out, "error: source \"bad\" panicked") != 1 || !strings.Contains(out, "goroutine") {
+	if strings.Count(out, `level=ERROR msg="source panicked" source=bad`) != 1 || !strings.Contains(out, "goroutine") {
 		t.Errorf("log lacks one error line with a stack: %q", out)
 	}
 	if goodErr != nil || len(goodEvents) != 1 {

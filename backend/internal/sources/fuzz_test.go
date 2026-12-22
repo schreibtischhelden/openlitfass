@@ -2,8 +2,6 @@ package sources
 
 import (
 	"encoding/json"
-	"io"
-	"log"
 	"os"
 	"strings"
 	"testing"
@@ -13,14 +11,6 @@ import (
 	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
 )
-
-// quietLog keeps the parsers' log lines (unsupported RRULE parts etc.) out
-// of the fuzzing output.
-func quietLog(f *testing.F) {
-	prev := log.Writer()
-	log.SetOutput(io.Discard)
-	f.Cleanup(func() { log.SetOutput(prev) })
-}
 
 func readSeed(f *testing.F, path string) string {
 	f.Helper()
@@ -42,7 +32,6 @@ func checkDate(t *testing.T, what, date string) {
 // RECURRENCE-ID, DURATION, time zones) to the iCalendar parser. Every
 // event must fall into the fetch window.
 func FuzzParseICal(f *testing.F) {
-	quietLog(f)
 	f.Add(readSeed(f, "testdata/events-manager.ics"), "")
 	f.Add(brokenExport, "Europe/Berlin")
 	f.Add(cal("BEGIN:VEVENT\r\nUID:r\r\nDTSTART;TZID=Europe/Berlin:20261201T190000\r\nDURATION:PT2H\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,TH;COUNT=10\r\nEXDATE;TZID=Europe/Berlin:20261203T190000\r\nSUMMARY:Chor\r\nEND:VEVENT\r\n",
@@ -55,7 +44,7 @@ func FuzzParseICal(f *testing.F) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, testLoc)
 	fromDay, toDay := from.Format("2006-01-02"), to.Format("2006-01-02")
 	f.Fuzz(func(t *testing.T, body, utcAs string) {
-		evs, err := parseICal(body, config.SourceConfig{Name: "fuzz", ICalUTCAs: utcAs}, from, to, fixedClock(now), 0)
+		evs, err := parseICal(body, config.SourceConfig{Name: "fuzz", ICalUTCAs: utcAs}, from, to, fixedClock(now), 0, nil)
 		if err != nil {
 			return
 		}
@@ -220,7 +209,6 @@ func FuzzWCS(f *testing.F) {
 // untrusted remote input: it may fail, but never panic or return events
 // whose date is not YYYY-MM-DD.
 func FuzzParseRSS(f *testing.F) {
-	quietLog(f)
 	f.Add(`<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
 <item><title>Mit Bild</title><pubDate>Tue, 01 Dec 2026 19:00:00 +0100</pubDate>
 <enclosure url="https://example.org/e.jpg" type="image/jpeg" length="1"/>

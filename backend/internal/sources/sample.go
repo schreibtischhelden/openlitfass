@@ -126,7 +126,7 @@ func parseSample(cfg config.SourceConfig, sample []byte, clk model.Clock) ([]mod
 		}
 		from := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 		to := time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
-		return parseICal(body, cfg, from, to, clk, 0)
+		return parseICal(body, cfg, from, to, clk, 0, nil)
 	}
 	return nil, fmt.Errorf("type %q is not supported by RunSample (html, json, rss, ical)", cfg.Type)
 }

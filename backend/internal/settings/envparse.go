@@ -3,7 +3,6 @@ package settings
 import (
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -77,17 +76,17 @@ func EnvOr(key, def string) string {
 }
 
 // EnvBool parses $key as a boolean (true/false, 1/0, …); unset or empty
-// gives def. An invalid value also gives def, with a log line: callers
-// that may stop on it use ResolveSettings, which reports it as an error.
-func EnvBool(key string, def bool) bool {
+// gives def. An invalid value gives def and an error naming key and value
+// for the caller to log; callers that may stop on it use ResolveSettings,
+// which reports it as an error.
+func EnvBool(key string, def bool) (bool, error) {
 	v := os.Getenv(key)
 	if v == "" {
-		return def
+		return def, nil
 	}
 	b, err := parseBool(v)
 	if err != nil {
-		log.Printf("ignoring invalid %s=%q (%v)", key, v, err) //nolint:gosec // %q escapes control characters
-		return def
+		return def, fmt.Errorf("ignoring invalid %s=%q: %w", key, v, err)
 	}
-	return b
+	return b, nil
 }

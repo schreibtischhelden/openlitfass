@@ -1,8 +1,8 @@
 package update
 
 import (
+	"bytes"
 	"context"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,24 +10,26 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"openlitfass/backend/internal/logging"
 )
 
-// logRecorder collects the lines an updateChecker logs.
+// logRecorder collects the lines an updateChecker logs, in the text format.
 type logRecorder struct {
-	mu    sync.Mutex
-	lines []string
+	mu  sync.Mutex
+	buf bytes.Buffer
 }
 
-func (l *logRecorder) logf(format string, args ...any) {
+func (l *logRecorder) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.lines = append(l.lines, fmt.Sprintf(format, args...))
+	return l.buf.Write(p)
 }
 
 func (l *logRecorder) all() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return strings.Join(l.lines, "\n")
+	return l.buf.String()
 }
 
 func releaseServer(t *testing.T, status int, body string) (*httptest.Server, *atomic.Value) {
@@ -43,7 +45,7 @@ func releaseServer(t *testing.T, status int, body string) (*httptest.Server, *at
 }
 
 func testChecker(url, running string, rec *logRecorder) *updateChecker {
-	return &updateChecker{client: &http.Client{Timeout: 5 * time.Second}, latestURL: url, version: running, logf: rec.logf}
+	return &updateChecker{client: &http.Client{Timeout: 5 * time.Second}, latestURL: url, version: running, log: logging.New(rec, logging.FormatText, logging.LevelDebug)}
 }
 
 func TestUpdateCheckWarnsAboutNewerRelease(t *testing.T) {
@@ -59,8 +61,8 @@ func TestUpdateCheckWarnsAboutNewerRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "warning: openLitfass 0.11.0 is available, this instance runs 0.10.0 - see " + releaseTagURL + "v0.11.0"
-	if got := rec.all(); got != want {
+	want := `level=WARN msg="newer openLitfass release available" latest=0.11.0 running=0.10.0 url=` + releaseTagURL + "v0.11.0\n"
+	if got := rec.all(); !strings.HasSuffix(got, want) || strings.Count(got, "\n") != 1 {
 		t.Errorf("log = %q, want %q", got, want)
 	}
 	if got := ua.Load(); got != "openLitfass/0.10.0 (+https://openlitfass.org)" {
@@ -106,7 +108,7 @@ func TestUpdateCheckFailuresOnlyLog(t *testing.T) {
 
 		// Assert
 		got := rec.all()
-		if !strings.HasPrefix(got, "update check failed: ") || strings.Count(got, "\n") != 0 {
+		if !strings.Contains(got, `level=WARN msg="update check failed" err=`) || strings.Count(got, "\n") != 1 {
 			t.Errorf("%s: log = %q, want one failure line", name, got)
 		}
 	}
@@ -229,7 +231,7 @@ func TestRunLogsStackOfPanickingClient(t *testing.T) {
 
 	// Assert
 	got := rec.all()
-	if !strings.Contains(got, "error: update check panicked: kaputt") || !strings.Contains(got, "goroutine") {
+	if !strings.Contains(got, `level=ERROR msg="update check panicked" panic=kaputt stack=`) || !strings.Contains(got, "goroutine") {
 		t.Errorf("log = %q, want the error line and a stack", got)
 	}
 }

@@ -93,6 +93,8 @@ EXPOSE 8080
 # per second) and OL_MAX_HEADER_BYTES=65536 (each overrides the matching
 # instance.json field, see the docs). OL_LOG_CLIENT_IP=full|truncated|off
 # says how client addresses appear in the log (default truncated).
+# Optional: OL_LOG_FORMAT=text|json and OL_LOG_LEVEL=debug|info|warn|error
+# set the format and the lowest level of the log (default text, info).
 # Optional: OL_HTTP_CACHE=false switches off the HTTP cache in
 # /instance/cache/http (overrides instance.json "httpCache").
 # Optional: OL_ALLOW_PRIVATE_ADDRESSES=true lets sources connect to

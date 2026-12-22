@@ -4,15 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
-	"openlitfass/backend/internal/textclean"
 )
 
 // defaultMaxRequests caps the main requests of a forEach source per run.
@@ -119,7 +119,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		maxReq = defaultMaxRequests
 	}
 	if len(urls) > maxReq {
-		log.Printf("source %q: %d requests needed, maxRequests is %d - skipping the rest", s.cfg.Name, len(urls), maxReq)
+		s.run.logger().Warn("more requests needed than maxRequests, skipping the rest", slog.String("source", s.cfg.Name), slog.Int("requests", len(urls)), slog.Int("max_requests", maxReq))
 		urls = urls[:maxReq]
 	}
 
@@ -166,7 +166,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		}
 		if ctx.Err() != nil {
 			// Out of time: keep what the earlier requests returned.
-			log.Printf("source %q: time limit reached after %d of %d requests", s.cfg.Name, i, len(urls))
+			s.run.logger().Warn("time limit reached, keeping the events so far", slog.String("source", s.cfg.Name), slog.Int("done", i), slog.Int("requests", len(urls)))
 			if firstErr == nil {
 				firstErr = ctx.Err()
 			}
@@ -178,7 +178,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		if firstErr == nil {
 			firstErr = err
 		}
-		log.Printf("source %q: request failed: %s", s.cfg.Name, textclean.LogSafe(err.Error()))
+		s.run.logger().Warn("request failed", slog.String("source", s.cfg.Name), logging.Err(err))
 	}
 	if len(events) == 0 && firstErr != nil {
 		return nil, firstErr

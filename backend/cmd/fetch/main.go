@@ -3,11 +3,14 @@
 // internal/app.Fetch). Intended for CI workflows; `serve` does the same on
 // a schedule. Works the same locally:
 //
-//	go run ./cmd/fetch [-version] ../path/to/instance     (or $OL_INSTANCE_DIR, else ".")
+//	go run ./cmd/fetch [-version] [-log-format text|json] [-log-level LEVEL] ../path/to/instance     (or $OL_INSTANCE_DIR, else ".")
 //
 // $OL_FETCH_TIMEOUT, $OL_HTTP_CACHE, $OL_USER_AGENT_CONTACT,
 // $OL_ALLOW_PRIVATE_ADDRESSES and $OL_MAX_EVENTS_PER_SOURCE override
 // the same settings in instance.json (see settings.ResolveSettings).
+// -log-format and -log-level ($OL_LOG_FORMAT, $OL_LOG_LEVEL, instance.json
+// logFormat and logLevel) set the format and the lowest level of the log on
+// stderr.
 //
 // Exit code 1 if nothing could be written because sources failed; 0 for a
 // fresh instance without sources.
@@ -19,7 +22,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -29,6 +32,7 @@ import (
 	"openlitfass/backend/internal/cli"
 	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/sources"
 	"openlitfass/backend/internal/update"
@@ -36,21 +40,26 @@ import (
 
 func main() {
 	fs := flag.NewFlagSet("fetch", flag.ContinueOnError)
-	if done, code := cli.Parse(fs, "Runs every source of an openLitfass instance and writes its data/ directory.", "fetch [INSTANCE_DIR]", os.Args[1:], os.Stdout, os.Stderr); done {
+	setLogFlags := cli.LogFlags(fs)
+	if done, code := cli.Parse(fs, "Runs every source of an openLitfass instance and writes its data/ directory.", "fetch [-log-format FORMAT] [-log-level LEVEL] [INSTANCE_DIR]", os.Args[1:], os.Stdout, os.Stderr); done {
 		os.Exit(code)
 	}
+	var flags settings.Flags
+	setLogFlags(&flags)
 
 	inst, err := instance.Load(instance.Dir(fs.Args()))
 	if err != nil {
-		log.Fatalf("load instance: %v", err)
+		settings.EarlyLogger(os.Stderr, flags).Error("instance not loaded", logging.Err(err))
+		os.Exit(1)
 	}
-	log.Printf("instance %q (%s), timezone %s", inst.Config.Name, inst.Dir, inst.Location)
-	resolved, err := settings.ResolveSettings(inst.Config, settings.Flags{})
+	resolved, err := settings.ResolveSettings(inst.Config, flags)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
 		os.Exit(cli.ExitUsage)
 	}
-	log.Printf("settings: %s", resolved)
+	logger := cli.StartLogging(resolved, os.Stderr)
+	logger.Info("instance loaded", slog.String("instance", inst.Config.Name), slog.String("dir", inst.Dir), slog.String("timezone", inst.Location.String()))
+	cli.LogSettings(logger, resolved)
 
 	// SIGTERM or SIGINT (a cancelled CI job, Ctrl-C) cancels the run, which
 	// then writes nothing; a second signal ends the process at once.
@@ -60,15 +69,16 @@ func main() {
 		stop()
 	}()
 
-	res, err := app.Fetch(ctx, httpfetch.New(), inst, resolved.Fetch(), time.Now)
+	res, err := app.Fetch(ctx, httpfetch.New(), inst, resolved.Fetch(), time.Now, logger)
 	if errors.Is(err, sources.ErrShutdown) {
-		log.Printf("%v", err)
+		logger.Info("fetch cancelled, nothing written", logging.Err(err))
 		stop()
 		os.Exit(130)
 	}
-	update.CheckForUpdate(ctx)
+	update.CheckForUpdate(ctx, logger)
 	if err != nil {
-		log.Fatal(err)
+		logger.Error("fetch failed", logging.Err(err))
+		os.Exit(1)
 	}
 	if !res.Written && len(res.Failed) > 0 {
 		os.Exit(1)

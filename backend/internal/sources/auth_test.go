@@ -135,11 +135,13 @@ func TestSourceWithAuthEnvEndToEnd(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Setenv("OL_AUTH_TEST", tt.value)
-			logs := captureLog(t)
+			logger, logs := captureLog()
+			run := runAt(testClock, httpfetch.WithTransport(srv.Client().Transport), httpfetch.WithLogger(logger))
+			run.Log = logger
 
 			// Act
-			loaded, _ := Load(dir)
-			all := All(loaded, filepath.Join(dir, "no-inbox"), "", runAt(testClock, httpfetch.WithTransport(srv.Client().Transport)))
+			loaded, _ := Load(dir, logger)
+			all := All(loaded, filepath.Join(dir, "no-inbox"), "", run)
 			events, err := all[0].Fetch(context.Background())
 
 			// Assert

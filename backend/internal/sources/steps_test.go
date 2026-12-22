@@ -376,7 +376,7 @@ func TestAllRunsPacedSourcesLast(t *testing.T) {
 	}
 
 	// Act
-	loaded, _ := Load(dir)
+	loaded, _ := Load(dir, nil)
 	all := All(loaded, filepath.Join(dir, "inbox"), filepath.Join(dir, "holidays.json"), runAt(liveClock))
 
 	// Assert

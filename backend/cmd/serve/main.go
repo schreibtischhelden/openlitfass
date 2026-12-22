@@ -8,7 +8,8 @@
 //
 //	serve [-version] [-addr :8080] [-interval 6h] [-metrics-addr :9090] [-health-addr 127.0.0.1:8081]
 //	      [-web DIR] [-public DIR]
-//	      [-static-pages] [-sitemap] [-embed] [-log-client-ip full|truncated|off] [INSTANCE_DIR]
+//	      [-static-pages] [-sitemap] [-embed] [-log-client-ip full|truncated|off]
+//	      [-log-format text|json] [-log-level LEVEL] [INSTANCE_DIR]
 //
 // Flags fall back to environment variables (see internal/settings/env.go):
 // $OL_LISTEN_ADDR, $OL_METRICS_ADDR, $OL_HEALTH_ADDR, $OL_WEB_DIR, $OL_PUBLIC_DIR,
@@ -23,7 +24,9 @@
 // (maxConnectionsPerClient) those of one client address while it is crowded. The timeouts and size limits of that port are
 // settings too (OL_HEADER_TIMEOUT, OL_BODY_TIMEOUT, OL_IDLE_TIMEOUT, OL_STALL_TIMEOUT,
 // OL_CROWDED_STALL_TIMEOUT, OL_MIN_RATE_GRACE, OL_MIN_RATE, OL_MAX_HEADER_BYTES) and
-// OL_LOG_CLIENT_IP says how client addresses are logged. -interval 0 only serves (data updated elsewhere,
+// OL_LOG_CLIENT_IP says how client addresses are logged. -log-format and -log-level
+// (OL_LOG_FORMAT, OL_LOG_LEVEL, instance.json logFormat and logLevel) set the
+// format and the lowest level of the log on stderr. -interval 0 only serves (data updated elsewhere,
 // e.g. CI).
 package main
 
@@ -31,13 +34,14 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"openlitfass/backend/internal/cli"
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/server"
 	"openlitfass/backend/internal/settings"
 )
@@ -53,7 +57,8 @@ func main() {
 	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
 	embed := flag.Bool("embed", false, "embed.html for iframes on other websites (default: $OL_EMBED, else instance.json embed)")
 	logClientIP := flag.String("log-client-ip", "", "how client addresses appear in the log: full, truncated (IPv4 /24, IPv6 /48) or off (default: $OL_LOG_CLIENT_IP, else instance.json logClientIp, else truncated)")
-	if done, code := cli.Parse(flag.CommandLine, "Serves an openLitfass instance and refreshes it on an interval.", "serve [-addr :8080] [-interval 6h] [-metrics-addr ADDR] [-health-addr ADDR] [-web DIR] [-public DIR] [-static-pages] [-sitemap] [-embed] [-log-client-ip MODE] [INSTANCE_DIR]", os.Args[1:], os.Stdout, os.Stderr); done {
+	setLogFlags := cli.LogFlags(flag.CommandLine)
+	if done, code := cli.Parse(flag.CommandLine, "Serves an openLitfass instance and refreshes it on an interval.", "serve [-addr :8080] [-interval 6h] [-metrics-addr ADDR] [-health-addr ADDR] [-web DIR] [-public DIR] [-static-pages] [-sitemap] [-embed] [-log-client-ip MODE] [-log-format FORMAT] [-log-level LEVEL] [INSTANCE_DIR]", os.Args[1:], os.Stdout, os.Stderr); done {
 		os.Exit(code)
 	}
 
@@ -75,6 +80,7 @@ func main() {
 			flags.LogClientIP = logClientIP
 		}
 	})
+	setLogFlags(&flags)
 
 	webDirResolved, err := settings.ResolveWebDir(*webDir)
 	if err != nil {
@@ -85,13 +91,15 @@ func main() {
 
 	inst, err := instance.Load(instance.Dir(flag.Args()))
 	if err != nil {
-		log.Fatalf("load instance: %v", err)
+		settings.EarlyLogger(os.Stderr, flags).Error("instance not loaded", logging.Err(err))
+		os.Exit(1)
 	}
 	resolved, err := settings.ResolveSettings(inst.Config, flags)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
 		os.Exit(cli.ExitUsage)
 	}
+	logger := cli.StartLogging(resolved, os.Stderr)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	// Once the first signal arrived, signal handling goes back to the
@@ -107,12 +115,14 @@ func main() {
 		MaxConnections: resolved.MaxConnections.Value, MaxConnectionsPerClient: resolved.MaxConnectionsPerClient.Value,
 		Limits: resolved.Serve(), LogClientIP: resolved.LogClientIP.Value,
 		Disable: resolved.Disabled(),
+		Log:     logger,
 	}
-	log.Printf("%s, instance %q (%s)", settings.VersionString(), inst.Config.Name, inst.Dir)
-	log.Printf("settings: %s", resolved)
+	logger.Info("starting", slog.String("version", settings.VersionString()), slog.String("instance", inst.Config.Name), slog.String("dir", inst.Dir))
+	cli.LogSettings(logger, resolved)
 	err = s.Run(ctx, *addr)
 	stop()
 	if err != nil {
-		log.Fatal(err)
+		logger.Error("serve stopped", logging.Err(err))
+		os.Exit(1)
 	}
 }

@@ -238,8 +238,8 @@ func TestFetchAllStepToAnotherLanesHostOnlyWaits(t *testing.T) {
 		return err
 	}
 	all := []Source{
-		withLane(hardenWithin(&fakeSource{name: "own-host", fetch: get}, 5*time.Second), "a.example"),
-		withLane(hardenWithin(&fakeSource{name: "step-to-it", fetch: get}, 5*time.Second), "b.example"),
+		withLane(hardenWithin(&fakeSource{name: "own-host", fetch: get}, 5*time.Second, nil), "a.example"),
+		withLane(hardenWithin(&fakeSource{name: "step-to-it", fetch: get}, 5*time.Second, nil), "b.example"),
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

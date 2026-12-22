@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"context"
 	"io"
-	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"unicode"
+
+	"openlitfass/backend/internal/logging"
 )
 
 // get makes a GET request through a fresh politeTransport.
@@ -27,13 +28,10 @@ func politeGet(ctx context.Context, tr *politeTransport, url string) error {
 	return nil
 }
 
-// captureLog collects the log output of the test.
-func captureLog(t *testing.T) *bytes.Buffer {
-	t.Helper()
+// captureLog makes tr log into the returned buffer, in the text format.
+func captureLog(tr *politeTransport) *bytes.Buffer {
 	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
+	tr.log = logging.New(&buf, logging.FormatText, logging.LevelDebug)
 	return &buf
 }
 

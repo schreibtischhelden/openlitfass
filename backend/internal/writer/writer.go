@@ -7,6 +7,7 @@ package writer
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -15,6 +16,7 @@ import (
 
 	"openlitfass/backend/internal/atomicfile"
 	"openlitfass/backend/internal/categories"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/merge"
 	"openlitfass/backend/internal/model"
 )
@@ -83,6 +85,8 @@ type Options struct {
 	// GeneratedAt is the "generatedAt" stamp of the file; zero means
 	// time.Now().
 	GeneratedAt time.Time
+	// Log receives the lines on dropped events and links; nil: not logged.
+	Log *slog.Logger
 }
 
 // Write is WriteWith without the fuzzy merge.
@@ -103,7 +107,8 @@ func Write(path string, events []model.Event, baseURL string, priority map[strin
 // entirely rather than treating it as an error.
 func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, error) {
 	baseURL, priority := opts.BaseURL, opts.Priority
-	sanitise(events)
+	log := logging.OrDiscard(opts.Log)
+	sanitise(events, log)
 	for i := range events {
 		// Sources without their own ids (html pages, feeds without guid):
 		// derive one from what identifies the event, so merge.Dedupe doesn't
@@ -114,7 +119,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 		}
 	}
 
-	events = validate(events)
+	events = validate(events, log)
 	if len(events) == 0 {
 		return nil, fmt.Errorf("refusing to write %s: zero valid events (would overwrite existing data)", path)
 	}
@@ -187,10 +192,10 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 // Pass Write's returned event list here, not the raw pre-validation one, so
 // data/categories.json reflects exactly what's in data/events.json.
 // generated is its "generatedAt" stamp.
-func WriteCategories(path string, cfg categories.Config, events []model.Event, generated time.Time) error {
+func WriteCategories(path string, cfg categories.Config, events []model.Event, generated time.Time, l *slog.Logger) error {
 	out := CategoriesOutput{
 		GeneratedAt: generated.UTC(),
-		Categories:  cfg.Build(events),
+		Categories:  cfg.Build(events, l),
 	}
 
 	data, err := json.MarshalIndent(out, "", "  ")

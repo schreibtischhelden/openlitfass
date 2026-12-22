@@ -3,14 +3,14 @@ package sources
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
-	"openlitfass/backend/internal/textclean"
 )
 
 // defaultMaxPages caps JSON pagination when a source sets nextPath but no
@@ -67,7 +67,7 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, clk model.C
 			}
 			// A later page failing shouldn't throw away what we have
 			// (returning an error would - see withCommonFilters/harden).
-			log.Printf("source %q: page %d failed, keeping %d events from earlier pages: %s", s.cfg.Name, page, len(events), textclean.LogSafe(err.Error()))
+			s.run.logger().Warn("page failed, keeping the events of earlier pages", slog.String("source", s.cfg.Name), slog.Int("page", page), slog.Int("events", len(events)), logging.Err(err))
 			break
 		}
 
@@ -93,7 +93,7 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, clk model.C
 		}
 		// The response names the next page; it stays on the source's host.
 		if err := httpfetch.CheckFollowUpURL("next page", s.cfg.URL, pageURL, url); err != nil {
-			log.Printf("source %q: keeping %d events from %d page(s): %s", s.cfg.Name, len(events), page, textclean.LogSafe(err.Error()))
+			s.run.logger().Warn("next page not followed, keeping the events so far", slog.String("source", s.cfg.Name), slog.Int("pages", page), slog.Int("events", len(events)), logging.Err(err))
 			break
 		}
 	}

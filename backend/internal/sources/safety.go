@@ -3,10 +3,11 @@ package sources
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"runtime/debug"
 	"time"
 
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 )
 
@@ -55,12 +56,13 @@ func (t *timeoutSource) Fetch(ctx context.Context) ([]model.Event, error) {
 // discarding every other source's already-successful results along the way
 // (see the per-source error handling in cmd/fetch/main.go, which is
 // otherwise resilient to individual sources failing).
-func withPanicRecovery(inner Source) Source {
-	return &recoveringSource{inner: inner}
+func withPanicRecovery(inner Source, l *slog.Logger) Source {
+	return &recoveringSource{inner: inner, log: logging.OrDiscard(l)}
 }
 
 type recoveringSource struct {
 	inner Source
+	log   *slog.Logger
 }
 
 func (r *recoveringSource) Name() string { return r.inner.Name() }
@@ -68,7 +70,7 @@ func (r *recoveringSource) Name() string { return r.inner.Name() }
 func (r *recoveringSource) Fetch(ctx context.Context) (events []model.Event, err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			log.Printf("error: source %q panicked: %v\n%s", r.inner.Name(), p, debug.Stack())
+			r.log.Error("source panicked", slog.String("source", r.inner.Name()), slog.Any("panic", p), slog.String("stack", string(debug.Stack())))
 			err = fmt.Errorf("panic: %v", p)
 		}
 	}()

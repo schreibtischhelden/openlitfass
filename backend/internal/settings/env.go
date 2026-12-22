@@ -6,7 +6,6 @@ package settings
 import (
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"strings"
 	"time"
@@ -88,7 +87,12 @@ type Settings struct {
 	PublicHealthz           Setting[bool]
 	Metrics                 Setting[bool]
 	DetailedStatus          Setting[bool]
+	LogFormat               Setting[string]
+	LogLevel                Setting[string]
 	serveSettings
+	// Conflicts are the OL_ variables that differ from a value set in
+	// instance.json (the variable wins); see LogConflicts.
+	Conflicts []Conflict
 }
 
 // Endpoints names the monitoring endpoints serve leaves out. The zero
@@ -113,6 +117,10 @@ type Flags struct {
 	FetchInterval *time.Duration
 	// LogClientIP is -log-client-ip: full, truncated or off.
 	LogClientIP *string
+	// LogFormat is -log-format: text or json.
+	LogFormat *string
+	// LogLevel is -log-level: debug, info, warn or error.
+	LogLevel *string
 }
 
 // FetchSettings are the settings one fetch run needs.
@@ -149,7 +157,7 @@ func (s Settings) Disabled() Endpoints {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), %s",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), %s",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.Embed.Value, s.Embed.Source,
@@ -164,14 +172,16 @@ func (s Settings) String() string {
 		s.MaxConnectionsPerClient.Value, s.MaxConnectionsPerClient.Source,
 		s.PublicHealthz.Value, s.PublicHealthz.Source,
 		s.Metrics.Value, s.Metrics.Source,
-		s.DetailedStatus.Value, s.DetailedStatus.Source, s.serveSettings)
+		s.DetailedStatus.Value, s.DetailedStatus.Source,
+		s.LogFormat.Value, s.LogFormat.Source,
+		s.LogLevel.Value, s.LogLevel.Source, s.serveSettings)
 }
 
 // ResolveSettings combines flags, the OL_ variables and instance.json.
 // An invalid value on any layer is an error; all of them are reported
 // together (errors.Join), each naming the setting, the layer and the value.
-// An OL_ variable that differs from a value set in instance.json is logged
-// as a warning. Call it once per process, so these lines appear once.
+// An OL_ variable that differs from a value set in instance.json is recorded
+// in Conflicts; the command logs them once (LogConflicts).
 func ResolveSettings(c instance.Config, f Flags) (Settings, error) {
 	var r resolver
 	if f.FetchInterval != nil {
@@ -286,6 +296,7 @@ func ResolveSettings(c instance.Config, f Flags) (Settings, error) {
 		}),
 	}
 	s.serveSettings = resolveServe(&r, c, f.LogClientIP)
+	s.LogFormat, s.LogLevel = resolveLog(&r, c, f)
 	if raw := os.Getenv(EnvUpdateCheck); raw != "" {
 		if _, err := parseBool(raw); err != nil {
 			r.fail(EnvUpdateCheck, raw, err)
@@ -294,12 +305,16 @@ func ResolveSettings(c instance.Config, f Flags) (Settings, error) {
 	if err := r.err(); err != nil {
 		return Settings{}, err
 	}
+	s.Conflicts = r.conflicts
 	return s, nil
 }
 
 // resolver collects the invalid values found while resolving, so all of
 // them are reported at once.
-type resolver struct{ errs []error }
+type resolver struct {
+	errs      []error
+	conflicts []Conflict
+}
 
 // fail records an invalid value of the setting name (a flag, an OL_
 // variable or an instance.json field).
@@ -350,7 +365,10 @@ func resolve[T comparable](r *resolver, l layers[T]) Setting[T] {
 		s = l.def
 	}
 	if fromEnv != nil && l.file != nil && *fromEnv != *l.file {
-		log.Printf("warning: %s=%v and instance.json %s=%v differ; using %v (%s)", l.env, *fromEnv, l.key, *l.file, s.Value, s.Source) //nolint:gosec // values come from the operator's own configuration
+		r.conflicts = append(r.conflicts, Conflict{
+			Env: l.env, EnvValue: fmt.Sprint(*fromEnv), Key: l.key, FileValue: fmt.Sprint(*l.file),
+			Value: fmt.Sprint(s.Value), Source: s.Source,
+		})
 	}
 	return s
 }

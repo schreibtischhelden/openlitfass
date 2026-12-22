@@ -47,7 +47,7 @@ func TestImportedEventsTravelOneHop(t *testing.T) {
 	}
 
 	// Act
-	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow); err != nil {
+	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 

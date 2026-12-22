@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -23,6 +23,7 @@ import (
 	"openlitfass/backend/internal/app"
 	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/site"
 	"openlitfass/backend/internal/sources"
@@ -78,6 +79,9 @@ type Server struct {
 	// LogClientIP is how client addresses appear in the log:
 	// settings.LogClientIPFull, ...Truncated or ...Off; empty means truncated.
 	LogClientIP string
+	// Log receives the log of the server, its fetch runs and builds; nil:
+	// nothing is logged.
+	Log *slog.Logger
 
 	// limits override Limits in tests.
 	limits serverLimits
@@ -137,15 +141,18 @@ func (s *Server) Status() Status {
 	return st
 }
 
+// log is s.Log, or a logger that drops everything.
+func (s *Server) log() *slog.Logger { return logging.OrDiscard(s.Log) }
+
 // Rebuild builds the site into a new directory and switches it live.
 func (s *Server) Rebuild() error {
 	if err := os.MkdirAll(s.PublicDir, 0o755); err != nil {
 		return err
 	}
 	dir := filepath.Join(s.PublicDir, "build-"+time.Now().UTC().Format("20060102T150405.000000000"))
-	if err := site.BuildSite(s.Instance, s.WebDir, dir, s.Options, s.clock()); err != nil {
+	if err := site.BuildSite(s.Instance, s.WebDir, dir, s.Options, s.clock(), s.log()); err != nil {
 		if err := os.RemoveAll(dir); err != nil {
-			log.Printf("remove failed build %s: %v", dir, err)
+			s.log().Warn("failed build not removed", slog.String("dir", dir), logging.Err(err))
 		}
 		s.mu.Lock()
 		s.metrics.init()
@@ -155,7 +162,7 @@ func (s *Server) Rebuild() error {
 	}
 	if err := precompress(dir); err != nil {
 		// The files without a .gz version are served as they are.
-		log.Printf("compress build %s: %v", dir, err)
+		s.log().Warn("build not fully compressed", slog.String("dir", dir), logging.Err(err))
 	}
 	_, statErr := os.Stat(filepath.Join(dir, site.CustomScriptFile))
 	policy := site.ContentPolicy(statErr == nil)
@@ -181,7 +188,7 @@ func (s *Server) Rebuild() error {
 			case <-s.lifetimeDone():
 			case <-time.After(oldBuildGrace):
 			}
-			removeBuild(p)
+			removeBuild(p, s.log())
 		})
 	}
 	s.cleanupStale(dir)
@@ -189,10 +196,10 @@ func (s *Server) Rebuild() error {
 }
 
 // removeBuild deletes a build directory, but only one BuildSite created.
-func removeBuild(dir string) {
+func removeBuild(dir string, l *slog.Logger) {
 	if _, err := os.Stat(filepath.Join(dir, site.BuildMarker)); err == nil {
 		if err := os.RemoveAll(dir); err != nil {
-			log.Printf("remove build %s: %v", dir, err)
+			l.Warn("old build not removed", slog.String("dir", dir), logging.Err(err))
 		}
 	}
 }
@@ -208,7 +215,7 @@ func (s *Server) cleanupStale(live string) {
 		p := filepath.Join(s.PublicDir, e.Name())
 		if e.IsDir() && strings.HasPrefix(e.Name(), "build-") && p != live {
 			if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > time.Minute {
-				removeBuild(p)
+				removeBuild(p, s.log())
 			}
 		}
 	}
@@ -219,7 +226,7 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 	counted := false
 	defer func() {
 		if p := recover(); p != nil {
-			log.Printf("error: fetch run panicked: %v\n%s", p, debug.Stack())
+			s.log().Error("fetch run panicked", slog.Any("panic", p), slog.String("stack", string(debug.Stack())))
 			s.recordPanickedRun(fmt.Sprintf("panic: %v", p), counted)
 		}
 	}()
@@ -227,12 +234,12 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 	if fetch == nil {
 		s.clientOnce.Do(func() { s.client = httpfetch.New() })
 		fetch = func(ctx context.Context, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time) (app.FetchResult, error) {
-			return app.Fetch(ctx, s.client, inst, cfg, now)
+			return app.Fetch(ctx, s.client, inst, cfg, now, s.log())
 		}
 	}
 	res, err := fetch(ctx, s.Instance, s.FetchSettings, s.clock())
 	if errors.Is(err, sources.ErrShutdown) {
-		log.Printf("fetch: cancelled by shutdown, nothing written")
+		s.log().Info("fetch cancelled by shutdown, nothing written")
 		return
 	}
 	s.setStatus(func(st *Status) {
@@ -256,14 +263,14 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 	counted = true
 	s.mu.Unlock()
 	if err != nil {
-		log.Printf("fetch: %v", err)
+		s.log().Error("fetch failed", logging.Err(err))
 		return
 	}
 	if !res.Written && s.current.Load() != nil {
 		return // nothing new; keep serving the current build
 	}
 	if err := s.Rebuild(); err != nil {
-		log.Printf("rebuild: %v (keeping the previous version online)", err)
+		s.log().Error("rebuild failed, keeping the previous version online", logging.Err(err))
 		s.setStatus(func(st *Status) { st.LastError = "build: " + err.Error() })
 	}
 }
@@ -304,7 +311,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	defer stopAll()
 	s.lifetime = ctx
 	if err := s.Rebuild(); err != nil {
-		log.Printf("initial build from existing data failed: %v", err)
+		s.log().Error("initial build from existing data failed", logging.Err(err))
 	}
 
 	var lc net.ListenConfig
@@ -326,7 +333,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	s.logProxyAdvice(ln.Addr())
 	errc := make(chan error, 3)
 	s.tasks.Go(func() {
-		log.Printf("serving %q on %s, at most %d connections at a time", s.Instance.Config.Name, addr, s.conns.Load().limit)
+		s.log().Info("serving", slog.String("instance", s.Instance.Config.Name), slog.String("addr", addr), slog.Int("max_connections", s.conns.Load().limit))
 		if err := srv.Serve(limited); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errc <- err
 		}
@@ -334,7 +341,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	s.logEndpoints()
 	var metricsSrv *http.Server
 	if s.metricsListenerOn() {
-		metricsSrv = internalServer(s.MetricsAddr, s.MetricsHandler())
+		metricsSrv = internalServer(s.MetricsAddr, s.MetricsHandler(), s.log())
 		s.tasks.Go(func() {
 			if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- err
@@ -344,17 +351,17 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 
 	var healthSrv *http.Server
 	if healthLn != nil {
-		healthSrv = internalServer(s.HealthAddr, s.HealthHandler())
+		healthSrv = internalServer(s.HealthAddr, s.HealthHandler(), s.log())
 		s.tasks.Go(func() {
-			log.Printf("health check on %s/healthz and %s/livez", s.HealthAddr, s.HealthAddr)
+			s.log().Info("health check listening", slog.String("addr", s.HealthAddr), slog.String("paths", "/healthz /livez"))
 			if err := healthSrv.Serve(healthLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- err
 			}
 		})
 	}
 
-	if update.Enabled() {
-		s.tasks.Go(func() { update.Run(ctx) })
+	if update.Enabled(s.log()) {
+		s.tasks.Go(func() { update.Run(ctx, s.log()) })
 	}
 
 	if s.Interval > 0 {
@@ -380,7 +387,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	case runErr = <-errc:
 	case <-ctx.Done():
 	}
-	log.Printf("shutting down")
+	s.log().Info("shutting down")
 	s.draining.Store(true)
 	stopAll()
 	shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
@@ -401,7 +408,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	select {
 	case <-done:
 	case <-shutdown.Done():
-		log.Printf("shutdown: background tasks still running after %s, giving up", shutdownTimeout)
+		s.log().Warn("shutdown: background tasks still running, giving up", slog.Duration("timeout", shutdownTimeout))
 		if runErr == nil {
 			runErr = shutdown.Err()
 		}
@@ -415,7 +422,7 @@ func (s *Server) logProxyAdvice(a net.Addr) {
 	if ap, err := netip.ParseAddrPort(a.String()); err == nil && ap.Addr().IsLoopback() {
 		return
 	}
-	log.Printf("serve is meant to run behind a reverse proxy or CDN (HTTPS, access control, limits per address), not directly on the internet; %s is reachable from other machines", a)
+	s.log().Info("serve is meant to run behind a reverse proxy or CDN (HTTPS, access control, limits per address), not directly on the internet", slog.String("reachable_on", a.String()))
 }
 
 // publicServer returns the server for the site and ln with the connection
@@ -424,6 +431,7 @@ func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
 	limiter := newConnLimiter(s.MaxConnections, s.MaxConnectionsPerClient)
 	s.conns.Store(limiter)
 	limiter.logIP = s.LogClientIP
+	limiter.log = s.log()
 	limits := s.limits
 	if limits == (serverLimits{}) {
 		if s.Limits == (settings.ServeLimits{}) {
@@ -434,6 +442,7 @@ func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
 	}
 	srv := limits.server(limiter.handler(s.Handler()), limiter.crowded)
 	srv.ConnState = limiter.track
+	srv.ErrorLog = slog.NewLogLogger(s.log().Handler(), slog.LevelWarn)
 	return srv, limiter.listener(ln)
 }
 
@@ -459,23 +468,23 @@ func (s *Server) metricsListenerOn() bool {
 func (s *Server) logEndpoints() {
 	switch {
 	case s.MetricsAddr == "":
-		log.Printf("metrics and detailed status are off (set %s, e.g. :9090, to serve them on their own listener)", settings.EnvMetricsAddr)
+		s.log().Info("metrics and detailed status are off, set the variable (e.g. :9090) to serve them on their own listener", slog.String("env", settings.EnvMetricsAddr))
 	case !s.metricsListenerOn():
-		log.Printf("metrics and detailed status are switched off (%s, %s); not listening on %s", settings.EnvMetrics, settings.EnvDetailedStatus, s.MetricsAddr)
+		s.log().Info("metrics and detailed status are switched off, metrics listener not started", slog.String("addr", s.MetricsAddr), slog.String("env", settings.EnvMetrics+", "+settings.EnvDetailedStatus))
 	case s.Disable.Metrics:
-		log.Printf("detailed status on %s/healthz, metrics switched off (%s)", s.MetricsAddr, settings.EnvMetrics)
+		s.log().Info("metrics listener: detailed status on /healthz, metrics switched off", slog.String("addr", s.MetricsAddr), slog.String("env", settings.EnvMetrics))
 	case s.Disable.DetailedStatus:
-		log.Printf("metrics on %s/metrics, detailed status switched off (%s)", s.MetricsAddr, settings.EnvDetailedStatus)
+		s.log().Info("metrics listener: metrics on /metrics, detailed status switched off", slog.String("addr", s.MetricsAddr), slog.String("env", settings.EnvDetailedStatus))
 	default:
-		log.Printf("metrics on %s/metrics, detailed status on %s/healthz", s.MetricsAddr, s.MetricsAddr)
+		s.log().Info("metrics listener: metrics on /metrics, detailed status on /healthz", slog.String("addr", s.MetricsAddr))
 	}
 	if !s.Disable.PublicHealthz {
 		return
 	}
 	if s.HealthAddr == "" {
-		log.Printf("warning: no /healthz is served: it is switched off on the site's port (%s) and %s is not set; a container HEALTHCHECK will fail", settings.EnvPublicHealthz, settings.EnvHealthAddr)
+		s.log().Warn("no /healthz is served: it is switched off on the site's port and no health listener is set, a container HEALTHCHECK will fail", slog.String("env", settings.EnvPublicHealthz), slog.String("health_env", settings.EnvHealthAddr))
 	} else {
-		log.Printf("/healthz is switched off on the site's port (%s); only %s serves it", settings.EnvPublicHealthz, s.HealthAddr)
+		s.log().Info("/healthz is switched off on the site's port, only the health listener serves it", slog.String("env", settings.EnvPublicHealthz), slog.String("addr", s.HealthAddr))
 	}
 }
 

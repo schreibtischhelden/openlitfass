@@ -69,10 +69,10 @@ func TestFetchKeepsEventsWhenSourcesDirCannotBeListed(t *testing.T) {
 	if err := os.WriteFile(inst.SourcesDir(), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	logged := captureLog(t)
+	logger, logged := captureLog()
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{}, fixedNow)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{}, fixedNow, logger)
 
 	// Assert
 	if err != nil {
@@ -87,7 +87,7 @@ func TestFetchKeepsEventsWhenSourcesDirCannotBeListed(t *testing.T) {
 	if want := []string{"alpha", "broken", "empty", "unreadable"}; !slices.Equal(res.Failed, want) {
 		t.Errorf("failed = %v, want %v", res.Failed, want)
 	}
-	if want := "error: sources directory " + inst.SourcesDir() + " cannot be listed"; !strings.Contains(logged.String(), want) {
+	if want := `level=ERROR msg="sources directory cannot be listed, no source is fetched this run, the sources of the previous run keep their events" dir=` + inst.SourcesDir() + " "; !strings.Contains(logged.String(), want) {
 		t.Errorf("log = %q, want %q", logged, want)
 	}
 }
@@ -114,10 +114,10 @@ func TestFetchKeepsEventsOfSourceFilesThatCannotBeLoaded(t *testing.T) {
 	if err := os.Symlink(filepath.Join(inst.SourcesDir(), "gone"), filepath.Join(inst.SourcesDir(), "unreadable.json")); err != nil {
 		t.Fatal(err)
 	}
-	logged := captureLog(t)
+	logger, logged := captureLog()
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow, logger)
 
 	// Assert
 	if err != nil {
@@ -132,7 +132,7 @@ func TestFetchKeepsEventsOfSourceFilesThatCannotBeLoaded(t *testing.T) {
 	for _, name := range []string{"broken", "empty", "unreadable"} {
 		var lines []string
 		for _, line := range strings.Split(logged.String(), "\n") {
-			if strings.Contains(line, "error: ") && strings.Contains(line, fmt.Sprintf("%q", name)) {
+			if strings.Contains(line, "level=ERROR") && strings.Contains(line, " source="+name+" ") {
 				lines = append(lines, line)
 			}
 		}
@@ -158,10 +158,10 @@ func TestFetchWarnsAboutMissingSourcesAndInbox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	logged := captureLog(t)
+	logger, logged := captureLog()
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{}, fixedNow)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{}, fixedNow, logger)
 
 	// Assert
 	if err != nil {
@@ -172,8 +172,8 @@ func TestFetchWarnsAboutMissingSourcesAndInbox(t *testing.T) {
 		t.Errorf("events.json rewritten: %s", after)
 	}
 	for _, want := range []string{
-		"warning: sources directory " + inst.SourcesDir() + " does not exist",
-		"warning: inbox directory " + inst.InboxDir() + " does not exist",
+		`level=WARN msg="sources directory does not exist, no source is fetched" dir=` + inst.SourcesDir(),
+		`level=WARN msg="inbox directory does not exist, no inbox events" dir=` + inst.InboxDir(),
 	} {
 		if !strings.Contains(logged.String(), want) {
 			t.Errorf("log = %q, want %q", logged, want)
@@ -197,7 +197,7 @@ func TestFetchWritesLastSuccessOfThisRunToSourcesJSON(t *testing.T) {
 	writeJSONSource(t, inst, "open", open.URL+"/events")
 
 	// Act
-	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow); err != nil {
+	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 

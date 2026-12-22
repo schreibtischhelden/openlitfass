@@ -2,10 +2,11 @@ package sources
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"sync"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 )
 
@@ -21,14 +22,15 @@ import (
 // after common filters, timeout and panic recovery have all had a chance to
 // run - a timeout or a recovered panic is exactly the kind of failure this
 // is meant to surface.
-func withStatusTracking(inner Source, path string, statuses *StatusLog) Source {
-	return &statusTrackingSource{inner: inner, path: path, statuses: statuses}
+func withStatusTracking(inner Source, path string, statuses *StatusLog, l *slog.Logger) Source {
+	return &statusTrackingSource{inner: inner, path: path, statuses: statuses, log: logging.OrDiscard(l)}
 }
 
 type statusTrackingSource struct {
 	inner    Source
 	path     string
 	statuses *StatusLog
+	log      *slog.Logger
 }
 
 func (s *statusTrackingSource) Name() string { return s.inner.Name() }
@@ -48,7 +50,7 @@ func (s *statusTrackingSource) Fetch(ctx context.Context) ([]model.Event, error)
 		// fetched events (or the original fetch error) still take
 		// precedence. Just log it so a broken/read-only source file is
 		// still noticed.
-		log.Printf("source %q: recording status in %s failed: %v", s.Name(), s.path, recordErr)
+		s.log.Error("recording source status failed", slog.String("source", s.Name()), slog.String("file", s.path), logging.Err(recordErr))
 	}
 	return events, err
 }

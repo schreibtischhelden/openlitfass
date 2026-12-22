@@ -2,20 +2,19 @@ package server
 
 import (
 	"bytes"
-	"log"
+	"log/slog"
 	"net"
 	"sync"
 	"testing"
+
+	"openlitfass/backend/internal/logging"
 )
 
-// captureLog collects the log output of the test.
-func captureLog(t *testing.T) *bytes.Buffer {
-	t.Helper()
+// captureLog returns a logger that writes into the returned buffer, in the
+// text format.
+func captureLog() (*slog.Logger, *bytes.Buffer) {
 	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
-	return &buf
+	return logging.New(&buf, logging.FormatText, logging.LevelDebug), &buf
 }
 
 // pipeListener is an in-memory listener: its connections are net.Pipe

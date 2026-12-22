@@ -3,8 +3,6 @@ package site
 import (
 	"encoding/json"
 	"fmt"
-	"io"
-	"log"
 	"os"
 	"path/filepath"
 	"testing"
@@ -69,13 +67,9 @@ func BenchmarkBuildSite(b *testing.B) {
 	out := filepath.Join(root, "out")
 	opts := settings.SiteOptions{StaticPages: true, Sitemap: true}
 
-	// BuildSite logs every run; keep the benchmark output readable.
-	log.SetOutput(io.Discard)
-	b.Cleanup(func() { log.SetOutput(os.Stderr) })
-
 	b.ReportAllocs()
 	for b.Loop() {
-		if err := BuildSite(inst, webDir, out, opts, fixedNow); err != nil {
+		if err := BuildSite(inst, webDir, out, opts, fixedNow, nil); err != nil {
 			b.Fatal(err)
 		}
 	}

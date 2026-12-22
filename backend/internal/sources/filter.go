@@ -3,13 +3,14 @@ package sources
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/url"
 	"regexp"
 	"strings"
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 )
 
@@ -20,9 +21,10 @@ import (
 // isn't in cfg.Categories (if set) are dropped. This lets every source
 // declare these as plain config instead of every fetcher reimplementing
 // them (or forgetting to).
-func withCommonFilters(inner Source, cfg config.SourceConfig, clk model.Clock) Source {
-	rules, err := compileFilterRules(cfg)
-	return &filteringSource{inner: inner, cfg: cfg, rules: rules, err: err, clock: clk}
+func withCommonFilters(inner Source, cfg config.SourceConfig, clk model.Clock, l *slog.Logger) Source {
+	l = logging.OrDiscard(l)
+	rules, err := compileFilterRules(cfg, l)
+	return &filteringSource{inner: inner, cfg: cfg, rules: rules, err: err, clock: clk, log: l}
 }
 
 type filteringSource struct {
@@ -34,6 +36,7 @@ type filteringSource struct {
 	err   error
 	// clock decides which events are past.
 	clock model.Clock
+	log   *slog.Logger
 }
 
 func (f *filteringSource) Name() string { return f.inner.Name() }
@@ -46,7 +49,7 @@ func (f *filteringSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, err
 	}
-	return applyFilters(events, f.cfg, f.rules, f.clock, nil), nil
+	return applyFilters(events, f.cfg, f.rules, f.clock, nil, f.log), nil
 }
 
 // Reasons filterEvents reports for a dropped event, named after the rule
@@ -63,13 +66,13 @@ const (
 // filterEvents compiles the filter rules of cfg and applies them with "today"
 // taken from clk; an invalid regex is an error. dropped, if not nil, is called
 // for every event a rule drops, with the event as far as it was processed and
-// one of the Drop* reasons.
+// one of the Drop* reasons. It logs nothing.
 func filterEvents(events []model.Event, cfg config.SourceConfig, clk model.Clock, dropped func(model.Event, string)) ([]model.Event, error) {
-	rules, err := compileFilterRules(cfg)
+	rules, err := compileFilterRules(cfg, nil)
 	if err != nil {
 		return nil, err
 	}
-	return applyFilters(events, cfg, rules, clk, dropped), nil
+	return applyFilters(events, cfg, rules, clk, dropped, nil), nil
 }
 
 // filterRules are the compiled include, exclude and category rules of a source.
@@ -80,23 +83,25 @@ type filterRules struct {
 
 // compileFilterRules compiles the regexes of cfg once. An invalid regex fails
 // the source; rules with an unknown field or without a category are logged
-// and skipped.
-func compileFilterRules(cfg config.SourceConfig) (filterRules, error) {
+// and skipped (to l, nil: not logged).
+func compileFilterRules(cfg config.SourceConfig, l *slog.Logger) (filterRules, error) {
+	l = logging.OrDiscard(l)
 	var r filterRules
 	var err error
-	if r.category, err = compileCategoryRules(cfg.Name, cfg.CategoryRules); err != nil {
+	if r.category, err = compileCategoryRules(cfg.Name, cfg.CategoryRules, l); err != nil {
 		return filterRules{}, err
 	}
-	if r.include, err = compileMatchRules(cfg.Name, "include", cfg.Include); err != nil {
+	if r.include, err = compileMatchRules(cfg.Name, "include", cfg.Include, l); err != nil {
 		return filterRules{}, err
 	}
-	if r.exclude, err = compileMatchRules(cfg.Name, "exclude", cfg.Exclude); err != nil {
+	if r.exclude, err = compileMatchRules(cfg.Name, "exclude", cfg.Exclude, l); err != nil {
 		return filterRules{}, err
 	}
 	return r, nil
 }
 
-func applyFilters(events []model.Event, cfg config.SourceConfig, rules filterRules, clk model.Clock, dropped func(model.Event, string)) []model.Event {
+func applyFilters(events []model.Event, cfg config.SourceConfig, rules filterRules, clk model.Clock, dropped func(model.Event, string), l *slog.Logger) []model.Event {
+	l = logging.OrDiscard(l)
 	drop := func(e model.Event, reason string) {
 		if dropped != nil {
 			dropped(e, reason)
@@ -115,7 +120,7 @@ func applyFilters(events []model.Event, cfg config.SourceConfig, rules filterRul
 
 	var allowedCategories map[string]bool
 	if len(cfg.Categories) > 0 {
-		log.Printf(`source %q: "categories" is deprecated, use "categoryFilter"`, cfg.Name)
+		l.Warn(`"categories" is deprecated, use "categoryFilter"`, slog.String("source", cfg.Name))
 		allowedCategories = make(map[string]bool, len(cfg.Categories))
 		for _, c := range cfg.Categories {
 			allowedCategories[c] = true
@@ -358,13 +363,13 @@ type matchRule struct {
 // compileMatchRules compiles include/exclude rules. An invalid regex is an
 // error; a rule with an unknown field is logged and skipped (an include list
 // that ends up empty then keeps everything).
-func compileMatchRules(source, kind string, rules []config.MatchRule) ([]matchRule, error) {
+func compileMatchRules(source, kind string, rules []config.MatchRule, l *slog.Logger) ([]matchRule, error) {
 	var out []matchRule
 	for _, r := range rules {
 		if r.Field == "category" {
-			log.Printf(`source %q: %s: field "category" is deprecated, use "categoryFilter"`, source, kind)
+			l.Warn(`field "category" is deprecated, use "categoryFilter"`, slog.String("source", source), slog.String("rules", kind))
 		}
-		m, ok, err := compileMatchRule(source, kind, r.Field, r.Regex)
+		m, ok, err := compileMatchRule(source, kind, r.Field, r.Regex, l)
 		if err != nil {
 			return nil, err
 		}
@@ -375,11 +380,11 @@ func compileMatchRules(source, kind string, rules []config.MatchRule) ([]matchRu
 	return out, nil
 }
 
-func compileMatchRule(source, kind, field, regex string) (matchRule, bool, error) {
+func compileMatchRule(source, kind, field, regex string, l *slog.Logger) (matchRule, bool, error) {
 	switch field {
 	case "title", "location", "organizer", "category", "description":
 	default:
-		log.Printf("source %q: %s: unknown field %q (title, location, organizer, category, description)", source, kind, field)
+		l.Warn("rule on an unknown field skipped (title, location, organizer, category, description)", slog.String("source", source), slog.String("rules", kind), logging.Text("field", field))
 		return matchRule{}, false, nil
 	}
 	re, err := regexp.Compile(regex)
@@ -396,15 +401,15 @@ type categoryRule struct {
 
 // compileCategoryRules compiles categoryRules in order. An invalid regex is
 // an error; a rule without a target category is logged and skipped.
-func compileCategoryRules(source string, rules []config.CategoryRule) ([]categoryRule, error) {
+func compileCategoryRules(source string, rules []config.CategoryRule, l *slog.Logger) ([]categoryRule, error) {
 	var out []categoryRule
 	for _, r := range rules {
 		category := strings.TrimSpace(r.Category)
 		if category == "" {
-			log.Printf("source %q: categoryRules: rule %q on %q has no category", source, r.Regex, r.Field)
+			l.Warn("rule without category skipped", slog.String("source", source), slog.String("rules", "categoryRules"), logging.Text("regex", r.Regex), logging.Text("field", r.Field))
 			continue
 		}
-		m, ok, err := compileMatchRule(source, "categoryRules", r.Field, r.Regex)
+		m, ok, err := compileMatchRule(source, "categoryRules", r.Field, r.Regex, l)
 		if err != nil {
 			return nil, err
 		}

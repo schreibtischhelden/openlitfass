@@ -174,10 +174,12 @@ func TestNextPathToAnotherHostIsNotRequested(t *testing.T) {
 		fmt.Fprintf(w, `{"next":%q,"events":[{"id":"1","title":"First page","start":"%s 10:00:00"}]}`,
 			otherHost(srv)+"/page2.json", day(1))
 	})
-	logged := captureLog(t)
+	logger, logged := captureLog()
+	run := runAt(testClock)
+	run.Log = logger
 
 	// Act
-	evs, err := NewJSONSource(jsonCfg(srv.URL+"/events.json"), runAt(testClock)).Fetch(context.Background())
+	evs, err := NewJSONSource(jsonCfg(srv.URL+"/events.json"), run).Fetch(context.Background())
 
 	// Assert: the first page is kept, as for any later page that fails.
 	if err != nil || len(evs) != 1 || reached.Load() {
@@ -208,7 +210,6 @@ func TestCollectedLinkToAnotherHostIsNotRequested(t *testing.T) {
   "url": "{item}",
   "forEach": { "var": "links" },`+widgetItemFields+`
 }`)
-	captureLog(t)
 
 	// Act
 	evs, err := newStepSource(cfg, newTypedSource, runAt(testClock)).Fetch(context.Background())

@@ -1,7 +1,7 @@
 package sources
 
 import (
-	"log"
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,9 +18,9 @@ var weekdays = map[string]time.Weekday{
 // COUNT is honoured, but not returned and not held against
 // maxOccurrences: a series that began years ago still shows its dates in
 // the window. Unsupported rule parts make it fall back to the first
-// occurrence only, with a log line. A floating UNTIL is in loc, the
+// occurrence only, with an error saying what is not supported. A floating UNTIL is in loc, the
 // instance timezone.
-func expandRRule(start time.Time, rule string, ex map[int64]bool, from, to time.Time, loc *time.Location) []time.Time {
+func expandRRule(start time.Time, rule string, ex map[int64]bool, from, to time.Time, loc *time.Location) ([]time.Time, error) {
 	parts := map[string]string{}
 	for _, kv := range strings.Split(rule, ";") {
 		if k, v, ok := strings.Cut(kv, "="); ok {
@@ -54,21 +54,17 @@ func expandRRule(start time.Time, rule string, ex map[int64]bool, from, to time.
 		case "FREQ", "INTERVAL", "COUNT", "UNTIL", "WKST":
 		case "BYDAY":
 			if freq != "WEEKLY" && freq != "MONTHLY" {
-				log.Printf("ical: RRULE %q not supported (BYDAY only with WEEKLY or MONTHLY), using first occurrence only", rule)
-				return []time.Time{start}
+				return []time.Time{start}, fmt.Errorf("RRULE %q not supported (BYDAY only with WEEKLY or MONTHLY)", rule)
 			}
 			if freq == "MONTHLY" && parts["BYMONTHDAY"] != "" {
-				log.Printf("ical: RRULE %q not supported (BYDAY with BYMONTHDAY), using first occurrence only", rule)
-				return []time.Time{start}
+				return []time.Time{start}, fmt.Errorf("RRULE %q not supported (BYDAY with BYMONTHDAY)", rule)
 			}
 		case "BYMONTHDAY":
 			if freq != "MONTHLY" {
-				log.Printf("ical: RRULE %q not supported (BYMONTHDAY only with MONTHLY), using first occurrence only", rule)
-				return []time.Time{start}
+				return []time.Time{start}, fmt.Errorf("RRULE %q not supported (BYMONTHDAY only with MONTHLY)", rule)
 			}
 		default:
-			log.Printf("ical: RRULE part %s not supported in %q, using first occurrence only", k, rule)
-			return []time.Time{start}
+			return []time.Time{start}, fmt.Errorf("RRULE part %s not supported in %q", k, rule)
 		}
 	}
 
@@ -87,8 +83,7 @@ func expandRRule(start time.Time, rule string, ex map[int64]bool, from, to time.
 			wd, ok := weekdays[strings.TrimLeft(d, "+-0123456789")]
 			n, err := strconv.Atoi(strings.TrimRight(d, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
 			if !ok || err != nil || n == 0 || n > 5 || n < -5 {
-				log.Printf("ical: RRULE BYDAY %q not supported in MONTHLY rule (needs an ordinal like 2SA or -1FR), using first occurrence only", d)
-				return []time.Time{start}
+				return []time.Time{start}, fmt.Errorf("RRULE BYDAY %q not supported in MONTHLY rule (needs an ordinal like 2SA or -1FR)", d)
 			}
 			monthDays = append(monthDays, nthDay{n, wd})
 		}
@@ -98,8 +93,7 @@ func expandRRule(start time.Time, rule string, ex map[int64]bool, from, to time.
 			}
 			n, err := strconv.Atoi(d)
 			if err != nil || n == 0 || n > 31 || n < -31 {
-				log.Printf("ical: RRULE BYMONTHDAY %q not supported, using first occurrence only", d)
-				return []time.Time{start}
+				return []time.Time{start}, fmt.Errorf("RRULE BYMONTHDAY %q not supported", d)
 			}
 			byMonthDay = append(byMonthDay, n)
 		}
@@ -108,8 +102,7 @@ func expandRRule(start time.Time, rule string, ex map[int64]bool, from, to time.
 		for _, d := range strings.Split(parts["BYDAY"], ",") {
 			wd, ok := weekdays[strings.TrimLeft(d, "+-0123456789")]
 			if !ok {
-				log.Printf("ical: RRULE BYDAY %q not supported, using first occurrence only", d)
-				return []time.Time{start}
+				return []time.Time{start}, fmt.Errorf("RRULE BYDAY %q not supported", d)
 			}
 			byDay = append(byDay, wd)
 		}
@@ -256,8 +249,7 @@ func expandRRule(start time.Time, rule string, ex map[int64]bool, from, to time.
 			}
 		}
 	default:
-		log.Printf("ical: RRULE FREQ %q not supported, using first occurrence only", freq)
-		return []time.Time{start}
+		return []time.Time{start}, fmt.Errorf("RRULE FREQ %q not supported", freq)
 	}
-	return out
+	return out, nil
 }
