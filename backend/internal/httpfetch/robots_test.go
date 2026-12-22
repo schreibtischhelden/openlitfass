@@ -3,8 +3,11 @@ package httpfetch
 import (
 	"context"
 	"errors"
+	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -329,4 +332,41 @@ func TestRobotsTxtCheckedOnRedirectTarget(t *testing.T) {
 	if BlockReason(err) != BlockRobots || reached {
 		t.Errorf("err = %v, reached = %v; want a robots block before the redirect target", err, reached)
 	}
+}
+
+// FuzzRobotsTxt serves arbitrary robots.txt bodies and checks arbitrary
+// request paths against them. An unreadable file must never block, and
+// nothing may panic.
+func FuzzRobotsTxt(f *testing.F) {
+	f.Add("User-agent: openLitfass\nDisallow: /events\nCrawl-delay: 5\n", "/events/1")
+	f.Add("User-agent: *\nDisallow: /*?page=$\nAllow: /\n", "/e?page=2")
+	f.Add("User-agent: *\nCrawl-delay: 99999999999999999999\n\xff\x00Disallow", "/%ff")
+	f.Add("", "/")
+	var body atomic.Value
+	body.Store("")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(body.Load().(string)))
+	}))
+	f.Cleanup(srv.Close)
+	quietLog(f)
+	f.Fuzz(func(t *testing.T, robots, path string) {
+		body.Store(robots)
+		u, err := url.Parse(srv.URL + "/" + strings.TrimLeft(path, "/"))
+		if err != nil {
+			return
+		}
+		delay, err := newRobotsCache(http.DefaultTransport).check(context.Background(), u)
+		if err != nil && BlockReason(err) != BlockRobots {
+			t.Errorf("unexpected error: %v", err)
+		}
+		if delay < 0 {
+			t.Errorf("negative crawl delay %v", delay)
+		}
+	})
+}
+
+func quietLog(f *testing.F) {
+	prev := log.Writer()
+	log.SetOutput(io.Discard)
+	f.Cleanup(func() { log.SetOutput(prev) })
 }

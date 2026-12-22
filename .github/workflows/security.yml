@@ -80,19 +80,19 @@ jobs:
 
   fuzz:
     # Every go test in ci.yml already replays the seed corpora and
-    # testdata/fuzz/; this job searches for new inputs, briefly and weekly
-    # only to keep CI time low.
+    # testdata/fuzz/; this job searches for new inputs, two minutes per target
+    # (about 40 minutes), weekly only to keep CI time low.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Fuzz every target for 30 seconds
+      - name: Fuzz every target for 2 minutes
         env:
-          FUZZ_TIME: 30s
+          FUZZ_TIME: 2m
         run: scripts/check.sh fuzz
 
       # A failing input is written to testdata/fuzz/<target>/; keep it so it

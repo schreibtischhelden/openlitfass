@@ -275,3 +275,21 @@ func TestBlockedResponseIsNotCached(t *testing.T) {
 		t.Errorf("cache holds %d entr(ies) of a blocked page", len(files))
 	}
 }
+
+// FuzzScanHead feeds arbitrary HTML to the head scan. It must not panic,
+// and the page must reach the source unchanged.
+func FuzzScanHead(f *testing.F) {
+	f.Add(htmlPage(`<meta name="robots" content="noindex, follow"><meta name="tdm-reservation" content="1">`))
+	f.Add(`<meta name="openLitfass" content="NOAI"><meta name=robots content=>` + "<body>x")
+	f.Add(`<head><meta name="tdm-reservation"></head><meta name="robots" content="noindex">`)
+	f.Add(`<meta name`)
+	f.Add("")
+	f.Fuzz(func(t *testing.T, page string) {
+		resp := &http.Response{Body: io.NopCloser(strings.NewReader(page))}
+		scanHead(resp)
+		got, err := io.ReadAll(resp.Body)
+		if err != nil || string(got) != page {
+			t.Errorf("body after scanHead differs (err %v): got %d bytes, want %d", err, len(got), len(page))
+		}
+	})
+}
