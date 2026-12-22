@@ -171,6 +171,8 @@ func publicID(e model.Event) string {
 
 // Fuzzy merges the output of the exact stage (every event has its
 // Sources set) as described above.
+//
+//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func Fuzzy(events []model.Event, priority map[string]int) []model.Event {
 	slots := map[string][]int{}
 	for i, e := range events {

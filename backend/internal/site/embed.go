@@ -85,6 +85,8 @@ type embedPage struct {
 // (loadStaticEvents) with their places assigned. A missing template (an
 // older or customised web dir) only skips the page. clk decides the
 // embedDays window.
+//
+//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent, feeds *feedIndex, clk model.Clock, l *slog.Logger) error {
 	path := filepath.Join(webDir, templatesDir, "embed.html")
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {

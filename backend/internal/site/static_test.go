@@ -29,6 +29,7 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
+//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestBuildSiteStaticPages(t *testing.T) {
 	webDir, err := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	if err != nil {

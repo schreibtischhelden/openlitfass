@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"sort"
 	"strconv"
@@ -139,36 +140,65 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// WriteMetrics writes all metrics in the Prometheus text format.
-func (s *Server) WriteMetrics(w io.Writer) {
+// metricsSnapshot is the server state /metrics shows, copied under
+// Server.mu.
+type metricsSnapshot struct {
+	status Status
+	runs   map[string]uint64
+	builds map[string]uint64
+	reqs   map[string]uint64
+	durs   map[string]durationHist
+	last   *app.FetchResult
+	events eventStats
+}
+
+// snapshot copies the state /metrics shows under the lock.
+func (s *Server) snapshot() metricsSnapshot {
 	s.mu.Lock()
-	st := s.status
+	defer s.mu.Unlock()
 	ms := s.metrics
 	ms.init()
-	// Copy maps under the lock.
-	runs, builds, reqs := map[string]uint64{}, map[string]uint64{}, map[string]uint64{}
-	for k, v := range ms.fetchRuns {
-		runs[k] = v
+	snap := metricsSnapshot{
+		status: s.status,
+		runs:   maps.Clone(ms.fetchRuns),
+		builds: maps.Clone(ms.builds),
+		reqs:   maps.Clone(ms.requests),
+		durs:   make(map[string]durationHist, len(ms.durations)),
+		last:   ms.lastFetch,
+		events: ms.events,
 	}
-	for k, v := range ms.builds {
-		builds[k] = v
-	}
-	for k, v := range ms.requests {
-		reqs[k] = v
-	}
-	durs := map[string]durationHist{}
 	for k, v := range ms.durations {
-		durs[k] = *v
+		snap.durs[k] = *v
 	}
-	last := ms.lastFetch
-	ev := ms.events
-	s.mu.Unlock()
+	return snap
+}
 
-	inst := s.Instance.Config.Name
+// WriteMetrics writes all metrics in the Prometheus text format.
+func (s *Server) WriteMetrics(w io.Writer) {
+	snap := s.snapshot()
 	m := &metricWriter{w: w, seen: map[string]bool{}}
+	s.writeServerMetrics(m, snap.status)
+	writeCounterMetrics(m, snap)
+	s.writeConnectionMetrics(m)
+	if snap.last != nil {
+		writeLastFetchMetrics(m, snap.last)
+	}
+	// Source health from the status fields in the source files - also
+	// right when another process (CI) does the fetching.
+	if configs, err := config.Load(s.Instance.SourcesDir()); err == nil {
+		writeSourceHealthMetrics(m, configs)
+	}
+	writeRuntimeMetrics(m)
+	if snap.events.loaded {
+		writeEventMetrics(m, snap.events)
+	}
+}
 
+// writeServerMetrics writes the build information, whether the site is
+// served, and the times of the fetch runs and builds.
+func (s *Server) writeServerMetrics(m *metricWriter, st Status) {
 	m.head("openlitfass_info", "gauge", "Version and instance name of this openLitfass server (always 1).")
-	m.val("openlitfass_info", []string{"version", settings.Version, "instance_name", inst}, 1)
+	m.val("openlitfass_info", []string{"version", settings.Version, "instance_name", s.Instance.Config.Name}, 1)
 
 	m.head("openlitfass_up", "gauge", "1 if the site is being served.")
 	up := 0.0
@@ -186,110 +216,127 @@ func (s *Server) WriteMetrics(w io.Writer) {
 	m.val("openlitfass_next_fetch_timestamp_seconds", nil, ts(st.NextFetch))
 	m.head("openlitfass_last_build_timestamp_seconds", "gauge", "Unix time of the last successful site build.")
 	m.val("openlitfass_last_build_timestamp_seconds", nil, ts(st.LastBuild))
+}
 
+// writeCounterMetrics writes the fetch run, build and request counters and
+// the request duration histogram.
+func writeCounterMetrics(m *metricWriter, snap metricsSnapshot) {
 	m.head("openlitfass_fetch_runs_total", "counter", "Fetch runs since start, by result (ok, partial = some sources failed, failed, nothing = no sources, error).")
 	for _, r := range []string{"ok", "partial", "failed", "nothing", "error"} {
-		m.val("openlitfass_fetch_runs_total", []string{"result", r}, float64(runs[r]))
+		m.val("openlitfass_fetch_runs_total", []string{"result", r}, float64(snap.runs[r]))
 	}
 	m.head("openlitfass_builds_total", "counter", "Site builds since start, by result.")
 	for _, r := range []string{"ok", "failed"} {
-		m.val("openlitfass_builds_total", []string{"result", r}, float64(builds[r]))
+		m.val("openlitfass_builds_total", []string{"result", r}, float64(snap.builds[r]))
 	}
 	m.head("openlitfass_http_requests_total", "counter", "HTTP requests served, by status class.")
 	for _, c := range []string{"2xx", "3xx", "4xx", "5xx"} {
-		m.val("openlitfass_http_requests_total", []string{"code", c}, float64(reqs[c]))
+		m.val("openlitfass_http_requests_total", []string{"code", c}, float64(snap.reqs[c]))
 	}
 
 	m.head("openlitfass_http_request_duration_seconds", "histogram", "HTTP request duration in seconds, by status class.")
 	for _, c := range []string{"2xx", "3xx", "4xx", "5xx"} {
-		durs[c].write(m, c)
+		snap.durs[c].write(m, c)
 	}
+}
 
-	if conns := s.conns.Load(); conns != nil {
-		open, closedIdle, refused := conns.stats()
-		m.head("openlitfass_http_connections", "gauge", "Open connections of the site's listener.")
-		m.val("openlitfass_http_connections", nil, float64(open))
-		m.head("openlitfass_http_connections_limit", "gauge", "Connections the site's listener holds open at a time (maxConnections).")
-		m.val("openlitfass_http_connections_limit", nil, float64(conns.limit))
-		m.head("openlitfass_http_idle_connections_closed_total", "counter", "Idle connections closed to make room for new ones at the connection limit.")
-		m.val("openlitfass_http_idle_connections_closed_total", nil, float64(closedIdle))
-		m.head("openlitfass_http_connections_refused_total", "counter", "Connections turned away with a 503 because their client address held maxConnectionsPerClient connections while the listener was crowded.")
-		m.val("openlitfass_http_connections_refused_total", nil, float64(refused))
+// writeConnectionMetrics writes the state of the site's connection limit,
+// if the listener has one.
+func (s *Server) writeConnectionMetrics(m *metricWriter) {
+	conns := s.conns.Load()
+	if conns == nil {
+		return
 	}
+	open, closedIdle, refused := conns.stats()
+	m.head("openlitfass_http_connections", "gauge", "Open connections of the site's listener.")
+	m.val("openlitfass_http_connections", nil, float64(open))
+	m.head("openlitfass_http_connections_limit", "gauge", "Connections the site's listener holds open at a time (maxConnections).")
+	m.val("openlitfass_http_connections_limit", nil, float64(conns.limit))
+	m.head("openlitfass_http_idle_connections_closed_total", "counter", "Idle connections closed to make room for new ones at the connection limit.")
+	m.val("openlitfass_http_idle_connections_closed_total", nil, float64(closedIdle))
+	m.head("openlitfass_http_connections_refused_total", "counter", "Connections turned away with a 503 because their client address held maxConnectionsPerClient connections while the listener was crowded.")
+	m.val("openlitfass_http_connections_refused_total", nil, float64(refused))
+}
 
-	if last != nil {
-		m.head("openlitfass_fetch_duration_seconds", "gauge", "Duration of the last fetch run.")
-		m.val("openlitfass_fetch_duration_seconds", nil, last.Duration.Seconds())
-		for _, r := range last.PerSource {
-			m.head("openlitfass_source_fetch_duration_seconds", "gauge", "Duration of the source's last fetch.")
-			m.val("openlitfass_source_fetch_duration_seconds", []string{"source", r.Name}, r.Duration.Seconds())
+// writeLastFetchMetrics writes the outcome of the last fetch run, per
+// source.
+func writeLastFetchMetrics(m *metricWriter, last *app.FetchResult) {
+	m.head("openlitfass_fetch_duration_seconds", "gauge", "Duration of the last fetch run.")
+	m.val("openlitfass_fetch_duration_seconds", nil, last.Duration.Seconds())
+	for _, r := range last.PerSource {
+		m.head("openlitfass_source_fetch_duration_seconds", "gauge", "Duration of the source's last fetch.")
+		m.val("openlitfass_source_fetch_duration_seconds", []string{"source", r.Name}, r.Duration.Seconds())
+	}
+	for _, r := range last.PerSource {
+		m.head("openlitfass_source_fetched_events", "gauge", "Events returned by the source in the last fetch run (before merging).")
+		m.val("openlitfass_source_fetched_events", []string{"source", r.Name}, float64(r.Events))
+	}
+	for _, r := range last.PerSource {
+		m.head("openlitfass_source_carried_events", "gauge", "Events kept from the previous run because the source failed.")
+		m.val("openlitfass_source_carried_events", []string{"source", r.Name}, float64(r.Carried))
+	}
+	for _, r := range last.PerSource {
+		m.head("openlitfass_source_http_cache_hits", "gauge", "Responses of the source's last fetch that the server confirmed unchanged (304), served from the HTTP cache.")
+		m.val("openlitfass_source_http_cache_hits", []string{"source", r.Name}, float64(r.CacheHits))
+	}
+	for _, r := range last.PerSource {
+		writeBlockedMetrics(m, r)
+	}
+}
+
+// writeBlockedMetrics writes openlitfass_source_blocked of one source, one
+// series per reason.
+func writeBlockedMetrics(m *metricWriter, r app.SourceRun) {
+	for _, reason := range blockReasons {
+		blocked := 0.0
+		if r.Blocked == reason {
+			blocked = 1
 		}
-		for _, r := range last.PerSource {
-			m.head("openlitfass_source_fetched_events", "gauge", "Events returned by the source in the last fetch run (before merging).")
-			m.val("openlitfass_source_fetched_events", []string{"source", r.Name}, float64(r.Events))
+		m.head("openlitfass_source_blocked", "gauge", "1 if a publisher signal stopped the source in the last fetch run (reason: robots = robots.txt, tdm = TDM reservation, noindex = noindex/noarchive, auth = 401/403, rate-limit = 429 or 503 with Retry-After).")
+		m.val("openlitfass_source_blocked", []string{"source", r.Name, "reason", reason}, blocked)
+	}
+}
+
+// writeSourceHealthMetrics writes the health of the enabled sources from
+// the status fields of their source files.
+func writeSourceHealthMetrics(m *metricWriter, configs []config.SourceConfig) {
+	for _, c := range configs {
+		if c.Disabled {
+			continue
 		}
-		for _, r := range last.PerSource {
-			m.head("openlitfass_source_carried_events", "gauge", "Events kept from the previous run because the source failed.")
-			m.val("openlitfass_source_carried_events", []string{"source", r.Name}, float64(r.Carried))
+		upv := 0.0
+		if c.Status != nil && c.Status.LastError == "" && c.Status.LastSuccess != "" {
+			upv = 1
 		}
-		for _, r := range last.PerSource {
-			m.head("openlitfass_source_http_cache_hits", "gauge", "Responses of the source's last fetch that the server confirmed unchanged (304), served from the HTTP cache.")
-			m.val("openlitfass_source_http_cache_hits", []string{"source", r.Name}, float64(r.CacheHits))
+		m.head("openlitfass_source_up", "gauge", "1 if the source's last fetch succeeded (from its status field).")
+		m.val("openlitfass_source_up", []string{"source", c.Name}, upv)
+	}
+	for _, c := range configs {
+		if c.Disabled || c.Status == nil {
+			continue
 		}
-		for _, r := range last.PerSource {
-			for _, reason := range blockReasons {
-				blocked := 0.0
-				if r.Blocked == reason {
-					blocked = 1
-				}
-				m.head("openlitfass_source_blocked", "gauge", "1 if a publisher signal stopped the source in the last fetch run (reason: robots = robots.txt, tdm = TDM reservation, noindex = noindex/noarchive, auth = 401/403, rate-limit = 429 or 503 with Retry-After).")
-				m.val("openlitfass_source_blocked", []string{"source", r.Name, "reason", reason}, blocked)
-			}
+		if t, err := time.Parse(time.RFC3339, c.Status.LastSuccess); err == nil {
+			m.head("openlitfass_source_last_success_timestamp_seconds", "gauge", "Unix time of the source's last successful fetch.")
+			m.val("openlitfass_source_last_success_timestamp_seconds", []string{"source", c.Name}, float64(t.Unix()))
 		}
 	}
+}
 
-	// Source health from the status fields in the source files - also
-	// right when another process (CI) does the fetching.
-	if configs, err := config.Load(s.Instance.SourcesDir()); err == nil {
-		for _, c := range configs {
-			if c.Disabled {
-				continue
-			}
-			upv := 0.0
-			if c.Status != nil && c.Status.LastError == "" && c.Status.LastSuccess != "" {
-				upv = 1
-			}
-			m.head("openlitfass_source_up", "gauge", "1 if the source's last fetch succeeded (from its status field).")
-			m.val("openlitfass_source_up", []string{"source", c.Name}, upv)
-		}
-		for _, c := range configs {
-			if c.Disabled || c.Status == nil {
-				continue
-			}
-			if t, err := time.Parse(time.RFC3339, c.Status.LastSuccess); err == nil {
-				m.head("openlitfass_source_last_success_timestamp_seconds", "gauge", "Unix time of the source's last successful fetch.")
-				m.val("openlitfass_source_last_success_timestamp_seconds", []string{"source", c.Name}, float64(t.Unix()))
-			}
-		}
+// writeEventMetrics writes the counts of the published events.
+func writeEventMetrics(m *metricWriter, ev eventStats) {
+	m.head("openlitfass_events", "gauge", "Events currently published (data/events.json).")
+	m.val("openlitfass_events", nil, float64(ev.total))
+	m.head("openlitfass_events_cancelled", "gauge", "Published events flagged as cancelled.")
+	m.val("openlitfass_events_cancelled", nil, float64(ev.cancelled))
+	m.head("openlitfass_events_merged", "gauge", "Published events reported by more than one source.")
+	m.val("openlitfass_events_merged", nil, float64(ev.merged))
+	m.head("openlitfass_events_by_source", "gauge", "Published events by the source of the shown version.")
+	for _, k := range sortedKeys(ev.bySource) {
+		m.val("openlitfass_events_by_source", []string{"source", k}, float64(ev.bySource[k]))
 	}
-
-	writeRuntimeMetrics(m)
-
-	if ev.loaded {
-		m.head("openlitfass_events", "gauge", "Events currently published (data/events.json).")
-		m.val("openlitfass_events", nil, float64(ev.total))
-		m.head("openlitfass_events_cancelled", "gauge", "Published events flagged as cancelled.")
-		m.val("openlitfass_events_cancelled", nil, float64(ev.cancelled))
-		m.head("openlitfass_events_merged", "gauge", "Published events reported by more than one source.")
-		m.val("openlitfass_events_merged", nil, float64(ev.merged))
-		m.head("openlitfass_events_by_source", "gauge", "Published events by the source of the shown version.")
-		for _, k := range sortedKeys(ev.bySource) {
-			m.val("openlitfass_events_by_source", []string{"source", k}, float64(ev.bySource[k]))
-		}
-		m.head("openlitfass_events_by_category", "gauge", "Published events by category.")
-		for _, k := range sortedKeys(ev.byCategory) {
-			m.val("openlitfass_events_by_category", []string{"category", k}, float64(ev.byCategory[k]))
-		}
+	m.head("openlitfass_events_by_category", "gauge", "Published events by category.")
+	for _, k := range sortedKeys(ev.byCategory) {
+		m.val("openlitfass_events_by_category", []string{"category", k}, float64(ev.byCategory[k]))
 	}
 }
 

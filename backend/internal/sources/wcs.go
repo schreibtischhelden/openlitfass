@@ -108,6 +108,8 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 // The array is decoded one event at a time, so an answer with very many
 // entries is counted (checkItemCount) before memory is spent on them, and
 // entries without a usable start take up none.
+//
+//nolint:funlen // existing code over the size and complexity limits, reduced on its next change (#238)
 func parseWCS(body []byte, cfg config.SourceConfig, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	tok, err := dec.Token()

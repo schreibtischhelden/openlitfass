@@ -46,6 +46,7 @@ import (
 	"openlitfass/backend/internal/settings"
 )
 
+//nolint:funlen // existing code over the size and complexity limits, reduced on its next change (#238)
 func main() {
 	addr := flag.String("addr", settings.EnvOr(settings.EnvListenAddr, ":8080"), "listen address")
 	interval := flag.Duration("interval", 0, "fetch interval, 0 = never fetch (default: $OL_FETCH_INTERVAL, else instance.json fetchIntervalMinutes, else 6h)")

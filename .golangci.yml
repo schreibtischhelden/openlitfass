@@ -18,7 +18,30 @@ linters:
     # Performance
     - perfsprint  # fmt.Sprintf where strconv or concatenation is cheaper
     - prealloc    # slices whose final size is known in advance
+    # Size and complexity (shared rules, code-quality skill). Existing
+    # findings carry //nolint with a reason and are reduced the next time
+    # that code changes; new code meets the limits.
+    - funlen      # function length
+    - gocognit    # cognitive complexity
+    - nestif      # deeply nested if statements
   settings:
+    funlen:
+      lines: 60
+      statements: 40
+    gocognit:
+      min-complexity: 20
+    nestif:
+      min-complexity: 5
+    revive:
+      # Keep revive's default rules and add the limits below.
+      enable-default-rules: true
+      rules:
+        - name: file-length-limit
+          arguments: [{ max: 800, skipComments: true, skipBlankLines: true }]
+        - name: argument-limit
+          arguments: [5]
+        - name: max-control-nesting
+          arguments: [3]
     gocritic:
       enabled-tags: [diagnostic, performance]
       settings:

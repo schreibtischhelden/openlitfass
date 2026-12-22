@@ -13,6 +13,8 @@ import (
 // An instance outside Berlin gets "today" and the feeds' time zone from its
 // own "timezone", without a fetch in the same process: build-site run on
 // its own.
+//
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestBuildSiteUsesInstanceTimezoneAroundMidnight(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	ev := func(id, title, date, start string) string {

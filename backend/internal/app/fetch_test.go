@@ -285,6 +285,7 @@ func TestFetchRefusesPrivateAddressByDefault(t *testing.T) {
 	}
 }
 
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestFetchKeepsRunningWhenASourceIsOverItsLimits(t *testing.T) {
 	t.Parallel()
 	// Arrange: with 5 events per source, "flood" answers with more than the
@@ -408,6 +409,7 @@ func TestFetchPrunesHTTPCacheAfterARunThatEndsAtTheTimeLimit(t *testing.T) {
 	}
 }
 
+//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestFetchHangingHostDoesNotStarveTheSourcesBehindIt(t *testing.T) {
 	t.Parallel()
 	// Arrange: the scenario of the denial-of-service test of 2026-12-06 -
@@ -492,6 +494,7 @@ func TestFetchHangingHostDoesNotStarveTheSourcesBehindIt(t *testing.T) {
 	}
 }
 
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestFetchLogEscapesControlCharactersFromSourceServers(t *testing.T) {
 	// Arrange: a server whose status line carries ESC and CR, for
 	// robots.txt and for the source itself.

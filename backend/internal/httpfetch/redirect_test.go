@@ -45,6 +45,7 @@ func (f *fakeSites) requested(url string) bool {
 	return false
 }
 
+//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestRedirectsStayOnTheHost(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

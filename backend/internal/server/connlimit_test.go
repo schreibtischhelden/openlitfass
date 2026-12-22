@@ -345,6 +345,7 @@ func TestReverseProxiesAndContainerNetworksAreExemptFromThePerClientLimit(t *tes
 	}
 }
 
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestSaturatingKeepAliveClientsLoseNoRequests(t *testing.T) {
 	// Arrange: room for sixteen connections.
 	limiter := newConnLimiter(16, 0)

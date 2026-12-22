@@ -129,6 +129,8 @@ func Load(sourcesDir string, l *slog.Logger) (config.Loaded, Unloaded) {
 // day lists their recurring events refer to. run is what the sources of
 // this fetch run share: the HTTP client, the instance timezone and clock
 // every source and filter works with, and the event limit per source.
+//
+//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source {
 	clk := run.Clock
 	l := run.logger()

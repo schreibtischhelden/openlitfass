@@ -84,6 +84,8 @@ type staticPage struct {
 // buildStatic writes the static pages (termine/) into out.
 // Missing templates (an older or customised web dir) only skip the pages.
 // clk gives the "Stand" line and the zone of the structured data.
+//
+//nolint:funlen,revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML, events []staticEvent, clk model.Clock, l *slog.Logger) error {
 	tdir := filepath.Join(webDir, templatesDir)
 	if _, err := os.Stat(filepath.Join(tdir, "event.html")); errors.Is(err, fs.ErrNotExist) {

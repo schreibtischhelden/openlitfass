@@ -93,6 +93,7 @@ func (s *ICalSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	return parseICal(string(body), s.cfg, from, to, clk, s.run.MaxEvents, s.run.Log)
 }
 
+//nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk model.Clock, maxEvents int, l *slog.Logger) ([]model.Event, error) {
 	l = logging.OrDiscard(l)
 	if err := checkICalSize(body); err != nil {
@@ -169,7 +170,7 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk mod
 		if recurring {
 			// An occurrence that began before the window can still run into it.
 			var err error
-			starts, err = expandRRule(start, rr.value, exdates(v, calTZ, clk.Loc), from.Add(-max(length, 0)), to, clk.Loc)
+			starts, err = expandRRule(start, rr.value, exdates(v, calTZ, clk.Loc), rruleWindow{from: from.Add(-max(length, 0)), to: to, loc: clk.Loc})
 			if err != nil {
 				l.Warn("RRULE not supported, using first occurrence only", slog.String("source", cfg.Name), logging.Text("title", v.text("SUMMARY")), logging.Err(err))
 			}
@@ -222,6 +223,7 @@ func exdates(v vevent, calTZ string, loc *time.Location) map[int64]bool {
 	return out
 }
 
+//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func buildICalEvent(v vevent, cfg config.SourceConfig, start time.Time, length time.Duration, allDay bool, clk model.Clock) model.Event {
 	ev := model.Event{
 		Title:          textclean.CleanText(v.text("SUMMARY")),
@@ -360,6 +362,8 @@ func icalImage(v vevent) string {
 //
 // A timed event shorter than 24 hours (a party 22:00 - 03:00) stays one
 // event on its start day.
+//
+//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func splitDays(ev model.Event, start time.Time, length time.Duration, allDay bool, from, to time.Time, loc *time.Location) []model.Event {
 	var first, last time.Time
 	if allDay {

@@ -155,6 +155,8 @@ func LoadLists(path string) (Lists, error) {
 
 // Expand turns entries (day patterns and list names, lists may contain other
 // lists) into day patterns.
+//
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func (l Lists) Expand(entries []string) ([]Pattern, error) {
 	var out []Pattern
 	var walk func(entries []string, path []string) error

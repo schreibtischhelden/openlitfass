@@ -344,6 +344,7 @@ func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
 	}
 }
 
+//nolint:funlen // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
 	// Arrange: a source that never answers, and an events.json and source
 	// file that must stay as they are.

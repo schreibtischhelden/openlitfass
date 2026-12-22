@@ -118,6 +118,7 @@ type token struct {
 	n    int // tNum: value; tTime: minutes
 }
 
+//nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func tokenize(s string) ([]token, error) {
 	var out []token
 	r := []rune(s)
@@ -293,6 +294,8 @@ func (p *ruleParser) rules() ([]Rule, error) {
 }
 
 // rule parses one rule; more reports a "," that starts an additional rule.
+//
+//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func (p *ruleParser) rule() (r Rule, more bool, err error) {
 	if t := p.peek(); t != nil && t.kind == tNum && len(t.text) == 4 {
 		year := p.next().n
@@ -388,6 +391,7 @@ func (p *ruleParser) day(month int) (int, bool, error) {
 	return t.n, true, nil
 }
 
+//nolint:funlen,gocognit,nestif,revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func (p *ruleParser) dates(year int) ([]DateRange, error) {
 	var out []DateRange
 	for {
@@ -464,6 +468,7 @@ func (p *ruleParser) commaThen(names map[string]int) bool {
 	return t.kind == tWord && ok
 }
 
+//nolint:gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func (p *ruleParser) weekdays(r *Rule) error {
 	seen := map[int]bool{}
 	for {
@@ -513,6 +518,7 @@ func (p *ruleParser) weekdays(r *Rule) error {
 	return nil
 }
 
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func (p *ruleParser) times() ([]Span, error) {
 	var out []Span
 	for {

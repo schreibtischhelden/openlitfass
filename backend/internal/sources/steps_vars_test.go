@@ -41,6 +41,7 @@ func TestWindowMonths(t *testing.T) {
 	}
 }
 
+//nolint:funlen // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestMainURLsMonths(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, testLoc)

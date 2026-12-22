@@ -102,6 +102,8 @@ type rawFile struct {
 // frontend, which is a much worse failure mode than cmd/fetch refusing to
 // run until the file is fixed - the same reasoning writer.WriteCategories
 // already applies to data/categories.json itself (see cmd/fetch/main.go).
+//
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -215,6 +217,8 @@ const MaxNewPerSource = 50
 // events of one source) introduce: the first limit names stay, an event
 // whose main category is a further one moves to the fallback category, and
 // further names are removed from Event.Categories.
+//
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func (c Config) LimitNew(source string, events []model.Event, limit int, l *slog.Logger) {
 	admitted := map[string]bool{}
 	refused := map[string]bool{}

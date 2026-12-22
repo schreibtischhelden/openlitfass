@@ -29,6 +29,8 @@ func FuzzRegexValue(f *testing.F) {
 // FuzzBuildEvent maps an arbitrary JSON item (as a JSON or RSS source
 // delivers it) through a mapping that uses paths, a template, a regex and
 // a time layout.
+//
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func FuzzBuildEvent(f *testing.F) {
 	f.Add(`{"title":"Lesung","start":"2026-12-04T19:00:00+01:00","venue":{"address":"Musterweg 1","zip":"13086"},"price":"12,50 €","tags":["a"]}`, "RFC3339")
 	f.Add(`{"title":"<b>Fest</b>","start":"4. Dezember 19:00","price":"frei"}`, "2. January 15:04")
