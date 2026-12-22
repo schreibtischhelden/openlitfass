@@ -97,9 +97,13 @@ func RunSample(source, sample []byte, opts SampleOptions) (SampleResult, error) 
 		return res, err
 	}
 	res.Events = events
-	res.Kept = filterEvents(events, cfg, now, func(e model.Event, reason string) {
+	kept, err := filterEvents(events, cfg, now, func(e model.Event, reason string) {
 		res.Dropped = append(res.Dropped, DroppedEvent{Event: e, Reason: reason})
 	})
+	if err != nil {
+		return res, err
+	}
+	res.Kept = kept
 	return res, nil
 }
 

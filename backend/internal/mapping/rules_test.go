@@ -3,6 +3,7 @@ package mapping
 import (
 	"encoding/json"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 )
@@ -239,6 +240,9 @@ func TestLocationCoordsRegexAndMarshal(t *testing.T) {
 		LocationLat: FieldRule{Path: "map", Regex: `q=(-?[\d.]+),`},
 		LocationLng: FieldRule{Path: "map", Regex: `q=[-\d.]+,(-?[\d.]+)`},
 	}
+	if err := m.Compile(); err != nil {
+		t.Fatal(err)
+	}
 
 	// Act
 	ev := BuildEvent(item(t, `{"map":"https://maps.example/?q=52.55,13.46"}`), m, "src", time.Now())
@@ -322,5 +326,33 @@ func TestBuildEventDropsUnsafeURLs(t *testing.T) {
 	// Assert
 	if ev.URL != "" || ev.Image != "" {
 		t.Errorf("unsafe URLs kept: url %q, image %q", ev.URL, ev.Image)
+	}
+}
+
+func TestCompileInvalidRegex(t *testing.T) {
+	tests := map[string]struct {
+		m    SourceMapping
+		want string
+	}{
+		"field":   {SourceMapping{Title: FieldRule{Path: "t", Regex: "("}}, "mapping title: regex: "},
+		"amount":  {SourceMapping{Price: PriceRule{AmountPath: "p", AmountRegex: "("}}, "mapping price: amountRegex: "},
+		"advance": {SourceMapping{Price: PriceRule{AdvancePath: "p", AdvanceRegex: "("}}, "mapping price: advanceRegex: "},
+		"door":    {SourceMapping{Price: PriceRule{DoorPath: "p", DoorRegex: "("}}, "mapping price: doorRegex: "},
+	}
+	for name, tt := range tests {
+		err := tt.m.Compile()
+		if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), "missing closing )") {
+			t.Errorf("%s: Compile() = %v, want an error containing %q and the compile error", name, err, tt.want)
+		}
+	}
+}
+
+func TestCompileValidRegexNoMatchKeepsDefault(t *testing.T) {
+	m := SourceMapping{Category: FieldRule{Path: "c", Regex: `\d+`, Default: "Sonstiges"}}
+	if err := m.Compile(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Category.resolveString(item(t, `{"c":"Konzert"}`)); got != "Sonstiges" {
+		t.Errorf("got %q, want the default", got)
 	}
 }

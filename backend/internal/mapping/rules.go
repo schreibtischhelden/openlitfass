@@ -34,6 +34,9 @@ type FieldRule struct {
 	// "{venue.address}, {venue.zip} {venue.city}". Separators next to
 	// empty values are tidied up ("Musterweg 1, , Berlin" can't happen).
 	Template string `json:"template,omitempty"`
+
+	// re is Regex compiled by SourceMapping.Compile.
+	re *regexp.Regexp
 }
 
 var placeholderRe = regexp.MustCompile(`\{([^{}]+)\}`)
@@ -45,10 +48,8 @@ func (r FieldRule) resolveString(item interface{}) string {
 	} else if r.Template != "" {
 		s = renderTemplate(item, r.Template)
 	}
-	if r.Regex != "" && s != "" {
-		if re, err := regexp.Compile(r.Regex); err == nil {
-			s = RegexValue(re, s)
-		}
+	if r.re != nil && s != "" {
+		s = RegexValue(r.re, s)
 	}
 	if s == "" {
 		s = r.Default

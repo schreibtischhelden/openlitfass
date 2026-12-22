@@ -89,9 +89,9 @@ func parseRSS(body []byte, cfg config.SourceConfig, now time.Time) ([]model.Even
 	// sources don't carry an empty mapping block; "rss"/"json" sources
 	// always set it, but fall back to the zero value defensively rather
 	// than panicking on a config mistake.
-	m := mapping.SourceMapping{}
-	if cfg.Mapping != nil {
-		m = *cfg.Mapping
+	m, err := compiledMapping(cfg)
+	if err != nil {
+		return nil, err
 	}
 
 	if err := checkItemCount(len(feed.Channel.Items)); err != nil {

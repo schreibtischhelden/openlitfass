@@ -41,9 +41,9 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, now time.Ti
 	// sources don't carry an empty mapping block; "rss"/"json" sources
 	// always set it, but fall back to the zero value defensively rather
 	// than panicking on a config mistake.
-	m := mapping.SourceMapping{}
-	if s.cfg.Mapping != nil {
-		m = *s.cfg.Mapping
+	m, err := compiledMapping(s.cfg)
+	if err != nil {
+		return nil, err
 	}
 
 	maxPages := 1
@@ -151,4 +151,17 @@ func windowEnd(daysAhead int) string {
 		return ""
 	}
 	return time.Now().In(model.Local).AddDate(0, 0, daysAhead).Format("2006-01-02")
+}
+
+// compiledMapping returns a copy of cfg's mapping with its regexes compiled
+// once for the whole fetch. An invalid regex fails the source.
+func compiledMapping(cfg config.SourceConfig) (mapping.SourceMapping, error) {
+	m := mapping.SourceMapping{}
+	if cfg.Mapping != nil {
+		m = *cfg.Mapping
+	}
+	if err := m.Compile(); err != nil {
+		return m, fmt.Errorf("source %q: %w", cfg.Name, err)
+	}
+	return m, nil
 }

@@ -4,7 +4,9 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/mapping"
@@ -41,5 +43,40 @@ func TestRSSAttributesForImages(t *testing.T) {
 	}
 	if evs[0].Title != "Mit Bild" {
 		t.Errorf("element text still mapped, got title %q", evs[0].Title)
+	}
+}
+
+func TestInvalidMappingRegexFailsSource(t *testing.T) {
+	const feed = `<rss><channel><item><title>Konzert</title><description>5 €</description></item></channel></rss>`
+	tests := map[string]struct {
+		m    mapping.SourceMapping
+		want string
+	}{
+		"field rule":  {mapping.SourceMapping{Title: mapping.FieldRule{Path: "title", Regex: "("}}, "mapping title: regex"},
+		"price rule":  {mapping.SourceMapping{Price: mapping.PriceRule{AmountPath: "description", AmountRegex: "("}}, "mapping price: amountRegex"},
+		"advance":     {mapping.SourceMapping{Price: mapping.PriceRule{AdvancePath: "description", AdvanceRegex: "[a"}}, "mapping price: advanceRegex"},
+		"door":        {mapping.SourceMapping{Price: mapping.PriceRule{DoorPath: "description", DoorRegex: "*"}}, "mapping price: doorRegex"},
+		"date format": {mapping.SourceMapping{StartTime: mapping.FieldRule{Path: "title", Regex: `\p{Nope}`}}, "mapping startTime: regex"},
+	}
+	for name, tt := range tests {
+		m := tt.m
+		_, err := parseRSS([]byte(feed), config.SourceConfig{Name: "t", Mapping: &m}, time.Now())
+		if err == nil {
+			t.Fatalf("%s: invalid regex did not fail the source", name)
+		}
+		for _, want := range []string{`source "t"`, tt.want, "error parsing regexp"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: error %q lacks %q", name, err, want)
+			}
+		}
+	}
+}
+
+func TestValidMappingRegexWithoutMatchKeepsDefault(t *testing.T) {
+	const feed = `<rss><channel><item><title>Konzert</title></item></channel></rss>`
+	m := mapping.SourceMapping{Category: mapping.FieldRule{Path: "title", Regex: `\d+`, Default: "Sonstiges"}}
+	got, err := parseRSS([]byte(feed), config.SourceConfig{Name: "t", Mapping: &m}, time.Now())
+	if err != nil || len(got) != 1 || got[0].Category != "Sonstiges" {
+		t.Errorf("got %+v, %v; want category Sonstiges", got, err)
 	}
 }

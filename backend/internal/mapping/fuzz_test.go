@@ -50,6 +50,9 @@ func FuzzBuildEvent(f *testing.F) {
 		Cancelled:       BoolRule{Path: "cancelled", Equals: "abgesagt|cancelled"},
 		FamilyFriendly:  BoolRule{Path: "free"},
 	}
+	if err := m.Compile(); err != nil {
+		f.Fatal(err)
+	}
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	f.Fuzz(func(t *testing.T, item, layout string) {
 		var node interface{}
