@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/mapping"
 	"openlitfass/backend/internal/model"
 )
 
@@ -203,13 +204,45 @@ func FuzzWCS(f *testing.F) {
 		if err != nil {
 			t.Skip()
 		}
-		events, err := parseWCS(body, config.SourceConfig{Name: "wcs"}, liveClock)
+		events, err := parseWCS(body, config.SourceConfig{Name: "wcs"}, fixedClock(time.Date(2026, 12, 3, 12, 0, 0, 0, testLoc)))
 		if err != nil {
 			t.Fatalf("parseWCS(%s): %v", body, err)
 		}
 		for _, ev := range events {
 			if got := ev.Description; got != strings.TrimSpace(got) || strings.Contains(got, "  ") {
 				t.Errorf("description of %q = %q: untrimmed or double space", excerpt, got)
+			}
+		}
+	})
+}
+
+// FuzzParseRSS feeds arbitrary feeds to the RSS parser. A feed is
+// untrusted remote input: it may fail, but never panic or return events
+// whose date is not YYYY-MM-DD.
+func FuzzParseRSS(f *testing.F) {
+	quietLog(f)
+	f.Add(`<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
+<item><title>Mit Bild</title><pubDate>Tue, 01 Dec 2026 19:00:00 +0100</pubDate>
+<enclosure url="https://example.org/e.jpg" type="image/jpeg" length="1"/>
+<media:content url="https://example.org/m.jpg" medium="image"/></item></channel></rss>`)
+	f.Add(`<rss><channel><item><title>A</title><title>B</title><pubDate>x</pubDate></item><item/></channel></rss>`)
+	f.Add(`<rss><channel><item><title><![CDATA[<b>x</b>]]></title><a:b xmlns:a="u"><c/></a:b></item></channel></rss>`)
+	f.Add(`not xml`)
+	m := mapping.SourceMapping{
+		Title: mapping.FieldRule{Path: "title"},
+		Start: mapping.FieldRule{Path: "pubdate", Format: "RFC1123Z"},
+		Image: mapping.FieldRule{Path: "enclosure@url"},
+	}
+	cfg := config.SourceConfig{Name: "fuzz", Mapping: &m}
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	f.Fuzz(func(t *testing.T, body string) {
+		events, err := parseRSS([]byte(body), cfg, fixedClock(now))
+		if err != nil {
+			return
+		}
+		for _, e := range events {
+			if e.Date != "" {
+				checkDate(t, "rss event", e.Date)
 			}
 		}
 	})

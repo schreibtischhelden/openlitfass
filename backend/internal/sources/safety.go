@@ -3,6 +3,8 @@ package sources
 import (
 	"context"
 	"fmt"
+	"log"
+	"runtime/debug"
 	"time"
 
 	"openlitfass/backend/internal/model"
@@ -66,6 +68,7 @@ func (r *recoveringSource) Name() string { return r.inner.Name() }
 func (r *recoveringSource) Fetch(ctx context.Context) (events []model.Event, err error) {
 	defer func() {
 		if p := recover(); p != nil {
+			log.Printf("error: source %q panicked: %v\n%s", r.inner.Name(), p, debug.Stack())
 			err = fmt.Errorf("panic: %v", p)
 		}
 	}()

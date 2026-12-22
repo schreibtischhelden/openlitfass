@@ -7,11 +7,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -74,6 +76,9 @@ type Server struct {
 	current atomic.Pointer[string] // live build directory
 	policy  atomic.Pointer[string] // ContentPolicy of the live build
 	conns   atomic.Pointer[connLimiter]
+
+	// fetch replaces app.Fetch in tests.
+	fetch func(context.Context, instance.Instance, settings.FetchSettings, func() time.Time) (app.FetchResult, error)
 
 	mu      sync.Mutex
 	status  Status
@@ -184,7 +189,18 @@ func (s *Server) cleanupStale(live string) {
 
 // FetchAndRebuild runs one fetch and, if anything was written, a rebuild.
 func (s *Server) FetchAndRebuild(ctx context.Context) {
-	res, err := app.Fetch(ctx, s.Instance, s.FetchSettings, s.clock())
+	counted := false
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("error: fetch run panicked: %v\n%s", p, debug.Stack())
+			s.recordPanickedRun(fmt.Sprintf("panic: %v", p), counted)
+		}
+	}()
+	fetch := s.fetch
+	if fetch == nil {
+		fetch = app.Fetch
+	}
+	res, err := fetch(ctx, s.Instance, s.FetchSettings, s.clock())
 	s.setStatus(func(st *Status) {
 		now := time.Now()
 		st.LastFetch = &now
@@ -203,6 +219,7 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 	s.metrics.fetchRuns[fetchResultLabel(res, err)]++
 	r := res
 	s.metrics.lastFetch = &r
+	counted = true
 	s.mu.Unlock()
 	if err != nil {
 		log.Printf("fetch: %v", err)
@@ -428,4 +445,23 @@ func (s *Server) clock() func() time.Time {
 		return s.Now
 	}
 	return time.Now
+}
+
+// recordPanickedRun marks the run that just panicked as failed in the
+// status and, unless the run was already counted, in the metrics. The
+// short message goes into the status, the stack only into the log.
+func (s *Server) recordPanickedRun(msg string, counted bool) {
+	s.setStatus(func(st *Status) {
+		now := time.Now()
+		st.LastFetch = &now
+		st.LastFetchOK = false
+		st.LastError = msg
+	})
+	if counted {
+		return
+	}
+	s.mu.Lock()
+	s.metrics.init()
+	s.metrics.fetchRuns["error"]++
+	s.mu.Unlock()
 }

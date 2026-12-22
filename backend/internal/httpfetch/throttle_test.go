@@ -7,9 +7,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -198,77 +200,118 @@ func TestCrawlDelayBeyondTheTimeLimitFailsAtOnce(t *testing.T) {
 	}
 }
 
-func TestOneRequestPerHostAtATime(t *testing.T) {
-	// Arrange: each request takes a moment; note the most at once
-	var inFlight, most atomic.Int32
-	srv := newSite(t, "", func(w http.ResponseWriter, _ *http.Request) {
-		n := inFlight.Add(1)
-		for {
-			m := most.Load()
-			if n <= m || most.CompareAndSwap(m, n) {
-				break
+// memorySite is an in-memory origin for tests that run in a synctest
+// bubble, where real network I/O cannot be waited for: robots.txt and
+// tdmrep.json are 404, every other request goes to the handler, and the
+// requests are counted per path.
+type memorySite struct {
+	mu   sync.Mutex
+	hits map[string]int
+}
+
+func (m *memorySite) hitsOf(path string) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.hits[path]
+}
+
+func (m *memorySite) transport(handler func(*http.Request)) roundTripFunc {
+	return func(req *http.Request) (*http.Response, error) {
+		status, body := http.StatusNotFound, "not found"
+		if p := req.URL.Path; p != "/robots.txt" && p != "/.well-known/tdmrep.json" {
+			m.mu.Lock()
+			if m.hits == nil {
+				m.hits = map[string]int{}
 			}
+			m.hits[p]++
+			m.mu.Unlock()
+			handler(req)
+			status, body = http.StatusOK, "ok"
 		}
-		time.Sleep(20 * time.Millisecond)
-		inFlight.Add(-1)
-		fmt.Fprint(w, "ok")
-	})
-	tr := newPoliteTransport(http.DefaultTransport)
-
-	// Act: five sources asking at the same time
-	var wg sync.WaitGroup
-	errs := make(chan error, 5)
-	for i := range 5 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			errs <- politeGet(context.Background(), tr, fmt.Sprintf("%s/%d", srv.URL, i))
-		}()
-	}
-	wg.Wait()
-	close(errs)
-
-	// Assert
-	for err := range errs {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	if got := most.Load(); got != 1 {
-		t.Errorf("at most %d requests at once, want 1", got)
+		return &http.Response{
+			StatusCode: status, Status: http.StatusText(status), Header: http.Header{},
+			Body: io.NopCloser(strings.NewReader(body)), Request: req,
+		}, nil
 	}
 }
 
+func TestOneRequestPerHostAtATime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// Arrange: each request takes a moment on the bubble's clock; note
+		// the most at once
+		var inFlight, most atomic.Int32
+		site := &memorySite{}
+		tr := newPoliteTransport(site.transport(func(*http.Request) {
+			n := inFlight.Add(1)
+			for {
+				m := most.Load()
+				if n <= m || most.CompareAndSwap(m, n) {
+					break
+				}
+			}
+			time.Sleep(20 * time.Millisecond)
+			inFlight.Add(-1)
+		}))
+
+		// Act: five sources asking at the same time
+		var wg sync.WaitGroup
+		errs := make(chan error, 5)
+		for i := range 5 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				errs <- politeGet(context.Background(), tr, fmt.Sprintf("http://host.example/%d", i))
+			}()
+		}
+		wg.Wait()
+		close(errs)
+
+		// Assert
+		for err := range errs {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := most.Load(); got != 1 {
+			t.Errorf("at most %d requests at once, want 1", got)
+		}
+	})
+}
+
 func TestHostIsBusyUntilTheBodyIsClosed(t *testing.T) {
-	// Arrange: the first response is open, not yet read
-	srv := newSite(t, "", ok)
-	tr := newPoliteTransport(http.DefaultTransport)
-	client := &http.Client{Transport: tr}
-	first, err := client.Get(srv.URL + "/first")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Act
-	done := make(chan error, 1)
-	go func() { done <- politeGet(context.Background(), tr, srv.URL+"/second") }()
-	time.Sleep(50 * time.Millisecond)
-	waited := srv.hitsOf("/second") == 0
-	_, _ = io.Copy(io.Discard, first.Body)
-	first.Body.Close()
-
-	// Assert
-	if !waited {
-		t.Error("second request started while the first body was open")
-	}
-	select {
-	case err := <-done:
+	synctest.Test(t, func(t *testing.T) {
+		// Arrange: the first response is open, not yet read
+		site := &memorySite{}
+		tr := newPoliteTransport(site.transport(func(*http.Request) {}))
+		client := &http.Client{Transport: tr}
+		first, err := client.Get("http://host.example/first")
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("second request still waiting after the first body was closed")
-	}
+
+		// Act: the second request has to wait; once every goroutine of the
+		// bubble is blocked, it has had all the time it could use.
+		done := make(chan error, 1)
+		go func() { done <- politeGet(context.Background(), tr, "http://host.example/second") }()
+		synctest.Wait()
+		waited := site.hitsOf("/second") == 0
+		_, _ = io.Copy(io.Discard, first.Body)
+		first.Body.Close()
+		synctest.Wait()
+
+		// Assert
+		if !waited {
+			t.Error("second request started while the first body was open")
+		}
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatal(err)
+			}
+		default:
+			t.Fatal("second request still waiting after the first body was closed")
+		}
+	})
 }
 
 func TestRedirectToTheSameHostDoesNotDeadlock(t *testing.T) {
