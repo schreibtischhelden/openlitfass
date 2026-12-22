@@ -16,10 +16,25 @@ permissions:
 jobs:
   go:
     runs-on: ubuntu-latest
+    env:
+      CHECK_GOCACHE_DIR: /home/runner/.cache/ol-gocache
+      CHECK_GOMOD_DIR: /home/runner/.cache/ol-gomod
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Go build and module caches, mounted into the check containers
+      # (CHECK_GOCACHE_DIR, CHECK_GOMOD_DIR in scripts/check.sh). The key
+      # follows go.sum and the pinned Go image.
+      - name: Go cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/ol-gocache
+            ~/.cache/ol-gomod
+          key: go-${{ hashFiles('backend/go.sum', 'scripts/check-tools/Dockerfile') }}
+          restore-keys: go-
 
       # Cheapest checks first.
       - name: gofmt
@@ -31,7 +46,14 @@ jobs:
       - name: golangci-lint
         run: scripts/check.sh lint
 
-      - name: go test -race
+      - name: go mod tidy
+        run: scripts/check.sh tidy
+
+      - name: go mod verify
+        run: scripts/check.sh verify
+
+      # Also writes the coverage total to the job summary (no threshold).
+      - name: go test -race -shuffle=on
         run: scripts/check.sh test
 
       # Unit tests of the front end's pure functions (node --test).
