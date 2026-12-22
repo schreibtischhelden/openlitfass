@@ -68,6 +68,9 @@ type connLimiter struct {
 	// refusals since the last log line about them, and when that was.
 	unlogged uint64
 	loggedAt time.Time
+	// changed holds a token whenever the counts above may have changed since
+	// it was last drained, so that tests wait for an event instead of polling.
+	changed chan struct{}
 }
 
 type idleConn struct {
@@ -83,6 +86,7 @@ func newConnLimiter(limit, perClient int) *connLimiter {
 		limit: limit, soft: limit - max(limit/16, 1), perClient: max(perClient, 0),
 		minIdle: minIdleBeforeClose, exempt: notPublic,
 		idle: list.New(), byConn: map[net.Conn]*list.Element{}, closed: map[net.Conn]bool{}, byClient: map[netip.Addr]int{},
+		changed: make(chan struct{}, 1),
 	}
 }
 
@@ -189,6 +193,7 @@ func (l *connLimiter) admit(c net.Conn) (addr netip.Addr, counted, ok bool) {
 	if l.open+1 > l.soft && l.byClient[addr] >= l.perClient {
 		l.refused++
 		l.unlogged++
+		l.notify()
 		return addr, false, false
 	}
 	l.byClient[addr]++
@@ -242,6 +247,7 @@ func (l *connLimiter) track(c net.Conn, state http.ConnState) {
 		}
 	}
 	victim := l.makeRoom(time.Now())
+	l.notify()
 	l.mu.Unlock()
 	if victim != nil {
 		_ = victim.Close() // the server then reports it as StateClosed
@@ -278,6 +284,7 @@ func (l *connLimiter) retryMakeRoom() {
 	l.mu.Lock()
 	l.timer = nil
 	victim := l.makeRoom(time.Now())
+	l.notify()
 	l.mu.Unlock()
 	if victim != nil {
 		_ = victim.Close()
@@ -316,4 +323,12 @@ func (l *connLimiter) stats() (open int, closedIdle, refused uint64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.open, l.closedIdle, l.refused
+}
+
+// notify records that the counts may have changed. Callers hold l.mu.
+func (l *connLimiter) notify() {
+	select {
+	case l.changed <- struct{}{}:
+	default:
+	}
 }

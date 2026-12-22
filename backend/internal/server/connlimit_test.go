@@ -81,7 +81,7 @@ func TestConnLimiterClosesTheLongestIdleConnectionAtTheLimit(t *testing.T) {
 		// The server reports a connection idle only after the client has
 		// its response; without waiting, the idle order can differ from
 		// the order of the requests.
-		waitFor(t, fmt.Sprintf("visitor %d to be idle", i+1), func() bool { return idleOrClosed(limiter) == i+1 })
+		waitFor(t, limiter, fmt.Sprintf("visitor %d to be idle", i+1), func() bool { return idleOrClosed(limiter) == i+1 })
 	}
 	fourth := dial(t, ln)
 	code, err := request(fourth, "/", 5*time.Second)
@@ -123,12 +123,12 @@ func TestConnLimiterAsksClientsToCloseWhileCrowded(t *testing.T) {
 	}
 	_ = alone.Body.Close()
 	client.CloseIdleConnections()
-	waitFor(t, "no open connection", func() bool { open, _, _ := limiter.stats(); return open == 0 })
+	waitFor(t, limiter, "no open connection", func() bool { open, _, _ := limiter.stats(); return open == 0 })
 	stuck := dial(t, ln)
 	if _, err := fmt.Fprint(stuck, "GET / HTTP/1.1\r\n"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the stuck connection", func() bool { open, _, _ := limiter.stats(); return open == 1 })
+	waitFor(t, limiter, "the stuck connection", func() bool { open, _, _ := limiter.stats(); return open == 1 })
 	crowded, err := client.Get("http://" + ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)
@@ -169,7 +169,7 @@ func TestServerHoldsNoMoreThanMaxConnectionsAndKeepsMetricsReachable(t *testing.
 			t.Fatal(err)
 		}
 	}
-	waitFor(t, "two open connections", func() bool { open, _, _ := s.conns.Load().stats(); return open == 2 })
+	waitFor(t, s.conns.Load(), "two open connections", func() bool { open, _, _ := s.conns.Load().stats(); return open == 2 })
 	visitor := dial(t, ln)
 	_, errWhileFull := request(visitor, "/healthz", 300*time.Millisecond)
 	metricsCode, metricsErr := request(dial(t, metricsLn), "/healthz", 5*time.Second)
@@ -213,14 +213,18 @@ func idleOrClosed(l *connLimiter) int {
 	return l.idle.Len() + int(l.closedIdle)
 }
 
-func waitFor(t *testing.T, what string, ok func() bool) {
+// waitFor blocks until ok reports true, re-checking each time l says its
+// counts may have changed. It fails the test if nothing happens for a
+// long time.
+func waitFor(t *testing.T, l *connLimiter, what string, ok func() bool) {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		if ok() {
-			return
+	for !ok() {
+		select {
+		case <-l.changed:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("timed out waiting for %s", what)
 		}
 	}
-	t.Fatalf("timed out waiting for %s", what)
 }
 
 // serveLimited serves "ok" through limiter on a local listener whose
@@ -267,7 +271,7 @@ func TestOneAddressCannotKeepVisitorsInTheAcceptQueue(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	waitFor(t, "the attacker's connections to be held or refused", func() bool {
+	waitFor(t, limiter, "the attacker's connections to be held or refused", func() bool {
 		open, _, refused := limiter.stats()
 		return open == 7 && refused == 13
 	})
@@ -407,8 +411,9 @@ func TestPrivateNetworkIsExemptFromThePerClientLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	waitFor(t, "every slot to be taken", func() bool { open, _, _ := limiter.stats(); return open == 8 })
-	time.Sleep(200 * time.Millisecond)
+	waitFor(t, limiter, "every slot to be taken", func() bool { open, _, _ := limiter.stats(); return open == 8 })
+	// Accept takes no further connection while eight are open, so nothing
+	// is left that could still be turned away.
 
 	// Assert: nothing was turned away; the rest waits for a slot as
 	// before the limit existed.
