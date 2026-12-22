@@ -1,6 +1,6 @@
 package config
 
-// MatchRule is one entry of SourceConfig.Include / Exclude: Regex is
+// MatchRule is one entry of Source.Include / Exclude: Regex is
 // matched against the event field named by Field.
 type MatchRule struct {
 	Field string `json:"field"`
@@ -32,7 +32,7 @@ type CategoryAttributes struct {
 	FamilyFriendly bool `json:"familyFriendly,omitempty"`
 }
 
-// CategoryRule is one entry of SourceConfig.CategoryRules: if Regex matches
+// CategoryRule is one entry of Source.CategoryRules: if Regex matches
 // the event field named by Field, the event gets Category.
 type CategoryRule struct {
 	Field    string `json:"field"`

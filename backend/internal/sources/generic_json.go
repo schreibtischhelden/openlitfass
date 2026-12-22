@@ -18,18 +18,18 @@ import (
 const defaultMaxPages = 10
 
 type jsonSource struct {
-	cfg config.SourceConfig
+	cfg config.Source
 	run Run
 }
 
-func newJSONSource(cfg config.SourceConfig, run Run) *jsonSource {
+func newJSONSource(cfg config.Source, run Run) *jsonSource {
 	return &jsonSource{cfg: cfg, run: run}
 }
 
 func (s *jsonSource) Name() string { return s.cfg.Name }
 
 // Fetch reads cfg.URL and, if cfg.NextPath is set, follows the next-page
-// URLs (see config.SourceConfig.NextPath for when it stops).
+// URLs (see config.Source.NextPath for when it stops).
 func (s *jsonSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	return s.fetch(ctx, s.run.Client.HTTPClient(), s.run.Clock.Frozen())
 }
@@ -39,7 +39,7 @@ func (s *jsonSource) Fetch(ctx context.Context) ([]model.Event, error) {
 //
 //nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func (s *jsonSource) fetch(ctx context.Context, client *http.Client, clk model.Clock) ([]model.Event, error) {
-	// Mapping is a pointer (see config.SourceConfig doc comment) so "wcs"
+	// Mapping is a pointer (see config.Source doc comment) so "wcs"
 	// sources don't carry an empty mapping block; "rss"/"json" sources
 	// always set it, but fall back to the zero value defensively rather
 	// than panicking on a config mistake.
@@ -157,7 +157,7 @@ func windowEnd(daysAhead int, clk model.Clock) string {
 
 // compiledMapping returns a copy of cfg's mapping with its regexes compiled
 // once for the whole fetch. An invalid regex fails the source.
-func compiledMapping(cfg config.SourceConfig) (mapping.SourceMapping, error) {
+func compiledMapping(cfg config.Source) (mapping.SourceMapping, error) {
 	m := mapping.SourceMapping{}
 	if cfg.Mapping != nil {
 		m = *cfg.Mapping

@@ -201,12 +201,12 @@ func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source 
 	// sources above. No withStatusTracking - it's a local directory scan,
 	// not a network call, so it doesn't fail the way a remote source can;
 	// per-file errors are already logged by inboxSource.Fetch itself. Still
-	// gets withCommonFilters (with a bare config.SourceConfig, so no
+	// gets withCommonFilters (with a bare config.Source, so no
 	// daysAhead/categories restriction - only the unconditional "drop past
 	// events" rule actually applies) and harden, like every other source.
 	// Images: true because an inbox file is written by the instance's own
 	// editors, who decide about the image themselves.
-	all = append(all, harden(withCommonFilters(newInboxSource(inboxDir, holidaysFile, clk, l), config.SourceConfig{Name: "inbox", Images: true}, clk, l), l))
+	all = append(all, harden(withCommonFilters(newInboxSource(inboxDir, holidaysFile, clk, l), config.Source{Name: "inbox", Images: true}, clk, l), l))
 
 	return append(all, paced...)
 }
@@ -223,7 +223,7 @@ type Unloaded struct {
 
 // newTypedSource builds the fetcher for c.Type, or returns nil for an
 // unknown type.
-func newTypedSource(c config.SourceConfig, run Run) Source {
+func newTypedSource(c config.Source, run Run) Source {
 	switch c.Type {
 	case "rss":
 		return newRSSSource(c, run)

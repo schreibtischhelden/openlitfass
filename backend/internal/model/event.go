@@ -115,7 +115,7 @@ type Event struct {
 	// openLitfass never copies or serves it: link previews (og:image) and
 	// the front end reference it directly, the front end only as far as the
 	// visitor's "images" setting allows. Kept only for sources with
-	// "images": true (see config.SourceConfig.Images).
+	// "images": true (see config.Source.Images).
 	Image string `json:"image,omitempty"`
 	// SourceName is the public copy of Source.Name (set by writer.Write),
 	// so the frontend can look up the source's label in data/sources.json.

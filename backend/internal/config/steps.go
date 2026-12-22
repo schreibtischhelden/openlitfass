@@ -1,9 +1,9 @@
 package config
 
 // Step is one request a source makes before its main request (see
-// SourceConfig.Steps). It collects named lists of values instead of
+// Source.Steps). It collects named lists of values instead of
 // events; later steps and the main request use them through {name}
-// placeholders in their URL or through SourceConfig.ForEach.
+// placeholders in their URL or through Source.ForEach.
 type Step struct {
 	// Type is "html" (default) or "json" and decides how Collect reads the
 	// response.

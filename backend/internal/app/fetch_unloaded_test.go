@@ -207,7 +207,7 @@ func TestFetchWritesLastSuccessOfThisRunToSourcesJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var c config.SourceConfig
+	var c config.Source
 	if err := json.Unmarshal(file, &c); err != nil || c.Status == nil || c.Status.LastSuccess == "" {
 		t.Fatalf("status not written to open.json: %v %s", err, file)
 	}

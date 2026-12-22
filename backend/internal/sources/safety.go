@@ -17,7 +17,7 @@ import (
 // (see cmd/fetch/main.go) and starve every source queued after it.
 const defaultSourceTimeout = 20 * time.Second
 
-// maxSourceTimeout caps SourceConfig.TimeoutSeconds, leaving the other
+// maxSourceTimeout caps config.Source.TimeoutSeconds, leaving the other
 // sources room within the run's time limit (instance.Config.FetchTimeout).
 const maxSourceTimeout = 180 * time.Second
 

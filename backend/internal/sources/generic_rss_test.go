@@ -28,7 +28,7 @@ func TestRSSAttributesForImages(t *testing.T) {
 		Start: mapping.FieldRule{Path: "pubdate", Format: "RFC1123Z"},
 		Image: mapping.FieldRule{Path: "enclosure@url"},
 	}
-	evs, err := newRSSSource(config.SourceConfig{Name: "rss", URL: srv.URL, Mapping: m}, runAt(liveClock)).Fetch(context.Background())
+	evs, err := newRSSSource(config.Source{Name: "rss", URL: srv.URL, Mapping: m}, runAt(liveClock)).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestRSSAttributesForImages(t *testing.T) {
 	}
 
 	m.Image = mapping.FieldRule{Path: "content@url"}
-	evs, _ = newRSSSource(config.SourceConfig{Name: "rss", URL: srv.URL, Mapping: m}, runAt(liveClock)).Fetch(context.Background())
+	evs, _ = newRSSSource(config.Source{Name: "rss", URL: srv.URL, Mapping: m}, runAt(liveClock)).Fetch(context.Background())
 	if len(evs) != 1 || evs[0].Image != "https://example.org/m.jpg" {
 		t.Fatalf("content@url (media:content): got %+v", evs)
 	}
@@ -61,7 +61,7 @@ func TestInvalidMappingRegexFailsSource(t *testing.T) {
 	}
 	for name, tt := range tests {
 		m := tt.m
-		_, err := parseRSS([]byte(feed), config.SourceConfig{Name: "t", Mapping: &m}, liveClock, 0)
+		_, err := parseRSS([]byte(feed), config.Source{Name: "t", Mapping: &m}, liveClock, 0)
 		if err == nil {
 			t.Fatalf("%s: invalid regex did not fail the source", name)
 		}
@@ -77,7 +77,7 @@ func TestValidMappingRegexWithoutMatchKeepsDefault(t *testing.T) {
 	t.Parallel()
 	const feed = `<rss><channel><item><title>Konzert</title></item></channel></rss>`
 	m := mapping.SourceMapping{Category: mapping.FieldRule{Path: "title", Regex: `\d+`, Default: "Sonstiges"}}
-	got, err := parseRSS([]byte(feed), config.SourceConfig{Name: "t", Mapping: &m}, liveClock, 0)
+	got, err := parseRSS([]byte(feed), config.Source{Name: "t", Mapping: &m}, liveClock, 0)
 	if err != nil || len(got) != 1 || got[0].Category != "Sonstiges" {
 		t.Errorf("got %+v, %v; want category Sonstiges", got, err)
 	}

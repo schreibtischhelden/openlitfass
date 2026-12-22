@@ -352,7 +352,7 @@ func BuildEvent(item interface{}, m *SourceMapping, sourceName string, clk model
 }
 
 // MarshalJSON omits rules that aren't set. config.RecordAttempt rewrites a
-// source file through SourceConfig after every fetch; without this, every
+// source file through config.Source after every fetch; without this, every
 // unused rule would show up as `"date": {}` etc. in the hand-written file.
 func (m SourceMapping) MarshalJSON() ([]byte, error) { //nolint:gocritic // value receiver so json.Marshal also uses it for non-pointer values
 	fr := func(r FieldRule) *FieldRule {

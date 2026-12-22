@@ -6,7 +6,7 @@ import (
 	"math"
 )
 
-// Area is SourceConfig.Area: a circle of RadiusKm kilometres around the
+// Area is Source.Area: a circle of RadiusKm kilometres around the
 // point Lat/Lng.
 type Area struct {
 	Lat      float64 `json:"lat"`

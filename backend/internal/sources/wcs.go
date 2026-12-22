@@ -29,11 +29,11 @@ import (
 // how it reports times (see parseWCSLocal) that a generic mapper shouldn't
 // have to special-case.
 type wcsSource struct {
-	cfg config.SourceConfig
+	cfg config.Source
 	run Run
 }
 
-func newWCSSource(cfg config.SourceConfig, run Run) *wcsSource {
+func newWCSSource(cfg config.Source, run Run) *wcsSource {
 	return &wcsSource{cfg: cfg, run: run}
 }
 
@@ -110,7 +110,7 @@ func (s *wcsSource) Fetch(ctx context.Context) ([]model.Event, error) {
 // entries without a usable start take up none.
 //
 //nolint:funlen // existing code over the size and complexity limits, reduced on its next change (#238)
-func parseWCS(body []byte, cfg config.SourceConfig, clk model.Clock, maxEvents int) ([]model.Event, error) {
+func parseWCS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	tok, err := dec.Token()
 	if err != nil {
@@ -178,7 +178,7 @@ func parseWCS(body []byte, cfg config.SourceConfig, clk model.Clock, maxEvents i
 			// if a real per-event field turns up in the API response.
 			TicketRequired:       false,
 			RegistrationRequired: false,
-			// Per-source, not per-event (see config.SourceConfig.FamilyFriendly
+			// Per-source, not per-event (see config.Source.FamilyFriendly
 			// doc comment) - true only if this source's config says so.
 			FamilyFriendly: cfg.FamilyFriendly,
 			Cancelled:      cancelled,

@@ -84,9 +84,9 @@ const widgetItemFields = `
     "start": { "template": "{date} {start}", "format": "02.01.2006 15:04" }
   }`
 
-func stepConfig(t *testing.T, src string) config.SourceConfig {
+func stepConfig(t *testing.T, src string) config.Source {
 	t.Helper()
-	var cfg config.SourceConfig
+	var cfg config.Source
 	if err := json.Unmarshal([]byte(src), &cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -94,13 +94,13 @@ func stepConfig(t *testing.T, src string) config.SourceConfig {
 	return cfg
 }
 
-func titles(t *testing.T, cfg config.SourceConfig) []string {
+func titles(t *testing.T, cfg config.Source) []string {
 	t.Helper()
 	return titlesWith(t, cfg, runAt(liveClock))
 }
 
 // titlesWith is titles with the sources of run.
-func titlesWith(t *testing.T, cfg config.SourceConfig, run Run) []string {
+func titlesWith(t *testing.T, cfg config.Source, run Run) []string {
 	t.Helper()
 	if !usesSteps(&cfg) {
 		t.Fatal("config does not use steps")
@@ -260,11 +260,11 @@ func TestSourceTimeout(t *testing.T) {
 
 func TestUsesSteps(t *testing.T) {
 	t.Parallel()
-	plain := config.SourceConfig{Type: "html", URL: "https://example.org/list?x=1"}
+	plain := config.Source{Type: "html", URL: "https://example.org/list?x=1"}
 	if usesSteps(&plain) {
 		t.Error("plain source must not use steps")
 	}
-	dated := config.SourceConfig{Type: "ical", URL: "https://example.org/feed.ics?from={today}"}
+	dated := config.Source{Type: "ical", URL: "https://example.org/feed.ics?from={today}"}
 	if !usesSteps(&dated) {
 		t.Error("{today} in the url needs the step source")
 	}
@@ -349,11 +349,11 @@ func TestStepsRequestDelayStopsWhenContextEnds(t *testing.T) {
 
 func TestNewStepSourcePacing(t *testing.T) {
 	t.Parallel()
-	paced := newStepSource(config.SourceConfig{RequestDelaySeconds: 5, TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
+	paced := newStepSource(config.Source{RequestDelaySeconds: 5, TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
 	if paced.delay != 5*time.Second || paced.requestTimeout != 30*time.Second {
 		t.Errorf("delay %s, request timeout %s; want 5s and 30s", paced.delay, paced.requestTimeout)
 	}
-	plain := newStepSource(config.SourceConfig{TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
+	plain := newStepSource(config.Source{TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
 	if plain.delay != 0 || plain.requestTimeout != 0 {
 		t.Errorf("without requestDelaySeconds: delay %s, request timeout %s; want none", plain.delay, plain.requestTimeout)
 	}

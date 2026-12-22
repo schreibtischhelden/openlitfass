@@ -124,7 +124,7 @@ func expandURL(tmpl string, vars map[string][]string, item *string) (string, err
 // value or batch.
 //
 //nolint:funlen,gocognit,nestif // existing code over the size and complexity limits, reduced on its next change (#238)
-func mainURLs(cfg *config.SourceConfig, vars map[string][]string) ([]string, error) {
+func mainURLs(cfg *config.Source, vars map[string][]string) ([]string, error) {
 	fe := cfg.ForEach
 	if fe == nil {
 		u, err := expandURL(cfg.URL, vars, nil)

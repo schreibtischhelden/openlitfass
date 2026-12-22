@@ -33,14 +33,14 @@ type SourceStatus struct {
 // fetchErr is nil on success.
 //
 // It re-reads path fresh from disk rather than reusing an in-memory
-// SourceConfig, so it never re-derives/writes a "name" that the file didn't
+// Source, so it never re-derives/writes a "name" that the file didn't
 // already have (Load's filename-fallback is a runtime convenience, not
 // something that should leak into the file on disk).
 //
-// This re-serializes the whole file via SourceConfig, so field order
+// This re-serializes the whole file via Source, so field order
 // follows the Go struct's declared order (stable across runs, but not
 // necessarily how a human originally formatted it), and any JSON keys not
-// modeled by SourceConfig are dropped. Given the schema is the single
+// modeled by Source are dropped. Given the schema is the single
 // source of truth for what a source file may contain, that's an accepted
 // trade-off for keeping this simple.
 func RecordAttempt(path string, fetchErr error) (SourceStatus, error) {
@@ -48,7 +48,7 @@ func RecordAttempt(path string, fetchErr error) (SourceStatus, error) {
 	if err != nil {
 		return SourceStatus{}, fmt.Errorf("read %s: %w", path, err)
 	}
-	var c SourceConfig
+	var c Source
 	if err := json.Unmarshal(data, &c); err != nil {
 		return SourceStatus{}, fmt.Errorf("parse %s: %w", path, err)
 	}

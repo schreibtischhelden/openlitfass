@@ -79,7 +79,7 @@ func TestAuthSourceVariable(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			inner := &countingSource{}
-			src := withAuth(inner, config.SourceConfig{URL: "https://events.example.org/feed", AuthEnv: "OL_AUTH_TEST"}, "")
+			src := withAuth(inner, config.Source{URL: "https://events.example.org/feed", AuthEnv: "OL_AUTH_TEST"}, "")
 			src.(*authSource).getenv = func(name string) string {
 				if name == "OL_AUTH_TEST_FILE" {
 					return ""
@@ -197,7 +197,7 @@ func TestLogMissingAuth(t *testing.T) {
 			logger, buf := captureLog()
 
 			// Act
-			got := logMissingAuth(logger, config.SourceConfig{Name: "kulturamt", AuthEnv: tc.authEnv}, getenv, "")
+			got := logMissingAuth(logger, config.Source{Name: "kulturamt", AuthEnv: tc.authEnv}, getenv, "")
 
 			// Assert
 			if got != tc.want {
@@ -220,13 +220,13 @@ func TestLogMissingAuth(t *testing.T) {
 func TestAllLogsMissingAuthEveryRun(t *testing.T) {
 	// Arrange
 	t.Setenv("OL_AUTH_GONE", "")
-	cfg := config.SourceConfig{Name: "kulturamt", Type: "ical", URL: "https://example.org/a.ics", AuthEnv: "OL_AUTH_GONE"}
-	disabled := config.SourceConfig{Name: "paused", Type: "ical", URL: "https://example.org/b.ics", AuthEnv: "OL_AUTH_GONE", Disabled: true}
+	cfg := config.Source{Name: "kulturamt", Type: "ical", URL: "https://example.org/a.ics", AuthEnv: "OL_AUTH_GONE"}
+	disabled := config.Source{Name: "paused", Type: "ical", URL: "https://example.org/b.ics", AuthEnv: "OL_AUTH_GONE", Disabled: true}
 	logger, buf := captureLog()
 
 	// Act
 	for i := 0; i < 2; i++ {
-		All(config.Loaded{Configs: []config.SourceConfig{cfg, disabled}}, t.TempDir(), "", Run{Client: httpfetch.New(), Clock: testClock, Log: logger})
+		All(config.Loaded{Configs: []config.Source{cfg, disabled}}, t.TempDir(), "", Run{Client: httpfetch.New(), Clock: testClock, Log: logger})
 	}
 
 	// Assert
@@ -283,7 +283,7 @@ func TestAuthSourceFile(t *testing.T) {
 			outside = t.TempDir()
 			env := tt.setup(t)
 			inner := &countingSource{}
-			src := withAuth(inner, config.SourceConfig{URL: feed, AuthEnv: "OL_AUTH_T"}, instance)
+			src := withAuth(inner, config.Source{URL: feed, AuthEnv: "OL_AUTH_T"}, instance)
 			src.(*authSource).getenv = func(k string) string { return env[k] }
 
 			// Act
@@ -356,7 +356,7 @@ func TestLogMissingAuthFile(t *testing.T) {
 	}
 
 	// Act
-	got := logMissingAuth(logger, config.SourceConfig{Name: "kulturamt", AuthEnv: "OL_AUTH_T"}, getenv, "")
+	got := logMissingAuth(logger, config.Source{Name: "kulturamt", AuthEnv: "OL_AUTH_T"}, getenv, "")
 
 	// Assert
 	if !got {

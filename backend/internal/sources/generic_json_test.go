@@ -46,8 +46,8 @@ func pagedServer(t *testing.T, dates [][]string) (*httptest.Server, *int) {
 	return srv, &hits
 }
 
-func jsonCfg(url string) config.SourceConfig {
-	return config.SourceConfig{
+func jsonCfg(url string) config.Source {
+	return config.Source{
 		Name:      "test",
 		Type:      "json",
 		URL:       url,

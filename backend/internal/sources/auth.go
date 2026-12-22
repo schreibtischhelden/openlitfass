@@ -42,7 +42,7 @@ var errAuthNotSet = errors.New("not set or empty")
 // a request: it is never fetched without the credentials it was given.
 // instanceDir is the instance directory the secret file must stay out of;
 // empty skips that check.
-func withAuth(inner Source, c config.SourceConfig, instanceDir string) Source {
+func withAuth(inner Source, c config.Source, instanceDir string) Source {
 	return &authSource{inner: inner, env: c.AuthEnv, rawURL: c.URL, instanceDir: instanceDir, getenv: os.Getenv}
 }
 
@@ -150,7 +150,7 @@ func checkOutsideInstance(path, instanceDir string) error {
 // leaving only the failed fetch ("source failed", status.lastError). A
 // malformed value is not reported here, only by the fetch. The source
 // still fails without a request (authSource). The value is never logged.
-func logMissingAuth(l *slog.Logger, c config.SourceConfig, getenv func(string) string, instanceDir string) bool {
+func logMissingAuth(l *slog.Logger, c config.Source, getenv func(string) string, instanceDir string) bool {
 	if c.AuthEnv == "" {
 		return false
 	}

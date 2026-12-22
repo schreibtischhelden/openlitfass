@@ -19,13 +19,13 @@ var presetFS embed.FS
 
 // Preset is a source config template for a platform that many sites use
 // with the same markup, e.g. an event widget. A source file refers to it by
-// name and only supplies the parameters (see SourceConfig.Preset).
+// name and only supplies the parameters (see Source.Preset).
 type Preset struct {
 	Name        string                 `json:"-"`
 	Label       string                 `json:"label"`
 	Description string                 `json:"description"`
 	Params      map[string]PresetParam `json:"params"`
-	// Source is a SourceConfig in which every string may contain
+	// Source is a source file (Source) in which every string may contain
 	// {param} placeholders for the declared Params.
 	Source json.RawMessage `json:"source"`
 }
@@ -78,7 +78,7 @@ func loadPreset(name string) (Preset, error) {
 // the file decoded on top of it: plain values and arrays in the file
 // replace the preset's, objects such as "mapping" or "extract" are merged
 // key by key (encoding/json's behaviour when decoding into a filled value).
-func parseSource(data []byte) (SourceConfig, error) {
+func parseSource(data []byte) (Source, error) {
 	return parseSourceWith(data, loadPreset)
 }
 
@@ -86,7 +86,7 @@ func parseSource(data []byte) (SourceConfig, error) {
 // expansion of "preset" (see parseSource). presets replaces the shipped
 // presets (Presets), looked up by Name; nil uses the shipped ones. Unlike
 // Load it does not fill Name or Path.
-func ParseSource(data []byte, presets []Preset) (SourceConfig, error) {
+func ParseSource(data []byte, presets []Preset) (Source, error) {
 	if presets == nil {
 		return parseSource(data)
 	}
@@ -100,16 +100,16 @@ func ParseSource(data []byte, presets []Preset) (SourceConfig, error) {
 	})
 }
 
-func parseSourceWith(data []byte, lookup func(name string) (Preset, error)) (SourceConfig, error) {
+func parseSourceWith(data []byte, lookup func(name string) (Preset, error)) (Source, error) {
 	var head struct {
 		Preset string            `json:"preset"`
 		Params map[string]string `json:"params"`
 	}
 	if err := json.Unmarshal(data, &head); err != nil {
-		return SourceConfig{}, fmt.Errorf("invalid json: %w", err)
+		return Source{}, fmt.Errorf("invalid json: %w", err)
 	}
 
-	var c SourceConfig
+	var c Source
 	if head.Preset != "" {
 		p, err := lookup(head.Preset)
 		if err != nil {

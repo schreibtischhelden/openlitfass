@@ -299,7 +299,7 @@ func writeBlockedMetrics(m *metricWriter, r app.SourceRun) {
 
 // writeSourceHealthMetrics writes the health of the enabled sources from
 // the status fields of their source files.
-func writeSourceHealthMetrics(m *metricWriter, configs []config.SourceConfig) {
+func writeSourceHealthMetrics(m *metricWriter, configs []config.Source) {
 	for _, c := range configs {
 		if c.Disabled {
 			continue

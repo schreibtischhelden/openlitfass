@@ -20,7 +20,7 @@ const defaultMaxRequests = 20
 
 // usesSteps reports whether cfg needs stepSource: preparatory steps, a
 // forEach main request or placeholders in the main URL.
-func usesSteps(cfg *config.SourceConfig) bool {
+func usesSteps(cfg *config.Source) bool {
 	return len(cfg.Steps) > 0 || cfg.ForEach != nil || urlPlaceholderRe.MatchString(cfg.URL)
 }
 
@@ -28,8 +28,8 @@ func usesSteps(cfg *config.SourceConfig) bool {
 // forEach request) and hands each resulting URL to an ordinary source of
 // cfg.Type built by build. The typed sources stay unaware of steps.
 type stepSource struct {
-	cfg   config.SourceConfig
-	build func(config.SourceConfig, Run) Source
+	cfg   config.Source
+	build func(config.Source, Run) Source
 	run   Run
 	// delay and requestTimeout pace the requests (cfg.RequestDelaySeconds);
 	// both zero means no pacing and no per-request limit.
@@ -37,7 +37,7 @@ type stepSource struct {
 	requestTimeout time.Duration
 }
 
-func newStepSource(cfg config.SourceConfig, build func(config.SourceConfig, Run) Source, run Run) *stepSource {
+func newStepSource(cfg config.Source, build func(config.Source, Run) Source, run Run) *stepSource {
 	s := &stepSource{cfg: cfg, build: build, run: run}
 	if cfg.RequestDelaySeconds > 0 {
 		s.delay = time.Duration(cfg.RequestDelaySeconds) * time.Second

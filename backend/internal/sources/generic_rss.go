@@ -14,11 +14,11 @@ import (
 )
 
 type rssSource struct {
-	cfg config.SourceConfig
+	cfg config.Source
 	run Run
 }
 
-func newRSSSource(cfg config.SourceConfig, run Run) *rssSource {
+func newRSSSource(cfg config.Source, run Run) *rssSource {
 	return &rssSource{cfg: cfg, run: run}
 }
 
@@ -76,7 +76,7 @@ func (s *rssSource) Fetch(ctx context.Context) ([]model.Event, error) {
 }
 
 // parseRSS maps the items of an RSS feed through cfg.Mapping.
-func parseRSS(body []byte, cfg config.SourceConfig, clk model.Clock, maxEvents int) ([]model.Event, error) {
+func parseRSS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	if err := checkMarkupSize(body, maxXMLTags); err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func parseRSS(body []byte, cfg config.SourceConfig, clk model.Clock, maxEvents i
 		return nil, fmt.Errorf("parse rss: %w", err)
 	}
 
-	// Mapping is a pointer (see config.SourceConfig doc comment) so "wcs"
+	// Mapping is a pointer (see config.Source doc comment) so "wcs"
 	// sources don't carry an empty mapping block; "rss"/"json" sources
 	// always set it, but fall back to the zero value defensively rather
 	// than panicking on a config mistake.

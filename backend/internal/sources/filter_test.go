@@ -12,7 +12,7 @@ import (
 
 func TestCommonFiltersCategoryMap(t *testing.T) {
 	t.Parallel()
-	cfg := config.SourceConfig{
+	cfg := config.Source{
 		CategoryMap: map[string]string{"Kino": "Kultur", "kurs": "Kultur"},
 		Categories:  []string{"Kultur"},
 		DaysAhead:   30,
@@ -80,7 +80,7 @@ func TestMarkCancelledByTitle(t *testing.T) {
 func TestCommonFiltersSourcePlace(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	cfg := config.SourceConfig{Place: "brotfabrik"}
+	cfg := config.Source{Place: "brotfabrik"}
 	evs := []model.Event{
 		{Title: "own venue", Date: day(1)},
 		{Title: "other venue", Date: day(1), Place: "brotfabrik:7"},
@@ -127,7 +127,7 @@ func TestFilterEventsPostponedImpliesCancelled(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, testLoc)
 	events := []model.Event{{Title: "Konzert", Date: "2026-12-20", Postponed: true}}
 
-	kept, err := filterEvents(events, config.SourceConfig{Name: "s"}, fixedClock(now), nil)
+	kept, err := filterEvents(events, config.Source{Name: "s"}, fixedClock(now), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestFilterEventsPostponedImpliesCancelled(t *testing.T) {
 
 func TestCommonFiltersIncludeExclude(t *testing.T) {
 	t.Parallel()
-	cfg := config.SourceConfig{
+	cfg := config.Source{
 		Name:    "t",
 		Include: []config.MatchRule{{Field: "location", Regex: `(?i)weißensee|1308[68]`}},
 		Exclude: []config.MatchRule{{Field: "title", Regex: `(?i)bewerbung`}},
@@ -156,7 +156,7 @@ func TestCommonFiltersIncludeExclude(t *testing.T) {
 	}
 
 	// A rule with an unknown field is skipped; an include list without valid rules keeps all.
-	bad := config.SourceConfig{Name: "t", Include: []config.MatchRule{{Field: "ort", Regex: "x"}}}
+	bad := config.Source{Name: "t", Include: []config.MatchRule{{Field: "ort", Regex: "x"}}}
 	if got := applyCommonFilters(evs, bad); len(got) != len(evs) {
 		t.Errorf("include rule with unknown field: kept %d of %d", len(got), len(evs))
 	}
@@ -165,7 +165,7 @@ func TestCommonFiltersIncludeExclude(t *testing.T) {
 func TestCommonFiltersCategoryList(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	cfg := config.SourceConfig{
+	cfg := config.Source{
 		Name:              "t",
 		CategorySeparator: ", ",
 		CategoryMap:       map[string]string{"Führungen & Touren": "Führungen", "Konzert": "Musik"},
@@ -211,7 +211,7 @@ func TestCommonFiltersCategoryList(t *testing.T) {
 
 func TestCommonFiltersCategoryRules(t *testing.T) {
 	t.Parallel()
-	cfg := config.SourceConfig{
+	cfg := config.Source{
 		Name:        "t",
 		CategoryMap: map[string]string{"Extra": "Unkategorisiert", "Bühne": "Kultur"},
 		CategoryRules: []config.CategoryRule{
@@ -247,7 +247,7 @@ func TestCommonFiltersCategoryRules(t *testing.T) {
 func TestCommonFiltersCategoryFilterIncludeAndEmpty(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	cfg := config.SourceConfig{
+	cfg := config.Source{
 		Name:              "t",
 		CategorySeparator: ", ",
 		CategoryFilter:    &config.CategoryFilter{Include: []string{"Lesung"}},
@@ -278,7 +278,7 @@ func TestCommonFiltersCategoryFilterIncludeAndEmpty(t *testing.T) {
 func TestCommonFiltersWithoutSeparatorKeepsOneCategory(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	cfg := config.SourceConfig{Name: "t", CategoryMap: map[string]string{"kino": "Kultur"}}
+	cfg := config.Source{Name: "t", CategoryMap: map[string]string{"kino": "Kultur"}}
 	evs := []model.Event{
 		{Title: "film", Category: "Kino", Date: day(1)},
 		{Title: "list", Category: "A, B", Date: day(1)},
@@ -299,7 +299,7 @@ func TestCommonFiltersWithoutSeparatorKeepsOneCategory(t *testing.T) {
 func TestCommonFiltersTownFromLocationName(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	cfg := config.SourceConfig{Name: "t", Include: []config.MatchRule{{Field: "location", Regex: `(?i),\s*Stralsund\s*$`}}}
+	cfg := config.Source{Name: "t", Include: []config.MatchRule{{Field: "location", Regex: `(?i),\s*Stralsund\s*$`}}}
 	evs := []model.Event{
 		{Title: "in town", Date: day(1), Location: model.Location{Name: "Theater Vorpommern, Stralsund"}},
 		{Title: "venue name only", Date: day(1), Location: model.Location{Name: "Stralsund-Halle, Greifswald"}},
@@ -316,7 +316,7 @@ func TestCommonFiltersTownFromLocationName(t *testing.T) {
 
 func TestCommonFiltersCategoryRulesFirstMatchAndFilters(t *testing.T) {
 	t.Parallel()
-	cfg := config.SourceConfig{
+	cfg := config.Source{
 		Name: "t",
 		CategoryRules: []config.CategoryRule{
 			{Field: "category", Regex: `^Umland$`, Category: "Umland"},
@@ -339,7 +339,7 @@ func TestCommonFiltersCategoryRulesFirstMatchAndFilters(t *testing.T) {
 
 func TestCommonFiltersUnusableCategoryRulesSkipped(t *testing.T) {
 	t.Parallel()
-	cfg := config.SourceConfig{
+	cfg := config.Source{
 		Name: "t",
 		CategoryRules: []config.CategoryRule{
 			{Field: "ort", Regex: "x", Category: "A"},
@@ -383,17 +383,17 @@ func TestCommonFiltersDropImagesUnlessAllowed(t *testing.T) {
 	t.Parallel()
 	evs := []model.Event{{Title: "a", Date: day(1), Image: "https://example.org/a.jpg"}}
 
-	if got := applyCommonFilters(evs, config.SourceConfig{}); got[0].Image != "" {
+	if got := applyCommonFilters(evs, config.Source{}); got[0].Image != "" {
 		t.Errorf("images off by default, got %q", got[0].Image)
 	}
-	if got := applyCommonFilters(evs, config.SourceConfig{Images: true}); got[0].Image != "https://example.org/a.jpg" {
+	if got := applyCommonFilters(evs, config.Source{Images: true}); got[0].Image != "https://example.org/a.jpg" {
 		t.Errorf("images on: got %q", got[0].Image)
 	}
 }
 
 // applyCommonFilters applies the filters of cfg as of testNow; the regexes of cfg
 // must be valid.
-func applyCommonFilters(events []model.Event, cfg config.SourceConfig) []model.Event {
+func applyCommonFilters(events []model.Event, cfg config.Source) []model.Event {
 	got, err := filterEvents(events, cfg, testClock, nil)
 	if err != nil {
 		panic(err)
@@ -412,7 +412,7 @@ func (f *stubSource227) Fetch(context.Context) ([]model.Event, error) {
 func TestCommonFiltersInvalidRegexFailsSource(t *testing.T) {
 	t.Parallel()
 	bad := "("
-	tests := map[string]config.SourceConfig{
+	tests := map[string]config.Source{
 		"include":       {Name: "t", Include: []config.MatchRule{{Field: "title", Regex: bad}}},
 		"exclude":       {Name: "t", Exclude: []config.MatchRule{{Field: "title", Regex: bad}}},
 		"categoryRules": {Name: "t", CategoryRules: []config.CategoryRule{{Field: "title", Regex: bad, Category: "Musik"}}},
@@ -455,7 +455,7 @@ func TestCommonFiltersDropPastAroundMidnightInInstanceZone(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			// Arrange
-			filtered := withCommonFilters(src, config.SourceConfig{Name: "static"}, model.FixedClock(newYork, tt.now), nil)
+			filtered := withCommonFilters(src, config.Source{Name: "static"}, model.FixedClock(newYork, tt.now), nil)
 
 			// Act
 			kept, err := filtered.Fetch(context.Background())

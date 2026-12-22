@@ -353,7 +353,7 @@ func previousSources(prev []model.Event) []string {
 }
 
 // sourcePriorities maps source name -> "priority" from its source file.
-func sourcePriorities(configs []config.SourceConfig) map[string]int {
+func sourcePriorities(configs []config.Source) map[string]int {
 	p := make(map[string]int, len(configs))
 	for _, c := range configs {
 		p[c.Name] = c.Priority
@@ -363,7 +363,7 @@ func sourcePriorities(configs []config.SourceConfig) map[string]int {
 
 // sourceInfos lists every enabled configured source plus the inbox, in the
 // public shape of data/sources.json.
-func sourceInfos(configs []config.SourceConfig, statuses *sources.StatusLog) []writer.SourceInfo {
+func sourceInfos(configs []config.Source, statuses *sources.StatusLog) []writer.SourceInfo {
 	infos := make([]writer.SourceInfo, 0, len(configs))
 	for _, c := range configs {
 		if c.Disabled {

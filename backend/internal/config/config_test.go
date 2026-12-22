@@ -134,7 +134,7 @@ func TestParseSourceUnknownFieldsInPresetUse(t *testing.T) {
 		t.Fatalf("Presets: %v", err)
 	}
 	for _, p := range presets {
-		if err := strictjson.Check(p.Source, &SourceConfig{}); err != nil {
+		if err := strictjson.Check(p.Source, &Source{}); err != nil {
 			t.Errorf("preset %s: %v", p.Name, err)
 		}
 	}

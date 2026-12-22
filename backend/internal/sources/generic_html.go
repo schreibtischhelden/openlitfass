@@ -27,11 +27,11 @@ import (
 // Site-specific knowledge stays in the instance's source file; this type is
 // generic.
 type htmlSource struct {
-	cfg config.SourceConfig
+	cfg config.Source
 	run Run
 }
 
-func newHTMLSource(cfg config.SourceConfig, run Run) *htmlSource {
+func newHTMLSource(cfg config.Source, run Run) *htmlSource {
 	return &htmlSource{cfg: cfg, run: run}
 }
 
@@ -66,7 +66,7 @@ type compiledExtract struct {
 }
 
 //nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
-func parseHTMLEvents(body string, cfg config.SourceConfig, clk model.Clock, maxEvents int) ([]model.Event, error) {
+func parseHTMLEvents(body string, cfg config.Source, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	if cfg.ItemSelector == "" {
 		return nil, fmt.Errorf(`html source %q: "itemSelector" is required`, cfg.Name)
 	}
