@@ -1,7 +1,9 @@
 package sources
 
 import (
+	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -13,14 +15,6 @@ import (
 	"openlitfass/backend/internal/textclean"
 )
 
-// lowerEventLimit sets the event limit to n for one test; the item limit
-// is ten times as much.
-func lowerEventLimit(t *testing.T, n int) {
-	t.Helper()
-	SetMaxEventsPerSource(n)
-	t.Cleanup(func() { SetMaxEventsPerSource(0) })
-}
-
 func wantItemLimitError(t *testing.T, err error) {
 	t.Helper()
 	if err == nil || !strings.Contains(err.Error(), "items in one run") {
@@ -29,6 +23,7 @@ func wantItemLimitError(t *testing.T, err error) {
 }
 
 func TestApplyLimitsKeepsTheEarliestDates(t *testing.T) {
+	t.Parallel()
 	// Arrange: five events, not in date order.
 	var events []model.Event
 	for _, d := range []string{"2026-12-05", "2026-12-01", "2026-12-03", "2026-12-03", "2026-12-02"} {
@@ -50,6 +45,7 @@ func TestApplyLimitsKeepsTheEarliestDates(t *testing.T) {
 }
 
 func TestApplyLimitsDropsItemsThatCannotBeShown(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	events := []model.Event{
 		{Title: "", Date: "2026-12-01"},
@@ -68,6 +64,7 @@ func TestApplyLimitsDropsItemsThatCannotBeShown(t *testing.T) {
 }
 
 func TestApplyLimitsCutsOverLongFields(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	long := strings.Repeat("Wort ", 100_000)
 	ev := model.Event{
@@ -120,6 +117,7 @@ func TestApplyLimitsCutsOverLongFields(t *testing.T) {
 }
 
 func TestApplyLimitsLeavesACutDescriptionAlone(t *testing.T) {
+	t.Parallel()
 	// Arrange: CleanMultiline cuts at MaxDescriptionRunes and appends " …".
 	desc := textclean.CleanMultiline(strings.Repeat("Wort ", 1000))
 	events := []model.Event{{Title: "T", Date: "2026-12-01", Description: desc}}
@@ -134,6 +132,7 @@ func TestApplyLimitsLeavesACutDescriptionAlone(t *testing.T) {
 }
 
 func TestCheckJSONSize(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		body    string
@@ -157,54 +156,54 @@ func TestCheckJSONSize(t *testing.T) {
 }
 
 func TestSourcesFailOverTheItemLimit(t *testing.T) {
+	t.Parallel()
 	// 10 events per source, so 100 items per run.
+	const maxEvents = 10
 	const items = 101
 	now := time.Now()
 	titleMapping := &mapping.SourceMapping{Title: mapping.FieldRule{Path: "title"}}
 
 	t.Run("json", func(t *testing.T) {
 		// Arrange
-		lowerEventLimit(t, 10)
-		source := `{"type":"json","itemsPath":"items","mapping":{"title":{"path":"title"}}}`
+		cfg := config.SourceConfig{Name: "t", URL: sampleURL, ItemsPath: "items", Mapping: titleMapping}
 		sample := `{"items":[` + strings.Repeat("{},", items-1) + `{}]}`
+		client := &http.Client{Transport: sampleResponder(sample)}
+		clk := fixedClock(now)
 
 		// Act
-		_, err := RunSample([]byte(source), []byte(sample), SampleOptions{})
+		_, err := NewJSONSource(cfg, Run{Clock: clk, MaxEvents: maxEvents}).fetch(context.Background(), client, clk)
 
 		// Assert
 		wantItemLimitError(t, err)
 	})
 	t.Run("rss", func(t *testing.T) {
 		// Arrange
-		lowerEventLimit(t, 10)
 		body := "<rss><channel>" + strings.Repeat("<item/>", items) + "</channel></rss>"
 
 		// Act
-		_, err := parseRSS([]byte(body), config.SourceConfig{Name: "t", Mapping: titleMapping}, fixedClock(now))
+		_, err := parseRSS([]byte(body), config.SourceConfig{Name: "t", Mapping: titleMapping}, fixedClock(now), maxEvents)
 
 		// Assert
 		wantItemLimitError(t, err)
 	})
 	t.Run("html", func(t *testing.T) {
 		// Arrange
-		lowerEventLimit(t, 10)
 		body := "<ul>" + strings.Repeat("<li>x</li>", items) + "</ul>"
 		cfg := config.SourceConfig{Name: "t", URL: "https://example.org/", ItemSelector: "li", Mapping: titleMapping}
 
 		// Act
-		_, err := parseHTMLEvents(body, cfg, fixedClock(now))
+		_, err := parseHTMLEvents(body, cfg, fixedClock(now), maxEvents)
 
 		// Assert
 		wantItemLimitError(t, err)
 	})
 	t.Run("ical events", func(t *testing.T) {
 		// Arrange
-		lowerEventLimit(t, 10)
 		body := cal(strings.Repeat("BEGIN:VEVENT\r\nEND:VEVENT\r\n", items))
 		from, to := icalWindow("2026-12-01", 30)
 
 		// Act
-		_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now))
+		_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now), maxEvents)
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -212,7 +211,6 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 	t.Run("ical recurrence across the calendar", func(t *testing.T) {
 		// Arrange: 5 daily series, each within maxOccurrences, together 150
 		// events in a window of 30 days.
-		lowerEventLimit(t, 10)
 		var series strings.Builder
 		for i := 0; i < 5; i++ {
 			fmt.Fprintf(&series, "BEGIN:VEVENT\r\nUID:s%d\r\nSUMMARY:Kurs\r\nDTSTART:20261201T100000Z\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\n", i)
@@ -220,18 +218,17 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		from, to := icalWindow("2026-12-01", 30)
 
 		// Act
-		_, err := parseICal(cal(series.String()), config.SourceConfig{Name: "t"}, from, to, fixedClock(now))
+		_, err := parseICal(cal(series.String()), config.SourceConfig{Name: "t"}, from, to, fixedClock(now), maxEvents)
 
 		// Assert
 		wantItemLimitError(t, err)
 	})
 	t.Run("wcs", func(t *testing.T) {
 		// Arrange
-		lowerEventLimit(t, 10)
 		body := "[" + strings.Repeat("{},", items-1) + "{}]"
 
 		// Act
-		_, err := parseWCS([]byte(body), config.SourceConfig{Name: "t"}, fixedClock(now))
+		_, err := parseWCS([]byte(body), config.SourceConfig{Name: "t"}, fixedClock(now), maxEvents)
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -239,6 +236,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 }
 
 func TestResponsesFailOverTheStructureLimit(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	tests := []struct {
 		name  string
@@ -246,12 +244,12 @@ func TestResponsesFailOverTheStructureLimit(t *testing.T) {
 	}{
 		{"rss", func() error {
 			body := "<rss><channel><item>" + strings.Repeat("<a/>", maxXMLTags) + "</item></channel></rss>"
-			_, err := parseRSS([]byte(body), config.SourceConfig{Name: "t"}, fixedClock(now))
+			_, err := parseRSS([]byte(body), config.SourceConfig{Name: "t"}, fixedClock(now), 0)
 			return err
 		}},
 		{"html", func() error {
 			body := strings.Repeat("<i>x", maxHTMLTags+1)
-			_, err := parseHTMLEvents(body, config.SourceConfig{Name: "t", ItemSelector: "li"}, fixedClock(now))
+			_, err := parseHTMLEvents(body, config.SourceConfig{Name: "t", ItemSelector: "li"}, fixedClock(now), 0)
 			return err
 		}},
 		{"html step", func() error {
@@ -267,7 +265,7 @@ func TestResponsesFailOverTheStructureLimit(t *testing.T) {
 		{"ical", func() error {
 			body := cal(strings.Repeat("A:\n", maxICalLines))
 			from, to := icalWindow("2026-12-01", 30)
-			_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now))
+			_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now), 0)
 			return err
 		}},
 	}

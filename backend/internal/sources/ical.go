@@ -40,12 +40,12 @@ import (
 // title/address or LOCATION -> location (else "locationDefault"). iCal has
 // no price field, so the price is unknown (nothing shown).
 type ICalSource struct {
-	cfg   config.SourceConfig
-	clock model.Clock
+	cfg config.SourceConfig
+	run Run
 }
 
-func NewICalSource(cfg config.SourceConfig, clk model.Clock) *ICalSource {
-	return &ICalSource{cfg: cfg, clock: clk}
+func NewICalSource(cfg config.SourceConfig, run Run) *ICalSource {
+	return &ICalSource{cfg: cfg, run: run}
 }
 
 func (s *ICalSource) Name() string { return s.cfg.Name }
@@ -64,7 +64,7 @@ func (s *ICalSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", "text/calendar, */*;q=0.5")
-	resp, err := httpfetch.Client().Do(req)
+	resp, err := s.run.Client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", s.cfg.URL, err)
 	}
@@ -84,20 +84,20 @@ func (s *ICalSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if days <= 0 {
 		days = defaultICalWindowDays
 	}
-	clk := s.clock.Frozen()
+	clk := s.run.Clock.Frozen()
 	now := clk.LocalNow()
 	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, clk.Loc)
 	to := from.AddDate(0, 0, days+1)
 
-	return parseICal(string(body), s.cfg, from, to, clk)
+	return parseICal(string(body), s.cfg, from, to, clk, s.run.MaxEvents)
 }
 
-func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk model.Clock) ([]model.Event, error) {
+func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	if err := checkICalSize(body); err != nil {
 		return nil, err
 	}
 	vevents, calTZ := parseCalendar(body)
-	if err := checkItemCount(len(vevents)); err != nil {
+	if err := checkItemCount(len(vevents), maxEvents); err != nil {
 		return nil, err
 	}
 	if cfg.ICalUTCAs != "" {
@@ -194,7 +194,7 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk mod
 			// Recurring and multi-day events count with every day they add,
 			// for the calendar as a whole: maxOccurrences only bounds one
 			// event.
-			if err := checkItemCount(len(events)); err != nil {
+			if err := checkItemCount(len(events), maxEvents); err != nil {
 				return nil, err
 			}
 		}

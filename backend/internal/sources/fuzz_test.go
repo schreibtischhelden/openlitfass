@@ -55,7 +55,7 @@ func FuzzParseICal(f *testing.F) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, testLoc)
 	fromDay, toDay := from.Format("2006-01-02"), to.Format("2006-01-02")
 	f.Fuzz(func(t *testing.T, body, utcAs string) {
-		evs, err := parseICal(body, config.SourceConfig{Name: "fuzz", ICalUTCAs: utcAs}, from, to, fixedClock(now))
+		evs, err := parseICal(body, config.SourceConfig{Name: "fuzz", ICalUTCAs: utcAs}, from, to, fixedClock(now), 0)
 		if err != nil {
 			return
 		}
@@ -81,7 +81,7 @@ func FuzzParseHTMLEvents(f *testing.F) {
 	f.Add(`<div id="jevents_body"><div class="schatten">`)
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, testLoc)
 	f.Fuzz(func(t *testing.T, body string) {
-		evs, err := parseHTMLEvents(body, cfg, fixedClock(now))
+		evs, err := parseHTMLEvents(body, cfg, fixedClock(now), 0)
 		if err != nil {
 			return
 		}
@@ -204,7 +204,7 @@ func FuzzWCS(f *testing.F) {
 		if err != nil {
 			t.Skip()
 		}
-		events, err := parseWCS(body, config.SourceConfig{Name: "wcs"}, fixedClock(time.Date(2026, 12, 3, 12, 0, 0, 0, testLoc)))
+		events, err := parseWCS(body, config.SourceConfig{Name: "wcs"}, fixedClock(time.Date(2026, 12, 3, 12, 0, 0, 0, testLoc)), 0)
 		if err != nil {
 			t.Fatalf("parseWCS(%s): %v", body, err)
 		}
@@ -236,7 +236,7 @@ func FuzzParseRSS(f *testing.F) {
 	cfg := config.SourceConfig{Name: "fuzz", Mapping: &m}
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	f.Fuzz(func(t *testing.T, body string) {
-		events, err := parseRSS([]byte(body), cfg, fixedClock(now))
+		events, err := parseRSS([]byte(body), cfg, fixedClock(now), 0)
 		if err != nil {
 			return
 		}

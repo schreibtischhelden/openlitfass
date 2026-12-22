@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/model"
 )
 
@@ -19,6 +20,21 @@ type Source interface {
 	// return an error rather than partial/invalid data; the caller logs the
 	// error and continues with the remaining sources.
 	Fetch(ctx context.Context) ([]model.Event, error)
+}
+
+// Run is what the sources of one fetch run share. Every source built
+// from it fetches through Client, works with Clock (the instance timezone
+// and clock) and contributes at most MaxEvents events; values below 1
+// select DefaultMaxEventsPerSource. Client is required by the sources
+// that fetch over HTTP.
+//
+// Nothing in the package is shared between runs: build the sources of
+// each run with that run's Run, and sources of concurrent runs stay
+// apart.
+type Run struct {
+	Client    *httpfetch.Client
+	Clock     model.Clock
+	MaxEvents int
 }
 
 // All loads every *.json file in sourcesDir (<instance>/sources/) and
@@ -39,7 +55,7 @@ type Source interface {
 // nonsense data, and so a broken source is visible without reading CI logs:
 //   - withCommonFilters: daysAhead/categories, always drops past events
 //     (filter.go)
-//   - withLimits: at most MaxEventsPerSource events, no over-long fields
+//   - withLimits: at most run.MaxEvents events, no over-long fields
 //     (limits.go, which also lists the limits the fetchers check
 //     themselves)
 //   - withTimeout: a bounded per-source deadline so one slow endpoint can't
@@ -57,7 +73,7 @@ type Source interface {
 //     the source's own config file after every attempt (status.go)
 //   - withLane: the host lane FetchAll runs the source in (lanes.go)
 //
-// Every request goes through httpfetch.Client: it sends the
+// Every request goes through run.Client (httpfetch.Client): it sends the
 // openLitfass User-Agent, honours robots.txt (unless the source sets
 // "ignoreRobots", withIgnoreRobots) and the opt-outs of package httpfetch - TDM
 // reservations ("ignoreTdm"), noindex/noarchive ("ignoreNoindex"), 401/403
@@ -71,10 +87,14 @@ type Source interface {
 //
 // inboxDir (<instance>/inbox/) holds hand-authored single-event files, see
 // https://docs.openlitfass.org/?page=inbox; holidaysFile (<instance>/holidays.json) holds the named
-// day lists their recurring events refer to. clk is the instance timezone
-// and clock every source and filter works with.
-func All(sourcesDir, inboxDir, holidaysFile string, clk model.Clock) []Source {
+// day lists their recurring events refer to. run is what the sources of
+// this fetch run share: the HTTP client, the instance timezone and clock
+// every source and filter works with, and the event limit per source.
+func All(sourcesDir, inboxDir, holidaysFile string, run Run) []Source {
 	dir := sourcesDir
+	clk := run.Clock
+	// A host whose source timed out is skipped for the rest of this run.
+	timedOut := newHostTimeouts()
 
 	configs, err := config.Load(dir)
 	if err != nil {
@@ -89,7 +109,7 @@ func All(sourcesDir, inboxDir, holidaysFile string, clk model.Clock) []Source {
 			continue
 		}
 
-		src := newTypedSource(c, clk)
+		src := newTypedSource(c, run)
 		if src == nil {
 			log.Printf("source %q: unknown type %q, skipping", c.Name, c.Type)
 			continue
@@ -97,7 +117,7 @@ func All(sourcesDir, inboxDir, holidaysFile string, clk model.Clock) []Source {
 		timeout := sourceTimeout(c.TimeoutSeconds)
 		isPaced := false
 		if usesSteps(&c) {
-			src = newStepSource(c, newTypedSource, clk)
+			src = newStepSource(c, newTypedSource, run)
 			// The step source limits each request itself; the run's
 			// context bounds the whole source.
 			isPaced = c.RequestDelaySeconds > 0
@@ -125,7 +145,7 @@ func All(sourcesDir, inboxDir, holidaysFile string, clk model.Clock) []Source {
 			src = withAuth(src, c)
 		}
 		lane := laneKey(c.URL)
-		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c, clk)), timeout), lane)
+		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c, clk), run.MaxEvents), timeout), lane, timedOut)
 		if c.Path != "" {
 			wrapped = withStatusTracking(wrapped, c.Path)
 		}
@@ -157,20 +177,20 @@ func All(sourcesDir, inboxDir, holidaysFile string, clk model.Clock) []Source {
 
 // newTypedSource builds the fetcher for c.Type, or returns nil for an
 // unknown type.
-func newTypedSource(c config.SourceConfig, clk model.Clock) Source {
+func newTypedSource(c config.SourceConfig, run Run) Source {
 	switch c.Type {
 	case "rss":
-		return NewRSSSource(c, clk)
+		return NewRSSSource(c, run)
 	case "json":
-		return NewJSONSource(c, clk)
+		return NewJSONSource(c, run)
 	case "html":
-		return NewHTMLSource(c, clk)
+		return NewHTMLSource(c, run)
 	case "ical":
-		return NewICalSource(c, clk)
+		return NewICalSource(c, run)
 	case "wcs":
-		return NewWCSSource(c, clk)
+		return NewWCSSource(c, run)
 	case "openlitfass":
-		return NewInstanceSource(c, clk)
+		return NewInstanceSource(c, run)
 	}
 	return nil
 }

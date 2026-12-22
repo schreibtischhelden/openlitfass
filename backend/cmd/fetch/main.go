@@ -26,6 +26,7 @@ import (
 
 	"openlitfass/backend/internal/app"
 	"openlitfass/backend/internal/cli"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/sources"
@@ -54,7 +55,7 @@ func main() {
 		stop()
 	}()
 
-	res, err := app.Fetch(ctx, inst, resolved.Fetch(), time.Now)
+	res, err := app.Fetch(ctx, httpfetch.New(), inst, resolved.Fetch(), time.Now)
 	if errors.Is(err, sources.ErrShutdown) {
 		log.Printf("%v", err)
 		stop()

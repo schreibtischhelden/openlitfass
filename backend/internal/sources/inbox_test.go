@@ -12,6 +12,7 @@ import (
 )
 
 func TestInboxRepeatOccurrences(t *testing.T) {
+	t.Parallel()
 	r := inboxRepeat{
 		Weekdays:  []string{"sa", "so"},
 		From:      "2026-11-01",
@@ -35,6 +36,7 @@ func TestInboxRepeatOccurrences(t *testing.T) {
 }
 
 func TestInboxRepeatErrors(t *testing.T) {
+	t.Parallel()
 	for name, r := range map[string]inboxRepeat{
 		"no days or dates":   {},
 		"weekdays w/o range": {Weekdays: []string{"mo"}},
@@ -48,6 +50,7 @@ func TestInboxRepeatErrors(t *testing.T) {
 }
 
 func TestInboxRepeatFile(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	file := `{
 	  "title": "Hof geöffnet",
@@ -95,6 +98,7 @@ func TestInboxRepeatFile(t *testing.T) {
 }
 
 func TestInboxPriceNormalized(t *testing.T) {
+	t.Parallel()
 	// Arrange: an inbox file that sets both kinds and a door price of 0.
 	data := []byte(`{"title":"Konzert","date":"2030-05-01","price":{"amount":9,"advance":11.34,"door":0}}`)
 
@@ -117,6 +121,7 @@ var testLists = days.Lists{
 }
 
 func TestInboxRepeatPatterns(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		r     inboxRepeat
 		today string
@@ -175,6 +180,7 @@ func TestInboxRepeatPatterns(t *testing.T) {
 }
 
 func TestInboxRepeatPatternErrors(t *testing.T) {
+	t.Parallel()
 	for name, r := range map[string]inboxRepeat{
 		"unknown list":         {Dates: []string{"ferien"}},
 		"season without until": {Weekdays: []string{"sa"}, From: "04-01"},
@@ -188,6 +194,7 @@ func TestInboxRepeatPatternErrors(t *testing.T) {
 }
 
 func TestInboxOpenEndedFileStays(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	inbox := filepath.Join(root, "inbox")
 	if err := os.Mkdir(inbox, 0o755); err != nil {

@@ -72,14 +72,16 @@ func openHTTPCache(inst instance.Instance, cfg settings.FetchSettings) *httpfetc
 // error: Written is false then, and Failed tells whether that's because
 // sources failed.
 //
-// now is the clock of the run (time.Now in production); together with
-// inst.Location it decides "today" for every source, the carry-over and
+// client holds the per-host state that outlives the run (rate limits,
+// robots.txt and tdmrep.json, see httpfetch.Client.ForRun); the caller
+// keeps it for as long as it fetches. now is the clock of the run
+// (time.Now in production); together with inst.Location it decides
+// "today" for every source, the carry-over and the generation stamps.
+//
 // If ctx is cancelled while the run is going (a shutdown), the run writes
 // nothing - no data files, no source status - and returns an error that
 // wraps sources.ErrShutdown; the next run starts over.
-//
-// the generation stamps.
-func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time) (res FetchResult, err error) {
+func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time) (res FetchResult, err error) {
 	ctx, stopRun := shutdownContext(ctx)
 	defer stopRun()
 	clk := model.Clock{Loc: inst.Location, Now: now}
@@ -91,11 +93,19 @@ func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettin
 		return res, fmt.Errorf("load category registry: %w", err)
 	}
 
-	httpfetch.SetUserAgent(settings.Version, cfg.Contact)
-	httpfetch.SetAllowPrivateAddresses(cfg.AllowPrivateAddresses)
-	sources.SetMaxEventsPerSource(cfg.MaxEventsPerSource)
-	sources.StartRun()
-	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile(), clk)
+	// Everything the sources of this run share travels in run, nothing in
+	// package state; only client's per-host state carries over.
+	cache := openHTTPCache(inst, cfg)
+	run := sources.Run{
+		Client: client.ForRun(
+			httpfetch.WithUserAgent(settings.Version, cfg.Contact),
+			httpfetch.WithPrivateAddresses(cfg.AllowPrivateAddresses),
+			httpfetch.WithHTTPCache(cache),
+		),
+		Clock:     clk,
+		MaxEvents: cfg.MaxEventsPerSource,
+	}
+	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile(), run)
 	res.Sources = len(all)
 	if len(all) == 0 {
 		log.Printf("no sources configured; leaving %s untouched", outPath)
@@ -112,10 +122,6 @@ func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettin
 
 	started := time.Now()
 	defer func() { res.Duration = time.Since(started) }()
-
-	cache := openHTTPCache(inst, cfg)
-	httpfetch.SetHTTPCache(cache)
-	defer httpfetch.SetHTTPCache(nil)
 
 	// Several hosts at a time, one source per host at a time; the
 	// outcomes come back in the order of all, so what follows does not

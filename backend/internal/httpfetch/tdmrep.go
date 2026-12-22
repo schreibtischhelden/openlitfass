@@ -20,8 +20,7 @@ const tdmrepMaxBytes = 512 << 10
 // robotsCache. A missing, unreachable or invalid file means the origin
 // makes no TDMRep statement: nothing is reserved.
 type tdmrepCache struct {
-	client *http.Client
-	now    func() time.Time
+	now func() time.Time
 
 	mu      sync.Mutex
 	origins map[string]tdmrepEntry
@@ -37,13 +36,14 @@ type tdmrepRule struct {
 	value    tdmValue
 }
 
-func newTDMRepCache(client *http.Client) *tdmrepCache {
-	return &tdmrepCache{client: client, now: time.Now, origins: map[string]tdmrepEntry{}}
+func newTDMRepCache() *tdmrepCache {
+	return &tdmrepCache{now: time.Now, origins: map[string]tdmrepEntry{}}
 }
 
 // reservation returns the tdm-reservation tdmrep.json gives u: the first
-// rule whose location matches (TDMRep section 6.1), else unset.
-func (c *tdmrepCache) reservation(ctx context.Context, u *url.URL) (tdmValue, error) {
+// rule whose location matches (TDMRep section 6.1), else unset. client
+// fetches a tdmrep.json that is not cached.
+func (c *tdmrepCache) reservation(ctx context.Context, client *http.Client, u *url.URL) (tdmValue, error) {
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return tdmUnset, nil
 	}
@@ -54,7 +54,7 @@ func (c *tdmrepCache) reservation(ctx context.Context, u *url.URL) (tdmValue, er
 	c.mu.Unlock()
 	if !ok || !now.Before(entry.expires) {
 		var err error
-		if entry, err = c.fetch(ctx, origin); err != nil {
+		if entry, err = c.fetch(ctx, client, origin); err != nil {
 			return tdmUnset, err
 		}
 		c.mu.Lock()
@@ -79,7 +79,7 @@ func (c *tdmrepCache) reservation(ctx context.Context, u *url.URL) (tdmValue, er
 // fetch loads origin/.well-known/tdmrep.json. An error is returned only
 // when the source's own context ended or the address is not public
 // (dialguard.go); that is not cached.
-func (c *tdmrepCache) fetch(ctx context.Context, origin string) (tdmrepEntry, error) {
+func (c *tdmrepCache) fetch(ctx context.Context, client *http.Client, origin string) (tdmrepEntry, error) {
 	now := c.now()
 	none := func(ttl time.Duration) (tdmrepEntry, error) {
 		return tdmrepEntry{expires: now.Add(ttl)}, nil
@@ -92,7 +92,7 @@ func (c *tdmrepCache) fetch(ctx context.Context, origin string) (tdmrepEntry, er
 		return tdmrepEntry{}, fmt.Errorf("tdmrep.json for %s: %w", origin, err)
 	}
 	req.Header.Set("Accept", "application/json, */*;q=0.5")
-	resp, err := c.client.Do(req) //nolint:gosec // see NewRequestWithContext above
+	resp, err := client.Do(req) //nolint:gosec // see NewRequestWithContext above
 	if err != nil {
 		if ctx.Err() != nil {
 			return tdmrepEntry{}, fmt.Errorf("tdmrep.json for %s: %w", origin, ctx.Err())

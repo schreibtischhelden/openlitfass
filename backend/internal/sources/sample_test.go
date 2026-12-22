@@ -57,6 +57,7 @@ func checkWindow(t *testing.T, res SampleResult) {
 }
 
 func TestRunSampleHTML(t *testing.T) {
+	t.Parallel()
 	source := `{
 	  "name": "sample-html",
 	  "type": "html",
@@ -91,6 +92,7 @@ func TestRunSampleHTML(t *testing.T) {
 }
 
 func TestRunSampleJSONReadsOnlyTheSample(t *testing.T) {
+	t.Parallel()
 	source := `{
 	  "type": "json",
 	  "daysAhead": 7,
@@ -120,6 +122,7 @@ func TestRunSampleJSONReadsOnlyTheSample(t *testing.T) {
 }
 
 func TestRunSampleJSONParseError(t *testing.T) {
+	t.Parallel()
 	source := `{"type": "json", "itemsPath": "events", "mapping": {"title": {"path": "title"}}}`
 
 	_, err := RunSample([]byte(source), []byte(`{"items": []}`), sampleOpts())
@@ -130,6 +133,7 @@ func TestRunSampleJSONParseError(t *testing.T) {
 }
 
 func TestRunSampleRSS(t *testing.T) {
+	t.Parallel()
 	source := `{
 	  "type": "rss",
 	  "daysAhead": 7,
@@ -160,6 +164,7 @@ const sampleICal = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" +
 	"END:VCALENDAR\r\n"
 
 func TestRunSampleICal(t *testing.T) {
+	t.Parallel()
 	source := `{"type": "ical", "daysAhead": 7}`
 
 	res, err := RunSample([]byte(source), []byte(sampleICal), sampleOpts())
@@ -176,6 +181,7 @@ func TestRunSampleICal(t *testing.T) {
 }
 
 func TestRunSampleTimezone(t *testing.T) {
+	t.Parallel()
 	opts := sampleOpts()
 	opts.Timezone = "America/New_York"
 
@@ -190,6 +196,7 @@ func TestRunSampleTimezone(t *testing.T) {
 }
 
 func TestRunSampleNotICal(t *testing.T) {
+	t.Parallel()
 	_, err := RunSample([]byte(`{"type": "ical"}`), []byte("<html></html>"), sampleOpts())
 
 	if err == nil || !strings.Contains(err.Error(), "not an iCalendar file") {
@@ -198,6 +205,7 @@ func TestRunSampleNotICal(t *testing.T) {
 }
 
 func TestRunSampleReportsFilterReasons(t *testing.T) {
+	t.Parallel()
 	source := `{
 	  "type": "json",
 	  "categoryFilter": { "deny": ["Intern"] },
@@ -234,6 +242,7 @@ func TestRunSampleReportsFilterReasons(t *testing.T) {
 }
 
 func TestRunSamplePresets(t *testing.T) {
+	t.Parallel()
 	preset := config.Preset{
 		Name:   "widget",
 		Params: map[string]config.PresetParam{"host": {Required: true}},
@@ -266,6 +275,7 @@ func TestRunSamplePresets(t *testing.T) {
 }
 
 func TestRunSampleShippedPresets(t *testing.T) {
+	t.Parallel()
 	_, err := RunSample([]byte(`{"preset": "infomax"}`), nil, sampleOpts())
 
 	if err == nil || !strings.Contains(err.Error(), "missing parameter(s)") {
@@ -274,6 +284,7 @@ func TestRunSampleShippedPresets(t *testing.T) {
 }
 
 func TestRunSampleErrors(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		source string
 		opts   SampleOptions

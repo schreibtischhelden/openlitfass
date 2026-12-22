@@ -46,6 +46,7 @@ func (f *fakeSites) requested(url string) bool {
 }
 
 func TestRedirectsStayOnTheHost(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		start     string
@@ -145,6 +146,7 @@ func TestRedirectsStayOnTheHost(t *testing.T) {
 }
 
 func TestRedirectLoopStopsAfterTenHops(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	sites := &fakeSites{redirects: map[string]string{
 		"http://kiez.example/a": "http://kiez.example/b",
@@ -171,6 +173,7 @@ func otherHost(srv *httptest.Server) string {
 }
 
 func TestRobotsAndTDMRepRedirectsToAnotherHostAreNotFollowed(t *testing.T) {
+	t.Parallel()
 	// Arrange: both files redirect to another host, where they would
 	// forbid the request.
 	var elsewhere, reached atomic.Bool
@@ -203,6 +206,7 @@ func TestRobotsAndTDMRepRedirectsToAnotherHostAreNotFollowed(t *testing.T) {
 }
 
 func TestRobotsRedirectOnTheHostIsFollowed(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

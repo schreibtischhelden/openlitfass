@@ -29,12 +29,12 @@ import (
 // how it reports times (see parseWCSLocal) that a generic mapper shouldn't
 // have to special-case.
 type WCSSource struct {
-	cfg   config.SourceConfig
-	clock model.Clock
+	cfg config.SourceConfig
+	run Run
 }
 
-func NewWCSSource(cfg config.SourceConfig, clk model.Clock) *WCSSource {
-	return &WCSSource{cfg: cfg, clock: clk}
+func NewWCSSource(cfg config.SourceConfig, run Run) *WCSSource {
+	return &WCSSource{cfg: cfg, run: run}
 }
 
 func (s *WCSSource) Name() string { return s.cfg.Name }
@@ -65,7 +65,7 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		daysAhead = 30
 	}
 
-	clk := s.clock.Frozen()
+	clk := s.run.Clock.Frozen()
 	todayStr := clk.Today()
 	today, err := time.ParseInLocation("2006-01-02", todayStr, clk.Loc)
 	if err != nil {
@@ -87,7 +87,7 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
-	resp, err := httpfetch.Client().Do(req)
+	resp, err := s.run.Client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", reqURL, err)
 	}
@@ -101,14 +101,14 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 
-	return parseWCS(body, s.cfg, clk)
+	return parseWCS(body, s.cfg, clk, s.run.MaxEvents)
 }
 
 // parseWCS maps the plugin's answer, a JSON array of events (or null).
 // The array is decoded one event at a time, so an answer with very many
 // entries is counted (checkItemCount) before memory is spent on them, and
 // entries without a usable start take up none.
-func parseWCS(body []byte, cfg config.SourceConfig, clk model.Clock) ([]model.Event, error) {
+func parseWCS(body []byte, cfg config.SourceConfig, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	tok, err := dec.Token()
 	if err != nil {
@@ -123,7 +123,7 @@ func parseWCS(body []byte, cfg config.SourceConfig, clk model.Clock) ([]model.Ev
 
 	var events []model.Event
 	for n := 1; dec.More(); n++ {
-		if err := checkItemCount(n); err != nil {
+		if err := checkItemCount(n, maxEvents); err != nil {
 			return nil, err
 		}
 		var e wcsEvent

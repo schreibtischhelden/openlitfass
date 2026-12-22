@@ -85,6 +85,7 @@ func htmlPage(head string) string {
 }
 
 func TestTDMReservation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		site    optOutSite
@@ -128,6 +129,7 @@ func TestTDMReservation(t *testing.T) {
 }
 
 func TestNoindex(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		site    optOutSite
@@ -169,6 +171,7 @@ func TestNoindex(t *testing.T) {
 }
 
 func TestNoindexOutsideScrapedPages(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		site    optOutSite
@@ -198,6 +201,7 @@ func TestNoindexOutsideScrapedPages(t *testing.T) {
 }
 
 func TestHeadScanKeepsTheWholePage(t *testing.T) {
+	t.Parallel()
 	// Arrange: a page larger than any read buffer, with a harmless meta.
 	page := htmlPage(`<meta name="robots" content="index, follow">`) + strings.Repeat("<p>Lesung im Park</p>\n", 20000)
 	srv := optOutSite{contentType: "text/html", body: page}.start(t)
@@ -215,6 +219,7 @@ func TestHeadScanKeepsTheWholePage(t *testing.T) {
 }
 
 func TestOptOutOnNotModifiedBlocksTheCachedPage(t *testing.T) {
+	t.Parallel()
 	// Arrange: the page is cached; then the publisher adds an opt-out
 	// header while the content stays the same (304).
 	var mu sync.Mutex
@@ -238,8 +243,8 @@ func TestOptOutOnNotModifiedBlocksTheCachedPage(t *testing.T) {
 	}))
 	defer srv.Close()
 	dir := t.TempDir()
-	useCache(t, dir)
-	if got := cachedGet(t, newCachingClient(), srv.URL+"/events"); got.err != nil {
+	cache := useCache(t, dir)
+	if got := cachedGet(t, newCachingClient(cache), srv.URL+"/events"); got.err != nil {
 		t.Fatal(got.err)
 	}
 	mu.Lock()
@@ -247,7 +252,7 @@ func TestOptOutOnNotModifiedBlocksTheCachedPage(t *testing.T) {
 	mu.Unlock()
 
 	// Act
-	got := cachedGet(t, newCachingClient(), srv.URL+"/events")
+	got := cachedGet(t, newCachingClient(cache), srv.URL+"/events")
 
 	// Assert
 	if BlockReason(got.err) != BlockTDM {
@@ -259,13 +264,14 @@ func TestOptOutOnNotModifiedBlocksTheCachedPage(t *testing.T) {
 }
 
 func TestBlockedResponseIsNotCached(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	srv := optOutSite{header: hdr("ETag", `"v1"`, "X-Robots-Tag", "openlitfass: noindex")}.start(t)
 	dir := t.TempDir()
-	useCache(t, dir)
+	cache := useCache(t, dir)
 
 	// Act
-	got := cachedGet(t, newCachingClient(), srv.URL+"/events")
+	got := cachedGet(t, newCachingClient(cache), srv.URL+"/events")
 
 	// Assert
 	if BlockReason(got.err) != BlockNoindex {

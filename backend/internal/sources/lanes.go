@@ -150,19 +150,15 @@ func (e *HostTimeoutError) Error() string {
 	return fmt.Sprintf("skipped: %s did not answer source %q in time earlier in this run", e.Host, e.Source)
 }
 
-// timedOutHosts remembers, for one run, which lanes had a source run into
-// its time limit; StartRun clears it.
-var timedOutHosts = &hostTimeouts{byLane: map[string]string{}}
-
+// hostTimeouts remembers, for one run, which lanes had a source run into
+// its time limit.
 type hostTimeouts struct {
 	mu     sync.Mutex
 	byLane map[string]string // lane -> name of the source that timed out
 }
 
-func (h *hostTimeouts) reset() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	clear(h.byLane)
+func newHostTimeouts() *hostTimeouts {
+	return &hostTimeouts{byLane: map[string]string{}}
 }
 
 func (h *hostTimeouts) get(lane string) (string, bool) {
@@ -181,13 +177,13 @@ func (h *hostTimeouts) set(lane, name string) {
 }
 
 // withHostTimeouts skips inner if an earlier source of lane timed out in
-// this run, and records lane when inner times out itself. It sits inside
+// this run (seen), and records lane in seen when inner times out itself. It sits inside
 // withStatusTracking, so a skip shows in the source file like any failure.
-func withHostTimeouts(inner Source, lane string) Source {
+func withHostTimeouts(inner Source, lane string, seen *hostTimeouts) Source {
 	if lane == "" {
 		return inner
 	}
-	return &hostTimeoutSource{inner: inner, lane: lane, seen: timedOutHosts}
+	return &hostTimeoutSource{inner: inner, lane: lane, seen: seen}
 }
 
 type hostTimeoutSource struct {
@@ -224,13 +220,4 @@ func isTimeout(err error) bool {
 	}
 	var ne net.Error
 	return errors.As(err, &ne) && ne.Timeout()
-}
-
-// StartRun marks the start of a fetch run: the transport's per-run state
-// is reset (httpfetch.StartRun: rate limits whose Retry-After has passed,
-// the once-per-run robots.txt log lines) and hosts that timed out in an
-// earlier run are tried again (withHostTimeouts).
-func StartRun() {
-	timedOutHosts.reset()
-	httpfetch.StartRun()
 }

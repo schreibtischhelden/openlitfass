@@ -17,6 +17,7 @@ import (
 )
 
 func TestLaneKey(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"https://example.org/feed.ics":       "example.org",
 		"https://WWW.Example.org./x":         "example.org",
@@ -64,6 +65,7 @@ func (f *fakeSource) Fetch(ctx context.Context) ([]model.Event, error) {
 }
 
 func TestGroupLanesKeepsOrderAndGroupsByHost(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	all := []Source{
 		withLane(&fakeSource{name: "a1"}, "a.example"),
@@ -127,6 +129,7 @@ func TestFetchAllRunsHostsInParallelButOneSourcePerHost(t *testing.T) {
 }
 
 func TestHostTimeoutSkipsTheHostsLaterSources(t *testing.T) {
+	t.Parallel()
 	// Arrange: the first source of a host runs into its time limit.
 	seen := &hostTimeouts{byLane: map[string]string{}}
 	slow := &hostTimeoutSource{inner: withTimeout(&fakeSource{name: "slow", delay: time.Second}, 10*time.Millisecond), lane: "dead.example", seen: seen}
@@ -152,6 +155,7 @@ func TestHostTimeoutSkipsTheHostsLaterSources(t *testing.T) {
 }
 
 func TestHostTimeoutIgnoresAnswersAndTheRunsEnd(t *testing.T) {
+	t.Parallel()
 	cases := map[string]error{
 		"http error": errors.New("GET https://x.example/feed: 500 Internal Server Error"),
 		"rate limit": &httpfetch.BlockedError{Reason: httpfetch.BlockRateLimit, URL: "https://x.example/", Detail: "429"},
@@ -195,19 +199,6 @@ func TestHostTimeoutIgnoresAnswersAndTheRunsEnd(t *testing.T) {
 	})
 }
 
-func TestStartRunForgetsTimedOutHosts(t *testing.T) {
-	// Arrange
-	timedOutHosts.set("forgotten.example", "slow")
-
-	// Act
-	StartRun()
-
-	// Assert
-	if _, ok := timedOutHosts.get("forgotten.example"); ok {
-		t.Error("a host that timed out in the last run is still skipped")
-	}
-}
-
 func TestFetchAllStepToAnotherLanesHostOnlyWaits(t *testing.T) {
 	// Arrange: two sources in different lanes both request the same host,
 	// as a step source does when a step names another host than its URL.
@@ -232,12 +223,13 @@ func TestFetchAllStepToAnotherLanesHostOnlyWaits(t *testing.T) {
 		_, _ = io.WriteString(w, "ok")
 	}))
 	defer srv.Close()
+	client := testClient()
 	get := func(ctx context.Context) error {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/shared", nil)
 		if err != nil {
 			return err
 		}
-		resp, err := httpfetch.Client().Do(req)
+		resp, err := client.Do(req)
 		if err != nil {
 			return err
 		}

@@ -63,7 +63,7 @@ func CheckFollowUpURL(kind, origin, prev, target string) error {
 	return checkFollowUp(kind, o, p, t)
 }
 
-// checkRedirect is the CheckRedirect of httpClient: at most maxRedirects
+// checkRedirect is the CheckRedirect of every Client: at most maxRedirects
 // hops, none of them off the host of the first request.
 func checkRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= maxRedirects {

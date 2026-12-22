@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/app"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/site"
@@ -367,7 +368,7 @@ func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
 	s.fetch = func(ctx context.Context, i instance.Instance, c settings.FetchSettings, now func() time.Time) (app.FetchResult, error) {
 		fetchStarted.Store(true)
 		defer fetchEnded.Store(true)
-		return app.Fetch(ctx, i, c, now)
+		return app.Fetch(ctx, httpfetch.New(), i, c, now)
 	}
 	// An old build that waits for its removal when the shutdown comes.
 	if err := s.Rebuild(); err != nil {

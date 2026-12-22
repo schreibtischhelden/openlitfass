@@ -6,11 +6,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"sync/atomic"
 	"testing"
 )
 
 func TestIsPublicAddress(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		addr string
 		want bool
@@ -53,18 +55,19 @@ func TestIsPublicAddress(t *testing.T) {
 }
 
 func TestClientRefusesAPrivateAddress(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
 	t.Cleanup(srv.Close)
-	GuardDialsForTest(t)
+	client := guardedClient()
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/events", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	resp, err := Client().Do(req)
+	resp, err := client.Do(req)
 	if err == nil {
 		_ = resp.Body.Close()
 	}
@@ -79,21 +82,65 @@ func TestClientRefusesAPrivateAddress(t *testing.T) {
 }
 
 func TestClientReachesAnAddressTreatedAsPublic(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "ok") }))
 	t.Cleanup(srv.Close)
-	GuardDialsForTest(t, netip.MustParseAddrPort(srv.Listener.Addr().String()))
+	client := guardedClient(netip.MustParseAddrPort(srv.Listener.Addr().String()))
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/events", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	resp, err := Client().Do(req)
+	resp, err := client.Do(req)
 
 	// Assert
 	if err != nil {
 		t.Fatalf("err = %v, want the request made", err)
 	}
 	_ = resp.Body.Close()
+}
+
+// guardedClient is a client with the production dial guard that treats
+// the given addresses - loopback test servers standing in for public
+// hosts - as public.
+func guardedClient(public ...netip.AddrPort) *http.Client {
+	isPublic := func(ap netip.AddrPort) bool { return slices.Contains(public, ap) || isPublicAddrPort(ap) }
+	return &http.Client{Transport: newPoliteTransport(guardedTransport(false, isPublic)), CheckRedirect: checkRedirect}
+}
+
+func TestNewRefusesPrivateAddressesByDefault(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		opts      []Option
+		wantError bool
+	}{
+		{"default", nil, true},
+		{"allowed", []Option{WithPrivateAddresses(true)}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "ok") }))
+			t.Cleanup(srv.Close)
+			req, err := http.NewRequestWithContext(WithRobotsIgnored(WithTDMIgnored(context.Background())), http.MethodGet, srv.URL+"/events", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// Act
+			resp, err := New(tt.opts...).Do(req)
+			if err == nil {
+				_ = resp.Body.Close()
+			}
+
+			// Assert
+			if got := privateAddressError(err) != nil; got != tt.wantError {
+				t.Errorf("err = %v, want a refused address: %v", err, tt.wantError)
+			}
+		})
+	}
 }

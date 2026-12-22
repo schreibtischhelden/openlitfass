@@ -13,6 +13,7 @@ import (
 )
 
 func TestKeepInArea(t *testing.T) {
+	t.Parallel()
 	// Arrange: a 2 km circle; events with own coordinates inside and
 	// outside, one placed by its place reference, one by the place's match
 	// terms, one at a place without coordinates and one nowhere.
@@ -51,6 +52,7 @@ func TestKeepInArea(t *testing.T) {
 }
 
 func TestKeepInAreaWithoutPlaces(t *testing.T) {
+	t.Parallel()
 	area := &config.Area{Lat: 52.55, Lng: 13.47, RadiusKm: 2}
 	events := []model.Event{
 		{Title: "inside", Location: model.Location{Lat: ptr(52.551), Lng: ptr(13.471)}},
@@ -66,6 +68,7 @@ func TestKeepInAreaWithoutPlaces(t *testing.T) {
 }
 
 func TestSourceAreasAndPlaces(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	dir := t.TempDir()
 	srcDir := filepath.Join(dir, "sources")

@@ -17,7 +17,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -79,12 +78,6 @@ func OpenHTTPCache(dir string, maxBytes int64) (*HTTPCache, error) {
 	}
 	return &HTTPCache{dir: dir, maxBytes: maxBytes, used: map[string]bool{}}, nil
 }
-
-var currentHTTPCache atomic.Pointer[HTTPCache]
-
-// SetHTTPCache makes every source request use c; nil switches the cache
-// off.
-func SetHTTPCache(c *HTTPCache) { currentHTTPCache.Store(c) }
 
 // PruneResult says what Prune removed and what is left.
 type PruneResult struct {
@@ -297,21 +290,23 @@ func (c *HTTPCache) remove(key string) {
 	}
 }
 
-// withHTTPCache puts the cache between t's checks and the network. The
-// robots.txt requests keep their own, uncached transport.
-func withHTTPCache(t *politeTransport) *politeTransport {
-	t.base = cachingTransport{base: t.base}
+// withHTTPCache puts c between t's checks and the network (nil: no cache)
+// and returns t. The robots.txt requests keep their own, uncached
+// transport.
+func withHTTPCache(t *politeTransport, c *HTTPCache) *politeTransport {
+	t.base, t.cache = cachingTransport{base: t.base, cache: c}, c
 	return t
 }
 
-// cachingTransport answers requests from the current HTTPCache where the
+// cachingTransport answers requests from its HTTPCache where the
 // server confirms (304) that the stored body is still valid.
 type cachingTransport struct {
-	base http.RoundTripper
+	base  http.RoundTripper
+	cache *HTTPCache // nil: requests pass through uncached
 }
 
 func (t cachingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	c := currentHTTPCache.Load()
+	c := t.cache
 	if c == nil || !cacheable(req) {
 		return t.base.RoundTrip(req)
 	}

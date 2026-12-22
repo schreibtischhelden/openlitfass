@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/sources"
 	"openlitfass/backend/internal/writer"
@@ -46,7 +47,7 @@ func TestImportedEventsTravelOneHop(t *testing.T) {
 	}
 
 	// Act
-	if _, err := Fetch(context.Background(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow); err != nil {
+	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow); err != nil {
 		t.Fatal(err)
 	}
 
@@ -77,6 +78,7 @@ func TestImportedEventsTravelOneHop(t *testing.T) {
 }
 
 func TestEventsFormatReadAndWrittenMatch(t *testing.T) {
+	t.Parallel()
 	if sources.EventsFormat != writer.Format {
 		t.Fatalf("writer.Format = %d but sources.EventsFormat = %d: raise both together", writer.Format, sources.EventsFormat)
 	}

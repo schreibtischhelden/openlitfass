@@ -116,8 +116,8 @@ func checkResponse(resp *http.Response, fileTDM tdmValue) (*http.Response, error
 // forgetCached removes the HTTP cache entry of a request whose response an
 // opt-out blocked: the cache (below politeTransport) stored it before the
 // response checks ran, and a blocked page is not kept.
-func forgetCached(req *http.Request) {
-	if c := currentHTTPCache.Load(); c != nil && cacheable(req) {
+func forgetCached(c *HTTPCache, req *http.Request) {
+	if c != nil && cacheable(req) {
 		c.remove(cacheKey(req))
 	}
 }

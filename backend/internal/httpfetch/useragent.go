@@ -2,7 +2,6 @@ package httpfetch
 
 import (
 	"strings"
-	"sync/atomic"
 )
 
 // productToken is the name openLitfass sends in its User-Agent and looks
@@ -11,25 +10,6 @@ const productToken = "openLitfass"
 
 // projectURL tells site operators where to find out who is fetching.
 const projectURL = "https://openlitfass.org"
-
-var currentUserAgent atomic.Pointer[string]
-
-// SetUserAgent sets the User-Agent of every source request:
-// "openLitfass/<version> (+https://openlitfass.org; +<contact>)". contact
-// is the instance's own URL (instance.json userAgentContact, else baseUrl)
-// and is left out when empty.
-func SetUserAgent(version, contact string) {
-	ua := buildUserAgent(version, contact)
-	currentUserAgent.Store(&ua)
-}
-
-// UserAgent is the User-Agent header sources send.
-func UserAgent() string {
-	if ua := currentUserAgent.Load(); ua != nil {
-		return *ua
-	}
-	return buildUserAgent("", "")
-}
 
 // ProjectUserAgent is the User-Agent without the instance part, for
 // requests to the openLitfass project itself (update check): the project

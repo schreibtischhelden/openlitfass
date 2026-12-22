@@ -6,7 +6,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -17,15 +16,7 @@ import (
 // are only reachable from where it runs - a cloud metadata endpoint, an
 // admin interface in the same network - and publish what they answer.
 // guardedTransport therefore refuses to connect to addresses that are not
-// public, unless the operator allows them (SetAllowPrivateAddresses).
-
-var allowPrivateAddresses atomic.Bool
-
-// SetAllowPrivateAddresses lets source requests reach loopback, private
-// and link-local addresses (instance.json allowPrivateAddresses,
-// OL_ALLOW_PRIVATE_ADDRESSES) - for sources inside the operator's own
-// network. Off by default.
-func SetAllowPrivateAddresses(on bool) { allowPrivateAddresses.Store(on) }
+// public, unless the operator allows them (WithPrivateAddresses).
 
 // PrivateAddressError means a request was not made because it would have
 // connected to an address that is not public. It is an ordinary failure of
@@ -84,38 +75,40 @@ func isPublicAddress(addr netip.Addr) bool {
 	return true
 }
 
-// dialTargetPublic decides for guardDial. Tests replace it to stand in a
-// loopback test server for a public host.
-var dialTargetPublic = func(ap netip.AddrPort) bool { return isPublicAddress(ap.Addr()) }
+// isPublicAddrPort is the production decision of guardDial.
+func isPublicAddrPort(ap netip.AddrPort) bool { return isPublicAddress(ap.Addr()) }
 
-// guardDial is a net.Dialer.Control function. It sees the IP address that
-// is actually dialled - after DNS resolution, for every redirect hop and
+// guardDial returns a net.Dialer.Control function that refuses the
+// addresses public does not accept. It sees the IP address that is
+// actually dialled - after DNS resolution, for every redirect hop and
 // every connection attempt - so a host name that resolves to an internal
 // address (DNS rebinding included) is caught as well.
-func guardDial(_, address string, _ syscall.RawConn) error {
-	if allowPrivateAddresses.Load() {
+func guardDial(public func(netip.AddrPort) bool) func(_, address string, _ syscall.RawConn) error {
+	return func(_, address string, _ syscall.RawConn) error {
+		ap, err := netip.ParseAddrPort(address)
+		if err != nil {
+			return &PrivateAddressError{Address: address}
+		}
+		if !public(ap) {
+			return &PrivateAddressError{Address: ap.Addr().String()}
+		}
 		return nil
 	}
-	ap, err := netip.ParseAddrPort(address)
-	if err != nil {
-		return &PrivateAddressError{Address: address}
-	}
-	if !dialTargetPublic(ap) {
-		return &PrivateAddressError{Address: ap.Addr().String()}
-	}
-	return nil
 }
 
 // guardedTransport is http.DefaultTransport (proxy from the environment,
-// TLS and timeouts unchanged) with a dialler that refuses non-public
-// addresses. With a proxy configured the proxy's address is checked, not
-// the target's: the proxy then decides what can be reached.
-func guardedTransport() http.RoundTripper {
+// TLS and timeouts unchanged) with a dialler that refuses the addresses
+// public does not accept, unless allowPrivate is set. With a proxy
+// configured the proxy's address is checked, not the target's: the proxy
+// then decides what can be reached.
+func guardedTransport(allowPrivate bool, public func(netip.AddrPort) bool) http.RoundTripper {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	dialer := &net.Dialer{
 		Timeout:   30 * time.Second,
 		KeepAlive: 30 * time.Second,
-		Control:   guardDial,
+	}
+	if !allowPrivate {
+		dialer.Control = guardDial(public)
 	}
 	tr.DialContext = dialer.DialContext
 	return tr

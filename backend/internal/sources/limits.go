@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"sync/atomic"
 	"unicode/utf8"
 
 	"openlitfass/backend/internal/model"
@@ -28,10 +27,10 @@ import (
 //   - Structure of one response (fail): maxJSONElements, maxXMLTags,
 //     maxHTMLTags, maxICalLines. Checked on the raw bytes, before a parser
 //     allocates a node per element.
-//   - Items of one run (fail): rawItemLimit, ten times the event limit.
+//   - Items of one run (fail): ten times the event limit (checkItemCount).
 //     Counted while mapping, before the common filters, so that items which
 //     are dropped later (past, outside daysAhead, no title) are bounded too.
-//   - Events of one run (cut): MaxEventsPerSource, after the common filters;
+//   - Events of one run (cut): Run.MaxEvents, after the common filters;
 //     the events with the earliest dates are kept.
 //   - Field lengths (cut): the max*Runes constants; an over-long link or
 //     image is dropped.
@@ -65,34 +64,22 @@ const (
 	maxCategoriesPerEvent = 20
 )
 
-var maxEventsPerSource atomic.Int64
-
-// SetMaxEventsPerSource sets the number of events one source may contribute
-// to a run; values below 1 select DefaultMaxEventsPerSource.
-func SetMaxEventsPerSource(n int) {
-	if n < 1 {
-		n = DefaultMaxEventsPerSource
+// eventLimit is maxEvents, the number of events one source may contribute
+// to a run (Run.MaxEvents), or DefaultMaxEventsPerSource if it is below 1.
+func eventLimit(maxEvents int) int {
+	if maxEvents < 1 {
+		return DefaultMaxEventsPerSource
 	}
-	maxEventsPerSource.Store(int64(n))
+	return maxEvents
 }
 
-// MaxEventsPerSource is the limit set by SetMaxEventsPerSource.
-func MaxEventsPerSource() int {
-	if n := maxEventsPerSource.Load(); n > 0 {
-		return int(n)
-	}
-	return DefaultMaxEventsPerSource
-}
-
-// rawItemLimit is the number of items one source may map in one run.
-func rawItemLimit() int { return MaxEventsPerSource() * rawItemFactor }
-
-// checkItemCount fails a source that delivers more than rawItemLimit
-// items. Call it with the number of items before allocating events for
-// them.
-func checkItemCount(n int) error {
-	if limit := rawItemLimit(); n > limit {
-		return fmt.Errorf("more than %d items in one run (%d times the limit of %d events per source)", limit, rawItemFactor, MaxEventsPerSource())
+// checkItemCount fails a source that delivers more than rawItemFactor
+// times its event limit maxEvents (see eventLimit) as items. Call it with
+// the number of items before allocating events for them.
+func checkItemCount(n, maxEvents int) error {
+	events := eventLimit(maxEvents)
+	if limit := events * rawItemFactor; n > limit {
+		return fmt.Errorf("more than %d items in one run (%d times the limit of %d events per source)", limit, rawItemFactor, events)
 	}
 	return nil
 }
@@ -151,13 +138,14 @@ func checkICalSize(body string) error {
 // withLimits wraps a source of a publisher (not the inbox, which the
 // instance's own editors write): after the common filters it drops items
 // that cannot be shown, cuts over-long fields and keeps at most
-// MaxEventsPerSource events.
-func withLimits(inner Source) Source {
-	return &limitingSource{inner: inner}
+// maxEvents events (see eventLimit).
+func withLimits(inner Source, maxEvents int) Source {
+	return &limitingSource{inner: inner, maxEvents: eventLimit(maxEvents)}
 }
 
 type limitingSource struct {
-	inner Source
+	inner     Source
+	maxEvents int
 }
 
 func (l *limitingSource) Name() string { return l.inner.Name() }
@@ -167,7 +155,7 @@ func (l *limitingSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, err
 	}
-	return applyLimits(l.inner.Name(), events, MaxEventsPerSource()), nil
+	return applyLimits(l.inner.Name(), events, l.maxEvents), nil
 }
 
 var dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)

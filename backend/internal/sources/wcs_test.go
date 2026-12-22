@@ -10,12 +10,13 @@ import (
 )
 
 func TestParseWCSCutsLongExcerpt(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	excerpt := "<p>" + strings.Repeat("Ein langer Kurstext. ", 5000) + "</p>"
 	body := `[{"title":"Yoga","id":7,"timestamp":1,"start":"2026-12-08T18:30:00+00:00","end":"2026-12-08T20:00:00+00:00","visible":true,"excerpt":"` + excerpt + `"}]`
 
 	// Act
-	events, err := parseWCS([]byte(body), config.SourceConfig{Name: "wcs"}, liveClock)
+	events, err := parseWCS([]byte(body), config.SourceConfig{Name: "wcs"}, liveClock, 0)
 
 	// Assert
 	if err != nil {
@@ -34,6 +35,7 @@ func TestParseWCSCutsLongExcerpt(t *testing.T) {
 }
 
 func TestParseWCSMapsEvent(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	body := `[
 		{"title":"Yoga","id":7,"timestamp":1765218600,"start":"2026-12-08T18:30:00+00:00","end":"2026-12-08T20:00:00+00:00","visible":false,
@@ -44,7 +46,7 @@ func TestParseWCSMapsEvent(t *testing.T) {
 	cfg := config.SourceConfig{Name: "wcs", LocationDefault: "Haus, Weg 1, 13086 Berlin", CategoryMap: map[string]string{"bewegung": "Sport"}}
 
 	// Act
-	events, err := parseWCS([]byte(body), cfg, liveClock)
+	events, err := parseWCS([]byte(body), cfg, liveClock, 0)
 
 	// Assert: the entry without a start is skipped.
 	if err != nil {
@@ -76,6 +78,7 @@ func TestParseWCSMapsEvent(t *testing.T) {
 }
 
 func TestParseWCSAnswers(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		body    string
@@ -91,7 +94,7 @@ func TestParseWCSAnswers(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			events, err := parseWCS([]byte(tt.body), config.SourceConfig{Name: "wcs"}, liveClock)
+			events, err := parseWCS([]byte(tt.body), config.SourceConfig{Name: "wcs"}, liveClock, 0)
 
 			// Assert
 			if (err != nil) != tt.wantErr || len(events) != 0 {

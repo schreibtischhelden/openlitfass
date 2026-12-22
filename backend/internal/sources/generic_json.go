@@ -18,12 +18,12 @@ import (
 const defaultMaxPages = 10
 
 type JSONSource struct {
-	cfg   config.SourceConfig
-	clock model.Clock
+	cfg config.SourceConfig
+	run Run
 }
 
-func NewJSONSource(cfg config.SourceConfig, clk model.Clock) *JSONSource {
-	return &JSONSource{cfg: cfg, clock: clk}
+func NewJSONSource(cfg config.SourceConfig, run Run) *JSONSource {
+	return &JSONSource{cfg: cfg, run: run}
 }
 
 func (s *JSONSource) Name() string { return s.cfg.Name }
@@ -31,7 +31,7 @@ func (s *JSONSource) Name() string { return s.cfg.Name }
 // Fetch reads cfg.URL and, if cfg.NextPath is set, follows the next-page
 // URLs (see config.SourceConfig.NextPath for when it stops).
 func (s *JSONSource) Fetch(ctx context.Context) ([]model.Event, error) {
-	return s.fetch(ctx, httpfetch.Client(), s.clock.Frozen())
+	return s.fetch(ctx, s.run.Client.HTTPClient(), s.run.Clock.Frozen())
 }
 
 // fetch is Fetch with the client that makes the requests and the clock the
@@ -71,7 +71,7 @@ func (s *JSONSource) fetch(ctx context.Context, client *http.Client, clk model.C
 			break
 		}
 
-		if err := checkItemCount(len(events) + len(list)); err != nil {
+		if err := checkItemCount(len(events)+len(list), s.run.MaxEvents); err != nil {
 			return nil, err
 		}
 		beyond := len(list) > 0

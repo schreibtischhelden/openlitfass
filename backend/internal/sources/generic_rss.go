@@ -14,12 +14,12 @@ import (
 )
 
 type RSSSource struct {
-	cfg   config.SourceConfig
-	clock model.Clock
+	cfg config.SourceConfig
+	run Run
 }
 
-func NewRSSSource(cfg config.SourceConfig, clk model.Clock) *RSSSource {
-	return &RSSSource{cfg: cfg, clock: clk}
+func NewRSSSource(cfg config.SourceConfig, run Run) *RSSSource {
+	return &RSSSource{cfg: cfg, run: run}
 }
 
 func (s *RSSSource) Name() string { return s.cfg.Name }
@@ -59,7 +59,7 @@ func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
-	resp, err := httpfetch.Client().Do(req)
+	resp, err := s.run.Client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", s.cfg.URL, err)
 	}
@@ -72,11 +72,11 @@ func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
-	return parseRSS(body, s.cfg, s.clock.Frozen())
+	return parseRSS(body, s.cfg, s.run.Clock.Frozen(), s.run.MaxEvents)
 }
 
 // parseRSS maps the items of an RSS feed through cfg.Mapping.
-func parseRSS(body []byte, cfg config.SourceConfig, clk model.Clock) ([]model.Event, error) {
+func parseRSS(body []byte, cfg config.SourceConfig, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	if err := checkMarkupSize(body, maxXMLTags); err != nil {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ func parseRSS(body []byte, cfg config.SourceConfig, clk model.Clock) ([]model.Ev
 		return nil, err
 	}
 
-	if err := checkItemCount(len(feed.Channel.Items)); err != nil {
+	if err := checkItemCount(len(feed.Channel.Items), maxEvents); err != nil {
 		return nil, err
 	}
 	events := make([]model.Event, 0, len(feed.Channel.Items))
