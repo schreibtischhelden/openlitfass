@@ -4,6 +4,7 @@
 package settings
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -164,131 +165,150 @@ func (s Settings) String() string {
 }
 
 // ResolveSettings combines flags, the OL_ variables and instance.json.
-// Invalid values are logged and skipped; an OL_ variable that differs from
-// a value set in instance.json is logged as a warning. Call it once per
-// process, so these lines appear once.
-func ResolveSettings(c instance.Config, f Flags) Settings {
-	fileInterval := minutesSetting(c.FetchIntervalMinutes, "fetchIntervalMinutes", 0)
+// An invalid value on any layer is an error; all of them are reported
+// together (errors.Join), each naming the setting, the layer and the value.
+// An OL_ variable that differs from a value set in instance.json is logged
+// as a warning. Call it once per process, so these lines appear once.
+func ResolveSettings(c instance.Config, f Flags) (Settings, error) {
+	var r resolver
+	if f.FetchInterval != nil {
+		r.checkFlag("-interval", *f.FetchInterval, 0, maxDurationSetting)
+	}
+	fileInterval := minutesSetting(&r, c.FetchIntervalMinutes, "fetchIntervalMinutes", 0)
 	var fileTimeout *time.Duration
-	if c.FetchTimeoutMinutes > 0 {
-		fileTimeout = minutesSetting(&c.FetchTimeoutMinutes, "fetchTimeoutMinutes", 1)
+	if c.FetchTimeoutMinutes != 0 {
+		fileTimeout = minutesSetting(&r, &c.FetchTimeoutMinutes, "fetchTimeoutMinutes", 1)
 	}
 	var fileContact *string
 	if s := strings.TrimSpace(c.UserAgentContact); s != "" {
 		fileContact = &s
 	}
 	var fileMaxEvents *int
-	switch n := c.MaxEventsPerSource; {
-	case n > 0:
-		fileMaxEvents = &n
-	case n < 0:
-		log.Printf("ignoring invalid instance.json maxEventsPerSource=%d (expected at least 1)", n)
+	if c.MaxEventsPerSource != 0 {
+		fileMaxEvents = intFile(&r, &c.MaxEventsPerSource, "maxEventsPerSource", 1, maxEventsPerSourceCap)
 	}
 	var fileHTTPCacheMaxMB *int
-	switch n := c.HTTPCacheMaxMB; {
-	case n > 0:
-		fileHTTPCacheMaxMB = &n
-	case n < 0:
-		log.Printf("ignoring invalid instance.json httpCacheMaxMB=%d (expected at least 1)", n)
+	if c.HTTPCacheMaxMB != 0 {
+		fileHTTPCacheMaxMB = intFile(&r, &c.HTTPCacheMaxMB, "httpCacheMaxMB", 1, maxHTTPCacheMaxMB)
 	}
 	var fileMaxConnections *int
-	switch n := c.MaxConnections; {
-	case n > 0:
-		fileMaxConnections = &n
-	case n < 0:
-		log.Printf("ignoring invalid instance.json maxConnections=%d (expected at least 1)", n)
+	if c.MaxConnections != 0 {
+		fileMaxConnections = intFile(&r, &c.MaxConnections, "maxConnections", 1, maxConnectionsCap)
 	}
-	var fileMaxPerClient *int
-	switch p := c.MaxConnectionsPerClient; {
-	case p != nil && *p >= 0:
-		fileMaxPerClient = p
-	case p != nil:
-		log.Printf("ignoring invalid instance.json maxConnectionsPerClient=%d (expected 0 or more)", *p)
-	}
+	fileMaxPerClient := intFile(&r, c.MaxConnectionsPerClient, "maxConnectionsPerClient", 0, maxConnectionsCap)
+
 	contactDefault := Setting[string]{Value: strings.TrimSpace(c.BaseURL), Source: "instance.json baseUrl"}
 	if contactDefault.Value == "" {
 		contactDefault.Source = "default"
 	}
-	return Settings{
-		StaticPages: layers[bool]{
+	s := Settings{
+		StaticPages: resolve(&r, layers[bool]{
 			flagName: "static-pages", flag: f.StaticPages,
 			env: EnvStaticPages, parse: parseBool,
 			key: "staticPages", file: c.StaticPages,
 			def: Setting[bool]{Value: false, Source: "default"},
-		}.resolve(),
-		Sitemap: layers[bool]{
+		}),
+		Sitemap: resolve(&r, layers[bool]{
 			flagName: "sitemap", flag: f.Sitemap,
 			env: EnvSitemap, parse: parseBool,
 			key: "sitemap", file: c.Sitemap,
 			def: Setting[bool]{Value: false, Source: "default"},
-		}.resolve(),
-		Embed: layers[bool]{
+		}),
+		Embed: resolve(&r, layers[bool]{
 			flagName: "embed", flag: f.Embed,
 			env: EnvEmbed, parse: parseBool,
 			key: "embed", file: c.Embed,
 			def: Setting[bool]{Value: false, Source: "default"},
-		}.resolve(),
-		FetchInterval: layers[time.Duration]{
+		}),
+		FetchInterval: resolve(&r, layers[time.Duration]{
 			flagName: "interval", flag: f.FetchInterval,
-			env: EnvFetchInterval, parse: durationParser(0),
+			env: EnvFetchInterval, parse: durationParser(0, maxDurationSetting),
 			key: "fetchIntervalMinutes", file: fileInterval,
 			def: Setting[time.Duration]{Value: defaultFetchPeriod, Source: "default"},
-		}.resolve(),
-		FetchTimeout: layers[time.Duration]{
-			env: EnvFetchTimeout, parse: durationParser(time.Second),
+		}),
+		FetchTimeout: resolve(&r, layers[time.Duration]{
+			env: EnvFetchTimeout, parse: durationParser(time.Second, maxDurationSetting),
 			key: "fetchTimeoutMinutes", file: fileTimeout,
 			def: Setting[time.Duration]{Value: instance.DefaultFetchTimeout, Source: "default"},
-		}.resolve(),
-		HTTPCache: layers[bool]{
+		}),
+		HTTPCache: resolve(&r, layers[bool]{
 			env: EnvHTTPCache, parse: parseBool,
 			key: "httpCache", file: c.HTTPCache,
 			def: Setting[bool]{Value: true, Source: "default"},
-		}.resolve(),
-		HTTPCacheMaxMB: layers[int]{
-			env: EnvHTTPCacheMaxMB, parse: parsePositiveInt,
+		}),
+		HTTPCacheMaxMB: resolve(&r, layers[int]{
+			env: EnvHTTPCacheMaxMB, parse: intParser(1, maxHTTPCacheMaxMB),
 			key: "httpCacheMaxMB", file: fileHTTPCacheMaxMB,
 			def: Setting[int]{Value: httpfetch.DefaultHTTPCacheMaxBytes >> 20, Source: "default"},
-		}.resolve(),
-		UserAgentContact: layers[string]{
+		}),
+		UserAgentContact: resolve(&r, layers[string]{
 			env: EnvUserAgentContact, parse: parseText,
 			key: "userAgentContact", file: fileContact,
 			def: contactDefault,
-		}.resolve(),
-		AllowPrivate: layers[bool]{
+		}),
+		AllowPrivate: resolve(&r, layers[bool]{
 			env: EnvAllowPrivate, parse: parseBool,
 			key: "allowPrivateAddresses", file: c.AllowPrivateAddresses,
 			def: Setting[bool]{Value: false, Source: "default"},
-		}.resolve(),
-		MaxEvents: layers[int]{
-			env: EnvMaxEvents, parse: parsePositiveInt,
+		}),
+		MaxEvents: resolve(&r, layers[int]{
+			env: EnvMaxEvents, parse: intParser(1, maxEventsPerSourceCap),
 			key: "maxEventsPerSource", file: fileMaxEvents,
 			def: Setting[int]{Value: sources.DefaultMaxEventsPerSource, Source: "default"},
-		}.resolve(),
-		MaxConnections: layers[int]{
-			env: EnvMaxConnections, parse: parsePositiveInt,
+		}),
+		MaxConnections: resolve(&r, layers[int]{
+			env: EnvMaxConnections, parse: intParser(1, maxConnectionsCap),
 			key: "maxConnections", file: fileMaxConnections,
 			def: Setting[int]{Value: DefaultMaxConnections, Source: "default"},
-		}.resolve(),
-		MaxConnectionsPerClient: layers[int]{
-			env: EnvMaxConnectionsPerClient, parse: parseNonNegativeInt,
+		}),
+		MaxConnectionsPerClient: resolve(&r, layers[int]{
+			env: EnvMaxConnectionsPerClient, parse: intParser(0, maxConnectionsCap),
 			key: "maxConnectionsPerClient", file: fileMaxPerClient,
 			def: Setting[int]{Value: DefaultMaxConnectionsPerClient, Source: "default"},
-		}.resolve(),
-		PublicHealthz: layers[bool]{
+		}),
+		PublicHealthz: resolve(&r, layers[bool]{
 			env: EnvPublicHealthz, parse: parseBool,
 			key: "publicHealthz", file: c.PublicHealthz,
 			def: Setting[bool]{Value: true, Source: "default"},
-		}.resolve(),
-		Metrics: layers[bool]{
+		}),
+		Metrics: resolve(&r, layers[bool]{
 			env: EnvMetrics, parse: parseBool,
 			key: "metrics", file: c.Metrics,
 			def: Setting[bool]{Value: true, Source: "default"},
-		}.resolve(),
-		DetailedStatus: layers[bool]{
+		}),
+		DetailedStatus: resolve(&r, layers[bool]{
 			env: EnvDetailedStatus, parse: parseBool,
 			key: "detailedStatus", file: c.DetailedStatus,
 			def: Setting[bool]{Value: true, Source: "default"},
-		}.resolve(),
+		}),
+	}
+	if raw := os.Getenv(EnvUpdateCheck); raw != "" {
+		if _, err := parseBool(raw); err != nil {
+			r.fail(EnvUpdateCheck, raw, err)
+		}
+	}
+	if err := r.err(); err != nil {
+		return Settings{}, err
+	}
+	return s, nil
+}
+
+// resolver collects the invalid values found while resolving, so all of
+// them are reported at once.
+type resolver struct{ errs []error }
+
+// fail records an invalid value of the setting name (a flag, an OL_
+// variable or an instance.json field).
+func (r *resolver) fail(name string, value any, why error) {
+	r.errs = append(r.errs, fmt.Errorf("%s: invalid value %q (%w)", name, fmt.Sprint(value), why))
+}
+
+func (r *resolver) err() error { return errors.Join(r.errs...) }
+
+// checkFlag records a flag value outside minimum..maximum.
+func (r *resolver) checkFlag(name string, d, minimum, maximum time.Duration) {
+	if d < minimum || d > maximum {
+		r.fail(name, d, errors.New(wantDuration(minimum, maximum)))
 	}
 }
 
@@ -304,12 +324,12 @@ type layers[T comparable] struct {
 	def      Setting[T]
 }
 
-func (l layers[T]) resolve() Setting[T] {
+func resolve[T comparable](r *resolver, l layers[T]) Setting[T] {
 	var fromEnv *T
 	if raw := os.Getenv(l.env); raw != "" {
 		v, err := l.parse(raw)
 		if err != nil {
-			log.Printf("ignoring invalid %s=%q (%v)", l.env, raw, err) //nolint:gosec // %q escapes control characters
+			r.fail(l.env, raw, err)
 		} else {
 			fromEnv = &v
 		}
@@ -332,18 +352,28 @@ func (l layers[T]) resolve() Setting[T] {
 }
 
 // minutesSetting turns a whole-minutes field of instance.json into a
-// duration; nil when the field is not set, and when it is below min (with
-// a log line).
-func minutesSetting(minutes *int, key string, minimum int) *time.Duration {
-	if minutes == nil {
+// duration; nil when the field is not set, and when it is outside
+// minimum..maxIntervalMinutes (recorded in r).
+func minutesSetting(r *resolver, minutes *int, key string, minimum int) *time.Duration {
+	n := intFile(r, minutes, key, minimum, maxIntervalMinutes)
+	if n == nil {
 		return nil
 	}
-	if *minutes < minimum {
-		log.Printf("ignoring invalid instance.json %s=%d (expected at least %d)", key, *minutes, minimum)
-		return nil
-	}
-	d := time.Duration(*minutes) * time.Minute
+	d := time.Duration(*n) * time.Minute
 	return &d
+}
+
+// intFile returns n if it is within minimum..maximum, else nil, recording
+// the invalid value of the instance.json field key in r.
+func intFile(r *resolver, n *int, key string, minimum, maximum int) *int {
+	if n == nil {
+		return nil
+	}
+	if *n < minimum || *n > maximum {
+		r.fail("instance.json "+key, *n, errors.New(wantInt(minimum, maximum)))
+		return nil
+	}
+	return n
 }
 
 // DefaultWebDir is where the container image puts the core frontend.

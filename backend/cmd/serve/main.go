@@ -25,6 +25,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -68,7 +69,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("load instance: %v", err)
 	}
-	resolved := settings.ResolveSettings(inst.Config, flags)
+	resolved, err := settings.ResolveSettings(inst.Config, flags)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
+		os.Exit(cli.ExitUsage)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	// Once the first signal arrived, signal handling goes back to the
