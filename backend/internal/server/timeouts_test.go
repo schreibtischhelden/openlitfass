@@ -374,7 +374,7 @@ func TestHealthListenerAnswersWhileTheSiteIsFull(t *testing.T) {
 	go func() { _ = srv.Serve(limited) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	healthLn := listenLocal(t)
-	healthSrv := internalServer("", s.HealthHandler(), nil)
+	healthSrv := internalServer("", s.HealthHandler(), nil, "")
 	go func() { _ = healthSrv.Serve(healthLn) }()
 	t.Cleanup(func() { _ = healthSrv.Close() })
 	if _, err := fmt.Fprint(dial(t, ln), "GET / HTTP/1.1\r\n"); err != nil {

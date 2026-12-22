@@ -343,7 +343,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	s.logEndpoints()
 	var metricsSrv *http.Server
 	if s.metricsListenerOn() {
-		metricsSrv = internalServer(s.MetricsAddr, s.MetricsHandler(), s.log())
+		metricsSrv = internalServer(s.MetricsAddr, s.MetricsHandler(), s.log(), s.LogClientIP)
 		s.tasks.Go(func() {
 			if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- err
@@ -353,7 +353,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 
 	var healthSrv *http.Server
 	if healthLn != nil {
-		healthSrv = internalServer(s.HealthAddr, s.HealthHandler(), s.log())
+		healthSrv = internalServer(s.HealthAddr, s.HealthHandler(), s.log(), s.LogClientIP)
 		s.tasks.Go(func() {
 			s.log().Info("health check listening", slog.String("addr", s.HealthAddr), slog.String("paths", "/healthz /livez"))
 			if err := healthSrv.Serve(healthLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -444,7 +444,7 @@ func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
 	}
 	srv := limits.server(limiter.handler(s.Handler()), limiter.crowded)
 	srv.ConnState = limiter.track
-	srv.ErrorLog = slog.NewLogLogger(s.log().Handler(), slog.LevelWarn)
+	srv.ErrorLog = serverErrorLog(s.log(), s.LogClientIP)
 	return srv, limiter.listener(ln)
 }
 
