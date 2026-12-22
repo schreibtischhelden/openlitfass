@@ -11,19 +11,24 @@
 //
 // Exit code 1 if nothing could be written because sources failed; 0 for a
 // fresh instance without sources.
+// Exit code 130, writing nothing, if SIGTERM or SIGINT cancelled the run.
 package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"log"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"openlitfass/backend/internal/app"
 	"openlitfass/backend/internal/cli"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
+	"openlitfass/backend/internal/sources"
 	"openlitfass/backend/internal/update"
 )
 
@@ -41,8 +46,21 @@ func main() {
 	resolved := settings.ResolveSettings(inst.Config, settings.Flags{})
 	log.Printf("settings: %s", resolved)
 
-	res, err := app.Fetch(context.Background(), inst, resolved.Fetch(), time.Now)
-	update.CheckForUpdate(context.Background())
+	// SIGTERM or SIGINT (a cancelled CI job, Ctrl-C) cancels the run, which
+	// then writes nothing; a second signal ends the process at once.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
+
+	res, err := app.Fetch(ctx, inst, resolved.Fetch(), time.Now)
+	if errors.Is(err, sources.ErrShutdown) {
+		log.Printf("%v", err)
+		stop()
+		os.Exit(130)
+	}
+	update.CheckForUpdate(ctx)
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -71,6 +71,12 @@ func main() {
 	resolved := settings.ResolveSettings(inst.Config, flags)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// Once the first signal arrived, signal handling goes back to the
+	// default, so a second one ends the process at once.
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
 
 	s := &server.Server{
 		Instance: inst, WebDir: *webDir, PublicDir: *publicDir, MetricsAddr: *metricsAddr, HealthAddr: *healthAddr,

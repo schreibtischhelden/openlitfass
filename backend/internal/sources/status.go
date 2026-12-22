@@ -33,6 +33,11 @@ func (s *statusTrackingSource) Name() string { return s.inner.Name() }
 
 func (s *statusTrackingSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	events, err := s.inner.Fetch(ctx)
+	if Interrupted(ctx) {
+		// The process is stopping: "context canceled" is no statement
+		// about the source, so its file stays as it is.
+		return events, err
+	}
 	if recordErr := config.RecordAttempt(s.path, err); recordErr != nil {
 		// Failing to write status is never fatal for the run itself - the
 		// fetched events (or the original fetch error) still take
