@@ -546,3 +546,83 @@ func TestFetchLogEscapesControlCharactersFromSourceServers(t *testing.T) {
 		t.Errorf("log = %q, want the escaped status line in the source error", got)
 	}
 }
+
+func TestFetchWritesNothingWhenShutDown(t *testing.T) {
+	// Arrange: "ok" answers, "hang" blocks until the shutdown.
+	inst, _ := testInstance(t)
+	future := testNow.AddDate(0, 0, 3).Format("2006-01-02")
+	arrived := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ok":
+			fmt.Fprintf(w, `[{"id":"f1","title":"Feed","start":"%s 10:00"}]`, future)
+		case "/hang":
+			arrived <- struct{}{}
+			<-r.Context().Done()
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	writeJSONSource(t, inst, "a-ok", srv.URL+"/ok")
+	writeJSONSource(t, inst, "z-hang", srv.URL+"/hang")
+	before := map[string]string{}
+	paths := []string{inst.EventsOutput(), filepath.Join(inst.SourcesDir(), "z-hang.json")}
+	for _, p := range paths {
+		b, err := os.ReadFile(p)
+		if err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		before[p] = string(b)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		<-arrived
+		cancel()
+	}()
+
+	// Act
+	res, err := Fetch(ctx, inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow)
+
+	// Assert
+	if !errors.Is(err, sources.ErrShutdown) {
+		t.Fatalf("err = %v, want one wrapping sources.ErrShutdown", err)
+	}
+	if res.Written {
+		t.Error("Written = true, want false")
+	}
+	for _, p := range paths {
+		b, err := os.ReadFile(p)
+		if err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		if string(b) != before[p] {
+			t.Errorf("%s changed:\n%s", p, b)
+		}
+	}
+	if b, _ := os.ReadFile(paths[1]); strings.Contains(string(b), "lastError") {
+		t.Errorf("source file records an error:\n%s", b)
+	}
+}
+
+func TestFetchTimeLimitStillRecordsLastError(t *testing.T) {
+	// Arrange
+	inst, _ := testInstance(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	writeJSONSource(t, inst, "z-hang", srv.URL+"/hang")
+
+	// Act
+	_, err := Fetch(context.Background(), inst, settings.FetchSettings{Timeout: 300 * time.Millisecond, AllowPrivateAddresses: true}, fixedNow)
+
+	// Assert
+	if errors.Is(err, sources.ErrShutdown) {
+		t.Fatalf("err = %v, a time limit is no shutdown", err)
+	}
+	b, _ := os.ReadFile(filepath.Join(inst.SourcesDir(), "z-hang.json"))
+	if !strings.Contains(string(b), "lastError") {
+		t.Errorf("source file lacks lastError:\n%s", b)
+	}
+}
