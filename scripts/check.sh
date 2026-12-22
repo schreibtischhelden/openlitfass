@@ -7,7 +7,10 @@
 #   scripts/check.sh fmt        gofmt
 #   scripts/check.sh vet        go vet
 #   scripts/check.sh lint       golangci-lint (.golangci.yml)
-#   scripts/check.sh test       go test -race
+#   scripts/check.sh tidy       go mod tidy -diff
+#   scripts/check.sh verify     go mod verify
+#   scripts/check.sh test       go test -race -shuffle=on, prints the coverage
+#                               total (no threshold)
 #   scripts/check.sh js         front-end unit tests (web/js/*.test.js,
 #                               node --test, no npm packages)
 #   scripts/check.sh smoke      build-site against example-instance/
@@ -39,12 +42,16 @@
 # workflows and image also write SARIF reports there for code scanning.
 set -eu
 
-# Tool versions. The Go version comes from backend/go.mod. Dependabot does
-# not see these; update them by hand. The actionlint, zizmor and Trivy images
-# are pinned by digest in scripts/check-tools/Dockerfile instead, which
-# Dependabot updates. By hand: docker buildx imagetools inspect <image>:<tag>
-# and use the Digest of the index.
-GOLANGCI_LINT_VERSION=v2.15.0
+# Tool versions. The golang, golangci-lint, actionlint, zizmor, Trivy and Node
+# images are pinned by version and digest in scripts/check-tools/Dockerfile,
+# which Dependabot updates. The Go image matches the go line of backend/go.mod
+# (GOTOOLCHAIN=local makes a too old image fail instead of downloading Go).
+# CHECK_GOCACHE_DIR and CHECK_GOMOD_DIR (CI) mount host directories as the Go
+# build and module caches instead of the named Docker volumes.
+#
+# Dependabot does not see the two tools below (run by go run); update them by
+# hand. For an image: docker buildx imagetools inspect <image>:<tag> and use
+# the Digest of the index.
 GOVULNCHECK_VERSION=v1.10.0
 BENCHSTAT_VERSION=v0.0.0-20261117185222-4febdb082b2c # golang.org/x/perf has no tags
 
@@ -65,16 +72,19 @@ actionlint_image=$(tool_image actionlint)
 zizmor_image=$(tool_image zizmor)
 trivy_image=$(tool_image trivy)
 node_image=$(tool_image node)
-
-go_version=$(sed -n 's/^go \([0-9.]*\).*/\1/p' "$repo/backend/go.mod")
 # Debian rather than Alpine: the race detector needs cgo and gcc.
-go_image="golang:$go_version"
+go_image=$(tool_image golang)
+golangci_lint_image=$(tool_image golangci-lint)
+
+gocache=${CHECK_GOCACHE_DIR:-ol-gocache}
+gomod=${CHECK_GOMOD_DIR:-ol-gomod}
 
 go_run() {
 	docker run --rm \
+		-e GOTOOLCHAIN=local \
 		-v "$host_repo:/src" \
-		-v ol-gocache:/root/.cache/go-build \
-		-v ol-gomod:/go/pkg/mod \
+		-v "$gocache:/root/.cache/go-build" \
+		-v "$gomod:/go/pkg/mod" \
 		-w "${GO_WORKDIR:-/src/backend}" \
 		"$go_image" "$@"
 }
@@ -90,15 +100,35 @@ check_vet() {
 check_lint() {
 	docker run --rm \
 		-v "$host_repo:/src" \
-		-v ol-gomod:/go/pkg/mod \
+		-v "$gomod:/go/pkg/mod" \
 		-v ol-lintcache:/root/.cache \
 		-w /src/backend \
-		"golangci/golangci-lint:$GOLANGCI_LINT_VERSION" \
+		"$golangci_lint_image" \
 		golangci-lint run --config ../.golangci.yml ./...
 }
 
+check_tidy() {
+	go_run go mod tidy -diff
+}
+
+check_verify() {
+	go_run go mod verify
+}
+
+# Coverage is measured and shown only; there is no threshold yet.
 check_test() {
-	go_run go test -race ./...
+	out=$(mktemp)
+	if ! go_run sh -c 'go test -race -shuffle=on -coverprofile=/tmp/cover.out ./... && go tool cover -func=/tmp/cover.out | tail -n 1' >"$out" 2>&1; then
+		cat "$out"
+		rm -f "$out"
+		return 1
+	fi
+	cat "$out"
+	total=$(sed -n 's/^total:.*[[:space:]]\([0-9.]*%\)[[:space:]]*$/\1/p' "$out")
+	rm -f "$out"
+	if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -n "$total" ]; then
+		echo "Go test coverage (statements): **$total**" >>"$GITHUB_STEP_SUMMARY"
+	fi
 }
 
 check_js() {
@@ -224,14 +254,14 @@ run() {
 }
 
 if [ $# -eq 0 ]; then
-	set -- fmt vet lint test js smoke vuln
+	set -- fmt vet lint tidy verify test js smoke vuln
 fi
 
 for step in "$@"; do
 	case $step in
-	fmt | vet | lint | test | js | smoke | vuln | workflows | image | pushed | bench | fuzz) run "$step" ;;
+	fmt | vet | lint | tidy | verify | test | js | smoke | vuln | workflows | image | pushed | bench | fuzz) run "$step" ;;
 	*)
-		echo "unknown check: $step (fmt, vet, lint, test, js, smoke, vuln, workflows, image, pushed, bench, fuzz)" >&2
+		echo "unknown check: $step (fmt, vet, lint, tidy, verify, test, js, smoke, vuln, workflows, image, pushed, bench, fuzz)" >&2
 		exit 2
 		;;
 	esac
