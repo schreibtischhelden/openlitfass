@@ -42,7 +42,7 @@ func main() {
 
 	inst, err := instance.Load(instance.Dir(fs.Args()))
 	if err != nil {
-		log.Fatalf("load instance: %v", err)
+		cli.FatalInstance(err)
 	}
 	log.Printf("instance %q (%s), timezone %s", inst.Config.Name, inst.Dir, inst.Location)
 	resolved, err := settings.ResolveSettings(inst.Config, settings.Flags{})

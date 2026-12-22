@@ -28,7 +28,7 @@ func loadAreaPlaces(inst instance.Instance, areas map[string]*config.Area, clk m
 	}
 	pl, err := places.Load(inst.Path(places.FileName), clk)
 	if err != nil {
-		log.Printf("warning: %s: %v (area filters use only the events' own coordinates)", places.FileName, err)
+		log.Printf("error: %s: %v (area filters use only the events' own coordinates)", places.FileName, err)
 		return nil
 	}
 	return pl

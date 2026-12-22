@@ -1,12 +1,14 @@
 package instance
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/strictjson"
 )
 
 func writeInstance(t *testing.T, body string) string {
@@ -52,5 +54,19 @@ func TestLoadRefusesUnknownTimezone(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), `"timezone"`) || !strings.Contains(err.Error(), "Europe/Weissensee") {
 		t.Fatalf("err = %v, want one naming the setting and the zone", err)
+	}
+}
+
+func TestLoadRefusesUnknownField(t *testing.T) {
+	// Arrange
+	dir := writeInstance(t, `{"name":"Kiez","fuzzy_merge":true}`)
+
+	// Act
+	_, err := Load(dir)
+
+	// Assert
+	var unknown *strictjson.Error
+	if !errors.As(err, &unknown) || !strings.Contains(err.Error(), `instance.json: unknown field "fuzzy_merge"`) {
+		t.Errorf("err = %v, want an unknown field error naming the file and the field", err)
 	}
 }

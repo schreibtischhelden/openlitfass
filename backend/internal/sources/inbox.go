@@ -13,6 +13,7 @@ import (
 
 	"openlitfass/backend/internal/days"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/strictjson"
 )
 
 // InboxSource turns hand-authored JSON files in the instance's inbox/
@@ -98,7 +99,7 @@ func (s *InboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 
 		evs, last, err := parseInboxFile(path, now, today, lists)
 		if err != nil {
-			log.Printf("inbox %s: %v (left in place, fix and re-commit)", path, err)
+			log.Printf("error: inbox %s: %v (left in place, fix and re-commit)", path, err)
 			continue
 		}
 
@@ -144,6 +145,14 @@ type inboxRepeat struct {
 	Dates     []string `json:"dates"`
 	Except    []string `json:"except"`
 	DaysAhead int      `json:"daysAhead"`
+}
+
+// inboxFile is the shape of an inbox file: the event fields plus "repeat".
+type inboxFile struct {
+	model.Event
+	Repeat *inboxRepeat `json:"repeat"`
+	// LastSeen is ignored (an event copied from data/events.json may have it).
+	LastSeen json.RawMessage `json:"lastSeen"`
 }
 
 const defaultRepeatDaysAhead = 60
@@ -300,6 +309,9 @@ func parseInboxFile(path string, now time.Time, today string, lists days.Lists) 
 	}
 	if err := json.Unmarshal(data, &wrap); err != nil {
 		return nil, "", fmt.Errorf("invalid json: %w", err)
+	}
+	if err := strictjson.Check(data, &inboxFile{}); err != nil {
+		return nil, "", err
 	}
 	if wrap.Repeat == nil {
 		ev, err := parseInboxEvent(data, path, now, true)

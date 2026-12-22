@@ -128,3 +128,15 @@ func TestBuildLogsNewCategoriesInOneLine(t *testing.T) {
 		t.Errorf("want one line that names the first 20 of 30 categories, got:\n%s", out)
 	}
 }
+
+func TestLoadRefusesUnknownFields(t *testing.T) {
+	for name, tc := range map[string]struct{ body, field string }{
+		"top level": {`{"fallback":"X","fallbak":"Y","categories":[{"name":"X","icon":["M"]}]}`, `"fallbak"`},
+		"category":  {`{"fallback":"X","categories":[{"name":"X","icon":["M"],"grup":"Kultur"}]}`, `"categories[0].grup"`},
+	} {
+		_, err := Load(writeCats(t, tc.body))
+		if err == nil || !strings.Contains(err.Error(), "unknown field") || !strings.Contains(err.Error(), tc.field) {
+			t.Errorf("%s: err = %v, want an unknown field error naming %s", name, err, tc.field)
+		}
+	}
+}

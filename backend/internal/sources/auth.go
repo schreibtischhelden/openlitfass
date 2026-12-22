@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 
@@ -56,4 +57,18 @@ func (s *authSource) credentials() (*httpfetch.Credentials, error) {
 		return nil, fmt.Errorf("credentials in %s: %w", s.env, err)
 	}
 	return c, nil
+}
+
+// logMissingAuth logs an error for a source whose authEnv variable is unset
+// or empty and reports whether it did. sources.All calls it for every
+// source at every run, so the start of fetch and serve and each later run
+// name the source and the variable instead of leaving only the failed
+// fetch ("source failed", status.lastError). The source still fails
+// without a request (authSource).
+func logMissingAuth(c config.SourceConfig, getenv func(string) string) bool {
+	if c.AuthEnv == "" || getenv(c.AuthEnv) != "" {
+		return false
+	}
+	log.Printf("error: source %q: environment variable %s (authEnv) is not set or empty, the source is not fetched", c.Name, c.AuthEnv)
+	return true
 }
