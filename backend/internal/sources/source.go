@@ -42,6 +42,9 @@ type Run struct {
 	Status *StatusLog
 	// Log receives what the sources log; nil: nothing is logged.
 	Log *slog.Logger
+	// InstanceDir is the instance directory; a credentials file (authEnv
+	// with _FILE) must not lie inside it. Empty skips that check.
+	InstanceDir string
 }
 
 // logger is r.Log, or a logger that drops everything.
@@ -171,9 +174,9 @@ func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source 
 			src = withIgnoreNoindex(src)
 		}
 		if c.AuthEnv != "" {
-			l.Info("authEnv set, credentials are sent to the host of its url", slog.String("source", c.Name), slog.String("env", c.AuthEnv))
-			logMissingAuth(l, c, os.Getenv)
-			src = withAuth(src, c)
+			l.Info("authEnv set, credentials from it or its _FILE are sent to the host of its url", slog.String("source", c.Name), slog.String("env", c.AuthEnv))
+			logMissingAuth(l, c, os.Getenv, run.InstanceDir)
+			src = withAuth(src, c, run.InstanceDir)
 		}
 		lane := laneKey(c.URL)
 		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c, clk, l), run.MaxEvents, l), timeout, l), lane, timedOut)

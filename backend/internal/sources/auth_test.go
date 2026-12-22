@@ -78,8 +78,11 @@ func TestAuthSourceVariable(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			inner := &countingSource{}
-			src := withAuth(inner, config.SourceConfig{URL: "https://events.example.org/feed", AuthEnv: "OL_AUTH_TEST"})
+			src := withAuth(inner, config.SourceConfig{URL: "https://events.example.org/feed", AuthEnv: "OL_AUTH_TEST"}, "")
 			src.(*authSource).getenv = func(name string) string {
+				if name == "OL_AUTH_TEST_FILE" {
+					return ""
+				}
 				if name != "OL_AUTH_TEST" {
 					t.Errorf("read variable %s", name)
 				}
@@ -192,7 +195,7 @@ func TestLogMissingAuth(t *testing.T) {
 			logger, buf := captureLog()
 
 			// Act
-			got := logMissingAuth(logger, config.SourceConfig{Name: "kulturamt", AuthEnv: tc.authEnv}, getenv)
+			got := logMissingAuth(logger, config.SourceConfig{Name: "kulturamt", AuthEnv: tc.authEnv}, getenv, "")
 
 			// Assert
 			if got != tc.want {
@@ -200,7 +203,7 @@ func TestLogMissingAuth(t *testing.T) {
 			}
 			line := buf.String()
 			if tc.want {
-				for _, s := range []string{`level=ERROR msg="authEnv variable not set or empty, source not fetched" source=kulturamt env=` + tc.authEnv} {
+				for _, s := range []string{`level=ERROR msg="credentials not usable, source not fetched" source=kulturamt`, tc.authEnv, "not set or empty"} {
 					if !strings.Contains(line, s) {
 						t.Errorf("log = %q, want %q", line, s)
 					}
@@ -225,10 +228,140 @@ func TestAllLogsMissingAuthEveryRun(t *testing.T) {
 	}
 
 	// Assert
-	if got := strings.Count(buf.String(), `msg="authEnv variable not set or empty, source not fetched" source=kulturamt env=OL_AUTH_GONE`); got != 2 {
+	if got := strings.Count(buf.String(), `level=ERROR msg="credentials not usable, source not fetched" source=kulturamt err="credentials: environment variable OL_AUTH_GONE`); got != 2 {
 		t.Errorf("%d error lines, want one per run; log = %q", got, buf.String())
 	}
-	if strings.Contains(buf.String(), "source=paused env=") {
+	if strings.Contains(buf.String(), `msg="credentials not usable, source not fetched" source=paused`) {
 		t.Errorf("a disabled source got an error line: %q", buf.String())
+	}
+}
+
+func TestAuthSourceFile(t *testing.T) {
+	t.Parallel()
+	const feed = "https://events.example.org/feed"
+	instance := t.TempDir()
+	outside := t.TempDir()
+	write := func(t *testing.T, dir, content string) string {
+		t.Helper()
+		p := filepath.Join(dir, "secret")
+		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	tests := []struct {
+		name      string
+		setup     func(t *testing.T) (env map[string]string)
+		wantErr   string
+		wantCalls int
+	}{
+		{"value from file, trailing newline trimmed", func(t *testing.T) map[string]string {
+			return map[string]string{"OL_AUTH_T_FILE": write(t, outside, "bearer:"+testToken+"\n")}
+		}, "", 1},
+		{"both set", func(t *testing.T) map[string]string {
+			return map[string]string{"OL_AUTH_T": "bearer:" + testToken, "OL_AUTH_T_FILE": write(t, outside, "bearer:"+testToken)}
+		}, "both OL_AUTH_T and OL_AUTH_T_FILE are set", 0},
+		{"file inside the instance directory", func(t *testing.T) map[string]string {
+			return map[string]string{"OL_AUTH_T_FILE": write(t, instance, "bearer:"+testToken)}
+		}, "inside the instance directory", 0},
+		{"missing file", func(*testing.T) map[string]string {
+			return map[string]string{"OL_AUTH_T_FILE": filepath.Join(outside, "nope")}
+		}, "nope", 0},
+		{"empty file", func(t *testing.T) map[string]string {
+			return map[string]string{"OL_AUTH_T_FILE": write(t, outside, " \n")}
+		}, "is not set or empty", 0},
+		{"malformed content is not quoted", func(t *testing.T) map[string]string {
+			return map[string]string{"OL_AUTH_T_FILE": write(t, outside, testUser+":"+testPassword)}
+		}, "unknown scheme", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			outside = t.TempDir()
+			env := tt.setup(t)
+			inner := &countingSource{}
+			src := withAuth(inner, config.SourceConfig{URL: feed, AuthEnv: "OL_AUTH_T"}, instance)
+			src.(*authSource).getenv = func(k string) string { return env[k] }
+
+			// Act
+			_, err := src.Fetch(context.Background())
+
+			// Assert
+			if tt.wantErr == "" && err != nil {
+				t.Fatal(err)
+			}
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v, want one containing %q", err, tt.wantErr)
+				}
+				if strings.Contains(err.Error(), testPassword) || strings.Contains(err.Error(), testToken) {
+					t.Errorf("error quotes the secret: %v", err)
+				}
+			}
+			if inner.calls != tt.wantCalls {
+				t.Errorf("inner fetched %d times, want %d", inner.calls, tt.wantCalls)
+			}
+		})
+	}
+}
+
+func TestAuthSourceFileRotation(t *testing.T) {
+	// Arrange
+	srv := newAuthRecorder(t, func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"events":[]}`)
+	})
+	dir := t.TempDir()
+	secret := filepath.Join(t.TempDir(), "secret")
+	source := fmt.Sprintf(`{"type":"json","url":%q,"authEnv":"OL_AUTH_TEST","permission":"granted by the publisher",
+		"itemsPath":"events","mapping":{"sourceId":{"path":"id"},"title":{"path":"title"},"start":{"path":"start","format":"2006-01-02 15:04:05"}}}`,
+		srv.URL+"/feed")
+	if err := os.WriteFile(filepath.Join(dir, "veranstalter.json"), []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("OL_AUTH_TEST", "")
+	t.Setenv("OL_AUTH_TEST_FILE", secret)
+	loaded, _ := Load(dir, nil)
+	all := All(loaded, filepath.Join(dir, "no-inbox"), "", runAt(testClock, httpfetch.WithTransport(srv.Client().Transport)))
+
+	// Act
+	for _, creds := range []string{"bearer:first", "bearer:second"} {
+		if err := os.WriteFile(secret, []byte(creds+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := all[0].Fetch(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Assert
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if got := srv.got["/feed"]; len(got) != 2 || got[0] != "Bearer first" || got[1] != "Bearer second" {
+		t.Errorf("Authorization headers = %q, want the rotated secret on the second fetch", got)
+	}
+}
+
+func TestLogMissingAuthFile(t *testing.T) {
+	// Arrange
+	logger, buf := captureLog()
+	missing := filepath.Join(t.TempDir(), "gone")
+	getenv := func(k string) string {
+		if k == "OL_AUTH_T_FILE" {
+			return missing
+		}
+		return ""
+	}
+
+	// Act
+	got := logMissingAuth(logger, config.SourceConfig{Name: "kulturamt", AuthEnv: "OL_AUTH_T"}, getenv, "")
+
+	// Assert
+	if !got {
+		t.Fatal("no error logged for a missing file")
+	}
+	for _, s := range []string{`level=ERROR msg="credentials not usable, source not fetched" source=kulturamt`, missing, "OL_AUTH_T_FILE"} {
+		if !strings.Contains(buf.String(), s) {
+			t.Errorf("log = %q, want %q", buf.String(), s)
+		}
 	}
 }
