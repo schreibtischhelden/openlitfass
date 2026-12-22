@@ -169,7 +169,7 @@ func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk mod
 		if recurring {
 			// An occurrence that began before the window can still run into it.
 			var err error
-			starts, err = expandRRule(start, rr.value, exdates(v, calTZ, clk.Loc), from.Add(-max(length, 0)), to, clk.Loc)
+			starts, err = expandRRule(start, rr.value, exdates(v, calTZ, clk.Loc), rruleWindow{from: from.Add(-max(length, 0)), to: to, loc: clk.Loc})
 			if err != nil {
 				l.Warn("RRULE not supported, using first occurrence only", slog.String("source", cfg.Name), logging.Text("title", v.text("SUMMARY")), logging.Err(err))
 			}

@@ -141,7 +141,7 @@ func TestExpandRRuleSkipsAheadWithoutChangingTheDates(t *testing.T) {
 				// Arrange: the whole series, walked through from DTSTART
 				// (fewer than maxOccurrences dates), cut to the window.
 				var want []string
-				occs, _ := expandRRule(start, rule, ex, start, to, testLoc)
+				occs, _ := expandRRule(start, rule, ex, rruleWindow{from: start, to: to, loc: testLoc})
 				for _, occ := range occs {
 					if !occ.Before(from) {
 						want = append(want, occ.Format(time.RFC3339))
@@ -150,7 +150,7 @@ func TestExpandRRuleSkipsAheadWithoutChangingTheDates(t *testing.T) {
 
 				// Act
 				var got []string
-				occs, _ = expandRRule(start, rule, ex, from, to, testLoc)
+				occs, _ = expandRRule(start, rule, ex, rruleWindow{from: from, to: to, loc: testLoc})
 				for _, occ := range occs {
 					got = append(got, occ.Format(time.RFC3339))
 				}
@@ -180,7 +180,7 @@ func TestICalUnsupportedMonthlyRulesFallBack(t *testing.T) {
 	} {
 		t.Run(rrule, func(t *testing.T) {
 			start := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
-			got, _ := expandRRule(start, rrule, nil, start, start.AddDate(1, 0, 0), testLoc)
+			got, _ := expandRRule(start, rrule, nil, rruleWindow{from: start, to: start.AddDate(1, 0, 0), loc: testLoc})
 			if len(got) != 1 || !got[0].Equal(start) {
 				t.Errorf("want only DTSTART, got %v", got)
 			}
@@ -276,7 +276,7 @@ func TestExpandRRuleMonthly(t *testing.T) {
 
 			// Act
 			var got []string
-			occs, _ := expandRRule(start, tt.rule, ex, from, day(tt.to+" 00:00"), testLoc)
+			occs, _ := expandRRule(start, tt.rule, ex, rruleWindow{from: from, to: day(tt.to + " 00:00"), loc: testLoc})
 			for _, occ := range occs {
 				if occ.Hour() != start.Hour() || occ.Minute() != start.Minute() {
 					t.Errorf("%s: time of day changed to %s", occ.Format("2006-01-02"), occ.Format("15:04"))
