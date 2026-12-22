@@ -3,7 +3,7 @@
 //
 // Usage:
 //
-//	build-site [-web DIR] [-out DIR] [-static-pages] [-sitemap] [-embed] [INSTANCE_DIR]
+//	build-site [-version] [-web DIR] [-out DIR] [-static-pages] [-sitemap] [-embed] [INSTANCE_DIR]
 //
 // -web falls back to $OL_WEB_DIR (else /opt/openlitfass/web, where the
 // container image puts it), INSTANCE_DIR to $OL_INSTANCE_DIR. -static-pages,
@@ -15,8 +15,10 @@ package main
 import (
 	"flag"
 	"log"
+	"os"
 	"time"
 
+	"openlitfass/backend/internal/cli"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/site"
@@ -28,7 +30,9 @@ func main() {
 	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
 	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
 	embed := flag.Bool("embed", false, "embed.html for iframes on other websites (default: $OL_EMBED, else instance.json embed)")
-	flag.Parse()
+	if done, code := cli.Parse(flag.CommandLine, "Assembles the static site of an openLitfass instance.", "build-site [-web DIR] [-out DIR] [-static-pages] [-sitemap] [-embed] [INSTANCE_DIR]", os.Args[1:], os.Stdout, os.Stderr); done {
+		os.Exit(code)
+	}
 
 	var flags settings.Flags
 	flag.Visit(func(f *flag.Flag) {

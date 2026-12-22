@@ -19,6 +19,9 @@ FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6
 ARG TARGETOS=linux
 ARG TARGETARCH
 ARG VERSION=dev
+ARG COMMIT=unknown
+ARG COMMIT_TIME=unknown
+ARG BUILD_TIME=unknown
 WORKDIR /src
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
@@ -27,7 +30,11 @@ COPY backend/internal/ internal/
 # CGO_ENABLED=0: fully static binaries, no libc dependency.
 # -trimpath -ldflags="-s -w": drop local build paths and debug symbols.
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags="-s -w -X openlitfass/backend/internal/settings.Version=$VERSION" \
+    go build -trimpath -ldflags="-s -w \
+      -X openlitfass/backend/internal/settings.Version=$VERSION \
+      -X openlitfass/backend/internal/settings.Commit=$COMMIT \
+      -X openlitfass/backend/internal/settings.CommitTime=$COMMIT_TIME \
+      -X openlitfass/backend/internal/settings.BuildTime=$BUILD_TIME" \
       -o /out/ ./cmd/fetch ./cmd/build-site ./cmd/serve
 
 # Runtime stage. Deliberately alpine, not scratch: `docker run … sh -c`

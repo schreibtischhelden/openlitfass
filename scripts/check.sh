@@ -137,7 +137,11 @@ check_js() {
 }
 
 check_smoke() {
-	go_run sh -c 'go run ./cmd/build-site -web ../web -out /tmp/site ../example-instance && test -f /tmp/site/index.html'
+	go_run sh -c 'go run ./cmd/build-site -web ../web -out /tmp/site ../example-instance && test -f /tmp/site/index.html
+		for cmd in fetch build-site serve; do
+			go run ./cmd/$cmd -version | grep -q "^openLitfass " || exit 1
+			go run ./cmd/$cmd -h | grep -q "^Usage:" || exit 1
+		done'
 }
 
 check_vuln() {
