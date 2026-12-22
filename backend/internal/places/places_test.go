@@ -175,3 +175,18 @@ func load(path string) (*File, error) {
 	}
 	return Load(path, model.FixedClock(loc, time.Date(2026, 12, 14, 12, 0, 0, 0, loc)))
 }
+
+func TestLoadRefusesUnknownFields(t *testing.T) {
+	types := `"types":[{"name":"Park","icon":["M0 0"]}]`
+	for name, tc := range map[string]struct{ body, field string }{
+		"top level": {`{` + types + `,"places":[],"public_holidays":"x"}`, `"public_holidays"`},
+		"place":     {`{` + types + `,"places":[{"id":"a","name":"x","type":"Park","openinghours":"x","adress":"y"}]}`, `"places[0].adress"`},
+		"origin":    {`{` + types + `,"places":[{"id":"a","name":"x","type":"Park","origin":{"hours":{"name":"n","cheked":"2026-01-01"}}}]}`, `"places[0].origin.hours.cheked"`},
+		"type":      {`{"types":[{"name":"Park","icon":["M0 0"],"colour":"red"}],"places":[]}`, `"types[0].colour"`},
+	} {
+		_, err := load(write(t, tc.body))
+		if err == nil || !strings.Contains(err.Error(), "unknown field") || !strings.Contains(err.Error(), tc.field) {
+			t.Errorf("%s: err = %v, want an unknown field error naming %s", name, err, tc.field)
+		}
+	}
+}

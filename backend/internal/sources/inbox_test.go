@@ -12,6 +12,7 @@ import (
 
 	"openlitfass/backend/internal/days"
 	"openlitfass/backend/internal/logging"
+	"openlitfass/backend/internal/strictjson"
 )
 
 func TestInboxRepeatOccurrences(t *testing.T) {
@@ -257,6 +258,74 @@ func TestInboxLogsMissingAndEmptyDirectory(t *testing.T) {
 	} {
 		if !strings.Contains(buf.String(), want) {
 			t.Errorf("log = %q, want %q", buf.String(), want)
+		}
+	}
+}
+
+func TestInboxRefusesUnknownFields(t *testing.T) {
+	for name, file := range map[string]string{
+		"top level":       `{"title":"Hof","date":"2099-01-01","startime":"09:00"}`,
+		"nested":          `{"title":"Hof","date":"2099-01-01","location":{"nme":"Hof"}}`,
+		"in repeat":       `{"title":"Hof","repeat":{"weekdays":["mo"],"from":"2000-01-03","until":"2099-12-31","dayAhead":7}}`,
+		"snake case name": `{"title":"Hof","date":"2099-01-01","ticket_required":true}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			dir := t.TempDir()
+			path := filepath.Join(dir, "hof.json")
+			if err := os.WriteFile(path, []byte(file), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			logger, buf := captureLog()
+
+			// Act
+			evs, err := NewInboxSource(dir, "", testClock, logger).Fetch(context.Background())
+
+			// Assert: the file is left in place and gives no event
+			if err != nil || len(evs) != 0 {
+				t.Errorf("events = %v, err = %v; want none", evs, err)
+			}
+			if _, err := os.Stat(path); err != nil {
+				t.Errorf("file removed: %v", err)
+			}
+			if got := buf.String(); !strings.Contains(got, `level=ERROR msg="inbox file invalid, left in place: fix and re-commit" file=`+path) || !strings.Contains(got, "unknown field") {
+				t.Errorf("log = %q, want an error line with the file and unknown field", got)
+			}
+		})
+	}
+}
+
+func TestInboxKnownFieldsStillLoad(t *testing.T) {
+	// Arrange: the fields the inbox doc lists, plus the ones that are
+	// ignored if present.
+	dir := t.TempDir()
+	file := `{"id":"x","source":"y","lastSeen":"2026-01-01","title":"Hof","date":"2099-01-01","startTime":"09:00","endTime":"10:00",
+	  "location":{"name":"Hof"},"price":{"free":true},"organizer":"o","url":"https://example.org","ticketRequired":true,"familyFriendly":true}`
+	if err := os.WriteFile(filepath.Join(dir, "hof.json"), []byte(file), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	evs, err := NewInboxSource(dir, "", testClock, nil).Fetch(context.Background())
+
+	// Assert
+	if err != nil || len(evs) != 1 {
+		t.Errorf("events = %v, err = %v; want one", evs, err)
+	}
+}
+
+func TestExampleInboxHasNoUnknownFields(t *testing.T) {
+	files, err := filepath.Glob("../../../example-instance/inbox/*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no example inbox files found: %v", err)
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := strictjson.Check(data, &inboxFile{}); err != nil {
+			t.Errorf("%s: %v", f, err)
 		}
 	}
 }

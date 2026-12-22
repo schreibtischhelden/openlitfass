@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/strictjson"
 )
 
 // Config is the content of <instance>/instance.json.
@@ -217,6 +218,9 @@ func Load(dir string) (Instance, error) {
 	var c Config
 	if err := json.Unmarshal(data, &c); err != nil {
 		return Instance{}, fmt.Errorf("parse %s: %w", path, err)
+	}
+	if err := strictjson.Check(data, &c); err != nil {
+		return Instance{}, fmt.Errorf("%s: %w", path, err)
 	}
 	if strings.TrimSpace(c.Name) == "" {
 		return Instance{}, fmt.Errorf(`%s: "name" is required`, path)

@@ -115,10 +115,10 @@ func TestUnreadRobotsTxtLogHasNoControlCharacters(t *testing.T) {
 	}{
 		{"status line with ESC and CR", func(req *http.Request) (*http.Response, error) {
 			return &http.Response{StatusCode: 500, Status: "500 Oops\x1b[31m\rFAKE", Body: http.NoBody, Request: req}, nil
-		}, `answered 500 Oops\x1b[31m\rFAKE`},
+		}, `answered 500 Oops�[31m�FAKE`},
 		{"transport error with line feed", func(*http.Request) (*http.Response, error) {
 			return nil, errors.New("x509: certificate is valid for evil.example\n2026/12/14 10:00:00 FAKE LOG LINE")
-		}, `evil.example\n2026/12/14 10:00:00 FAKE LOG LINE`},
+		}, `evil.example�2026/12/14 10:00:00 FAKE LOG LINE`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -150,7 +150,7 @@ func TestUnreadRobotsTxtLogHasNoControlCharacters(t *testing.T) {
 				}
 			}
 			if !strings.Contains(got, tt.wantLog) {
-				t.Errorf("log = %q, want the escaped %q", got, tt.wantLog)
+				t.Errorf("log = %q, want %q", got, tt.wantLog)
 			}
 		})
 	}

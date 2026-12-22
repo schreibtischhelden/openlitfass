@@ -37,6 +37,7 @@ import (
 
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/openinghours"
+	"openlitfass/backend/internal/strictjson"
 	"openlitfass/backend/internal/textclean"
 )
 
@@ -107,6 +108,9 @@ func Load(path string, clk model.Clock) (*File, error) {
 	}
 	var f File
 	if err := json.Unmarshal(data, &f); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if err := strictjson.Check(data, &f); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	types := map[string]bool{}

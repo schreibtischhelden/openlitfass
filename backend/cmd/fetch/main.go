@@ -49,8 +49,7 @@ func main() {
 
 	inst, err := instance.Load(instance.Dir(fs.Args()))
 	if err != nil {
-		settings.EarlyLogger(os.Stderr, flags).Error("instance not loaded", logging.Err(err))
-		os.Exit(1)
+		cli.FatalInstance(settings.EarlyLogger(os.Stderr, flags), err)
 	}
 	resolved, err := settings.ResolveSettings(inst.Config, flags)
 	if err != nil {

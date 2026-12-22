@@ -90,10 +90,10 @@ func OrDiscard(l *slog.Logger) *slog.Logger {
 	return l
 }
 
-// Text is an attribute for text from outside, cut to MaxTextLen bytes.
-// The handlers quote and escape control characters themselves.
+// Text is an attribute for text from outside, cut to MaxTextLen bytes, with
+// control characters and line separators replaced by U+FFFD.
 func Text(key, s string) slog.Attr {
-	return slog.String(key, Cut(s))
+	return slog.String(key, controlReplacer.Replace(Cut(s)))
 }
 
 // Err is the attribute "err" for err, its text cut like Text; nil errors
@@ -102,7 +102,7 @@ func Err(err error) slog.Attr {
 	if err == nil {
 		return slog.Attr{}
 	}
-	return slog.String("err", Cut(err.Error()))
+	return slog.String("err", controlReplacer.Replace(Cut(err.Error())))
 }
 
 // Cut cuts s to at most MaxTextLen bytes, at a rune boundary, and marks

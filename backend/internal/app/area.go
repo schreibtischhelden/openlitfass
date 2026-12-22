@@ -29,7 +29,7 @@ func loadAreaPlaces(inst instance.Instance, areas map[string]*config.Area, clk m
 	}
 	pl, err := places.Load(inst.Path(places.FileName), clk)
 	if err != nil {
-		logging.OrDiscard(l).Warn("places file not usable, area filters use only the events' own coordinates", slog.String("file", places.FileName), logging.Err(err))
+		logging.OrDiscard(l).Error("places file not usable, area filters use only the events' own coordinates", slog.String("file", places.FileName), logging.Err(err))
 		return nil
 	}
 	return pl

@@ -174,3 +174,61 @@ func TestSourceWithAuthEnvEndToEnd(t *testing.T) {
 		})
 	}
 }
+
+func TestLogMissingAuth(t *testing.T) {
+	env := map[string]string{"OL_AUTH_SET": "x", "OL_AUTH_EMPTY": ""}
+	getenv := func(k string) string { return env[k] }
+	for name, tc := range map[string]struct {
+		authEnv string
+		want    bool
+	}{
+		"no authEnv": {"", false},
+		"set":        {"OL_AUTH_SET", false},
+		"empty":      {"OL_AUTH_EMPTY", true},
+		"unset":      {"OL_AUTH_GONE", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			logger, buf := captureLog()
+
+			// Act
+			got := logMissingAuth(logger, config.SourceConfig{Name: "kulturamt", AuthEnv: tc.authEnv}, getenv)
+
+			// Assert
+			if got != tc.want {
+				t.Errorf("logged = %v, want %v", got, tc.want)
+			}
+			line := buf.String()
+			if tc.want {
+				for _, s := range []string{`level=ERROR msg="authEnv variable not set or empty, source not fetched" source=kulturamt env=` + tc.authEnv} {
+					if !strings.Contains(line, s) {
+						t.Errorf("log = %q, want %q", line, s)
+					}
+				}
+			} else if line != "" {
+				t.Errorf("log = %q, want nothing", line)
+			}
+		})
+	}
+}
+
+func TestAllLogsMissingAuthEveryRun(t *testing.T) {
+	// Arrange
+	t.Setenv("OL_AUTH_GONE", "")
+	cfg := config.SourceConfig{Name: "kulturamt", Type: "ical", URL: "https://example.org/a.ics", AuthEnv: "OL_AUTH_GONE"}
+	disabled := config.SourceConfig{Name: "paused", Type: "ical", URL: "https://example.org/b.ics", AuthEnv: "OL_AUTH_GONE", Disabled: true}
+	logger, buf := captureLog()
+
+	// Act
+	for i := 0; i < 2; i++ {
+		All(config.Loaded{Configs: []config.SourceConfig{cfg, disabled}}, t.TempDir(), "", Run{Client: httpfetch.New(), Clock: testClock, Log: logger})
+	}
+
+	// Assert
+	if got := strings.Count(buf.String(), `msg="authEnv variable not set or empty, source not fetched" source=kulturamt env=OL_AUTH_GONE`); got != 2 {
+		t.Errorf("%d error lines, want one per run; log = %q", got, buf.String())
+	}
+	if strings.Contains(buf.String(), "source=paused env=") {
+		t.Errorf("a disabled source got an error line: %q", buf.String())
+	}
+}

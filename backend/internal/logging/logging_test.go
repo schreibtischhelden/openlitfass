@@ -78,8 +78,8 @@ func TestTextAndErrEscapeAndCutText(t *testing.T) {
 	if strings.Count(out, "\n") != 1 || strings.ContainsAny(strings.TrimSuffix(out, "\n"), "\x1b\r\n") {
 		t.Fatalf("log line holds raw control characters: %q", out)
 	}
-	if !strings.Contains(out, `reason="answered 500 Oops\x1b[31m\rFAKE\nlevel=ERROR"`) {
-		t.Errorf("log = %q, want the escaped reason", out)
+	if !strings.Contains(out, `reason="answered 500 Oops�[31m�FAKE�level=ERROR"`) {
+		t.Errorf("log = %q, want control characters replaced", out)
 	}
 	_, errText, _ := strings.Cut(out, "err=")
 	if !strings.HasSuffix(strings.TrimSpace(errText), `…`) || len(errText) > MaxTextLen+10 || !utf8.ValidString(errText) {

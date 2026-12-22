@@ -544,13 +544,13 @@ func TestFetchLogEscapesControlCharactersFromSourceServers(t *testing.T) {
 			t.Errorf("log line %q holds raw control characters", line)
 		}
 	}
-	for _, want := range []string{`reason="answered 500 Oops\x1b[31m\rFAKE"`, `level=ERROR msg="source failed" source=evil `} {
+	for _, want := range []string{`reason="answered 500 Oops�[31m�FAKE"`, `level=ERROR msg="source failed" source=evil `} {
 		if !strings.Contains(got, want) {
 			t.Errorf("log = %q, want %q", got, want)
 		}
 	}
-	if !strings.Contains(got, `unexpected status 500 Oops\x1b[31m\rFAKE`) {
-		t.Errorf("log = %q, want the escaped status line in the source error", got)
+	if !strings.Contains(got, `unexpected status 500 Oops�[31m�FAKE`) {
+		t.Errorf("log = %q, want the status line with control characters replaced in the source error", got)
 	}
 }
 
