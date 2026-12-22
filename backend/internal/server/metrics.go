@@ -26,9 +26,10 @@ var blockReasons = []string{httpfetch.BlockRobots, httpfetch.BlockTDM, httpfetch
 // metricsState is the part of the server state only /metrics needs.
 // Guarded by Server.mu.
 type metricsState struct {
-	fetchRuns map[string]uint64 // result -> count: ok, partial, failed, error, nothing
-	builds    map[string]uint64 // result -> count: ok, failed
-	requests  map[string]uint64 // status class -> count: 2xx, 3xx, 4xx, 5xx
+	fetchRuns map[string]uint64        // result -> count: ok, partial, failed, error, nothing
+	builds    map[string]uint64        // result -> count: ok, failed
+	requests  map[string]uint64        // status class -> count: 2xx, 3xx, 4xx, 5xx
+	durations map[string]*durationHist // status class -> request durations
 	lastFetch *app.FetchResult
 	events    eventStats
 }
@@ -47,6 +48,7 @@ func (m *metricsState) init() {
 		m.fetchRuns = map[string]uint64{}
 		m.builds = map[string]uint64{}
 		m.requests = map[string]uint64{}
+		m.durations = map[string]*durationHist{}
 	}
 }
 
@@ -154,6 +156,10 @@ func (s *Server) WriteMetrics(w io.Writer) {
 	for k, v := range ms.requests {
 		reqs[k] = v
 	}
+	durs := map[string]durationHist{}
+	for k, v := range ms.durations {
+		durs[k] = *v
+	}
 	last := ms.lastFetch
 	ev := ms.events
 	s.mu.Unlock()
@@ -161,8 +167,8 @@ func (s *Server) WriteMetrics(w io.Writer) {
 	inst := s.Instance.Config.Name
 	m := &metricWriter{w: w, seen: map[string]bool{}}
 
-	m.head("openlitfass_info", "gauge", "Version and instance of this openLitfass server (always 1).")
-	m.val("openlitfass_info", []string{"version", settings.Version, "instance", inst}, 1)
+	m.head("openlitfass_info", "gauge", "Version and instance name of this openLitfass server (always 1).")
+	m.val("openlitfass_info", []string{"version", settings.Version, "instance_name", inst}, 1)
 
 	m.head("openlitfass_up", "gauge", "1 if the site is being served.")
 	up := 0.0
@@ -192,6 +198,11 @@ func (s *Server) WriteMetrics(w io.Writer) {
 	m.head("openlitfass_http_requests_total", "counter", "HTTP requests served, by status class.")
 	for _, c := range []string{"2xx", "3xx", "4xx", "5xx"} {
 		m.val("openlitfass_http_requests_total", []string{"code", c}, float64(reqs[c]))
+	}
+
+	m.head("openlitfass_http_request_duration_seconds", "histogram", "HTTP request duration in seconds, by status class.")
+	for _, c := range []string{"2xx", "3xx", "4xx", "5xx"} {
+		durs[c].write(m, c)
 	}
 
 	if conns := s.conns.Load(); conns != nil {
@@ -262,6 +273,8 @@ func (s *Server) WriteMetrics(w io.Writer) {
 		}
 	}
 
+	writeRuntimeMetrics(m)
+
 	if ev.loaded {
 		m.head("openlitfass_events", "gauge", "Events currently published (data/events.json).")
 		m.val("openlitfass_events", nil, float64(ev.total))
@@ -303,12 +316,52 @@ func (r *statusRecorder) WriteHeader(code int) {
 // countRequests wraps h and counts responses by status class.
 func (s *Server) countRequests(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, code: http.StatusOK}
 		h.ServeHTTP(rec, r)
 		class := fmt.Sprintf("%dxx", rec.code/100)
 		s.mu.Lock()
 		s.metrics.init()
 		s.metrics.requests[class]++
+		s.metrics.observeDuration(class, time.Since(start))
 		s.mu.Unlock()
 	})
+}
+
+// durationBuckets are the upper bounds (seconds) of the request duration
+// histogram; the +Inf bucket is implicit. Fixed so series stay comparable.
+var durationBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10}
+
+// durationHist is a Prometheus histogram: counts[i] holds the observations
+// in bucket i only (not cumulative); the last slot is +Inf.
+type durationHist struct {
+	counts [12]uint64 // len(durationBuckets)+1
+	sum    float64
+	count  uint64
+}
+
+func (m *metricsState) observeDuration(class string, d time.Duration) {
+	h := m.durations[class]
+	if h == nil {
+		h = &durationHist{}
+		m.durations[class] = h
+	}
+	sec := d.Seconds()
+	i := sort.SearchFloat64s(durationBuckets, sec) // first bound >= sec
+	h.counts[i]++
+	h.sum += sec
+	h.count++
+}
+
+// write emits the cumulative buckets, sum and count for one status class.
+func (h durationHist) write(m *metricWriter, class string) {
+	const name = "openlitfass_http_request_duration_seconds"
+	var cum uint64
+	for i, le := range durationBuckets {
+		cum += h.counts[i]
+		m.val(name+"_bucket", []string{"code", class, "le", formatFloat(le)}, float64(cum))
+	}
+	m.val(name+"_bucket", []string{"code", class, "le", "+Inf"}, float64(h.count))
+	m.val(name+"_sum", []string{"code", class}, h.sum)
+	m.val(name+"_count", []string{"code", class}, float64(h.count))
 }
