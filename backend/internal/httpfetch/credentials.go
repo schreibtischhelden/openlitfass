@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"regexp"
 	"strings"
@@ -92,3 +93,19 @@ func parseCredentials(value string) (string, error) {
 // unicode.IsControl, which textclean uses for event text: the C1 range is
 // legal in a header value, and a password may contain it.
 func isControl(r rune) bool { return r < 0x20 || r == 0x7f }
+
+// String names the variable the credentials came from; the value is never
+// part of it, so %v and %s of a Credentials (or a struct holding one) leak
+// nothing.
+func (c *Credentials) String() string {
+	if c == nil {
+		return "no credentials"
+	}
+	return "credentials from " + c.env + " (redacted)"
+}
+
+// LogValue makes slog log the same redacted text as String.
+func (c *Credentials) LogValue() slog.Value { return slog.StringValue(c.String()) }
+
+// GoString keeps %#v from printing the fields.
+func (c *Credentials) GoString() string { return c.String() }

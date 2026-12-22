@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -322,5 +323,29 @@ func TestRejectedCredentialsAreAFailureNotABlock(t *testing.T) {
 				t.Errorf("error %q contains the credentials", err)
 			}
 		})
+	}
+}
+
+func TestCredentialsAreRedactedWhenPrinted(t *testing.T) {
+	// Arrange
+	u, _ := url.Parse("https://example.org/feed.ics")
+	c, err := NewCredentials("OL_AUTH_X", "basic:"+testUser+":"+testPassword, u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf strings.Builder
+	slog.New(slog.NewTextHandler(&buf, nil)).Info("test", slog.Any("auth", c))
+
+	// Act
+	outputs := []string{fmt.Sprint(c), fmt.Sprintf("%v %+v %s", c, c, c), fmt.Sprintf("%#v", c), buf.String()}
+
+	// Assert
+	for _, out := range outputs {
+		if strings.Contains(out, testPassword) || strings.Contains(out, base64.StdEncoding.EncodeToString([]byte(testUser+":"+testPassword))) {
+			t.Errorf("output leaks the credentials: %q", out)
+		}
+	}
+	if got, want := c.String(), "credentials from OL_AUTH_X (redacted)"; got != want {
+		t.Errorf("String() = %q, want %q", got, want)
 	}
 }
