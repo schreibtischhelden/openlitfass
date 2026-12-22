@@ -85,11 +85,19 @@ func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettin
 		return res, fmt.Errorf("load category registry: %w", err)
 	}
 
-	httpfetch.SetUserAgent(settings.Version, cfg.Contact)
-	httpfetch.SetAllowPrivateAddresses(cfg.AllowPrivateAddresses)
-	sources.SetMaxEventsPerSource(cfg.MaxEventsPerSource)
-	sources.StartRun()
-	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile(), clk)
+	// Everything the sources of this run share travels in run; nothing is
+	// left in package state, so runs do not affect each other.
+	cache := openHTTPCache(inst, cfg)
+	run := sources.Run{
+		Client: httpfetch.New(
+			httpfetch.WithUserAgent(settings.Version, cfg.Contact),
+			httpfetch.WithPrivateAddresses(cfg.AllowPrivateAddresses),
+			httpfetch.WithHTTPCache(cache),
+		),
+		Clock:     clk,
+		MaxEvents: cfg.MaxEventsPerSource,
+	}
+	all := sources.All(inst.SourcesDir(), inst.InboxDir(), inst.HolidaysFile(), run)
 	res.Sources = len(all)
 	if len(all) == 0 {
 		log.Printf("no sources configured; leaving %s untouched", outPath)
@@ -106,10 +114,6 @@ func Fetch(ctx context.Context, inst instance.Instance, cfg settings.FetchSettin
 
 	started := time.Now()
 	defer func() { res.Duration = time.Since(started) }()
-
-	cache := openHTTPCache(inst, cfg)
-	httpfetch.SetHTTPCache(cache)
-	defer httpfetch.SetHTTPCache(nil)
 
 	// Several hosts at a time, one source per host at a time; the
 	// outcomes come back in the order of all, so what follows does not

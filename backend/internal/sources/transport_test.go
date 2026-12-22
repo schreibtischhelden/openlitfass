@@ -10,14 +10,14 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -26,24 +26,29 @@ import (
 	"openlitfass/backend/internal/mapping"
 )
 
-// The test servers of this package listen on loopback, which the dial
-// guard refuses by default. Tests that are not about the guard run with
-// the operator's opt-in; the guard tests switch it off again (guardOn).
-func TestMain(m *testing.M) {
-	httpfetch.SetAllowPrivateAddresses(true)
-	os.Exit(m.Run())
-}
-
-// guardOn runs the rest of the test with the production default (private
-// addresses refused), but treats the given loopback test servers as public
-// hosts.
-func guardOn(t *testing.T, public ...*httptest.Server) {
-	t.Helper()
-	addrs := make([]netip.AddrPort, 0, len(public))
-	for _, srv := range public {
-		addrs = append(addrs, netip.MustParseAddrPort(srv.Listener.Addr().String()))
+// guardedClient is a client that refuses private addresses. With no
+// servers it is the production default. Given loopback test servers, which
+// stand in for public hosts, it reaches those and refuses every other
+// address as httpfetch's dial guard (tested in package httpfetch) refuses
+// a private one.
+func guardedClient(public ...*httptest.Server) *httpfetch.Client {
+	if len(public) == 0 {
+		return httpfetch.New()
 	}
-	httpfetch.GuardDialsForTest(t, addrs...)
+	allowed := map[string]bool{}
+	for _, srv := range public {
+		allowed[srv.Listener.Addr().String()] = true
+	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	dialer := &net.Dialer{Control: func(_, address string, _ syscall.RawConn) error {
+		if allowed[address] {
+			return nil
+		}
+		host, _, _ := net.SplitHostPort(address)
+		return &httpfetch.PrivateAddressError{Address: host}
+	}}
+	tr.DialContext = dialer.DialContext
+	return httpfetch.New(httpfetch.WithTransport(tr))
 }
 
 // privateAddressError returns the *httpfetch.PrivateAddressError in err's
@@ -145,16 +150,13 @@ func otherHost(srv *httptest.Server) string {
 	return strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
 }
 
-// useCache switches the process-wide HTTP cache to a new one in dir for
-// the rest of the test.
+// useCache opens an HTTP cache in dir.
 func useCache(t *testing.T, dir string) *httpfetch.HTTPCache {
 	t.Helper()
 	c, err := httpfetch.OpenHTTPCache(dir, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	httpfetch.SetHTTPCache(c)
-	t.Cleanup(func() { httpfetch.SetHTTPCache(nil) })
 	return c
 }
 
@@ -304,8 +306,8 @@ func newGzipBombServer(t *testing.T, size int64, header http.Header) *httptest.S
 }
 
 func TestEverySourceTypeSendsTheUserAgent(t *testing.T) {
-	httpfetch.SetUserAgent("1.2.3", "https://instance.example")
-	t.Cleanup(func() { httpfetch.SetUserAgent("", "") })
+	t.Parallel()
+	run := runAt(liveClock, httpfetch.WithUserAgent("1.2.3", "https://instance.example"))
 	want := "openLitfass/1.2.3 (+https://openlitfass.org; +https://instance.example)"
 	rec := newUARecorder(t, "")
 	m := &mapping.SourceMapping{Title: mapping.FieldRule{Path: "title"}}
@@ -316,27 +318,27 @@ func TestEverySourceTypeSendsTheUserAgent(t *testing.T) {
 		fetch func(ctx context.Context) error
 	}{
 		{"rss", "/rss", func(ctx context.Context) error {
-			_, err := NewRSSSource(config.SourceConfig{Name: "rss", URL: rec.URL + "/rss", Mapping: m}, liveClock).Fetch(ctx)
+			_, err := NewRSSSource(config.SourceConfig{Name: "rss", URL: rec.URL + "/rss", Mapping: m}, run).Fetch(ctx)
 			return err
 		}},
 		{"json", "/json", func(ctx context.Context) error {
-			_, err := NewJSONSource(config.SourceConfig{Name: "json", URL: rec.URL + "/json", Mapping: m}, liveClock).Fetch(ctx)
+			_, err := NewJSONSource(config.SourceConfig{Name: "json", URL: rec.URL + "/json", Mapping: m}, run).Fetch(ctx)
 			return err
 		}},
 		{"html", "/html", func(ctx context.Context) error {
-			_, err := NewHTMLSource(config.SourceConfig{Name: "html", URL: rec.URL + "/html", ItemSelector: "div", Mapping: m}, liveClock).Fetch(ctx)
+			_, err := NewHTMLSource(config.SourceConfig{Name: "html", URL: rec.URL + "/html", ItemSelector: "div", Mapping: m}, run).Fetch(ctx)
 			return err
 		}},
 		{"ical", "/ical", func(ctx context.Context) error {
-			_, err := NewICalSource(config.SourceConfig{Name: "ical", URL: rec.URL + "/ical"}, liveClock).Fetch(ctx)
+			_, err := NewICalSource(config.SourceConfig{Name: "ical", URL: rec.URL + "/ical"}, run).Fetch(ctx)
 			return err
 		}},
 		{"wcs", "/wp-admin/admin-ajax.php", func(ctx context.Context) error {
-			_, err := NewWCSSource(config.SourceConfig{Name: "wcs", URL: rec.URL}, liveClock).Fetch(ctx)
+			_, err := NewWCSSource(config.SourceConfig{Name: "wcs", URL: rec.URL}, run).Fetch(ctx)
 			return err
 		}},
 		{"step", "/step", func(ctx context.Context) error {
-			_, err := fetchBody(ctx, rec.URL+"/step", "text/html")
+			_, err := fetchBody(ctx, run.Client, rec.URL+"/step", "text/html")
 			return err
 		}},
 	}
@@ -361,9 +363,10 @@ func TestEverySourceTypeSendsTheUserAgent(t *testing.T) {
 }
 
 func TestBlockedSourceReportsTheReason(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	rec := newUARecorder(t, "User-agent: openLitfass\nDisallow: /\n")
-	src := NewJSONSource(config.SourceConfig{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}}, liveClock)
+	src := NewJSONSource(config.SourceConfig{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}}, runAt(liveClock))
 
 	// Act
 	_, err := src.Fetch(context.Background())
@@ -378,11 +381,12 @@ func TestBlockedSourceReportsTheReason(t *testing.T) {
 }
 
 func TestFetchBodyRejectsAGzipBomb(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	srv := newGzipBombServer(t, 8*httpfetch.MaxResponseBody, nil)
 
 	// Act
-	body, err := fetchBody(context.Background(), srv.URL+"/feed", "*/*")
+	body, err := fetchBody(context.Background(), testClient(), srv.URL+"/feed", "*/*")
 
 	// Assert
 	if !errors.Is(err, httpfetch.ErrResponseTooLarge) || body != nil {
@@ -394,13 +398,13 @@ func TestFetchBodyRejectsAGzipBomb(t *testing.T) {
 }
 
 func TestFetchBodyRejectsAnOversizedCacheableResponse(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	srv := newGzipBombServer(t, 2*httpfetch.MaxResponseBody, http.Header{"Etag": {`"v1"`}})
 	dir := t.TempDir()
-	useCache(t, dir)
 
 	// Act
-	_, err := fetchBody(context.Background(), srv.URL+"/feed", "*/*")
+	_, err := fetchBody(context.Background(), testClient(httpfetch.WithHTTPCache(useCache(t, dir))), srv.URL+"/feed", "*/*")
 
 	// Assert
 	if !errors.Is(err, httpfetch.ErrResponseTooLarge) {
@@ -412,6 +416,7 @@ func TestFetchBodyRejectsAnOversizedCacheableResponse(t *testing.T) {
 }
 
 func TestSourcesRejectAnOversizedResponse(t *testing.T) {
+	t.Parallel()
 	srv := newGzipBombServer(t, 2*httpfetch.MaxResponseBody, nil)
 	for _, typ := range []string{"rss", "json", "ical", "html"} {
 		t.Run(typ, func(t *testing.T) {
@@ -419,7 +424,7 @@ func TestSourcesRejectAnOversizedResponse(t *testing.T) {
 			cfg := stepConfig(t, `{"type": "`+typ+`", "url": "`+srv.URL+`/feed", "itemSelector": ".event"}`)
 
 			// Act
-			_, err := newTypedSource(cfg, liveClock).Fetch(context.Background())
+			_, err := newTypedSource(cfg, runAt(liveClock)).Fetch(context.Background())
 
 			// Assert
 			if !errors.Is(err, httpfetch.ErrResponseTooLarge) {
@@ -430,6 +435,7 @@ func TestSourcesRejectAnOversizedResponse(t *testing.T) {
 }
 
 func TestHTTPCacheServesAMultiStepSourceUnchanged(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	ws := newWidgetServer(t)
 	site := httptest.NewServer(etagged(ws.Config.Handler))
@@ -444,12 +450,12 @@ func TestHTTPCacheServesAMultiStepSourceUnchanged(t *testing.T) {
   "url": "`+site.URL+`/items?layout=list",
   "forEach": { "var": "ids", "param": "object[]", "batch": 2 },`+widgetItemFields+`
 }`)
-	useCache(t, t.TempDir())
-	first := titles(t, cfg)
+	run := runAt(liveClock, httpfetch.WithHTTPCache(useCache(t, t.TempDir())))
+	first := titlesWith(t, cfg, run)
 	ctx, stats := httpfetch.WithFetchStats(context.Background())
 
 	// Act
-	evs, err := newStepSource(cfg, newTypedSource, liveClock).Fetch(ctx)
+	evs, err := newStepSource(cfg, newTypedSource, run).Fetch(ctx)
 
 	// Assert
 	if err != nil {
@@ -468,6 +474,7 @@ func TestHTTPCacheServesAMultiStepSourceUnchanged(t *testing.T) {
 }
 
 func TestStepSourceStopsAtARateLimit(t *testing.T) {
+	t.Parallel()
 	// Arrange: the first of three forEach requests is rate-limited
 	srv := newSite(t, "", func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -486,7 +493,7 @@ func TestStepSourceStopsAtARateLimit(t *testing.T) {
   "forEach": {"var": "ids", "param": "id"},
   "mapping": {"title": {"path": "title"}}
 }`)
-	src := newStepSource(cfg, newTypedSource, liveClock)
+	src := newStepSource(cfg, newTypedSource, runAt(liveClock))
 
 	// Act
 	_, err := src.Fetch(context.Background())

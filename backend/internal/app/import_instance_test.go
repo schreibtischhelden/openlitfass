@@ -77,6 +77,7 @@ func TestImportedEventsTravelOneHop(t *testing.T) {
 }
 
 func TestEventsFormatReadAndWrittenMatch(t *testing.T) {
+	t.Parallel()
 	if sources.EventsFormat != writer.Format {
 		t.Fatalf("writer.Format = %d but sources.EventsFormat = %d: raise both together", writer.Format, sources.EventsFormat)
 	}

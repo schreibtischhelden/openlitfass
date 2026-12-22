@@ -24,6 +24,7 @@ import (
 )
 
 func TestFetchDropsSourceBlockedByRobotsTxt(t *testing.T) {
+	t.Parallel()
 	// Arrange: "open" may be fetched, "closed" is disallowed by robots.txt
 	// and has an upcoming event from an earlier run.
 	inst, _ := testInstance(t)
@@ -85,6 +86,7 @@ func TestFetchDropsSourceBlockedByRobotsTxt(t *testing.T) {
 }
 
 func TestFetchKeepsEventsOfRateLimitedSource(t *testing.T) {
+	t.Parallel()
 	// Arrange: "busy" answers 429 and has an upcoming event from an earlier
 	// run; "open" on another server still works.
 	inst, _ := testInstance(t)
@@ -160,6 +162,7 @@ func writeJSONSource(t *testing.T, inst instance.Instance, name, url string) {
 }
 
 func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
+	t.Parallel()
 	// Arrange: a feed with an ETag; the second run gets 304.
 	inst, web := testInstance(t)
 	future := testNow.AddDate(0, 0, 3).Format("2006-01-02")
@@ -207,6 +210,7 @@ func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 }
 
 func TestFetchWithHTTPCacheOffWritesNoCache(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	inst, _ := testInstance(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -228,6 +232,7 @@ func TestFetchWithHTTPCacheOffWritesNoCache(t *testing.T) {
 }
 
 func TestFetchRefusesPrivateAddressByDefault(t *testing.T) {
+	t.Parallel()
 	// Arrange: a source on loopback with an upcoming event from an earlier
 	// run; the settings leave AllowPrivateAddresses at its default.
 	inst, _ := testInstance(t)
@@ -281,6 +286,7 @@ func TestFetchRefusesPrivateAddressByDefault(t *testing.T) {
 }
 
 func TestFetchKeepsRunningWhenASourceIsOverItsLimits(t *testing.T) {
+	t.Parallel()
 	// Arrange: with 5 events per source, "flood" answers with more than the
 	// 50 items a source may deliver and has an upcoming event from an
 	// earlier run; "many" has 8 valid events; "open" is an ordinary source.
@@ -403,6 +409,7 @@ func TestFetchPrunesHTTPCacheAfterARunThatEndsAtTheTimeLimit(t *testing.T) {
 }
 
 func TestFetchHangingHostDoesNotStarveTheSourcesBehindIt(t *testing.T) {
+	t.Parallel()
 	// Arrange: the scenario of the denial-of-service test of 2026-12-06 -
 	// four sources on a host that never answers, ahead of two healthy
 	// sources on another host, and a run limit shorter than the hanging

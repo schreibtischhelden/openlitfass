@@ -89,22 +89,19 @@ func (s *versionedSite) requestCount() int {
 	return len(s.requests)
 }
 
-// useCache switches the process-wide HTTP cache to a new one in dir for
-// the rest of the test.
+// useCache opens a cache in dir.
 func useCache(t *testing.T, dir string) *HTTPCache {
 	t.Helper()
 	c, err := OpenHTTPCache(dir, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	SetHTTPCache(c)
-	t.Cleanup(func() { SetHTTPCache(nil) })
 	return c
 }
 
-// newCachingClient is httpClient with its own robots.txt cache.
-func newCachingClient() *http.Client {
-	return &http.Client{Transport: withHTTPCache(newPoliteTransport(http.DefaultTransport))}
+// newCachingClient is a Client on c with its own per-host state.
+func newCachingClient(c *HTTPCache) *http.Client {
+	return &http.Client{Transport: withHTTPCache(newPoliteTransport(http.DefaultTransport), c)}
 }
 
 type fetched struct {
@@ -140,10 +137,10 @@ func entryFiles(t *testing.T, dir string) []string {
 }
 
 func TestHTTPCacheServesNotModifiedAsStoredBody(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	site := newVersionedSite(t, `[{"title":"v1"}]`, `"v1"`)
-	useCache(t, t.TempDir())
-	client := newCachingClient()
+	client := newCachingClient(useCache(t, t.TempDir()))
 	first := cachedGet(t, client, site.URL+"/events")
 
 	// Act
@@ -165,12 +162,12 @@ func TestHTTPCacheServesNotModifiedAsStoredBody(t *testing.T) {
 }
 
 func TestHTTPCacheSendsIfModifiedSince(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	lm := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC).Format(http.TimeFormat)
 	site := newVersionedSite(t, "feed", "")
 	site.set(func(s *versionedSite) { s.lastModified = lm })
-	useCache(t, t.TempDir())
-	client := newCachingClient()
+	client := newCachingClient(useCache(t, t.TempDir()))
 	cachedGet(t, client, site.URL+"/feed")
 
 	// Act
@@ -186,10 +183,10 @@ func TestHTTPCacheSendsIfModifiedSince(t *testing.T) {
 }
 
 func TestHTTPCacheReplacesEntryWhenContentChanged(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	site := newVersionedSite(t, "old", `"1"`)
-	useCache(t, t.TempDir())
-	client := newCachingClient()
+	client := newCachingClient(useCache(t, t.TempDir()))
 	cachedGet(t, client, site.URL+"/events")
 	site.set(func(s *versionedSite) { s.body, s.etag = "new", `"2"` })
 
@@ -207,6 +204,7 @@ func TestHTTPCacheReplacesEntryWhenContentChanged(t *testing.T) {
 }
 
 func TestHTTPCacheStoresNothingWithoutPermission(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		etag         string
@@ -221,8 +219,8 @@ func TestHTTPCacheStoresNothingWithoutPermission(t *testing.T) {
 			site := newVersionedSite(t, "body", tt.etag)
 			site.set(func(s *versionedSite) { s.cacheControl = tt.cacheControl })
 			dir := t.TempDir()
-			useCache(t, dir)
-			client := newCachingClient()
+			cache := useCache(t, dir)
+			client := newCachingClient(cache)
 			cachedGet(t, client, site.URL+"/events")
 
 			// Act
@@ -243,11 +241,12 @@ func TestHTTPCacheStoresNothingWithoutPermission(t *testing.T) {
 }
 
 func TestHTTPCacheNoStoreRemovesAnOldEntry(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	site := newVersionedSite(t, "v1", `"v1"`)
 	dir := t.TempDir()
-	useCache(t, dir)
-	client := newCachingClient()
+	cache := useCache(t, dir)
+	client := newCachingClient(cache)
 	cachedGet(t, client, site.URL+"/events")
 	site.set(func(s *versionedSite) { s.etag, s.body, s.cacheControl = `"v2"`, "v2", "no-store" })
 
@@ -261,6 +260,7 @@ func TestHTTPCacheNoStoreRemovesAnOldEntry(t *testing.T) {
 }
 
 func TestHTTPCacheDiscardsDamagedEntries(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		damage func(entry []byte) []byte
@@ -284,8 +284,8 @@ func TestHTTPCacheDiscardsDamagedEntries(t *testing.T) {
 			// Arrange
 			site := newVersionedSite(t, `[{"title":"stored"}]`, `"v1"`)
 			dir := t.TempDir()
-			useCache(t, dir)
-			client := newCachingClient()
+			cache := useCache(t, dir)
+			client := newCachingClient(cache)
 			cachedGet(t, client, site.URL+"/events")
 			files := entryFiles(t, dir)
 			if len(files) != 1 {
@@ -317,15 +317,16 @@ func TestHTTPCacheDiscardsDamagedEntries(t *testing.T) {
 }
 
 func TestHTTPCacheNeverServesABlockedSource(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	site := newVersionedSite(t, "events", `"v1"`)
-	useCache(t, t.TempDir())
-	cachedGet(t, newCachingClient(), site.URL+"/events")
+	cache := useCache(t, t.TempDir())
+	cachedGet(t, newCachingClient(cache), site.URL+"/events")
 	site.set(func(s *versionedSite) { s.robots = "User-agent: openLitfass\nDisallow: /\n" })
 	before := site.requestCount()
 
 	// Act
-	got := cachedGet(t, newCachingClient(), site.URL+"/events")
+	got := cachedGet(t, newCachingClient(cache), site.URL+"/events")
 
 	// Assert
 	if BlockReason(got.err) != BlockRobots {
@@ -337,6 +338,7 @@ func TestHTTPCacheNeverServesABlockedSource(t *testing.T) {
 }
 
 func TestHTTPCacheSkipsUncacheableRequests(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		method string
@@ -352,7 +354,7 @@ func TestHTTPCacheSkipsUncacheableRequests(t *testing.T) {
 			// Arrange
 			site := newVersionedSite(t, "body", `"v1"`)
 			dir := t.TempDir()
-			useCache(t, dir)
+			cache := useCache(t, dir)
 			req := httptest.NewRequest(tt.method, site.URL+"/events", nil)
 			req.RequestURI = ""
 			if tt.header != "" {
@@ -360,7 +362,7 @@ func TestHTTPCacheSkipsUncacheableRequests(t *testing.T) {
 			}
 
 			// Act
-			resp, err := newCachingClient().Do(req)
+			resp, err := newCachingClient(cache).Do(req)
 
 			// Assert
 			if err != nil {
@@ -375,18 +377,19 @@ func TestHTTPCacheSkipsUncacheableRequests(t *testing.T) {
 }
 
 func TestHTTPCachePruneRemovesEntriesNotUsedInTheRun(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	site := newVersionedSite(t, "body", `"v1"`)
 	dir := t.TempDir()
-	useCache(t, dir)
-	client := newCachingClient()
+	cache := useCache(t, dir)
+	client := newCachingClient(cache)
 	cachedGet(t, client, site.URL+"/kept")
 	cachedGet(t, client, site.URL+"/gone")
 	if err := os.WriteFile(filepath.Join(dir, cacheTmp+"left-over"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	next := useCache(t, dir)
-	cachedGet(t, client, site.URL+"/kept")
+	cachedGet(t, newCachingClient(next), site.URL+"/kept")
 
 	// Act
 	res, err := next.Prune(true)
@@ -410,10 +413,10 @@ func keyFor(url string) string {
 }
 
 func TestHTTPCacheOffWithoutCache(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	site := newVersionedSite(t, "body", `"v1"`)
-	SetHTTPCache(nil)
-	client := newCachingClient()
+	client := newCachingClient(nil)
 	cachedGet(t, client, site.URL+"/events")
 
 	// Act
@@ -462,6 +465,7 @@ func entryKeys(t *testing.T, dir string) []string {
 }
 
 func TestHTTPCachePrune(t *testing.T) {
+	t.Parallel()
 	const day = 24 * time.Hour
 	tests := []struct {
 		name     string
@@ -505,6 +509,7 @@ func TestHTTPCachePrune(t *testing.T) {
 }
 
 func TestHTTPCachePruneRemovesTemporaryFilesAfterAnIncompleteRun(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	dir := t.TempDir()
 	c, err := OpenHTTPCache(dir, 0)
@@ -528,6 +533,7 @@ func TestHTTPCachePruneRemovesTemporaryFilesAfterAnIncompleteRun(t *testing.T) {
 // the source's URLs change with every run (a date or a cursor in them).
 // Without a size limit the cache grew by the run's responses every time.
 func TestHTTPCacheStaysWithinItsLimitWhenRunsNeverComplete(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	const limit = 64 << 10
 	page := strings.Repeat("x", 10<<10)
@@ -541,15 +547,12 @@ func TestHTTPCacheStaysWithinItsLimitWhenRunsNeverComplete(t *testing.T) {
 	}))
 	t.Cleanup(site.Close)
 	dir := t.TempDir()
-	client := newCachingClient()
-
 	for run := range 10 {
 		c, err := OpenHTTPCache(dir, limit)
 		if err != nil {
 			t.Fatal(err)
 		}
-		SetHTTPCache(c)
-		t.Cleanup(func() { SetHTTPCache(nil) })
+		client := newCachingClient(c)
 		for p := range 3 {
 			if got := cachedGet(t, client, fmt.Sprintf("%s/events?run=%d&page=%d", site.URL, run, p)); got.err != nil || got.body != page {
 				t.Fatalf("run %d page %d: %d bytes, %v", run, p, len(got.body), got.err)
@@ -586,12 +589,13 @@ func dirSize(t *testing.T, dir string) int64 {
 }
 
 func TestHTTPCacheDoesNotStoreLargeBodies(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	body := strings.Repeat("x", cacheMaxBody+1)
 	site := newVersionedSite(t, body, `"v1"`)
 	dir := t.TempDir()
-	useCache(t, dir)
-	client := newCachingClient()
+	cache := useCache(t, dir)
+	client := newCachingClient(cache)
 
 	// Act
 	got := cachedGet(t, client, site.URL+"/large")
@@ -609,8 +613,8 @@ func TestHTTPCacheMarksAnUnchangedEntryAsUsed(t *testing.T) {
 	// Arrange
 	site := newVersionedSite(t, "body", `"v1"`)
 	dir := t.TempDir()
-	useCache(t, dir)
-	client := newCachingClient()
+	cache := useCache(t, dir)
+	client := newCachingClient(cache)
 	cachedGet(t, client, site.URL+"/events")
 	files := entryFiles(t, dir)
 	if len(files) != 1 {

@@ -16,6 +16,7 @@ import (
 )
 
 func TestRobotsTxtRules(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		robots  string
@@ -176,7 +177,7 @@ func TestRobotsTxtTimeoutDoesNotBlock(t *testing.T) {
 	defer srv.Close()
 	defer close(release)
 	tr := newPoliteTransport(http.DefaultTransport)
-	tr.robots.client.Timeout = 50 * time.Millisecond
+	tr.meta.Timeout = 50 * time.Millisecond
 	logged := captureLog(t)
 
 	// Act
@@ -259,6 +260,7 @@ func TestUnreadRobotsTxtIsLoggedOncePerRunAndRetriedSoon(t *testing.T) {
 }
 
 func TestRobotsTxtCancelledContextIsNoBlock(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	rec := newUARecorder(t, "")
 	ctx, cancel := context.WithCancel(context.Background())
@@ -274,6 +276,7 @@ func TestRobotsTxtCancelledContextIsNoBlock(t *testing.T) {
 }
 
 func TestRobotsTxtIsCachedPerOrigin(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	var robotsHits int
 	var mu sync.Mutex
@@ -309,6 +312,7 @@ func TestRobotsTxtIsCachedPerOrigin(t *testing.T) {
 }
 
 func TestRobotsTxtCheckedOnRedirectTarget(t *testing.T) {
+	t.Parallel()
 	// Arrange: /old is allowed but redirects into a disallowed path.
 	var reached bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -355,7 +359,7 @@ func FuzzRobotsTxt(f *testing.F) {
 		if err != nil {
 			return
 		}
-		delay, err := newRobotsCache(http.DefaultTransport).check(context.Background(), u)
+		delay, err := newRobotsCache().check(context.Background(), newMetaClient(http.DefaultTransport, productToken), u)
 		if err != nil && BlockReason(err) != BlockRobots {
 			t.Errorf("unexpected error: %v", err)
 		}

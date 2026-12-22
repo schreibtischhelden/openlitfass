@@ -9,6 +9,7 @@ import (
 )
 
 func TestWindowMonths(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		today     string
 		daysAhead int
@@ -41,6 +42,7 @@ func TestWindowMonths(t *testing.T) {
 }
 
 func TestMainURLsMonths(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, testLoc)
 	cases := map[string]struct {
 		url     string
@@ -107,6 +109,7 @@ func TestMainURLsMonths(t *testing.T) {
 }
 
 func TestMonthVarsRejectsOtherValues(t *testing.T) {
+	t.Parallel()
 	for _, item := range []string{"2027-13", "2027-1-01", "next", ""} {
 		t.Run(item, func(t *testing.T) {
 			// Act

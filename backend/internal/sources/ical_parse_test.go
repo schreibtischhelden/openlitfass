@@ -7,6 +7,7 @@ import (
 )
 
 func TestParseDuration(t *testing.T) {
+	t.Parallel()
 	tests := map[string]time.Duration{
 		"PT1H30M": 90 * time.Minute,
 		"P1D":     24 * time.Hour,
@@ -22,6 +23,7 @@ func TestParseDuration(t *testing.T) {
 }
 
 func TestICalUnfoldModes(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, in string
 		want     []string
@@ -42,6 +44,7 @@ func TestICalUnfoldModes(t *testing.T) {
 }
 
 func TestUnescapeText(t *testing.T) {
+	t.Parallel()
 	tests := map[string]string{
 		`a\,b\;c\nd`: "a,b;c\nd",
 		`\"Zitat\"`:  `"Zitat"`,

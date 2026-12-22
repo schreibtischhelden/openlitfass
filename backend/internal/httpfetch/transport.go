@@ -12,15 +12,49 @@ import (
 // and throttles per host (throttle.go) before handing a request to base,
 // and checks the opt-outs of the response after (optout.go).
 type politeTransport struct {
-	base     http.RoundTripper
+	base      http.RoundTripper
+	userAgent string
+	// meta fetches robots.txt and tdmrep.json: with the User-Agent, but
+	// without the checks and the HTTP cache.
+	meta *http.Client
+	// cache is the HTTP cache below the checks (withHTTPCache), or nil.
+	cache *HTTPCache
+	*hostCaches
+}
+
+// hostCaches is the per-host state of politeTransport, which a Client
+// hands on to the Client of the next run (Client.NextRun).
+type hostCaches struct {
 	robots   *robotsCache
 	tdmrep   *tdmrepCache
 	throttle *hostThrottle
 }
 
+func newHostCaches() *hostCaches {
+	return &hostCaches{robots: newRobotsCache(), tdmrep: newTDMRepCache(), throttle: newHostThrottle()}
+}
+
+// startRun begins a fetch run: hosts that rate-limited an earlier run are
+// asked again once their Retry-After has passed, and a robots.txt that
+// still cannot be read is logged again.
+func (h *hostCaches) startRun() {
+	h.throttle.startRun()
+	h.robots.startRun()
+}
+
+// newPoliteTransport is a politeTransport with the default User-Agent and
+// fresh per-host state.
 func newPoliteTransport(base http.RoundTripper) *politeTransport {
-	robots := newRobotsCache(base)
-	return &politeTransport{base: base, robots: robots, tdmrep: newTDMRepCache(robots.client), throttle: newHostThrottle()}
+	return newPoliteTransportWith(base, buildUserAgent("", ""), nil)
+}
+
+// newPoliteTransportWith sends through base as userAgent; hosts nil means
+// fresh per-host state.
+func newPoliteTransportWith(base http.RoundTripper, userAgent string, hosts *hostCaches) *politeTransport {
+	if hosts == nil {
+		hosts = newHostCaches()
+	}
+	return &politeTransport{base: base, userAgent: userAgent, meta: newMetaClient(base, userAgent), hostCaches: hosts}
 }
 
 // RoundTrip lets one request per host run at a time: the host's slot is
@@ -44,14 +78,14 @@ func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	var interval time.Duration
 	if !robotsIgnored(ctx) {
-		if interval, err = t.robots.check(ctx, req.URL); err != nil {
+		if interval, err = t.robots.check(ctx, t.meta, req.URL); err != nil {
 			release()
 			return nil, closeRequestBody(req, err)
 		}
 	}
 	fileTDM := tdmUnset
 	if !tdmIgnored(ctx) {
-		if fileTDM, err = t.tdmrep.reservation(ctx, req.URL); err != nil {
+		if fileTDM, err = t.tdmrep.reservation(ctx, t.meta, req.URL); err != nil {
 			release()
 			return nil, closeRequestBody(req, err)
 		}
@@ -71,7 +105,7 @@ func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	if resp, err = checkResponse(resp, fileTDM); err != nil {
-		forgetCached(req)
+		forgetCached(t.cache, req)
 		release()
 		return nil, err
 	}
@@ -82,7 +116,7 @@ func (t *politeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 func (t *politeTransport) send(req *http.Request) (*http.Response, error) {
 	// A RoundTripper must not modify the caller's request.
 	req = req.Clone(req.Context())
-	req.Header.Set("User-Agent", UserAgent())
+	req.Header.Set("User-Agent", t.userAgent)
 	if c := CredentialsFrom(req.Context()); c != nil && c.sendsTo(req.URL) {
 		req.Header.Set("Authorization", c.authorization)
 	}
@@ -112,11 +146,12 @@ func closeRequestBody(req *http.Request, err error) error {
 // userAgentTransport only sets the User-Agent (for robots.txt itself,
 // which must not go through the robots.txt check).
 type userAgentTransport struct {
-	base http.RoundTripper
+	base      http.RoundTripper
+	userAgent string
 }
 
 func (t userAgentTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = req.Clone(req.Context())
-	req.Header.Set("User-Agent", UserAgent())
+	req.Header.Set("User-Agent", t.userAgent)
 	return t.base.RoundTrip(req)
 }

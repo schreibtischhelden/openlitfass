@@ -120,10 +120,10 @@ type FetchSettings struct {
 	// the default.
 	HTTPCacheMaxMB int
 	// AllowPrivateAddresses lets sources connect to non-public addresses
-	// (httpfetch.SetAllowPrivateAddresses).
+	// (httpfetch.WithPrivateAddresses).
 	AllowPrivateAddresses bool
 	// MaxEventsPerSource is the number of events one source may contribute
-	// (sources.SetMaxEventsPerSource); 0 selects the default.
+	// (sources.Run.MaxEvents); 0 selects the default.
 	MaxEventsPerSource int
 }
 

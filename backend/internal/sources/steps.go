@@ -29,16 +29,16 @@ func usesSteps(cfg *config.SourceConfig) bool {
 // cfg.Type built by build. The typed sources stay unaware of steps.
 type stepSource struct {
 	cfg   config.SourceConfig
-	build func(config.SourceConfig, model.Clock) Source
-	clock model.Clock
+	build func(config.SourceConfig, Run) Source
+	run   Run
 	// delay and requestTimeout pace the requests (cfg.RequestDelaySeconds);
 	// both zero means no pacing and no per-request limit.
 	delay          time.Duration
 	requestTimeout time.Duration
 }
 
-func newStepSource(cfg config.SourceConfig, build func(config.SourceConfig, model.Clock) Source, clk model.Clock) *stepSource {
-	s := &stepSource{cfg: cfg, build: build, clock: clk}
+func newStepSource(cfg config.SourceConfig, build func(config.SourceConfig, Run) Source, run Run) *stepSource {
+	s := &stepSource{cfg: cfg, build: build, run: run}
 	if cfg.RequestDelaySeconds > 0 {
 		s.delay = time.Duration(cfg.RequestDelaySeconds) * time.Second
 		s.requestTimeout = sourceTimeout(cfg.TimeoutSeconds)
@@ -57,7 +57,7 @@ type pacer struct {
 	delay     time.Duration
 	timeout   time.Duration
 	lastStart time.Time
-	// readyAt is the host's earliest next start (httpfetch.ReadyAt).
+	// readyAt is the host's earliest next start (httpfetch.Client.ReadyAt).
 	readyAt func(ctx context.Context, rawURL string) time.Time
 }
 
@@ -87,8 +87,10 @@ func (p *pacer) do(ctx context.Context, rawURL string, request func(context.Cont
 }
 
 func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
-	p := &pacer{delay: s.delay, timeout: s.requestTimeout, readyAt: httpfetch.ReadyAt}
-	clk := s.clock.Frozen()
+	p := &pacer{delay: s.delay, timeout: s.requestTimeout, readyAt: s.run.Client.ReadyAt}
+	clk := s.run.Clock.Frozen()
+	run := s.run
+	run.Clock = clk
 	vars := baseVars(s.cfg.DaysAhead, clk.LocalNow())
 	// linkFrom is, per collected variable, the URL of the step that
 	// collected it: a variable used as a whole URL (a collected link) must
@@ -98,7 +100,7 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		u, _ := expandURL(st.URL, vars, nil) // only for pacing; runStep reports a bad URL
 		err := checkCollectedLink(linkFrom[wholePlaceholder(st.URL)], u)
 		if err == nil {
-			err = p.do(ctx, u, func(ctx context.Context) error { return runStep(ctx, st, vars) })
+			err = p.do(ctx, u, func(ctx context.Context) error { return runStep(ctx, s.run.Client, st, vars) })
 		}
 		if err != nil {
 			return nil, fmt.Errorf("step %d: %w", i+1, err)
@@ -144,14 +146,14 @@ func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		if err == nil {
 			err = p.do(ctx, u, func(ctx context.Context) error {
 				var err error
-				evs, err = s.build(c, clk).Fetch(ctx)
+				evs, err = s.build(c, run).Fetch(ctx)
 				return err
 			})
 		}
 		if err == nil {
 			evs = dropSeen(evs, seen, byContent)
 			// The requests of one run count together.
-			if err := checkItemCount(len(events) + len(evs)); err != nil {
+			if err := checkItemCount(len(events)+len(evs), s.run.MaxEvents); err != nil {
 				return nil, err
 			}
 			events = append(events, evs...)
@@ -221,7 +223,7 @@ func dropSeen(evs []model.Event, seen map[string]bool, byContent bool) []model.E
 	return out
 }
 
-func runStep(ctx context.Context, st config.Step, vars map[string][]string) error {
+func runStep(ctx context.Context, client *httpfetch.Client, st config.Step, vars map[string][]string) error {
 	if len(st.Collect) == 0 {
 		return errors.New(`"collect" is empty`)
 	}
@@ -236,7 +238,7 @@ func runStep(ctx context.Context, st config.Step, vars map[string][]string) erro
 	if st.Type == "json" {
 		accept, fetchCtx = "application/json", ctx
 	}
-	body, err := fetchBody(fetchCtx, u, accept)
+	body, err := fetchBody(fetchCtx, client, u, accept)
 	if err != nil {
 		return err
 	}
@@ -262,13 +264,13 @@ func runStep(ctx context.Context, st config.Step, vars map[string][]string) erro
 	return nil
 }
 
-func fetchBody(ctx context.Context, u, accept string) ([]byte, error) {
+func fetchBody(ctx context.Context, client *httpfetch.Client, u, accept string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", accept)
-	resp, err := httpfetch.Client().Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", u, err)
 	}

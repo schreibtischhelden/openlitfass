@@ -16,6 +16,7 @@ func (z *zeros) Read(p []byte) (int, error) {
 }
 
 func TestReadBodyAcceptsABodyUpToTheLimit(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	body := io.LimitReader(&zeros{}, MaxResponseBody)
 
@@ -29,6 +30,7 @@ func TestReadBodyAcceptsABodyUpToTheLimit(t *testing.T) {
 }
 
 func TestReadBodyRejectsABodyAboveTheLimit(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	body := io.LimitReader(&zeros{}, MaxResponseBody+1)
 
@@ -42,6 +44,7 @@ func TestReadBodyRejectsABodyAboveTheLimit(t *testing.T) {
 }
 
 func TestReadBodyStopsReadingAtTheLimit(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	body := &zeros{}
 

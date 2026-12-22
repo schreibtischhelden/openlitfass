@@ -27,12 +27,12 @@ import (
 // Site-specific knowledge stays in the instance's source file; this type is
 // generic.
 type HTMLSource struct {
-	cfg   config.SourceConfig
-	clock model.Clock
+	cfg config.SourceConfig
+	run Run
 }
 
-func NewHTMLSource(cfg config.SourceConfig, clk model.Clock) *HTMLSource {
-	return &HTMLSource{cfg: cfg, clock: clk}
+func NewHTMLSource(cfg config.SourceConfig, run Run) *HTMLSource {
+	return &HTMLSource{cfg: cfg, run: run}
 }
 
 func (s *HTMLSource) Name() string { return s.cfg.Name }
@@ -43,7 +43,7 @@ func (s *HTMLSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", "text/html, */*;q=0.5")
-	resp, err := httpfetch.Client().Do(req)
+	resp, err := s.run.Client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", s.cfg.URL, err)
 	}
@@ -55,7 +55,7 @@ func (s *HTMLSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
-	return parseHTMLEvents(string(body), s.cfg, s.clock.Frozen())
+	return parseHTMLEvents(string(body), s.cfg, s.run.Clock.Frozen(), s.run.MaxEvents)
 }
 
 type compiledExtract struct {
@@ -65,7 +65,7 @@ type compiledExtract struct {
 	re   *regexp.Regexp
 }
 
-func parseHTMLEvents(body string, cfg config.SourceConfig, clk model.Clock) ([]model.Event, error) {
+func parseHTMLEvents(body string, cfg config.SourceConfig, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	if cfg.ItemSelector == "" {
 		return nil, fmt.Errorf(`html source %q: "itemSelector" is required`, cfg.Name)
 	}
@@ -122,7 +122,7 @@ func parseHTMLEvents(body string, cfg config.SourceConfig, clk model.Clock) ([]m
 		return nil, fmt.Errorf("itemSelector %q matched nothing on %s", cfg.ItemSelector, cfg.URL)
 	}
 
-	if err := checkItemCount(len(items)); err != nil {
+	if err := checkItemCount(len(items), maxEvents); err != nil {
 		return nil, err
 	}
 

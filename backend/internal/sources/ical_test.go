@@ -19,12 +19,13 @@ func cal(events ...string) string {
 }
 
 func TestICalEventsManagerExport(t *testing.T) {
+	t.Parallel()
 	body, err := os.ReadFile("testdata/events-manager.ics")
 	if err != nil {
 		t.Fatal(err)
 	}
 	from, to := icalWindow("2026-11-20", 365)
-	evs, err := parseICal(string(body), config.SourceConfig{Name: "fb"}, from, to, liveClock)
+	evs, err := parseICal(string(body), config.SourceConfig{Name: "fb"}, from, to, liveClock, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,6 +58,7 @@ func TestICalEventsManagerExport(t *testing.T) {
 }
 
 func TestICalTimeForms(t *testing.T) {
+	t.Parallel()
 	body := cal(
 		"BEGIN:VEVENT\r\nUID:utc\r\nSUMMARY:UTC\r\nDTSTART:20261201T170000Z\r\nDTEND:20261201T183000Z\r\nEND:VEVENT\r\n",
 		"BEGIN:VEVENT\r\nUID:tz\r\nSUMMARY:London\r\nDTSTART;TZID=Europe/London:20261202T100000\r\nDURATION:PT2H\r\nEND:VEVENT\r\n",
@@ -66,7 +68,7 @@ func TestICalTimeForms(t *testing.T) {
 		"BEGIN:VEVENT\r\nUID:alarm\r\nSUMMARY:With alarm\r\nDTSTART:20261206T100000\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nSUMMARY:not the title\r\nEND:VALARM\r\nEND:VEVENT\r\n",
 	)
 	from, to := icalWindow("2026-11-20", 60)
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock, 0)
 	got := map[string]string{}
 	for _, e := range evs {
 		got[e.Source.SourceID] = e.Title + "|" + e.Date + "|" + e.StartTime + "|" + e.EndTime
@@ -93,6 +95,7 @@ func TestICalTimeForms(t *testing.T) {
 }
 
 func TestICalGeo(t *testing.T) {
+	t.Parallel()
 	// Arrange: one valid GEO, the rest broken in different ways.
 	ev := func(uid, geo string) string {
 		return "BEGIN:VEVENT\r\nUID:" + uid + "\r\nSUMMARY:" + uid + "\r\nDTSTART:20261201T170000Z\r\n" + geo + "END:VEVENT\r\n"
@@ -108,7 +111,7 @@ func TestICalGeo(t *testing.T) {
 	from, to := icalWindow("2026-11-20", 60)
 
 	// Act
-	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
+	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock, 0)
 
 	// Assert
 	if err != nil || len(evs) != 6 {
@@ -128,13 +131,14 @@ func TestICalGeo(t *testing.T) {
 // Some exporters write every date of a series as a separate VEVENT with
 // the same UID (no RRULE): each date must keep its own id.
 func TestICalSharedUIDWithoutRRule(t *testing.T) {
+	t.Parallel()
 	body := cal(
 		"BEGIN:VEVENT\r\nUID:series\r\nSUMMARY:Spielrunde\r\nDTSTART:20261130T160000\r\nEND:VEVENT\r\n",
 		"BEGIN:VEVENT\r\nUID:series\r\nSUMMARY:Spielrunde\r\nDTSTART:20261207T160000\r\nEND:VEVENT\r\n",
 		"BEGIN:VEVENT\r\nUID:single\r\nSUMMARY:Einzeln\r\nDTSTART:20261201T100000\r\nEND:VEVENT\r\n",
 	)
 	from, to := icalWindow("2026-11-20", 60)
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock, 0)
 	ids := map[string]bool{}
 	for _, e := range evs {
 		ids[e.Source.SourceID] = true
@@ -145,12 +149,13 @@ func TestICalSharedUIDWithoutRRule(t *testing.T) {
 }
 
 func TestICalMultiDayAllDayEventRunsEveryDay(t *testing.T) {
+	t.Parallel()
 	// Arrange: an exhibition that started before the window and is still running.
 	body := cal("BEGIN:VEVENT\r\nUID:expo\r\nSUMMARY:Ausstellung\r\nDTSTART;VALUE=DATE:20261002\r\nDTEND;VALUE=DATE:20270101\r\nEND:VEVENT\r\n")
 	from, to := icalWindow("2026-12-29", 30)
 
 	// Act
-	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
+	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock, 0)
 
 	// Assert
 	if err != nil {
@@ -167,12 +172,13 @@ func TestICalMultiDayAllDayEventRunsEveryDay(t *testing.T) {
 }
 
 func TestICalMultiDayTimedEventKeepsStartTimeOnFirstDay(t *testing.T) {
+	t.Parallel()
 	// Arrange: a weekend festival Friday 18:00 to Sunday 14:00.
 	body := cal("BEGIN:VEVENT\r\nUID:fest\r\nSUMMARY:Fest\r\nDTSTART:20261204T180000\r\nDTEND:20261206T140000\r\nEND:VEVENT\r\n")
 	from, to := icalWindow("2026-11-27", 30)
 
 	// Act
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock, 0)
 
 	// Assert
 	var got []string
@@ -186,6 +192,7 @@ func TestICalMultiDayTimedEventKeepsStartTimeOnFirstDay(t *testing.T) {
 }
 
 func TestICalShortEventsStaySingle(t *testing.T) {
+	t.Parallel()
 	// Arrange: an overnight party and a one-day all-day event.
 	body := cal(
 		"BEGIN:VEVENT\r\nUID:party\r\nSUMMARY:Party\r\nDTSTART:20261204T220000\r\nDTEND:20261205T030000\r\nEND:VEVENT\r\n",
@@ -194,7 +201,7 @@ func TestICalShortEventsStaySingle(t *testing.T) {
 	from, to := icalWindow("2026-11-27", 30)
 
 	// Act
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock, 0)
 
 	// Assert
 	if len(evs) != 2 || evs[0].Source.SourceID != "party" || evs[1].Source.SourceID != "day" {
@@ -203,12 +210,13 @@ func TestICalShortEventsStaySingle(t *testing.T) {
 }
 
 func TestICalMultiDayEventEndsAtWindow(t *testing.T) {
+	t.Parallel()
 	// Arrange: a long exhibition beyond the window.
 	body := cal("BEGIN:VEVENT\r\nUID:long\r\nSUMMARY:Lang\r\nDTSTART;VALUE=DATE:20261101\r\nDURATION:P365D\r\nEND:VEVENT\r\n")
 	from, to := icalWindow("2026-11-27", 10)
 
 	// Act
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock, 0)
 
 	// Assert
 	if len(evs) != 10 || evs[0].Date != "2026-11-27" || evs[9].Date != "2026-12-06" {
@@ -235,8 +243,9 @@ const brokenExport = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" +
 	"END:VCALENDAR\r\n"
 
 func TestICalLenientBrokenExport(t *testing.T) {
+	t.Parallel()
 	from, to := icalWindow("2026-09-01", 120)
-	evs, err := parseICal(brokenExport, config.SourceConfig{Name: "k", Organizer: "Fallback"}, from, to, liveClock)
+	evs, err := parseICal(brokenExport, config.SourceConfig{Name: "k", Organizer: "Fallback"}, from, to, liveClock, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,6 +273,7 @@ func TestICalLenientBrokenExport(t *testing.T) {
 }
 
 func TestICalUTCAs(t *testing.T) {
+	t.Parallel()
 	from, to := icalWindow("2026-09-01", 120)
 	tests := map[string][3]string{ // icalUTCAs -> October start, October end, November start
 		"+01:00": {"10:00", "11:00", "10:00"},
@@ -271,7 +281,7 @@ func TestICalUTCAs(t *testing.T) {
 		"local":  {"09:00", "10:00", "09:00"},
 	}
 	for opt, want := range tests {
-		evs, err := parseICal(brokenExport, config.SourceConfig{Name: "k", ICalUTCAs: opt}, from, to, liveClock)
+		evs, err := parseICal(brokenExport, config.SourceConfig{Name: "k", ICalUTCAs: opt}, from, to, liveClock, 0)
 		if err != nil {
 			t.Fatalf("%s: %v", opt, err)
 		}
@@ -280,19 +290,20 @@ func TestICalUTCAs(t *testing.T) {
 			t.Errorf("icalUTCAs %s: got %v, want %v", opt, got, want)
 		}
 	}
-	if _, err := parseICal(brokenExport, config.SourceConfig{Name: "k", ICalUTCAs: "MEZ"}, from, to, liveClock); err == nil {
+	if _, err := parseICal(brokenExport, config.SourceConfig{Name: "k", ICalUTCAs: "MEZ"}, from, to, liveClock, 0); err == nil {
 		t.Error("invalid icalUTCAs must be an error")
 	}
 }
 
 func TestICalImage(t *testing.T) {
+	t.Parallel()
 	body := cal(
 		"BEGIN:VEVENT\r\nUID:image\r\nSUMMARY:Image\r\nDTSTART:20261201T170000Z\r\nIMAGE;VALUE=URI;DISPLAY=BADGE:https://example.org/i.png\r\nEND:VEVENT\r\n",
 		"BEGIN:VEVENT\r\nUID:attach\r\nSUMMARY:Attach\r\nDTSTART:20261201T170000Z\r\nATTACH;FMTTYPE=application/pdf:https://example.org/f.pdf\r\nATTACH;FMTTYPE=image/jpeg:https://example.org/a.jpg\r\nEND:VEVENT\r\n",
 		"BEGIN:VEVENT\r\nUID:inline\r\nSUMMARY:Inline\r\nDTSTART:20261201T170000Z\r\nATTACH;FMTTYPE=image/png;ENCODING=BASE64;VALUE=BINARY:AAAA\r\nEND:VEVENT\r\n",
 	)
 	from, to := icalWindow("2026-11-20", 60)
-	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
+	evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

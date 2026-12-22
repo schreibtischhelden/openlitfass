@@ -11,6 +11,7 @@ import (
 )
 
 func TestCommonFiltersCategoryMap(t *testing.T) {
+	t.Parallel()
 	cfg := config.SourceConfig{
 		CategoryMap: map[string]string{"Kino": "Kultur", "kurs": "Kultur"},
 		Categories:  []string{"Kultur"},
@@ -37,6 +38,7 @@ func TestCommonFiltersCategoryMap(t *testing.T) {
 }
 
 func TestMarkCancelledByTitle(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		title     string
 		cancelled bool
@@ -76,6 +78,7 @@ func TestMarkCancelledByTitle(t *testing.T) {
 }
 
 func TestCommonFiltersSourcePlace(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	cfg := config.SourceConfig{Place: "brotfabrik"}
 	evs := []model.Event{
@@ -93,6 +96,7 @@ func TestCommonFiltersSourcePlace(t *testing.T) {
 }
 
 func TestMarkCancelledByTitlePostponed(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		title     string
 		postponed bool
@@ -119,6 +123,7 @@ func TestMarkCancelledByTitlePostponed(t *testing.T) {
 }
 
 func TestFilterEventsPostponedImpliesCancelled(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, testLoc)
 	events := []model.Event{{Title: "Konzert", Date: "2026-12-20", Postponed: true}}
 
@@ -133,6 +138,7 @@ func TestFilterEventsPostponedImpliesCancelled(t *testing.T) {
 }
 
 func TestCommonFiltersIncludeExclude(t *testing.T) {
+	t.Parallel()
 	cfg := config.SourceConfig{
 		Name:    "t",
 		Include: []config.MatchRule{{Field: "location", Regex: `(?i)weißensee|1308[68]`}},
@@ -157,6 +163,7 @@ func TestCommonFiltersIncludeExclude(t *testing.T) {
 }
 
 func TestCommonFiltersCategoryList(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	cfg := config.SourceConfig{
 		Name:              "t",
@@ -203,6 +210,7 @@ func TestCommonFiltersCategoryList(t *testing.T) {
 }
 
 func TestCommonFiltersCategoryRules(t *testing.T) {
+	t.Parallel()
 	cfg := config.SourceConfig{
 		Name:        "t",
 		CategoryMap: map[string]string{"Extra": "Unkategorisiert", "Bühne": "Kultur"},
@@ -237,6 +245,7 @@ func TestCommonFiltersCategoryRules(t *testing.T) {
 }
 
 func TestCommonFiltersCategoryFilterIncludeAndEmpty(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	cfg := config.SourceConfig{
 		Name:              "t",
@@ -267,6 +276,7 @@ func TestCommonFiltersCategoryFilterIncludeAndEmpty(t *testing.T) {
 }
 
 func TestCommonFiltersWithoutSeparatorKeepsOneCategory(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	cfg := config.SourceConfig{Name: "t", CategoryMap: map[string]string{"kino": "Kultur"}}
 	evs := []model.Event{
@@ -287,6 +297,7 @@ func TestCommonFiltersWithoutSeparatorKeepsOneCategory(t *testing.T) {
 }
 
 func TestCommonFiltersTownFromLocationName(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	cfg := config.SourceConfig{Name: "t", Include: []config.MatchRule{{Field: "location", Regex: `(?i),\s*Stralsund\s*$`}}}
 	evs := []model.Event{
@@ -304,6 +315,7 @@ func TestCommonFiltersTownFromLocationName(t *testing.T) {
 }
 
 func TestCommonFiltersCategoryRulesFirstMatchAndFilters(t *testing.T) {
+	t.Parallel()
 	cfg := config.SourceConfig{
 		Name: "t",
 		CategoryRules: []config.CategoryRule{
@@ -326,6 +338,7 @@ func TestCommonFiltersCategoryRulesFirstMatchAndFilters(t *testing.T) {
 }
 
 func TestCommonFiltersUnusableCategoryRulesSkipped(t *testing.T) {
+	t.Parallel()
 	cfg := config.SourceConfig{
 		Name: "t",
 		CategoryRules: []config.CategoryRule{
@@ -344,6 +357,7 @@ func TestCommonFiltersUnusableCategoryRulesSkipped(t *testing.T) {
 }
 
 func TestKeptImage(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		raw     string
 		allowed bool
@@ -368,6 +382,7 @@ func TestKeptImage(t *testing.T) {
 }
 
 func TestCommonFiltersDropImagesUnlessAllowed(t *testing.T) {
+	t.Parallel()
 	evs := []model.Event{{Title: "a", Date: day(1), Image: "https://example.org/a.jpg"}}
 
 	if got := applyCommonFilters(evs, config.SourceConfig{}); got[0].Image != "" {
@@ -397,6 +412,7 @@ func (f *stubSource227) Fetch(context.Context) ([]model.Event, error) {
 }
 
 func TestCommonFiltersInvalidRegexFailsSource(t *testing.T) {
+	t.Parallel()
 	bad := "("
 	tests := map[string]config.SourceConfig{
 		"include":       {Name: "t", Include: []config.MatchRule{{Field: "title", Regex: bad}}},
@@ -429,6 +445,7 @@ func (s staticSource) Fetch(context.Context) ([]model.Event, error) { return s, 
 // "Past" is decided by the clock in the instance timezone, also outside
 // Berlin: 04:59 UTC is still 21 December in New York, 05:01 UTC is not.
 func TestCommonFiltersDropPastAroundMidnightInInstanceZone(t *testing.T) {
+	t.Parallel()
 	newYork := mustLoadLocation("America/New_York")
 	src := staticSource{{Title: "Spätfilm", Date: "2026-12-21", StartTime: "23:45"}, {Title: "Frühstück", Date: "2026-12-22"}}
 	for name, tt := range map[string]struct {

@@ -9,6 +9,7 @@ import (
 )
 
 func TestICalRRule(t *testing.T) {
+	t.Parallel()
 	body := cal(
 		// Every Tuesday and Thursday 18:00, from 2026-11-03, except 2026-11-26.
 		"BEGIN:VEVENT\r\nUID:weekly\r\nSUMMARY:Chor\r\nDTSTART;TZID=Europe/Berlin:20261103T180000\r\nDTEND;TZID=Europe/Berlin:20261103T193000\r\n"+
@@ -20,7 +21,7 @@ func TestICalRRule(t *testing.T) {
 		"BEGIN:VEVENT\r\nUID:monthly\r\nSUMMARY:Repair\r\nDTSTART:20261015T140000\r\nRRULE:FREQ=MONTHLY;COUNT=3\r\nEND:VEVENT\r\n",
 	)
 	from, to := icalWindow("2026-11-20", 14) // 20.11. - 03.12.
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock, 0)
 	var got []string
 	for _, e := range evs {
 		got = append(got, e.Date+" "+e.StartTime+" "+e.Title)
@@ -53,9 +54,10 @@ func TestICalRRule(t *testing.T) {
 }
 
 func TestICalUnsupportedRRuleFallsBack(t *testing.T) {
+	t.Parallel()
 	body := cal("BEGIN:VEVENT\r\nUID:x\r\nSUMMARY:Nth\r\nDTSTART:20261201T100000\r\nRRULE:FREQ=MONTHLY;BYDAY=MO\r\nEND:VEVENT\r\n")
 	from, to := icalWindow("2026-11-20", 90)
-	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
+	evs, _ := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock, 0)
 	if len(evs) != 1 || evs[0].Date != "2026-12-01" {
 		t.Fatalf("want only the first occurrence, got %+v", evs)
 	}
@@ -64,6 +66,7 @@ func TestICalUnsupportedRRuleFallsBack(t *testing.T) {
 // A series with more than maxOccurrences dates behind it must still show
 // the dates inside the window.
 func TestICalOldSeriesStillShowsItsDates(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		dtstart string
@@ -87,7 +90,7 @@ func TestICalOldSeriesStillShowsItsDates(t *testing.T) {
 			body := cal("BEGIN:VEVENT\r\nUID:old\r\nSUMMARY:Reihe\r\nDTSTART;TZID=Europe/Berlin:" + tt.dtstart + "\r\nRRULE:" + tt.rrule + "\r\nEND:VEVENT\r\n")
 
 			// Act
-			evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock)
+			evs, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, liveClock, 0)
 
 			// Assert
 			if err != nil {
@@ -106,6 +109,7 @@ func TestICalOldSeriesStillShowsItsDates(t *testing.T) {
 // Skipping ahead to the window must give the same dates as walking through
 // the series from DTSTART.
 func TestExpandRRuleSkipsAheadWithoutChangingTheDates(t *testing.T) {
+	t.Parallel()
 	berlin, err := time.LoadLocation("Europe/Berlin")
 	if err != nil {
 		t.Fatal(err)
@@ -159,6 +163,7 @@ func TestExpandRRuleSkipsAheadWithoutChangingTheDates(t *testing.T) {
 }
 
 func TestICalUnsupportedMonthlyRulesFallBack(t *testing.T) {
+	t.Parallel()
 	for _, rrule := range []string{
 		"FREQ=MONTHLY;BYDAY=MO",     // no ordinal
 		"FREQ=MONTHLY;BYDAY=1MO,TU", // one without ordinal
@@ -182,6 +187,7 @@ func TestICalUnsupportedMonthlyRulesFallBack(t *testing.T) {
 }
 
 func TestExpandRRuleMonthly(t *testing.T) {
+	t.Parallel()
 	berlin, err := time.LoadLocation("Europe/Berlin")
 	if err != nil {
 		t.Fatal(err)

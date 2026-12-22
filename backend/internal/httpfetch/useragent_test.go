@@ -8,6 +8,7 @@ import (
 )
 
 func TestBuildUserAgent(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, version, contact, want string
 	}{

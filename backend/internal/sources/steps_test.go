@@ -96,10 +96,16 @@ func stepConfig(t *testing.T, src string) config.SourceConfig {
 
 func titles(t *testing.T, cfg config.SourceConfig) []string {
 	t.Helper()
+	return titlesWith(t, cfg, runAt(liveClock))
+}
+
+// titlesWith is titles with the sources of run.
+func titlesWith(t *testing.T, cfg config.SourceConfig, run Run) []string {
+	t.Helper()
 	if !usesSteps(&cfg) {
 		t.Fatal("config does not use steps")
 	}
-	evs, err := newStepSource(cfg, newTypedSource, liveClock).Fetch(context.Background())
+	evs, err := newStepSource(cfg, newTypedSource, run).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,6 +117,7 @@ func titles(t *testing.T, cfg config.SourceConfig) []string {
 }
 
 func TestStepsCollectIDsAndBatch(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	ws := newWidgetServer(t)
 	cfg := stepConfig(t, `{
@@ -145,6 +152,7 @@ func TestStepsCollectIDsAndBatch(t *testing.T) {
 }
 
 func TestStepsForEachItemURLAndMaxRequests(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	ws := newWidgetServer(t)
 	cfg := stepConfig(t, `{
@@ -168,6 +176,7 @@ func TestStepsForEachItemURLAndMaxRequests(t *testing.T) {
 }
 
 func TestStepsJSONCollectKeepsLargeIDs(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	ws := newWidgetServer(t)
 	cfg := stepConfig(t, `{
@@ -194,6 +203,7 @@ func TestStepsJSONCollectKeepsLargeIDs(t *testing.T) {
 }
 
 func TestStepsErrors(t *testing.T) {
+	t.Parallel()
 	ws := newWidgetServer(t)
 	cases := map[string]struct {
 		src  string
@@ -224,7 +234,7 @@ func TestStepsErrors(t *testing.T) {
 			cfg := stepConfig(t, tc.src)
 
 			// Act
-			_, err := newStepSource(cfg, newTypedSource, liveClock).Fetch(context.Background())
+			_, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(context.Background())
 
 			// Assert
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -235,6 +245,7 @@ func TestStepsErrors(t *testing.T) {
 }
 
 func TestSourceTimeout(t *testing.T) {
+	t.Parallel()
 	for seconds, want := range map[int]time.Duration{
 		0:    defaultSourceTimeout,
 		-5:   defaultSourceTimeout,
@@ -248,6 +259,7 @@ func TestSourceTimeout(t *testing.T) {
 }
 
 func TestUsesSteps(t *testing.T) {
+	t.Parallel()
 	plain := config.SourceConfig{Type: "html", URL: "https://example.org/list?x=1"}
 	if usesSteps(&plain) {
 		t.Error("plain source must not use steps")
@@ -271,7 +283,7 @@ const pacedWidgetConfig = `{
 func TestStepsRequestDelaySpacesRequests(t *testing.T) {
 	// Arrange
 	ws := newWidgetServer(t)
-	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource, liveClock)
+	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource, runAt(liveClock))
 	s.delay = 80 * time.Millisecond
 
 	// Act
@@ -294,7 +306,7 @@ func TestStepsRequestDelaySpacesRequests(t *testing.T) {
 func TestStepsRequestTimeoutAppliesPerRequest(t *testing.T) {
 	// Arrange
 	ws := newWidgetServer(t)
-	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "slowFor=500ms&slowID=ev_2")), newTypedSource, liveClock)
+	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "slowFor=500ms&slowID=ev_2")), newTypedSource, runAt(liveClock))
 	s.delay = time.Millisecond
 	s.requestTimeout = 150 * time.Millisecond
 
@@ -317,7 +329,7 @@ func TestStepsRequestTimeoutAppliesPerRequest(t *testing.T) {
 func TestStepsRequestDelayStopsWhenContextEnds(t *testing.T) {
 	// Arrange
 	ws := newWidgetServer(t)
-	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource, liveClock)
+	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource, runAt(liveClock))
 	s.delay = 5 * time.Second
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
@@ -336,17 +348,19 @@ func TestStepsRequestDelayStopsWhenContextEnds(t *testing.T) {
 }
 
 func TestNewStepSourcePacing(t *testing.T) {
-	paced := newStepSource(config.SourceConfig{RequestDelaySeconds: 5, TimeoutSeconds: 30}, newTypedSource, liveClock)
+	t.Parallel()
+	paced := newStepSource(config.SourceConfig{RequestDelaySeconds: 5, TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
 	if paced.delay != 5*time.Second || paced.requestTimeout != 30*time.Second {
 		t.Errorf("delay %s, request timeout %s; want 5s and 30s", paced.delay, paced.requestTimeout)
 	}
-	plain := newStepSource(config.SourceConfig{TimeoutSeconds: 30}, newTypedSource, liveClock)
+	plain := newStepSource(config.SourceConfig{TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
 	if plain.delay != 0 || plain.requestTimeout != 0 {
 		t.Errorf("without requestDelaySeconds: delay %s, request timeout %s; want none", plain.delay, plain.requestTimeout)
 	}
 }
 
 func TestAllRunsPacedSourcesLast(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	dir := t.TempDir()
 	files := map[string]string{
@@ -362,7 +376,7 @@ func TestAllRunsPacedSourcesLast(t *testing.T) {
 	}
 
 	// Act
-	all := All(dir, filepath.Join(dir, "inbox"), filepath.Join(dir, "holidays.json"), liveClock)
+	all := All(dir, filepath.Join(dir, "inbox"), filepath.Join(dir, "holidays.json"), runAt(liveClock))
 
 	// Assert
 	var names []string
@@ -375,6 +389,7 @@ func TestAllRunsPacedSourcesLast(t *testing.T) {
 }
 
 func TestDropSeen(t *testing.T) {
+	t.Parallel()
 	ev := func(id, date, start, title string) model.Event {
 		return model.Event{Source: model.SourceRef{SourceID: id}, Date: date, StartTime: start, Title: title}
 	}
@@ -440,6 +455,7 @@ func TestDropSeen(t *testing.T) {
 }
 
 func TestStepsMonthPagedICal(t *testing.T) {
+	t.Parallel()
 	// Arrange: a My Calendar-like export that returns one month per
 	// request; a daily series shows up in every month page.
 	var mu sync.Mutex
@@ -495,6 +511,7 @@ func TestStepsMonthPagedICal(t *testing.T) {
 }
 
 func TestStepsMonthPagedICalNewUIDPerMonth(t *testing.T) {
+	t.Parallel()
 	// Arrange: like WordPress My Calendar, every month page lists a
 	// weekly series under another UID, starting at that month's first
 	// date and with the same RRULE.
@@ -525,7 +542,7 @@ func TestStepsMonthPagedICalNewUIDPerMonth(t *testing.T) {
 }`)
 
 	// Act
-	events, err := newStepSource(cfg, newTypedSource, liveClock).Fetch(context.Background())
+	events, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -546,6 +563,7 @@ func TestStepsMonthPagedICalNewUIDPerMonth(t *testing.T) {
 }
 
 func TestStepsMonthsRespectsMaxRequests(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	ws := newWidgetServer(t)
 	cfg := stepConfig(t, `{
@@ -566,13 +584,14 @@ func TestStepsMonthsRespectsMaxRequests(t *testing.T) {
 }
 
 func TestStepsCollectMonthsIsRefused(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	ws := newWidgetServer(t)
 	cfg := stepConfig(t, `{"type": "html", "steps": [{"url": "`+ws.URL+`/list", "collect": {"months": {"selector": "a"}}}],
   "url": "`+ws.URL+`/items?object[]={year}", "forEach": {"var": "months"},`+widgetItemFields+`}`)
 
 	// Act
-	_, err := newStepSource(cfg, newTypedSource, liveClock).Fetch(context.Background())
+	_, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(context.Background())
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "built in") {

@@ -45,6 +45,7 @@ const jeventsSource = `{
 }`
 
 func TestHTMLSourceJEventsList(t *testing.T) {
+	t.Parallel()
 	var cfg config.SourceConfig
 	if err := json.Unmarshal([]byte(jeventsSource), &cfg); err != nil {
 		t.Fatal(err)
@@ -54,7 +55,7 @@ func TestHTMLSourceJEventsList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evs, err := parseHTMLEvents(string(body), cfg, liveClock)
+	evs, err := parseHTMLEvents(string(body), cfg, liveClock, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,13 +92,15 @@ func TestHTMLSourceJEventsList(t *testing.T) {
 }
 
 func TestHTMLSourceNoMatchIsAnError(t *testing.T) {
+	t.Parallel()
 	cfg := config.SourceConfig{Name: "t", URL: "https://x.example/", ItemSelector: ".gone"}
-	if _, err := parseHTMLEvents("<html><body><p>neu gestaltet</p></body></html>", cfg, liveClock); err == nil {
+	if _, err := parseHTMLEvents("<html><body><p>neu gestaltet</p></body></html>", cfg, liveClock, 0); err == nil {
 		t.Error("a selector that matches nothing should be reported (site redesign), not silently return zero events")
 	}
 }
 
 func TestExtractRuleShorthandRoundTrip(t *testing.T) {
+	t.Parallel()
 	var m map[string]config.ExtractRule
 	in := `{"a":"h2","b":{"selector":"a","attr":"href"}}`
 	if err := json.Unmarshal([]byte(in), &m); err != nil {
@@ -110,6 +113,7 @@ func TestExtractRuleShorthandRoundTrip(t *testing.T) {
 }
 
 func TestExtractRegexAlternatives(t *testing.T) {
+	t.Parallel()
 	cfg := config.SourceConfig{
 		Name: "t", URL: "https://x.example/", ItemSelector: ".e",
 		Extract: map[string]config.ExtractRule{
@@ -134,6 +138,7 @@ func TestExtractRegexAlternatives(t *testing.T) {
 }
 
 func TestRecordAttemptKeepsSelectorsReadable(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "s.json")
 	if err := os.WriteFile(path, []byte(`{"type":"html","itemSelector":".row > div","extract":{"t":"a > b"}}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -150,6 +155,7 @@ func TestRecordAttemptKeepsSelectorsReadable(t *testing.T) {
 // Date headings followed by sibling entries (no container per day): each
 // entry gets the last heading before it as "section".
 func TestHTMLSourceSectionSelector(t *testing.T) {
+	t.Parallel()
 	page := `<html><body><aside>
 	  <h2>Programm</h2>
 	  <h3 class="day">Samstag, 21.11.2026</h3>
@@ -176,7 +182,7 @@ func TestHTMLSourceSectionSelector(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	evs, err := parseHTMLEvents(page, cfg, fixedClock(now))
+	evs, err := parseHTMLEvents(page, cfg, fixedClock(now), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,6 +203,7 @@ func TestHTMLSourceSectionSelector(t *testing.T) {
 }
 
 func TestHTMLSourceCoordinates(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	page := `<html><body>
 	  <article data-lat="52.5534" data-lng="13.4675"><h2>Mit Ort</h2><time>21.11.2026 19:00</time></article>
@@ -221,7 +228,7 @@ func TestHTMLSourceCoordinates(t *testing.T) {
 	}
 
 	// Act
-	evs, err := parseHTMLEvents(page, cfg, fixedClock(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)))
+	evs, err := parseHTMLEvents(page, cfg, fixedClock(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)), 0)
 
 	// Assert
 	if err != nil {

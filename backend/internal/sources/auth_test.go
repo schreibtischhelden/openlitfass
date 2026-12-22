@@ -65,6 +65,7 @@ func (s *countingSource) Fetch(ctx context.Context) ([]model.Event, error) {
 }
 
 func TestAuthSourceVariable(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, value, wantErr string
 		wantCalls            int
@@ -102,13 +103,6 @@ func TestAuthSourceVariable(t *testing.T) {
 	}
 }
 
-// useTLSPublisher lets httpfetch.Client, the client of every source, trust
-// srv's certificate for the rest of the test.
-func useTLSPublisher(t *testing.T, srv *httptest.Server) {
-	t.Helper()
-	httpfetch.UseBaseTransportForTest(t, srv.Client().Transport)
-}
-
 func TestSourceWithAuthEnvEndToEnd(t *testing.T) {
 	tests := []struct {
 		name, value string
@@ -132,7 +126,6 @@ func TestSourceWithAuthEnvEndToEnd(t *testing.T) {
 				}
 				fmt.Fprintf(w, `{"events":[{"id":"1","title":"Konzert","start":"%s 20:00:00"}]}`, day(1))
 			})
-			useTLSPublisher(t, srv.Server)
 			dir := t.TempDir()
 			file := filepath.Join(dir, "veranstalter.json")
 			source := fmt.Sprintf(`{"type":"json","url":%q,"authEnv":"OL_AUTH_TEST","permission":"granted by the publisher",
@@ -145,7 +138,7 @@ func TestSourceWithAuthEnvEndToEnd(t *testing.T) {
 			logs := captureLog(t)
 
 			// Act
-			all := All(dir, filepath.Join(dir, "no-inbox"), "", testClock)
+			all := All(dir, filepath.Join(dir, "no-inbox"), "", runAt(testClock, httpfetch.WithTransport(srv.Client().Transport)))
 			events, err := all[0].Fetch(context.Background())
 
 			// Assert

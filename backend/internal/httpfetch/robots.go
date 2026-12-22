@@ -39,8 +39,7 @@ const BlockRobots = "robots"
 
 // robotsCache keeps one parsed robots.txt per origin (scheme://host:port).
 type robotsCache struct {
-	client *http.Client
-	now    func() time.Time
+	now func() time.Time
 
 	mu      sync.Mutex
 	origins map[string]robotsEntry
@@ -54,22 +53,28 @@ type robotsEntry struct {
 	expires    time.Time
 }
 
-func newRobotsCache(base http.RoundTripper) *robotsCache {
+func newRobotsCache() *robotsCache {
 	return &robotsCache{
-		client: &http.Client{
-			Transport: userAgentTransport{base},
-			// A redirect off the host is not followed either (redirect.go);
-			// the 3xx answer then counts as "no file".
-			CheckRedirect: func(req *http.Request, via []*http.Request) error {
-				if len(via) >= robotsMaxRedirects || checkFollowUp("redirect", via[0].URL, via[len(via)-1].URL, req.URL) != nil {
-					return http.ErrUseLastResponse
-				}
-				return nil
-			},
-		},
 		now:     time.Now,
 		origins: map[string]robotsEntry{},
 		logged:  map[string]bool{},
+	}
+}
+
+// newMetaClient is the client of robots.txt and tdmrep.json requests:
+// they go to base with the User-Agent, but must not go through the
+// robots.txt check themselves.
+func newMetaClient(base http.RoundTripper, userAgent string) *http.Client {
+	return &http.Client{
+		Transport: userAgentTransport{base: base, userAgent: userAgent},
+		// A redirect off the host is not followed either (redirect.go);
+		// the 3xx answer then counts as "no file".
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= robotsMaxRedirects || checkFollowUp("redirect", via[0].URL, via[len(via)-1].URL, req.URL) != nil {
+				return http.ErrUseLastResponse
+			}
+			return nil
+		},
 	}
 }
 
@@ -92,13 +97,14 @@ func (c *robotsCache) logUnread(origin, reason string) {
 }
 
 // check returns a *BlockedError if robots.txt forbids u for openLitfass,
-// else the origin's Crawl-delay for openLitfass (0 if none).
-func (c *robotsCache) check(ctx context.Context, u *url.URL) (time.Duration, error) {
+// else the origin's Crawl-delay for openLitfass (0 if none). client
+// fetches a robots.txt that is not cached.
+func (c *robotsCache) check(ctx context.Context, client *http.Client, u *url.URL) (time.Duration, error) {
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return 0, nil
 	}
 	origin := u.Scheme + "://" + u.Host
-	entry, err := c.get(ctx, origin)
+	entry, err := c.get(ctx, client, origin)
 	if err != nil {
 		return 0, err
 	}
@@ -124,7 +130,7 @@ func (c *robotsCache) cachedCrawlDelay(origin string) time.Duration {
 	return 0
 }
 
-func (c *robotsCache) get(ctx context.Context, origin string) (robotsEntry, error) {
+func (c *robotsCache) get(ctx context.Context, client *http.Client, origin string) (robotsEntry, error) {
 	now := c.now()
 	c.mu.Lock()
 	entry, ok := c.origins[origin]
@@ -133,7 +139,7 @@ func (c *robotsCache) get(ctx context.Context, origin string) (robotsEntry, erro
 		return entry, nil
 	}
 
-	entry, err := c.fetch(ctx, origin)
+	entry, err := c.fetch(ctx, client, origin)
 	if err != nil {
 		return entry, err
 	}
@@ -153,7 +159,7 @@ func (c *robotsCache) get(ctx context.Context, origin string) (robotsEntry, erro
 // none, see app.Fetch). An error is returned only when the source's own
 // context ended or the address is not public (dialguard.go) - that says
 // nothing about the site and is not cached.
-func (c *robotsCache) fetch(ctx context.Context, origin string) (robotsEntry, error) {
+func (c *robotsCache) fetch(ctx context.Context, client *http.Client, origin string) (robotsEntry, error) {
 	now := c.now()
 	allowAll := func() *robotstxt.RobotsData {
 		data, _ := robotstxt.FromStatusAndBytes(http.StatusNotFound, nil)
@@ -170,7 +176,7 @@ func (c *robotsCache) fetch(ctx context.Context, origin string) (robotsEntry, er
 		return robotsEntry{}, fmt.Errorf("robots.txt for %s: %w", origin, err)
 	}
 	req.Header.Set("Accept", "text/plain, */*;q=0.5")
-	resp, err := c.client.Do(req) //nolint:gosec // see NewRequestWithContext above
+	resp, err := client.Do(req) //nolint:gosec // see NewRequestWithContext above
 	if err != nil {
 		if ctx.Err() != nil {
 			return robotsEntry{}, fmt.Errorf("robots.txt for %s: %w", origin, ctx.Err())

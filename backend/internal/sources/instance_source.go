@@ -34,12 +34,12 @@ import (
 // points to the event on the other instance. Times are converted when the
 // other instance runs in a different timezone.
 type InstanceSource struct {
-	cfg   config.SourceConfig
-	clock model.Clock
+	cfg config.SourceConfig
+	run Run
 }
 
-func NewInstanceSource(cfg config.SourceConfig, clk model.Clock) *InstanceSource {
-	return &InstanceSource{cfg: cfg, clock: clk}
+func NewInstanceSource(cfg config.SourceConfig, run Run) *InstanceSource {
+	return &InstanceSource{cfg: cfg, run: run}
 }
 
 func (s *InstanceSource) Name() string { return s.cfg.Name }
@@ -106,7 +106,7 @@ func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		site.BaseURL = base
 	}
 	site.placeGeo = s.fetchPlaceGeo(ctx, base)
-	return parseInstanceEvents(body, s.cfg, site, s.clock.Loc)
+	return parseInstanceEvents(body, s.cfg, site, s.run.Clock.Loc)
 }
 
 // fetchPlaceGeo reads the coordinates of the other instance's places, so
@@ -146,7 +146,7 @@ func (s *InstanceSource) get(ctx context.Context, rawURL string) ([]byte, int, e
 		return nil, 0, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := httpfetch.Client().Do(req)
+	resp, err := s.run.Client.Do(req)
 	if err != nil {
 		return nil, 0, fmt.Errorf("fetch %s: %w", rawURL, err)
 	}

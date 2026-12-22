@@ -10,6 +10,7 @@ import (
 )
 
 func TestTDMRepIsCachedPerOrigin(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	var hits int
 	var mu sync.Mutex
@@ -45,6 +46,7 @@ func TestTDMRepIsCachedPerOrigin(t *testing.T) {
 }
 
 func TestTDMRepServerErrorIsNoStatement(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/.well-known/tdmrep.json" {
@@ -65,6 +67,7 @@ func TestTDMRepServerErrorIsNoStatement(t *testing.T) {
 }
 
 func TestTDMRepCheckedOnRedirectTarget(t *testing.T) {
+	t.Parallel()
 	// Arrange: /old is free but redirects into a reserved directory.
 	var reached bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -93,6 +96,7 @@ func TestTDMRepCheckedOnRedirectTarget(t *testing.T) {
 }
 
 func TestParseTDMRepSkipsInvalidLocation(t *testing.T) {
+	t.Parallel()
 	body := []byte(`[
 		{"location": "/%ff", "tdm-reservation": 1},
 		{"location": "/a%c3", "tdm-reservation": 1},

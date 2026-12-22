@@ -107,9 +107,9 @@ func RunSample(source, sample []byte, opts SampleOptions) (SampleResult, error) 
 func parseSample(cfg config.SourceConfig, sample []byte, clk model.Clock) ([]model.Event, error) {
 	switch cfg.Type {
 	case "html":
-		return parseHTMLEvents(string(sample), cfg, clk)
+		return parseHTMLEvents(string(sample), cfg, clk, 0)
 	case "rss":
-		return parseRSS(sample, cfg, clk)
+		return parseRSS(sample, cfg, clk, 0)
 	case "json":
 		cfg.NextPath = ""
 		if cfg.URL == "" {
@@ -118,7 +118,7 @@ func parseSample(cfg config.SourceConfig, sample []byte, clk model.Clock) ([]mod
 		// The page parsing of a json source lives in fetchPage, together
 		// with its request, so the sample is served through a client.
 		client := &http.Client{Transport: sampleResponder(sample)}
-		return NewJSONSource(cfg, clk).fetch(context.Background(), client, clk)
+		return NewJSONSource(cfg, Run{Clock: clk}).fetch(context.Background(), client, clk)
 	case "ical":
 		body := string(sample)
 		if !strings.Contains(body, "BEGIN:VCALENDAR") {
@@ -126,7 +126,7 @@ func parseSample(cfg config.SourceConfig, sample []byte, clk model.Clock) ([]mod
 		}
 		from := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 		to := time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
-		return parseICal(body, cfg, from, to, clk)
+		return parseICal(body, cfg, from, to, clk, 0)
 	}
 	return nil, fmt.Errorf("type %q is not supported by RunSample (html, json, rss, ical)", cfg.Type)
 }

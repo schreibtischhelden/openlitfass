@@ -58,6 +58,7 @@ func TestParseInstanceEventsTakesOverOwnEventsOnly(t *testing.T) {
 }
 
 func TestParseInstanceEventsKeepsMainCategoryThroughFilters(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	body := `{"events":[{"id":"a","title":"A","date":"2099-01-01","category":"Literatur","categories":["Bildung","Literatur"]}]}`
 	cfg := config.SourceConfig{Name: "nachbar"}
@@ -73,6 +74,7 @@ func TestParseInstanceEventsKeepsMainCategoryThroughFilters(t *testing.T) {
 }
 
 func TestParseInstanceEventsKeepsOwnLink(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	body := `{"events":[{"id":"a","title":"A","date":"2030-01-01","url":"https://venue.example/a"}]}`
 
@@ -86,6 +88,7 @@ func TestParseInstanceEventsKeepsOwnLink(t *testing.T) {
 }
 
 func TestParseInstanceEventsRefusesNewerFormat(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	body := fmt.Sprintf(`{"format":%d,"events":[]}`, EventsFormat+1)
 
@@ -99,6 +102,7 @@ func TestParseInstanceEventsRefusesNewerFormat(t *testing.T) {
 }
 
 func TestParseInstanceEventsRefusesOtherJSON(t *testing.T) {
+	t.Parallel()
 	// Act
 	_, err := parseInstanceEvents([]byte(`[1,2,3]`), config.SourceConfig{Name: "n"}, remoteSite{}, testLoc)
 
@@ -109,6 +113,7 @@ func TestParseInstanceEventsRefusesOtherJSON(t *testing.T) {
 }
 
 func TestParseInstanceEventsConvertsTimezone(t *testing.T) {
+	t.Parallel()
 	// Arrange: the other instance runs in London, this one in Berlin (UTC+1
 	// in January); the late event moves to the next day.
 	body := `{"events":[
@@ -132,6 +137,7 @@ func TestParseInstanceEventsConvertsTimezone(t *testing.T) {
 }
 
 func TestParseInstanceEventsRefusesUnknownTimezone(t *testing.T) {
+	t.Parallel()
 	// Act
 	_, err := parseInstanceEvents([]byte(`{"events":[]}`), config.SourceConfig{Name: "n"}, remoteSite{Timezone: "Mars/Olympus"}, testLoc)
 
@@ -142,6 +148,7 @@ func TestParseInstanceEventsRefusesUnknownTimezone(t *testing.T) {
 }
 
 func TestInstanceBase(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"https://weissens.ee":                          "https://weissens.ee/",
 		"https://weissens.ee/":                         "https://weissens.ee/",
@@ -164,6 +171,7 @@ func TestInstanceBase(t *testing.T) {
 }
 
 func TestInstanceSourceFetch(t *testing.T) {
+	t.Parallel()
 	// Arrange: an instance under a sub path, with site.json.
 	future := time.Now().AddDate(0, 0, 2).Format("2006-01-02")
 	var paths []string
@@ -181,7 +189,7 @@ func TestInstanceSourceFetch(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	src := NewInstanceSource(config.SourceConfig{Name: "kiez", Type: "openlitfass", URL: srv.URL + "/kiez"}, liveClock)
+	src := NewInstanceSource(config.SourceConfig{Name: "kiez", Type: "openlitfass", URL: srv.URL + "/kiez"}, runAt(liveClock))
 
 	// Act
 	got, err := src.Fetch(context.Background())
@@ -203,6 +211,7 @@ func TestInstanceSourceFetch(t *testing.T) {
 }
 
 func TestInstanceSourceWorksWithoutSiteJSON(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/data/events.json" {
@@ -212,7 +221,7 @@ func TestInstanceSourceWorksWithoutSiteJSON(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer srv.Close()
-	src := NewInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL}, liveClock)
+	src := NewInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL}, runAt(liveClock))
 
 	// Act
 	got, err := src.Fetch(context.Background())
@@ -227,10 +236,11 @@ func TestInstanceSourceWorksWithoutSiteJSON(t *testing.T) {
 }
 
 func TestInstanceSourceFailsWithoutEventsJSON(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
-	src := NewInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL}, liveClock)
+	src := NewInstanceSource(config.SourceConfig{Name: "kiez", URL: srv.URL}, runAt(liveClock))
 
 	// Act
 	_, err := src.Fetch(context.Background())
@@ -242,12 +252,14 @@ func TestInstanceSourceFailsWithoutEventsJSON(t *testing.T) {
 }
 
 func TestInstanceSourceIsRegistered(t *testing.T) {
-	if _, ok := newTypedSource(config.SourceConfig{Type: "openlitfass"}, liveClock).(*InstanceSource); !ok {
+	t.Parallel()
+	if _, ok := newTypedSource(config.SourceConfig{Type: "openlitfass"}, runAt(liveClock)).(*InstanceSource); !ok {
 		t.Fatal(`type "openlitfass" is not wired up in newTypedSource`)
 	}
 }
 
 func TestParseInstanceEventsCoordinates(t *testing.T) {
+	t.Parallel()
 	// Arrange: own coordinates win, a known place fills them, an unknown
 	// place or a lone lat leaves the event without.
 	body := `{"format":1,"events":[
@@ -284,12 +296,14 @@ func TestParseInstanceEventsCoordinates(t *testing.T) {
 }
 
 func TestParsePlaceGeoToleratesBrokenFile(t *testing.T) {
+	t.Parallel()
 	if geo := parsePlaceGeo([]byte(`<html>`), "nachbar"); geo != nil {
 		t.Errorf("broken places.json should give no coordinates, got %v", geo)
 	}
 }
 
 func TestParseInstanceEventsReadsAdvanceAndDoor(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	body := `{"format":1,"events":[{"id":"k-1","title":"Konzert","date":"2030-05-01","startTime":"20:00",
 	  "price":{"free":false,"amount":null,"advance":11.34,"door":15}}]}`

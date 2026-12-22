@@ -98,6 +98,7 @@ func (s *site) hitsOf(path string) int {
 func ok(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "ok") }
 
 func TestCrawlDelaySpacesRequestsToAHost(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		robots string
@@ -133,6 +134,7 @@ func TestCrawlDelaySpacesRequestsToAHost(t *testing.T) {
 }
 
 func TestCrawlDelayCountsFromTheLastStart(t *testing.T) {
+	t.Parallel()
 	// Arrange: 4 of the 5 seconds have already passed
 	srv := newSite(t, "User-agent: *\nCrawl-delay: 5\n", ok)
 	clk := newFakeClock()
@@ -155,6 +157,7 @@ func TestCrawlDelayCountsFromTheLastStart(t *testing.T) {
 }
 
 func TestCrawlDelayNotReadWithIgnoreRobots(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	srv := newSite(t, "User-agent: *\nCrawl-delay: 5\n", ok)
 	clk := newFakeClock()
@@ -279,6 +282,7 @@ func TestOneRequestPerHostAtATime(t *testing.T) {
 }
 
 func TestHostIsBusyUntilTheBodyIsClosed(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		// Arrange: the first response is open, not yet read
 		site := &memorySite{}
@@ -315,6 +319,7 @@ func TestHostIsBusyUntilTheBodyIsClosed(t *testing.T) {
 }
 
 func TestRedirectToTheSameHostDoesNotDeadlock(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	srv := newSite(t, "", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/old" {
@@ -340,6 +345,7 @@ func TestRedirectToTheSameHostDoesNotDeadlock(t *testing.T) {
 }
 
 func TestRateLimitBlocksTheHostForTheRun(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		status     int
@@ -394,6 +400,7 @@ func TestRateLimitBlocksTheHostForTheRun(t *testing.T) {
 }
 
 func TestRateLimitIsLiftedInALaterRunAfterRetryAfter(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		retryAfter string
@@ -440,6 +447,7 @@ func TestRateLimitIsLiftedInALaterRunAfterRetryAfter(t *testing.T) {
 }
 
 func TestParseRetryAfter(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	tests := []struct {
 		in    string

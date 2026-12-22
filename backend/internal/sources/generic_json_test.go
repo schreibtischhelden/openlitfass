@@ -66,8 +66,9 @@ func day(offset int) string {
 }
 
 func TestJSONFollowsPages(t *testing.T) {
+	t.Parallel()
 	srv, hits := pagedServer(t, [][]string{{day(1), day(2)}, {day(3), day(4)}, {day(5), day(6)}})
-	evs, err := NewJSONSource(jsonCfg(srv.URL+"/page/1"), testClock).Fetch(context.Background())
+	evs, err := NewJSONSource(jsonCfg(srv.URL+"/page/1"), runAt(testClock)).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,10 +78,11 @@ func TestJSONFollowsPages(t *testing.T) {
 }
 
 func TestJSONStopsBeyondWindow(t *testing.T) {
+	t.Parallel()
 	srv, hits := pagedServer(t, [][]string{{day(1), day(2)}, {day(40), day(41)}, {day(80), day(81)}})
 	cfg := jsonCfg(srv.URL + "/page/1")
 	cfg.DaysAhead = 30
-	if _, err := NewJSONSource(cfg, testClock).Fetch(context.Background()); err != nil {
+	if _, err := NewJSONSource(cfg, runAt(testClock)).Fetch(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if *hits != 2 {
@@ -89,10 +91,11 @@ func TestJSONStopsBeyondWindow(t *testing.T) {
 }
 
 func TestJSONRespectsMaxPages(t *testing.T) {
+	t.Parallel()
 	srv, hits := pagedServer(t, [][]string{{day(1)}, {day(2)}, {day(3)}, {day(4)}})
 	cfg := jsonCfg(srv.URL + "/page/1")
 	cfg.MaxPages = 2
-	evs, err := NewJSONSource(cfg, testClock).Fetch(context.Background())
+	evs, err := NewJSONSource(cfg, runAt(testClock)).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,11 +105,12 @@ func TestJSONRespectsMaxPages(t *testing.T) {
 }
 
 func TestJSONKeepsEarlierPagesOnLaterFailure(t *testing.T) {
+	t.Parallel()
 	srv, _ := pagedServer(t, [][]string{{day(1), day(2)}})
 	cfg := jsonCfg(srv.URL + "/page/1")
 	// Point "next" at a 404 by serving only one page but forcing a bogus next URL.
 	cfg.NextPath = "events.0.id" // resolves to "1-0", an invalid URL
-	evs, err := NewJSONSource(cfg, testClock).Fetch(context.Background())
+	evs, err := NewJSONSource(cfg, runAt(testClock)).Fetch(context.Background())
 	if err != nil {
 		t.Fatalf("later page failure should not fail the source: %v", err)
 	}
@@ -116,6 +120,7 @@ func TestJSONKeepsEarlierPagesOnLaterFailure(t *testing.T) {
 }
 
 func TestJSONKeepsNumericIDs(t *testing.T) {
+	t.Parallel()
 	start := day(1) + " 10:00:00"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/events" {
@@ -133,7 +138,7 @@ func TestJSONKeepsNumericIDs(t *testing.T) {
 	cfg := jsonCfg(srv.URL + "/events")
 	cfg.NextPath = ""
 	cfg.Mapping.Price = mapping.PriceRule{AmountPath: "price"}
-	evs, err := NewJSONSource(cfg, testClock).Fetch(context.Background())
+	evs, err := NewJSONSource(cfg, runAt(testClock)).Fetch(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

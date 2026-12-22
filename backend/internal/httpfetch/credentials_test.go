@@ -54,6 +54,7 @@ func (r *authRecorder) authorizations(path string) []string {
 }
 
 func TestParseCredentials(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, value, want, wantErr string
 	}{
@@ -99,6 +100,7 @@ func TestParseCredentials(t *testing.T) {
 }
 
 func TestCredentialsSendsTo(t *testing.T) {
+	t.Parallel()
 	c := &Credentials{host: "events.example.org", port: "443"}
 	tests := []struct {
 		url  string
@@ -143,10 +145,10 @@ func credentialsFor(t *testing.T, srv *httptest.Server) *Credentials {
 	return &Credentials{env: "OL_AUTH_TEST", authorization: wantBasic, host: CanonicalHost(u.Hostname()), port: effectivePort(u)}
 }
 
-// tlsClient is httpClient with its own politeTransport, trusting the test
+// tlsClient is a client with its own politeTransport, trusting the test
 // server's certificate.
 func tlsClient(srv *httptest.Server) *http.Client {
-	return &http.Client{Transport: withHTTPCache(newPoliteTransport(srv.Client().Transport)), CheckRedirect: checkRedirect}
+	return &http.Client{Transport: withHTTPCache(newPoliteTransport(srv.Client().Transport), nil), CheckRedirect: checkRedirect}
 }
 
 func getWith(ctx context.Context, client *http.Client, rawURL string) (string, error) {
@@ -164,6 +166,7 @@ func getWith(ctx context.Context, client *http.Client, rawURL string) (string, e
 }
 
 func TestCredentialsSentOnlyToTheSourcesRequests(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	srv := newAuthRecorder(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/start" {
@@ -196,6 +199,7 @@ func TestCredentialsSentOnlyToTheSourcesRequests(t *testing.T) {
 }
 
 func TestCredentialsDroppedOnRedirectToAnotherHost(t *testing.T) {
+	t.Parallel()
 	// Arrange: same host name, another port - checkRedirect follows it,
 	// the credentials stay behind.
 	other := newAuthRecorder(t, func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "ok") })
@@ -221,6 +225,7 @@ func TestCredentialsDroppedOnRedirectToAnotherHost(t *testing.T) {
 }
 
 func TestCredentialsNeverOverHTTP(t *testing.T) {
+	t.Parallel()
 	// Arrange: credentials bound to the host and port of a plain http
 	// server (the config refuses such a source; this checks the transport).
 	var got []string
@@ -246,6 +251,7 @@ func TestCredentialsNeverOverHTTP(t *testing.T) {
 }
 
 func TestCredentialedRequestsAreNotCached(t *testing.T) {
+	t.Parallel()
 	// Arrange
 	dir := t.TempDir()
 	useCache(t, dir)
@@ -277,6 +283,7 @@ func TestCredentialedRequestsAreNotCached(t *testing.T) {
 }
 
 func TestRejectedCredentialsAreAFailureNotABlock(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		status  int
