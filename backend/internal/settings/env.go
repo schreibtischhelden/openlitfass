@@ -88,6 +88,7 @@ type Settings struct {
 	PublicHealthz           Setting[bool]
 	Metrics                 Setting[bool]
 	DetailedStatus          Setting[bool]
+	serveSettings
 }
 
 // Endpoints names the monitoring endpoints serve leaves out. The zero
@@ -110,6 +111,8 @@ type Flags struct {
 	Sitemap       *bool
 	Embed         *bool
 	FetchInterval *time.Duration
+	// LogClientIP is -log-client-ip: full, truncated or off.
+	LogClientIP *string
 }
 
 // FetchSettings are the settings one fetch run needs.
@@ -146,7 +149,7 @@ func (s Settings) Disabled() Endpoints {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s)",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), %s",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.Embed.Value, s.Embed.Source,
@@ -161,7 +164,7 @@ func (s Settings) String() string {
 		s.MaxConnectionsPerClient.Value, s.MaxConnectionsPerClient.Source,
 		s.PublicHealthz.Value, s.PublicHealthz.Source,
 		s.Metrics.Value, s.Metrics.Source,
-		s.DetailedStatus.Value, s.DetailedStatus.Source)
+		s.DetailedStatus.Value, s.DetailedStatus.Source, s.serveSettings)
 }
 
 // ResolveSettings combines flags, the OL_ variables and instance.json.
@@ -282,6 +285,7 @@ func ResolveSettings(c instance.Config, f Flags) (Settings, error) {
 			def: Setting[bool]{Value: true, Source: "default"},
 		}),
 	}
+	s.serveSettings = resolveServe(&r, c, f.LogClientIP)
 	if raw := os.Getenv(EnvUpdateCheck); raw != "" {
 		if _, err := parseBool(raw); err != nil {
 			r.fail(EnvUpdateCheck, raw, err)

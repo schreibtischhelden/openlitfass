@@ -33,6 +33,12 @@ openlitfass (this repository)                   instance repository (e.g. weisse
                                                 data/  (generated)
 ```
 
+## Running `serve`
+
+`serve` is meant to run behind a reverse proxy or CDN (HTTPS, access control,
+connection limits per address), not directly on the internet. It logs a
+reminder at start-up when it listens on a non-loopback address.
+
 ## Documentation
 
 The documentation is at **<https://docs.openlitfass.org>**; its source is in

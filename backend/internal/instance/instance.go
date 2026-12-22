@@ -137,6 +137,34 @@ type Config struct {
 	// reverse proxy that reaches serve from a public address, where many
 	// visitors share a few addresses. OL_MAX_CONNECTIONS_PER_CLIENT overrides it.
 	MaxConnectionsPerClient *int `json:"maxConnectionsPerClient,omitempty"`
+	// HeaderTimeoutSeconds is the time a client has for the request line and
+	// headers (default 10); OL_HEADER_TIMEOUT overrides it.
+	HeaderTimeoutSeconds *int `json:"headerTimeoutSeconds,omitempty"`
+	// BodyTimeoutSeconds is the time for a request body (default 10);
+	// OL_BODY_TIMEOUT overrides it.
+	BodyTimeoutSeconds *int `json:"bodyTimeoutSeconds,omitempty"`
+	// IdleTimeoutSeconds is how long a keep-alive connection may wait for its
+	// next request (default 180); OL_IDLE_TIMEOUT overrides it.
+	IdleTimeoutSeconds *int `json:"idleTimeoutSeconds,omitempty"`
+	// StallTimeoutSeconds is the time one write to a client may take before
+	// the connection is cut (default 30); OL_STALL_TIMEOUT overrides it.
+	StallTimeoutSeconds *int `json:"stallTimeoutSeconds,omitempty"`
+	// CrowdedStallTimeoutSeconds replaces StallTimeoutSeconds while the site's
+	// port is crowded (default 5); OL_CROWDED_STALL_TIMEOUT overrides it.
+	CrowdedStallTimeoutSeconds *int `json:"crowdedStallTimeoutSeconds,omitempty"`
+	// MinRateGraceSeconds is the time before MinRateBytesPerSecond applies to
+	// a response (default 60); OL_MIN_RATE_GRACE overrides it.
+	MinRateGraceSeconds *int `json:"minRateGraceSeconds,omitempty"`
+	// MinRateBytesPerSecond is the average rate a response must reach after
+	// the grace period (default 8192); OL_MIN_RATE overrides it.
+	MinRateBytesPerSecond *int `json:"minRateBytesPerSecond,omitempty"`
+	// MaxHeaderBytes caps the request line and headers (default 65536);
+	// OL_MAX_HEADER_BYTES overrides it.
+	MaxHeaderBytes *int `json:"maxHeaderBytes,omitempty"`
+	// LogClientIP says how serve logs client addresses: "full",
+	// "truncated" (IPv4 to /24, IPv6 to /48) or "off". Defaults to
+	// "truncated"; OL_LOG_CLIENT_IP and -log-client-ip override it.
+	LogClientIP string `json:"logClientIp,omitempty"`
 	// PublicHealthz serves /healthz on the site's port, saying only
 	// whether the site is up. Defaults to true; switch it off when nothing
 	// outside needs it. The image's HEALTHCHECK uses a listener of its own

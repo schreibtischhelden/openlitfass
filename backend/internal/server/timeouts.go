@@ -3,6 +3,8 @@ package server
 import (
 	"net/http"
 	"time"
+
+	"openlitfass/backend/internal/settings"
 )
 
 // serverLimits bound how long one connection of the site's listener may
@@ -41,21 +43,27 @@ type serverLimits struct {
 	headerBytes int
 }
 
-// defaultServerLimits are fixed: there is no setting for them. A fixed
-// http.Server.WriteTimeout would be wrong for the site: a large
-// data/events.json (16 MiB) takes more than two minutes on a 1 Mbit/s link.
-// The write deadline is therefore set anew for every write: 8 KiB/s
-// (64 kbit/s) after the first minute lets that download take up to 35
-// minutes, and a 400 KiB events.json up to 110 s.
+// defaultServerLimits apply unless the instance sets others (see
+// settings.ServeLimits). A fixed http.Server.WriteTimeout would be wrong for
+// the site, see the defaults in the settings package.
 var defaultServerLimits = serverLimits{
-	header:       10 * time.Second,
-	body:         10 * time.Second,
-	idle:         3 * time.Minute,
-	stall:        30 * time.Second,
-	crowdedStall: 5 * time.Second,
-	grace:        time.Minute,
-	minRate:      8 << 10,
-	headerBytes:  64 << 10,
+	header:       settings.DefaultHeaderTimeout,
+	body:         settings.DefaultBodyTimeout,
+	idle:         settings.DefaultIdleTimeout,
+	stall:        settings.DefaultStallTimeout,
+	crowdedStall: settings.DefaultCrowdedStallTimeout,
+	grace:        settings.DefaultMinRateGrace,
+	minRate:      settings.DefaultMinRate,
+	headerBytes:  settings.DefaultMaxHeaderBytes,
+}
+
+// limitsFrom converts the resolved settings.
+func limitsFrom(l settings.ServeLimits) serverLimits {
+	return serverLimits{
+		header: l.HeaderTimeout, body: l.BodyTimeout, idle: l.IdleTimeout,
+		stall: l.StallTimeout, crowdedStall: l.CrowdedStallTimeout,
+		grace: l.MinRateGrace, minRate: l.MinRate, headerBytes: l.MaxHeaderBytes,
+	}
 }
 
 // server returns an http.Server for the site with the limits applied to h.

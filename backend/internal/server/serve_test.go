@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -493,5 +494,90 @@ func TestRunMarksTheServerAsDrainingOnShutdown(t *testing.T) {
 
 	if !s.draining.Load() {
 		t.Error("draining = false after Run returned, want true")
+	}
+}
+
+func TestLogProxyAdviceOnlyForListenersOthersCanReach(t *testing.T) {
+	tests := []struct {
+		name string
+		addr string
+		want bool
+	}{
+		{"all interfaces", "[::]:8080", true},
+		{"all ipv4 interfaces", "0.0.0.0:8080", true},
+		{"lan address", "192.168.1.5:8080", true},
+		{"loopback v4", "127.0.0.1:8080", false},
+		{"loopback v6", "[::1]:8080", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			logs := captureLog(t)
+			a, err := net.ResolveTCPAddr("tcp", tt.addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// Act
+			(&Server{}).logProxyAdvice(a)
+
+			// Assert
+			if got := strings.Contains(logs.String(), "reverse proxy"); got != tt.want {
+				t.Errorf("advice logged = %t, want %t; log:\n%s", got, tt.want, logs)
+			}
+		})
+	}
+}
+
+func TestPublicServerUsesTheConfiguredLimits(t *testing.T) {
+	// Arrange
+	s := &Server{Limits: settings.ServeLimits{
+		HeaderTimeout: 3 * time.Second, BodyTimeout: 4 * time.Second, IdleTimeout: 5 * time.Second,
+		StallTimeout: 6 * time.Second, CrowdedStallTimeout: 2 * time.Second, MinRateGrace: 7 * time.Second,
+		MinRate: 100, MaxHeaderBytes: 2048,
+	}, LogClientIP: settings.LogClientIPOff}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	// Act
+	srv, _ := s.publicServer(ln)
+
+	// Assert
+	if srv.ReadHeaderTimeout != 3*time.Second || srv.IdleTimeout != 5*time.Second || srv.MaxHeaderBytes != 2048 {
+		t.Errorf("server limits = %v %v %d", srv.ReadHeaderTimeout, srv.IdleTimeout, srv.MaxHeaderBytes)
+	}
+	if got := s.conns.Load().logIP; got != settings.LogClientIPOff {
+		t.Errorf("limiter logIP = %q, want off", got)
+	}
+}
+
+func TestLimitsFromKeepsEveryField(t *testing.T) {
+	// Arrange
+	want := serverLimits{header: 1, body: 2, idle: 3, stall: 4, crowdedStall: 5, grace: 6, minRate: 7, headerBytes: 8}
+
+	// Act
+	got := limitsFrom(settings.ServeLimits{
+		HeaderTimeout: 1, BodyTimeout: 2, IdleTimeout: 3, StallTimeout: 4, CrowdedStallTimeout: 5,
+		MinRateGrace: 6, MinRate: 7, MaxHeaderBytes: 8,
+	})
+
+	// Assert
+	if got != want {
+		t.Errorf("limitsFrom = %+v, want %+v", got, want)
+	}
+}
+
+func TestDefaultLimitsAreTheDocumentedOnes(t *testing.T) {
+	// Assert
+	if got := limitsFrom(settings.Settings{}.Serve()); got != (serverLimits{}) {
+		t.Errorf("zero settings = %+v, want zero (the server then uses the defaults)", got)
+	}
+	d := defaultServerLimits
+	if d.header != 10*time.Second || d.body != 10*time.Second || d.idle != 3*time.Minute || d.stall != 30*time.Second ||
+		d.crowdedStall != 5*time.Second || d.grace != time.Minute || d.minRate != 8<<10 || d.headerBytes != 64<<10 {
+		t.Errorf("defaults changed: %+v", d)
 	}
 }

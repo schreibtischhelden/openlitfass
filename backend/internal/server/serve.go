@@ -11,6 +11,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -71,8 +72,14 @@ type Server struct {
 	// (Instance.Location); nil means time.Now.
 	Now func() time.Time
 
-	// limits are the timeouts of the site's listener; the zero value means
-	// defaultServerLimits.
+	// Limits are the timeouts and size limits of the site's listener (see
+	// settings.Settings.Serve); the zero value means the defaults.
+	Limits settings.ServeLimits
+	// LogClientIP is how client addresses appear in the log:
+	// settings.LogClientIPFull, ...Truncated or ...Off; empty means truncated.
+	LogClientIP string
+
+	// limits override Limits in tests.
 	limits serverLimits
 
 	current atomic.Pointer[string] // live build directory
@@ -316,6 +323,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	}
 
 	srv, limited := s.publicServer(ln)
+	s.logProxyAdvice(ln.Addr())
 	errc := make(chan error, 3)
 	s.tasks.Go(func() {
 		log.Printf("serving %q on %s, at most %d connections at a time", s.Instance.Config.Name, addr, s.conns.Load().limit)
@@ -401,14 +409,28 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	return runErr
 }
 
+// logProxyAdvice says at start-up that serve belongs behind a reverse proxy
+// when the site's listener is reachable from other machines.
+func (s *Server) logProxyAdvice(a net.Addr) {
+	if ap, err := netip.ParseAddrPort(a.String()); err == nil && ap.Addr().IsLoopback() {
+		return
+	}
+	log.Printf("serve is meant to run behind a reverse proxy or CDN (HTTPS, access control, limits per address), not directly on the internet; %s is reachable from other machines", a)
+}
+
 // publicServer returns the server for the site and ln with the connection
 // cap applied; the caller runs Serve with the two.
 func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
 	limiter := newConnLimiter(s.MaxConnections, s.MaxConnectionsPerClient)
 	s.conns.Store(limiter)
+	limiter.logIP = s.LogClientIP
 	limits := s.limits
 	if limits == (serverLimits{}) {
-		limits = defaultServerLimits
+		if s.Limits == (settings.ServeLimits{}) {
+			limits = defaultServerLimits
+		} else {
+			limits = limitsFrom(s.Limits)
+		}
 	}
 	srv := limits.server(limiter.handler(s.Handler()), limiter.crowded)
 	srv.ConnState = limiter.track
