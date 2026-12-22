@@ -115,7 +115,7 @@ type Event struct {
 	// openLitfass never copies or serves it: link previews (og:image) and
 	// the front end reference it directly, the front end only as far as the
 	// visitor's "images" setting allows. Kept only for sources with
-	// "images": true (see config.SourceConfig.Images).
+	// "images": true (see config.Source.Images).
 	Image string `json:"image,omitempty"`
 	// SourceName is the public copy of Source.Name (set by writer.Write),
 	// so the frontend can look up the source's label in data/sources.json.
@@ -185,8 +185,9 @@ type Event struct {
 
 	// Imported marks an event taken over from another openLitfass instance
 	// ("type": "openlitfass") that no source of this instance reports
-	// itself. Such events are not passed on to further instances (see
-	// sources.InstanceSource), so an event travels at most one hop.
+	// itself. Such events are not passed on to further instances (see the
+	// openlitfass source in package sources), so an event travels at most
+	// one hop.
 	Imported bool `json:"imported,omitempty"`
 
 	Source   SourceRef `json:"-"`

@@ -95,7 +95,7 @@ func TestSingleLineAndMultiLine(t *testing.T) {
 	}
 }
 
-func TestSafeURL(t *testing.T) {
+func TestSafeURLAndSafeLinkOrMailto(t *testing.T) {
 	tests := []struct {
 		in     string
 		mailto bool
@@ -139,11 +139,15 @@ func TestSafeURL(t *testing.T) {
 	}
 	for _, tt := range tests {
 		// Act
-		got := SafeURL(tt.in, tt.mailto)
+		safe, name := SafeURL, "SafeURL"
+		if tt.mailto {
+			safe, name = SafeLinkOrMailto, "SafeLinkOrMailto"
+		}
+		got := safe(tt.in)
 
 		// Assert
 		if got != tt.want {
-			t.Errorf("SafeURL(%q, %v) = %q, want %q", tt.in, tt.mailto, got, tt.want)
+			t.Errorf("%s(%q) = %q, want %q", name, tt.in, got, tt.want)
 		}
 	}
 }

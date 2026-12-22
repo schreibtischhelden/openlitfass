@@ -47,7 +47,7 @@ linters:
       settings:
         # An instance handles a few hundred events per run; copying structs
         # below this size costs nothing measurable, pointers would invite
-        # aliasing bugs. SourceConfig and Event are just above 512 bytes.
+        # aliasing bugs. config.Source and Event are just above 512 bytes.
         hugeParam:
           sizeThreshold: 1024
         rangeValCopy:
@@ -60,7 +60,6 @@ linters:
         - G306
   exclusions:
     presets:
-      - comments
       - common-false-positives
       - std-error-handling
     rules:

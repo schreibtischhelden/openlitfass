@@ -142,7 +142,7 @@ func TestShippedPresetsAreComplete(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var c SourceConfig
+			var c Source
 			if err := json.Unmarshal(raw, &c); err != nil {
 				t.Fatal(err)
 			}

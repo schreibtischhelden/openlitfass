@@ -6,7 +6,7 @@ import (
 	"regexp"
 )
 
-// AuthEnvPrefix starts every SourceConfig.AuthEnv. Source files are
+// AuthEnvPrefix starts every Source.AuthEnv. Source files are
 // public and may come from contributors: the prefix keeps them from
 // pointing a source at any other variable of the environment (a CI token,
 // say) and sending it to their host.
@@ -14,7 +14,7 @@ const AuthEnvPrefix = "OL_AUTH_"
 
 var authEnvName = regexp.MustCompile(`^OL_AUTH_[A-Z0-9_]+$`)
 
-// ValidateAuthEnv checks SourceConfig.AuthEnv against the source's url:
+// ValidateAuthEnv checks Source.AuthEnv against the source's url:
 // an empty name is fine, otherwise the name must be AuthEnvPrefix followed
 // by upper-case letters, digits and underscores, and the url must be an
 // https URL with a host - credentials are never sent in clear text.

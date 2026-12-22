@@ -60,7 +60,7 @@ func TestFetchDropsSourceBlockedByRobotsTxt(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow, nil)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -125,7 +125,7 @@ func TestFetchKeepsEventsOfRateLimitedSource(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow, nil)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -183,12 +183,12 @@ func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 	}))
 	defer srv.Close()
 	writeJSONSource(t, inst, "feed", srv.URL+"/events")
-	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow, nil); err != nil {
+	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow, nil)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{HTTPCache: true, AllowPrivateAddresses: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -201,7 +201,7 @@ func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 		t.Errorf("cache/http holds %d file(s), want 1", len(entries))
 	}
 	out := filepath.Join(t.TempDir(), "public")
-	if err := site.BuildSite(inst, web, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
+	if err := site.Build(inst, web, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(out, "cache")); !os.IsNotExist(err) {
@@ -221,7 +221,7 @@ func TestFetchWithHTTPCacheOffWritesNoCache(t *testing.T) {
 	writeJSONSource(t, inst, "feed", srv.URL+"/events")
 
 	// Act
-	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{HTTPCache: false, AllowPrivateAddresses: true}, fixedNow, nil); err != nil {
+	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{HTTPCache: false, AllowPrivateAddresses: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -258,7 +258,7 @@ func TestFetchRefusesPrivateAddressByDefault(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{HTTPCache: true}, fixedNow, nil)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{HTTPCache: true}, fixedNow, nil)
 
 	// Assert: an ordinary failure - no request, no opt-out, earlier events kept.
 	if err != nil {
@@ -328,7 +328,7 @@ func TestFetchKeepsRunningWhenASourceIsOverItsLimits(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true, MaxEventsPerSource: 5}, fixedNow, nil)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{AllowPrivateAddresses: true, MaxEventsPerSource: 5}, fixedNow, nil)
 
 	// Assert: the flooding source failed and keeps its previous event, the
 	// large one is cut to 5 events, the ordinary one is complete.
@@ -388,7 +388,7 @@ func TestFetchPrunesHTTPCacheAfterARunThatEndsAtTheTimeLimit(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{Timeout: time.Second, HTTPCache: true, HTTPCacheMaxMB: 1, AllowPrivateAddresses: true}, fixedNow, nil)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{Timeout: time.Second, HTTPCache: true, HTTPCacheMaxMB: 1, AllowPrivateAddresses: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -459,7 +459,7 @@ func TestFetchHangingHostDoesNotStarveTheSourcesBehindIt(t *testing.T) {
 	}
 
 	// Act
-	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{Timeout: 3 * time.Second, HTTPCache: true, AllowPrivateAddresses: true}, fixedNow, nil)
+	res, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{Timeout: 3 * time.Second, HTTPCache: true, AllowPrivateAddresses: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -536,7 +536,7 @@ func TestFetchLogEscapesControlCharactersFromSourceServers(t *testing.T) {
 	logger, logged := captureLog()
 
 	// Act
-	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow, logger); err != nil {
+	if _, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{AllowPrivateAddresses: true}, fixedNow, logger); err != nil {
 		t.Fatal(err)
 	}
 
@@ -592,7 +592,7 @@ func TestFetchWritesNothingWhenShutDown(t *testing.T) {
 	}()
 
 	// Act
-	res, err := Fetch(ctx, httpfetch.New(), inst, settings.FetchSettings{AllowPrivateAddresses: true}, fixedNow, nil)
+	res, err := Fetch(ctx, httpfetch.New(), inst, settings.Fetch{AllowPrivateAddresses: true}, fixedNow, nil)
 
 	// Assert
 	if !errors.Is(err, sources.ErrShutdown) {
@@ -625,7 +625,7 @@ func TestFetchTimeLimitStillRecordsLastError(t *testing.T) {
 	writeJSONSource(t, inst, "z-hang", srv.URL+"/hang")
 
 	// Act
-	_, err := Fetch(context.Background(), httpfetch.New(), inst, settings.FetchSettings{Timeout: 300 * time.Millisecond, AllowPrivateAddresses: true}, fixedNow, nil)
+	_, err := Fetch(context.Background(), httpfetch.New(), inst, settings.Fetch{Timeout: 300 * time.Millisecond, AllowPrivateAddresses: true}, fixedNow, nil)
 
 	// Assert
 	if errors.Is(err, sources.ErrShutdown) {

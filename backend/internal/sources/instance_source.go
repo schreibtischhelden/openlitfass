@@ -17,7 +17,7 @@ import (
 	"openlitfass/backend/internal/model"
 )
 
-// InstanceSource ("type": "openlitfass") takes over the events another
+// instanceSource ("type": "openlitfass") takes over the events another
 // openLitfass instance publishes: url is that instance's site (e.g.
 // "https://weissens.ee"), the source reads <url>/data/events.json and, for
 // the timezone and the link back, <url>/data/site.json.
@@ -33,16 +33,16 @@ import (
 // "place" field instead), its source names and its ids. A missing link
 // points to the event on the other instance. Times are converted when the
 // other instance runs in a different timezone.
-type InstanceSource struct {
-	cfg config.SourceConfig
+type instanceSource struct {
+	cfg config.Source
 	run Run
 }
 
-func NewInstanceSource(cfg config.SourceConfig, run Run) *InstanceSource {
-	return &InstanceSource{cfg: cfg, run: run}
+func newInstanceSource(cfg config.Source, run Run) *instanceSource {
+	return &instanceSource{cfg: cfg, run: run}
 }
 
-func (s *InstanceSource) Name() string { return s.cfg.Name }
+func (s *instanceSource) Name() string { return s.cfg.Name }
 
 // EventsFormat is the newest data/events.json format this version reads
 // (see writer.Format); a newer one is refused rather than misread.
@@ -76,7 +76,7 @@ type remotePlaces struct {
 	} `json:"places"`
 }
 
-func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
+func (s *instanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	base, err := instanceBase(s.cfg.URL)
 	if err != nil {
 		return nil, err
@@ -112,7 +112,7 @@ func (s *InstanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 // fetchPlaceGeo reads the coordinates of the other instance's places, so
 // that its events can carry them (for "area" and the map). Optional like
 // site.json: on any failure the events just have fewer coordinates.
-func (s *InstanceSource) fetchPlaceGeo(ctx context.Context, base string) map[string][2]float64 {
+func (s *instanceSource) fetchPlaceGeo(ctx context.Context, base string) map[string][2]float64 {
 	body, status, err := s.get(ctx, base+"data/places.json")
 	if err != nil {
 		s.run.logger().Warn("places.json of the other instance not usable, events keep only their own coordinates", slog.String("source", s.cfg.Name), logging.Text("url", base+"data/places.json"), logging.Err(err))
@@ -140,7 +140,7 @@ func parsePlaceGeo(body []byte, name string, l *slog.Logger) map[string][2]float
 	return geo
 }
 
-func (s *InstanceSource) get(ctx context.Context, rawURL string) ([]byte, int, error) {
+func (s *instanceSource) get(ctx context.Context, rawURL string) ([]byte, int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, 0, fmt.Errorf("build request: %w", err)
@@ -178,7 +178,7 @@ func instanceBase(raw string) (string, error) {
 
 // parseInstanceEvents maps the other instance's events.json; their times move
 // from the zone of its site.json to loc, the instance timezone.
-func parseInstanceEvents(body []byte, cfg config.SourceConfig, site remoteSite, loc *time.Location, l *slog.Logger) ([]model.Event, error) {
+func parseInstanceEvents(body []byte, cfg config.Source, site remoteSite, loc *time.Location, l *slog.Logger) ([]model.Event, error) {
 	var in remoteEvents
 	if err := json.Unmarshal(body, &in); err != nil {
 		return nil, fmt.Errorf("%s is not an openLitfass events.json: %w", cfg.URL, err)

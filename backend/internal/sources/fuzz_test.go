@@ -44,7 +44,7 @@ func FuzzParseICal(f *testing.F) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, testLoc)
 	fromDay, toDay := from.Format("2006-01-02"), to.Format("2006-01-02")
 	f.Fuzz(func(t *testing.T, body, utcAs string) {
-		evs, err := parseICal(body, config.SourceConfig{Name: "fuzz", ICalUTCAs: utcAs}, from, to, fixedClock(now), 0, nil)
+		evs, err := parseICal(body, config.Source{Name: "fuzz", ICalUTCAs: utcAs}, from, to, fixedClock(now), 0, nil)
 		if err != nil {
 			return
 		}
@@ -60,7 +60,7 @@ func FuzzParseICal(f *testing.F) {
 // FuzzParseHTMLEvents runs the jEvents example source against arbitrary
 // pages, as a changed or hostile site would serve them.
 func FuzzParseHTMLEvents(f *testing.F) {
-	var cfg config.SourceConfig
+	var cfg config.Source
 	if err := json.Unmarshal([]byte(jeventsSource), &cfg); err != nil {
 		f.Fatal(err)
 	}
@@ -157,7 +157,11 @@ func FuzzInboxEvent(f *testing.F) {
 		if err := json.Unmarshal([]byte(data), &wrap); err != nil {
 			return
 		}
-		ev, err := parseInboxEvent([]byte(data), "inbox/fuzz.json", now, wrap.Repeat == nil)
+		parse := parseInboxEvent
+		if wrap.Repeat != nil {
+			parse = parseInboxTemplate
+		}
+		ev, err := parse([]byte(data), "inbox/fuzz.json", now)
 		if err != nil {
 			return
 		}
@@ -193,7 +197,7 @@ func FuzzWCS(f *testing.F) {
 		if err != nil {
 			t.Skip()
 		}
-		events, err := parseWCS(body, config.SourceConfig{Name: "wcs"}, fixedClock(time.Date(2026, 12, 3, 12, 0, 0, 0, testLoc)), 0)
+		events, err := parseWCS(body, config.Source{Name: "wcs"}, fixedClock(time.Date(2026, 12, 3, 12, 0, 0, 0, testLoc)), 0)
 		if err != nil {
 			t.Fatalf("parseWCS(%s): %v", body, err)
 		}
@@ -216,12 +220,12 @@ func FuzzParseRSS(f *testing.F) {
 	f.Add(`<rss><channel><item><title>A</title><title>B</title><pubDate>x</pubDate></item><item/></channel></rss>`)
 	f.Add(`<rss><channel><item><title><![CDATA[<b>x</b>]]></title><a:b xmlns:a="u"><c/></a:b></item></channel></rss>`)
 	f.Add(`not xml`)
-	m := mapping.SourceMapping{
+	m := mapping.Rules{
 		Title: mapping.FieldRule{Path: "title"},
 		Start: mapping.FieldRule{Path: "pubdate", Format: "RFC1123Z"},
 		Image: mapping.FieldRule{Path: "enclosure@url"},
 	}
-	cfg := config.SourceConfig{Name: "fuzz", Mapping: &m}
+	cfg := config.Source{Name: "fuzz", Mapping: &m}
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	f.Fuzz(func(t *testing.T, body string) {
 		events, err := parseRSS([]byte(body), cfg, fixedClock(now), 0)

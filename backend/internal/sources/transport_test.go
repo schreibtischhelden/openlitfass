@@ -309,7 +309,7 @@ func TestEverySourceTypeSendsTheUserAgent(t *testing.T) {
 	run := runAt(liveClock, httpfetch.WithUserAgent("1.2.3", "https://instance.example"))
 	want := "openLitfass/1.2.3 (+https://openlitfass.org; +https://instance.example)"
 	rec := newUARecorder(t, "")
-	m := &mapping.SourceMapping{Title: mapping.FieldRule{Path: "title"}}
+	m := &mapping.Rules{Title: mapping.FieldRule{Path: "title"}}
 
 	tests := []struct {
 		name  string
@@ -317,23 +317,23 @@ func TestEverySourceTypeSendsTheUserAgent(t *testing.T) {
 		fetch func(ctx context.Context) error
 	}{
 		{"rss", "/rss", func(ctx context.Context) error {
-			_, err := NewRSSSource(config.SourceConfig{Name: "rss", URL: rec.URL + "/rss", Mapping: m}, run).Fetch(ctx)
+			_, err := newRSSSource(config.Source{Name: "rss", URL: rec.URL + "/rss", Mapping: m}, run).Fetch(ctx)
 			return err
 		}},
 		{"json", "/json", func(ctx context.Context) error {
-			_, err := NewJSONSource(config.SourceConfig{Name: "json", URL: rec.URL + "/json", Mapping: m}, run).Fetch(ctx)
+			_, err := newJSONSource(config.Source{Name: "json", URL: rec.URL + "/json", Mapping: m}, run).Fetch(ctx)
 			return err
 		}},
 		{"html", "/html", func(ctx context.Context) error {
-			_, err := NewHTMLSource(config.SourceConfig{Name: "html", URL: rec.URL + "/html", ItemSelector: "div", Mapping: m}, run).Fetch(ctx)
+			_, err := newHTMLSource(config.Source{Name: "html", URL: rec.URL + "/html", ItemSelector: "div", Mapping: m}, run).Fetch(ctx)
 			return err
 		}},
 		{"ical", "/ical", func(ctx context.Context) error {
-			_, err := NewICalSource(config.SourceConfig{Name: "ical", URL: rec.URL + "/ical"}, run).Fetch(ctx)
+			_, err := newICalSource(config.Source{Name: "ical", URL: rec.URL + "/ical"}, run).Fetch(ctx)
 			return err
 		}},
 		{"wcs", "/wp-admin/admin-ajax.php", func(ctx context.Context) error {
-			_, err := NewWCSSource(config.SourceConfig{Name: "wcs", URL: rec.URL}, run).Fetch(ctx)
+			_, err := newWCSSource(config.Source{Name: "wcs", URL: rec.URL}, run).Fetch(ctx)
 			return err
 		}},
 		{"step", "/step", func(ctx context.Context) error {
@@ -365,7 +365,7 @@ func TestBlockedSourceReportsTheReason(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := newUARecorder(t, "User-agent: openLitfass\nDisallow: /\n")
-	src := NewJSONSource(config.SourceConfig{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}}, runAt(liveClock))
+	src := newJSONSource(config.Source{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.Rules{}}, runAt(liveClock))
 
 	// Act
 	_, err := src.Fetch(context.Background())

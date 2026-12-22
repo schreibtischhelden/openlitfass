@@ -306,7 +306,7 @@ func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := *s.current.Load()
-	s.fetch = func(context.Context, instance.Instance, settings.FetchSettings, func() time.Time) (app.FetchResult, error) {
+	s.fetch = func(context.Context, instance.Instance, settings.Fetch, func() time.Time) (app.FetchResult, error) {
 		panic("boom")
 	}
 	logger, logged := captureLog()
@@ -335,7 +335,7 @@ func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
 	}
 
 	// The next run starts as usual.
-	s.fetch = func(context.Context, instance.Instance, settings.FetchSettings, func() time.Time) (app.FetchResult, error) {
+	s.fetch = func(context.Context, instance.Instance, settings.Fetch, func() time.Time) (app.FetchResult, error) {
 		return app.FetchResult{}, nil
 	}
 	s.FetchAndRebuild(context.Background())
@@ -367,8 +367,8 @@ func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
 	eventsBefore, _ := os.ReadFile(inst.EventsOutput())
 	var fetchStarted, fetchEnded atomic.Bool
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), Interval: time.Hour,
-		FetchSettings: settings.FetchSettings{AllowPrivateAddresses: true}}
-	s.fetch = func(ctx context.Context, i instance.Instance, c settings.FetchSettings, now func() time.Time) (app.FetchResult, error) {
+		FetchSettings: settings.Fetch{AllowPrivateAddresses: true}}
+	s.fetch = func(ctx context.Context, i instance.Instance, c settings.Fetch, now func() time.Time) (app.FetchResult, error) {
 		fetchStarted.Store(true)
 		defer fetchEnded.Store(true)
 		return app.Fetch(ctx, httpfetch.New(), i, c, now, nil)

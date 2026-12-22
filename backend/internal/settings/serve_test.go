@@ -139,7 +139,7 @@ func TestServeSettingsRejectInvalidValues(t *testing.T) {
 			}
 
 			// Act
-			_, err := ResolveSettings(tt.cfg, tt.flags)
+			_, err := Resolve(tt.cfg, tt.flags)
 
 			// Assert
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
@@ -158,11 +158,11 @@ func TestServeSettingsAcceptTheBounds(t *testing.T) {
 	}
 
 	// Act
-	s, err := ResolveSettings(cfg, Flags{})
+	s, err := Resolve(cfg, Flags{})
 
 	// Assert
 	if err != nil {
-		t.Fatalf("ResolveSettings: %v", err)
+		t.Fatalf("Resolve: %v", err)
 	}
 	if s.HeaderTimeout.Value != time.Second || s.IdleTimeout.Value != maxServeTimeout || s.MinRate.Value != maxMinRate || s.MaxHeaderBytes.Value != minMaxHeaderBytes {
 		t.Errorf("Serve() = %+v", s.Serve())

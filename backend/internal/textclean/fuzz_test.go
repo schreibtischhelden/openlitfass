@@ -93,9 +93,8 @@ func FuzzSanitise(f *testing.F) {
 		if !hasControl(s, "") && (single != s || multi != s) {
 			t.Errorf("clean text %q changed: %q / %q", s, single, multi)
 		}
-		for _, mailto := range []bool{false, true} {
-			checkSafeURL(t, SafeURL(s, mailto), mailto)
-		}
+		checkSafeURL(t, SafeURL(s), false)
+		checkSafeURL(t, SafeLinkOrMailto(s), true)
 	})
 }
 

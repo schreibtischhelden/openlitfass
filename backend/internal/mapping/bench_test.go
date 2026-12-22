@@ -8,7 +8,7 @@ import (
 
 // BenchmarkMap maps 200 items of a JSON or RSS source whose rules use regexes.
 func BenchmarkMap(b *testing.B) {
-	m := &SourceMapping{
+	m := &Rules{
 		SourceID:     FieldRule{Path: "id"},
 		Title:        FieldRule{Path: "title", Regex: `^(?:Konzert: )?(?P<value>.+)$`},
 		Description:  FieldRule{Path: "text"},

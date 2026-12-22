@@ -18,7 +18,7 @@ import (
 	"openlitfass/backend/internal/model"
 )
 
-// HTMLSource scrapes event listings from a web page without any feed:
+// htmlSource scrapes event listings from a web page without any feed:
 // itemSelector finds each event container, extract pulls named values out
 // of it (text, attribute or inner HTML, optionally narrowed by regex), and
 // the regular mapping block turns those values into an Event - the same
@@ -26,18 +26,18 @@ import (
 //
 // Site-specific knowledge stays in the instance's source file; this type is
 // generic.
-type HTMLSource struct {
-	cfg config.SourceConfig
+type htmlSource struct {
+	cfg config.Source
 	run Run
 }
 
-func NewHTMLSource(cfg config.SourceConfig, run Run) *HTMLSource {
-	return &HTMLSource{cfg: cfg, run: run}
+func newHTMLSource(cfg config.Source, run Run) *htmlSource {
+	return &htmlSource{cfg: cfg, run: run}
 }
 
-func (s *HTMLSource) Name() string { return s.cfg.Name }
+func (s *htmlSource) Name() string { return s.cfg.Name }
 
-func (s *HTMLSource) Fetch(ctx context.Context) ([]model.Event, error) {
+func (s *htmlSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	req, err := http.NewRequestWithContext(httpfetch.AsHTMLPage(ctx), http.MethodGet, s.cfg.URL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
@@ -66,7 +66,7 @@ type compiledExtract struct {
 }
 
 //nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
-func parseHTMLEvents(body string, cfg config.SourceConfig, clk model.Clock, maxEvents int) ([]model.Event, error) {
+func parseHTMLEvents(body string, cfg config.Source, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	if cfg.ItemSelector == "" {
 		return nil, fmt.Errorf(`html source %q: "itemSelector" is required`, cfg.Name)
 	}

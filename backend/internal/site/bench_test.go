@@ -11,10 +11,10 @@ import (
 	"openlitfass/backend/internal/settings"
 )
 
-// BenchmarkBuildSite builds a whole instance with 500 upcoming events,
+// BenchmarkBuild builds a whole instance with 500 upcoming events,
 // static pages and sitemap included, as `serve` does after every fetch.
 // Compare branches with scripts/check.sh bench.
-func BenchmarkBuildSite(b *testing.B) {
+func BenchmarkBuild(b *testing.B) {
 	webDir, err := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	if err != nil {
 		b.Fatal(err)
@@ -69,7 +69,7 @@ func BenchmarkBuildSite(b *testing.B) {
 
 	b.ReportAllocs()
 	for b.Loop() {
-		if err := BuildSite(inst, webDir, out, opts, fixedNow, nil); err != nil {
+		if err := Build(inst, webDir, out, opts, fixedNow, nil); err != nil {
 			b.Fatal(err)
 		}
 	}

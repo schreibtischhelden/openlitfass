@@ -16,10 +16,10 @@ import (
 	"openlitfass/backend/internal/mapping"
 )
 
-// SourceConfig declares one event source. See
+// Source declares one event source. See
 // <instance>/sources/*.example.json for fully worked RSS and JSON
 // examples, and https://docs.openlitfass.org/?page=field-mapping for the mapping syntax.
-type SourceConfig struct {
+type Source struct {
 	// Name is a short, stable identifier (Event.Source.Name, stable id
 	// derivation, log lines). Optional: defaults to the filename (without
 	// .json) if omitted, so the file itself can be the single source of
@@ -108,7 +108,7 @@ type SourceConfig struct {
 	// used by "rss"/"json" sources. Pointer + omitempty so "wcs" sources
 	// (which don't use it) don't get a large empty "mapping" block written
 	// back into their file every time RecordAttempt runs.
-	Mapping *mapping.SourceMapping `json:"mapping,omitempty"`
+	Mapping *mapping.Rules `json:"mapping,omitempty"`
 
 	// The two fields below apply uniformly to every source type ("rss",
 	// "json", "wcs", ...) — enforced by withCommonFilters in
@@ -264,7 +264,7 @@ type SkippedFile struct {
 
 // Loaded is the result of LoadDir.
 type Loaded struct {
-	Configs []SourceConfig
+	Configs []Source
 	// Skipped lists the source files that could not be used, by file name.
 	Skipped []SkippedFile
 	// Missing says the directory does not exist.
@@ -272,13 +272,13 @@ type Loaded struct {
 }
 
 // Load returns the usable source configs of dir, see LoadDir.
-func Load(dir string) ([]SourceConfig, error) {
+func Load(dir string) ([]Source, error) {
 	l, err := LoadDir(dir)
 	return l.Configs, err
 }
 
 // LoadDir reads every *.json file directly inside dir — one source per
-// file (see <instance>/sources/) — and returns their parsed SourceConfigs,
+// file (see <instance>/sources/) — and returns their parsed Source values,
 // ordered by filename for deterministic runs.
 //
 // Files ending in ".example.json" are skipped: they're copy-paste templates,
@@ -316,7 +316,7 @@ func LoadDir(dir string) (Loaded, error) {
 	}
 	sort.Strings(names)
 
-	l.Configs = make([]SourceConfig, 0, len(names))
+	l.Configs = make([]Source, 0, len(names))
 	for _, name := range names {
 		path := filepath.Join(dir, name)
 		fileName := strings.TrimSuffix(name, ".json")
@@ -339,13 +339,13 @@ func LoadDir(dir string) (Loaded, error) {
 var ErrEmptyFile = errors.New("file is empty, restore it from a backup or from git")
 
 // loadFile reads and parses one source file.
-func loadFile(path string) (SourceConfig, error) {
+func loadFile(path string) (Source, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return SourceConfig{}, err
+		return Source{}, err
 	}
 	if len(bytes.TrimSpace(data)) == 0 {
-		return SourceConfig{}, ErrEmptyFile
+		return Source{}, ErrEmptyFile
 	}
 	return parseSource(data)
 }

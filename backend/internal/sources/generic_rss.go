@@ -13,16 +13,16 @@ import (
 	"openlitfass/backend/internal/model"
 )
 
-type RSSSource struct {
-	cfg config.SourceConfig
+type rssSource struct {
+	cfg config.Source
 	run Run
 }
 
-func NewRSSSource(cfg config.SourceConfig, run Run) *RSSSource {
-	return &RSSSource{cfg: cfg, run: run}
+func newRSSSource(cfg config.Source, run Run) *rssSource {
+	return &rssSource{cfg: cfg, run: run}
 }
 
-func (s *RSSSource) Name() string { return s.cfg.Name }
+func (s *rssSource) Name() string { return s.cfg.Name }
 
 type rssFeed struct {
 	Channel struct {
@@ -54,7 +54,7 @@ func putRSSValue(item map[string]interface{}, key, v string) {
 	item[key] = v
 }
 
-func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
+func (s *rssSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.cfg.URL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
@@ -76,7 +76,7 @@ func (s *RSSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 }
 
 // parseRSS maps the items of an RSS feed through cfg.Mapping.
-func parseRSS(body []byte, cfg config.SourceConfig, clk model.Clock, maxEvents int) ([]model.Event, error) {
+func parseRSS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	if err := checkMarkupSize(body, maxXMLTags); err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func parseRSS(body []byte, cfg config.SourceConfig, clk model.Clock, maxEvents i
 		return nil, fmt.Errorf("parse rss: %w", err)
 	}
 
-	// Mapping is a pointer (see config.SourceConfig doc comment) so "wcs"
+	// Mapping is a pointer (see config.Source doc comment) so "wcs"
 	// sources don't carry an empty mapping block; "rss"/"json" sources
 	// always set it, but fall back to the zero value defensively rather
 	// than panicking on a config mistake.

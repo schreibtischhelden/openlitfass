@@ -71,7 +71,7 @@ func TestServeSendsSecurityHeaders(t *testing.T) {
 				t.Fatalf("status %d", r.StatusCode)
 			}
 			want := map[string]string{
-				"Content-Security-Policy": site.ContentPolicy(true) + "; frame-ancestors 'self'",
+				"Content-Security-Policy": site.ContentPolicyWithCustomScript() + "; frame-ancestors 'self'",
 				"X-Frame-Options":         "SAMEORIGIN",
 				"X-Content-Type-Options":  "nosniff",
 				"Referrer-Policy":         "strict-origin-when-cross-origin",
@@ -106,7 +106,7 @@ func TestServePolicyFollowsCustomScript(t *testing.T) {
 	r := get(t, s.Handler(), "/")
 
 	// Assert
-	if got, want := r.Header.Get("Content-Security-Policy"), site.ContentPolicy(false)+"; frame-ancestors 'self'"; got != want {
+	if got, want := r.Header.Get("Content-Security-Policy"), site.ContentPolicy()+"; frame-ancestors 'self'"; got != want {
 		t.Errorf("Content-Security-Policy = %q, want %q", got, want)
 	}
 }

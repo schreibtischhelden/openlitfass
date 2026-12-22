@@ -18,7 +18,7 @@ import (
 	"openlitfass/backend/internal/textclean"
 )
 
-// WCSSource fetches events from a WordPress site running the "Weekly Class
+// wcsSource fetches events from a WordPress site running the "Weekly Class
 // Schedule" plugin (by CurlyThemes) via its admin-ajax.php endpoint — the
 // same request its own frontend Vue widget makes, found by inspecting the
 // browser's network tab (there's no documented public API for this plugin).
@@ -28,16 +28,16 @@ import (
 // filter, a computed rolling date-range window, and a genuine data quirk in
 // how it reports times (see parseWCSLocal) that a generic mapper shouldn't
 // have to special-case.
-type WCSSource struct {
-	cfg config.SourceConfig
+type wcsSource struct {
+	cfg config.Source
 	run Run
 }
 
-func NewWCSSource(cfg config.SourceConfig, run Run) *WCSSource {
-	return &WCSSource{cfg: cfg, run: run}
+func newWCSSource(cfg config.Source, run Run) *wcsSource {
+	return &wcsSource{cfg: cfg, run: run}
 }
 
-func (s *WCSSource) Name() string { return s.cfg.Name }
+func (s *wcsSource) Name() string { return s.cfg.Name }
 
 type wcsTerm struct {
 	Slug string `json:"slug"`
@@ -59,7 +59,7 @@ type wcsEvent struct {
 	} `json:"terms"`
 }
 
-func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
+func (s *wcsSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	daysAhead := s.cfg.DaysAhead
 	if daysAhead <= 0 {
 		daysAhead = 30
@@ -110,7 +110,7 @@ func (s *WCSSource) Fetch(ctx context.Context) ([]model.Event, error) {
 // entries without a usable start take up none.
 //
 //nolint:funlen // existing code over the size and complexity limits, reduced on its next change (#238)
-func parseWCS(body []byte, cfg config.SourceConfig, clk model.Clock, maxEvents int) ([]model.Event, error) {
+func parseWCS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	tok, err := dec.Token()
 	if err != nil {
@@ -178,7 +178,7 @@ func parseWCS(body []byte, cfg config.SourceConfig, clk model.Clock, maxEvents i
 			// if a real per-event field turns up in the API response.
 			TicketRequired:       false,
 			RegistrationRequired: false,
-			// Per-source, not per-event (see config.SourceConfig.FamilyFriendly
+			// Per-source, not per-event (see config.Source.FamilyFriendly
 			// doc comment) - true only if this source's config says so.
 			FamilyFriendly: cfg.FamilyFriendly,
 			Cancelled:      cancelled,

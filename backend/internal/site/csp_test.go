@@ -12,20 +12,20 @@ import (
 	"openlitfass/backend/internal/settings"
 )
 
-func TestContentPolicy(t *testing.T) {
+func TestContentPolicies(t *testing.T) {
 	tests := []struct {
-		name         string
-		customScript bool
-		script       string
-		connect      string
+		name    string
+		policy  func() string
+		script  string
+		connect string
 	}{
-		{"site only", false, "script-src 'self';", "connect-src 'self';"},
-		{"with custom script", true, "script-src 'self' https:;", "connect-src 'self' https:;"},
+		{"site only", ContentPolicy, "script-src 'self';", "connect-src 'self';"},
+		{"with custom script", ContentPolicyWithCustomScript, "script-src 'self' https:;", "connect-src 'self' https:;"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			got := ContentPolicy(tt.customScript) + ";"
+			got := tt.policy() + ";"
 
 			// Assert
 			for _, want := range []string{tt.script, tt.connect, "default-src 'self';", "object-src 'none';", "base-uri 'self';", "img-src 'self' data: https:;"} {
@@ -55,7 +55,7 @@ func TestBuiltPagesCarryPolicyAndNoInlineScripts(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Embed: true}, fixedNow, nil)
+	err := Build(inst, webDir, out, settings.SiteOptions{StaticPages: true, Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -78,9 +78,9 @@ func TestBuiltPagesCarryPolicyAndNoInlineScripts(t *testing.T) {
 			t.Errorf("%s: no Content-Security-Policy meta tag", rel)
 			return nil
 		}
-		want := ContentPolicy(true)
+		want := ContentPolicyWithCustomScript()
 		if rel == EmbedFile {
-			want = ContentPolicy(false)
+			want = ContentPolicy()
 		}
 		if got := html.UnescapeString(m[1]); got != want {
 			t.Errorf("%s: policy %q, want %q", rel, got, want)

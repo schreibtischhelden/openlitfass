@@ -12,7 +12,7 @@ import (
 )
 
 //nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
-func TestBuildSiteCalendarFeeds(t *testing.T) {
+func TestBuildCalendarFeeds(t *testing.T) {
 	// Arrange
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
@@ -44,7 +44,7 @@ func TestBuildSiteCalendarFeeds(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil)
+	err = Build(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -106,7 +106,7 @@ func TestBuildSiteCalendarFeeds(t *testing.T) {
 	}
 }
 
-func TestBuildSiteWithoutEventsHasNoFeeds(t *testing.T) {
+func TestBuildWithoutEventsHasNoFeeds(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
@@ -117,7 +117,7 @@ func TestBuildSiteWithoutEventsHasNoFeeds(t *testing.T) {
 	}
 	out := filepath.Join(root, "out")
 
-	if err := BuildSite(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
+	if err := Build(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 

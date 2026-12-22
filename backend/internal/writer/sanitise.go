@@ -41,8 +41,7 @@ func validate(events []model.Event, l *slog.Logger) []model.Event {
 // these values into HTML, JSON-LD and iCalendar files.
 func sanitise(events []model.Event, l *slog.Logger) {
 	dropped := 0
-	safeURL := func(raw string, allowMailto bool) string {
-		u := textclean.SafeURL(raw, allowMailto)
+	countDropped := func(raw, u string) string {
 		if u == "" && strings.TrimSpace(raw) != "" {
 			dropped++
 		}
@@ -63,8 +62,8 @@ func sanitise(events []model.Event, l *slog.Logger) {
 		e.Location.Address = textclean.SingleLine(e.Location.Address)
 		e.Organizer = textclean.SingleLine(e.Organizer)
 		e.Place = textclean.SingleLine(e.Place)
-		e.URL = safeURL(e.URL, true)
-		e.Image = safeURL(e.Image, false)
+		e.URL = countDropped(e.URL, textclean.SafeLinkOrMailto(e.URL))
+		e.Image = countDropped(e.Image, textclean.SafeURL(e.Image))
 	}
 	if dropped > 0 {
 		l.Warn("dropping event links or images that are not plain http(s) URLs", slog.Int("count", dropped))

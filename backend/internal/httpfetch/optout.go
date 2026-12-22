@@ -86,7 +86,7 @@ func checkResponse(resp *http.Response, fileTDM tdmValue) (*http.Response, error
 	}
 	page := isHTMLPage(ctx)
 	noindex, noindexFrom := "", ""
-	if d := robotsTagOptOut(resp.Header.Values("X-Robots-Tag"), page); d != "" {
+	if d := robotsTagOptOut(resp.Header.Values("X-Robots-Tag"), robotsAgentsFor(ctx)); d != "" {
 		noindex, noindexFrom = d, "X-Robots-Tag header"
 	}
 
@@ -127,11 +127,22 @@ func isHTML(contentType string) bool {
 	return err == nil && (mt == "text/html" || mt == "application/xhtml+xml")
 }
 
+// robotsAgents says which X-Robots-Tag directives apply to openLitfass.
+type robotsAgents int
+
+const (
+	// ownToken: only directives prefixed with our product token
+	// ("openlitfass: noindex").
+	ownToken robotsAgents = iota
+	// ownTokenOrUnprefixed: also unprefixed directives ("noindex").
+	ownTokenOrUnprefixed
+)
+
 // robotsTagOptOut returns the first noindex, none or noarchive directive in
-// X-Robots-Tag values that applies to openLitfass: prefixed with our
-// product token ("openlitfass: noindex"), or unprefixed when generic is
-// set. Directives for other crawlers ("googlebot: noindex") are skipped.
-func robotsTagOptOut(values []string, generic bool) string {
+// X-Robots-Tag values that applies to openLitfass, as agents says.
+// Directives for other crawlers ("googlebot: noindex") are skipped.
+func robotsTagOptOut(values []string, agents robotsAgents) string {
+	generic := agents == ownTokenOrUnprefixed
 	for _, v := range values {
 		agent := ""
 		for _, tok := range strings.Split(v, ",") {

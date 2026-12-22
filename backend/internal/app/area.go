@@ -11,7 +11,7 @@ import (
 )
 
 // sourceAreas maps source name -> "area" for the sources that set one.
-func sourceAreas(configs []config.SourceConfig) map[string]*config.Area {
+func sourceAreas(configs []config.Source) map[string]*config.Area {
 	areas := map[string]*config.Area{}
 	for _, c := range configs {
 		if c.Area != nil {

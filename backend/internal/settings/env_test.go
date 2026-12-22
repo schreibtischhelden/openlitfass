@@ -29,16 +29,16 @@ func clearSettingsEnv(t *testing.T) {
 // mustResolve resolves settings that must be valid.
 func mustResolve(t *testing.T, c instance.Config, f Flags) Settings {
 	t.Helper()
-	s, err := ResolveSettings(c, f)
+	s, err := Resolve(c, f)
 	if err != nil {
-		t.Fatalf("ResolveSettings: %v", err)
+		t.Fatalf("Resolve: %v", err)
 	}
 	return s
 }
 
 func ptr[T any](v T) *T { return &v }
 
-func TestResolveSettingsPrecedence(t *testing.T) {
+func TestResolvePrecedence(t *testing.T) {
 	tests := []struct {
 		name       string
 		flag       *bool
@@ -71,7 +71,7 @@ func TestResolveSettingsPrecedence(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsWarnsOnceWhenEnvironmentAndInstanceDiffer(t *testing.T) {
+func TestResolveWarnsOnceWhenEnvironmentAndInstanceDiffer(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
 	t.Setenv(EnvSitemap, "false")
@@ -92,7 +92,7 @@ func TestResolveSettingsWarnsOnceWhenEnvironmentAndInstanceDiffer(t *testing.T) 
 	}
 }
 
-func TestResolveSettingsFetchInterval(t *testing.T) {
+func TestResolveFetchInterval(t *testing.T) {
 	tests := []struct {
 		name       string
 		env        string
@@ -122,7 +122,7 @@ func TestResolveSettingsFetchInterval(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsFetchTimeout(t *testing.T) {
+func TestResolveFetchTimeout(t *testing.T) {
 	tests := []struct {
 		name    string
 		env     string
@@ -150,7 +150,7 @@ func TestResolveSettingsFetchTimeout(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsUserAgentContact(t *testing.T) {
+func TestResolveUserAgentContact(t *testing.T) {
 	tests := []struct {
 		name       string
 		env        string
@@ -180,7 +180,7 @@ func TestResolveSettingsUserAgentContact(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsHTTPCache(t *testing.T) {
+func TestResolveHTTPCache(t *testing.T) {
 	tests := []struct {
 		name string
 		env  string
@@ -210,7 +210,7 @@ func TestResolveSettingsHTTPCache(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsAllowPrivateAddresses(t *testing.T) {
+func TestResolveAllowPrivateAddresses(t *testing.T) {
 	tests := []struct {
 		name string
 		env  string
@@ -270,7 +270,7 @@ func TestSettingsStringNamesEverySource(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsMaxEventsPerSource(t *testing.T) {
+func TestResolveMaxEventsPerSource(t *testing.T) {
 	tests := []struct {
 		name string
 		env  string
@@ -299,7 +299,7 @@ func TestResolveSettingsMaxEventsPerSource(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsMaxConnections(t *testing.T) {
+func TestResolveMaxConnections(t *testing.T) {
 	tests := []struct {
 		name string
 		env  string
@@ -328,7 +328,7 @@ func TestResolveSettingsMaxConnections(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsMaxConnectionsPerClient(t *testing.T) {
+func TestResolveMaxConnectionsPerClient(t *testing.T) {
 	intp := func(n int) *int { return &n }
 	tests := []struct {
 		name string
@@ -360,7 +360,7 @@ func TestResolveSettingsMaxConnectionsPerClient(t *testing.T) {
 }
 
 //nolint:funlen // existing code over the size and complexity limits, reduced on its next change (#238)
-func TestResolveSettingsMonitoringEndpoints(t *testing.T) {
+func TestResolveMonitoringEndpoints(t *testing.T) {
 	type endpoint struct {
 		name  string
 		env   string
@@ -431,7 +431,7 @@ func TestResolveSettingsMonitoringEndpoints(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsHTTPCacheMaxMB(t *testing.T) {
+func TestResolveHTTPCacheMaxMB(t *testing.T) {
 	tests := []struct {
 		name string
 		env  string
@@ -469,7 +469,7 @@ func TestEnvBool(t *testing.T) {
 	}
 }
 
-func TestResolveSettingsEmbed(t *testing.T) {
+func TestResolveEmbed(t *testing.T) {
 	tests := []struct {
 		name       string
 		flag       *bool

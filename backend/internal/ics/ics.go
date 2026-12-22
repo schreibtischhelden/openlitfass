@@ -215,7 +215,7 @@ func uidOf(e model.Event) string {
 // EventURL is the event's own http(s) link if it is safe to put into a
 // URI property, else its page in the app (siteURL/#id), else "".
 func EventURL(e model.Event, siteURL string) string {
-	if u := textclean.SafeURL(e.URL, false); u != "" {
+	if u := textclean.SafeURL(e.URL); u != "" {
 		return u
 	}
 	if siteURL == "" {

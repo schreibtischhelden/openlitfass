@@ -161,17 +161,17 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 	const maxEvents = 10
 	const items = 101
 	now := time.Now()
-	titleMapping := &mapping.SourceMapping{Title: mapping.FieldRule{Path: "title"}}
+	titleMapping := &mapping.Rules{Title: mapping.FieldRule{Path: "title"}}
 
 	t.Run("json", func(t *testing.T) {
 		// Arrange
-		cfg := config.SourceConfig{Name: "t", URL: sampleURL, ItemsPath: "items", Mapping: titleMapping}
+		cfg := config.Source{Name: "t", URL: sampleURL, ItemsPath: "items", Mapping: titleMapping}
 		sample := `{"items":[` + strings.Repeat("{},", items-1) + `{}]}`
 		client := &http.Client{Transport: sampleResponder(sample)}
 		clk := fixedClock(now)
 
 		// Act
-		_, err := NewJSONSource(cfg, Run{Clock: clk, MaxEvents: maxEvents}).fetch(context.Background(), client, clk)
+		_, err := newJSONSource(cfg, Run{Clock: clk, MaxEvents: maxEvents}).fetch(context.Background(), client, clk)
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -181,7 +181,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		body := "<rss><channel>" + strings.Repeat("<item/>", items) + "</channel></rss>"
 
 		// Act
-		_, err := parseRSS([]byte(body), config.SourceConfig{Name: "t", Mapping: titleMapping}, fixedClock(now), maxEvents)
+		_, err := parseRSS([]byte(body), config.Source{Name: "t", Mapping: titleMapping}, fixedClock(now), maxEvents)
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -189,7 +189,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 	t.Run("html", func(t *testing.T) {
 		// Arrange
 		body := "<ul>" + strings.Repeat("<li>x</li>", items) + "</ul>"
-		cfg := config.SourceConfig{Name: "t", URL: "https://example.org/", ItemSelector: "li", Mapping: titleMapping}
+		cfg := config.Source{Name: "t", URL: "https://example.org/", ItemSelector: "li", Mapping: titleMapping}
 
 		// Act
 		_, err := parseHTMLEvents(body, cfg, fixedClock(now), maxEvents)
@@ -203,7 +203,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		from, to := icalWindow("2026-12-01", 30)
 
 		// Act
-		_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now), maxEvents, nil)
+		_, err := parseICal(body, config.Source{Name: "t"}, from, to, fixedClock(now), maxEvents, nil)
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -218,7 +218,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		from, to := icalWindow("2026-12-01", 30)
 
 		// Act
-		_, err := parseICal(cal(series.String()), config.SourceConfig{Name: "t"}, from, to, fixedClock(now), maxEvents, nil)
+		_, err := parseICal(cal(series.String()), config.Source{Name: "t"}, from, to, fixedClock(now), maxEvents, nil)
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -228,7 +228,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 		body := "[" + strings.Repeat("{},", items-1) + "{}]"
 
 		// Act
-		_, err := parseWCS([]byte(body), config.SourceConfig{Name: "t"}, fixedClock(now), maxEvents)
+		_, err := parseWCS([]byte(body), config.Source{Name: "t"}, fixedClock(now), maxEvents)
 
 		// Assert
 		wantItemLimitError(t, err)
@@ -244,12 +244,12 @@ func TestResponsesFailOverTheStructureLimit(t *testing.T) {
 	}{
 		{"rss", func() error {
 			body := "<rss><channel><item>" + strings.Repeat("<a/>", maxXMLTags) + "</item></channel></rss>"
-			_, err := parseRSS([]byte(body), config.SourceConfig{Name: "t"}, fixedClock(now), 0)
+			_, err := parseRSS([]byte(body), config.Source{Name: "t"}, fixedClock(now), 0)
 			return err
 		}},
 		{"html", func() error {
 			body := strings.Repeat("<i>x", maxHTMLTags+1)
-			_, err := parseHTMLEvents(body, config.SourceConfig{Name: "t", ItemSelector: "li"}, fixedClock(now), 0)
+			_, err := parseHTMLEvents(body, config.Source{Name: "t", ItemSelector: "li"}, fixedClock(now), 0)
 			return err
 		}},
 		{"html step", func() error {
@@ -265,7 +265,7 @@ func TestResponsesFailOverTheStructureLimit(t *testing.T) {
 		{"ical", func() error {
 			body := cal(strings.Repeat("A:\n", maxICalLines))
 			from, to := icalWindow("2026-12-01", 30)
-			_, err := parseICal(body, config.SourceConfig{Name: "t"}, from, to, fixedClock(now), 0, nil)
+			_, err := parseICal(body, config.Source{Name: "t"}, from, to, fixedClock(now), 0, nil)
 			return err
 		}},
 	}

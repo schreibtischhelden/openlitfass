@@ -84,9 +84,9 @@ const widgetItemFields = `
     "start": { "template": "{date} {start}", "format": "02.01.2006 15:04" }
   }`
 
-func stepConfig(t *testing.T, src string) config.SourceConfig {
+func stepConfig(t *testing.T, src string) config.Source {
 	t.Helper()
-	var cfg config.SourceConfig
+	var cfg config.Source
 	if err := json.Unmarshal([]byte(src), &cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -94,13 +94,13 @@ func stepConfig(t *testing.T, src string) config.SourceConfig {
 	return cfg
 }
 
-func titles(t *testing.T, cfg config.SourceConfig) []string {
+func titles(t *testing.T, cfg config.Source) []string {
 	t.Helper()
 	return titlesWith(t, cfg, runAt(liveClock))
 }
 
 // titlesWith is titles with the sources of run.
-func titlesWith(t *testing.T, cfg config.SourceConfig, run Run) []string {
+func titlesWith(t *testing.T, cfg config.Source, run Run) []string {
 	t.Helper()
 	if !usesSteps(&cfg) {
 		t.Fatal("config does not use steps")
@@ -260,11 +260,11 @@ func TestSourceTimeout(t *testing.T) {
 
 func TestUsesSteps(t *testing.T) {
 	t.Parallel()
-	plain := config.SourceConfig{Type: "html", URL: "https://example.org/list?x=1"}
+	plain := config.Source{Type: "html", URL: "https://example.org/list?x=1"}
 	if usesSteps(&plain) {
 		t.Error("plain source must not use steps")
 	}
-	dated := config.SourceConfig{Type: "ical", URL: "https://example.org/feed.ics?from={today}"}
+	dated := config.Source{Type: "ical", URL: "https://example.org/feed.ics?from={today}"}
 	if !usesSteps(&dated) {
 		t.Error("{today} in the url needs the step source")
 	}
@@ -349,11 +349,11 @@ func TestStepsRequestDelayStopsWhenContextEnds(t *testing.T) {
 
 func TestNewStepSourcePacing(t *testing.T) {
 	t.Parallel()
-	paced := newStepSource(config.SourceConfig{RequestDelaySeconds: 5, TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
+	paced := newStepSource(config.Source{RequestDelaySeconds: 5, TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
 	if paced.delay != 5*time.Second || paced.requestTimeout != 30*time.Second {
 		t.Errorf("delay %s, request timeout %s; want 5s and 30s", paced.delay, paced.requestTimeout)
 	}
-	plain := newStepSource(config.SourceConfig{TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
+	plain := newStepSource(config.Source{TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
 	if plain.delay != 0 || plain.requestTimeout != 0 {
 		t.Errorf("without requestDelaySeconds: delay %s, request timeout %s; want none", plain.delay, plain.requestTimeout)
 	}
@@ -395,45 +395,45 @@ func TestDropSeen(t *testing.T) {
 		return model.Event{Source: model.SourceRef{SourceID: id}, Date: date, StartTime: start, Title: title}
 	}
 	cases := map[string]struct {
-		pages     [][]model.Event
-		byContent bool
-		want      int
+		pages [][]model.Event
+		match seenMatch
+		want  int
 	}{
 		"same source id in two pages": {
 			[][]model.Event{{ev("a", "2027-01-31", "20:00", "A")}, {ev("a", "2027-01-31", "20:00", "A"), ev("b", "2027-02-02", "", "B")}},
-			false, 2,
+			sameKey, 2,
 		},
 		"without ids, same date, time and title": {
 			[][]model.Event{{ev("", "2027-01-31", "20:00", "A")}, {ev("", "2027-01-31", "20:00", "A")}},
-			false, 1,
+			sameKey, 1,
 		},
 		"without ids, other start time": {
 			[][]model.Event{{ev("", "2027-01-31", "20:00", "A")}, {ev("", "2027-01-31", "21:00", "A")}},
-			false, 2,
+			sameKey, 2,
 		},
 		"an id never matches a derived key": {
 			[][]model.Event{{ev("2027-01-31|20:00|A|", "x", "", "")}, {ev("", "2027-01-31", "20:00", "A")}},
-			false, 2,
+			sameKey, 2,
 		},
 		"other id, same content, ids only": {
 			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("b", "2027-02-04", "19:00", "A")}},
-			false, 2,
+			sameKey, 2,
 		},
 		"other id, same content in a later page": {
 			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("b", "2027-02-04", "19:00", "A")}, {ev("c", "2027-02-04", "19:00", "A")}},
-			true, 1,
+			sameKeyOrContent, 1,
 		},
 		"other id, same content in the same page": {
 			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A"), ev("b", "2027-02-04", "19:00", "A")}},
-			true, 2,
+			sameKeyOrContent, 2,
 		},
 		"other id, other start time": {
 			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("b", "2027-02-04", "20:00", "A")}},
-			true, 2,
+			sameKeyOrContent, 2,
 		},
 		"with and without id, same content in a later page": {
 			[][]model.Event{{ev("a", "2027-02-04", "19:00", "A")}, {ev("", "2027-02-04", "19:00", "A")}},
-			true, 1,
+			sameKeyOrContent, 1,
 		},
 	}
 	for name, tc := range cases {
@@ -444,7 +444,7 @@ func TestDropSeen(t *testing.T) {
 
 			// Act
 			for _, page := range tc.pages {
-				got = append(got, dropSeen(page, seen, tc.byContent)...)
+				got = append(got, dropSeen(page, seen, tc.match)...)
 			}
 
 			// Assert

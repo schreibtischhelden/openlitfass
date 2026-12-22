@@ -31,7 +31,7 @@ type SampleOptions struct {
 // SampleResult is what RunSample makes of a sample.
 type SampleResult struct {
 	// Config is the source config after preset expansion.
-	Config config.SourceConfig
+	Config config.Source
 	// Events are the events as the source's mapping builds them, before
 	// the common filters.
 	Events []model.Event
@@ -104,7 +104,7 @@ func RunSample(source, sample []byte, opts SampleOptions) (SampleResult, error) 
 
 // parseSample turns sample into events as Fetch of cfg.Type would turn
 // the response.
-func parseSample(cfg config.SourceConfig, sample []byte, clk model.Clock) ([]model.Event, error) {
+func parseSample(cfg config.Source, sample []byte, clk model.Clock) ([]model.Event, error) {
 	switch cfg.Type {
 	case "html":
 		return parseHTMLEvents(string(sample), cfg, clk, 0)
@@ -118,7 +118,7 @@ func parseSample(cfg config.SourceConfig, sample []byte, clk model.Clock) ([]mod
 		// The page parsing of a json source lives in fetchPage, together
 		// with its request, so the sample is served through a client.
 		client := &http.Client{Transport: sampleResponder(sample)}
-		return NewJSONSource(cfg, Run{Clock: clk}).fetch(context.Background(), client, clk)
+		return newJSONSource(cfg, Run{Clock: clk}).fetch(context.Background(), client, clk)
 	case "ical":
 		body := string(sample)
 		if !strings.Contains(body, "BEGIN:VCALENDAR") {

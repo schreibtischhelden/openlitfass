@@ -47,7 +47,7 @@ type SourceRun struct {
 
 // openHTTPCache returns the instance's HTTP cache, or nil if it is switched
 // off or its directory can't be created (fetching then works without it).
-func openHTTPCache(inst instance.Instance, cfg settings.FetchSettings, l *slog.Logger) *httpfetch.HTTPCache {
+func openHTTPCache(inst instance.Instance, cfg settings.Fetch, l *slog.Logger) *httpfetch.HTTPCache {
 	if !cfg.HTTPCache {
 		l.Info("http cache off")
 		return nil
@@ -88,7 +88,7 @@ func openHTTPCache(inst instance.Instance, cfg settings.FetchSettings, l *slog.L
 // l receives the log of the run (nil: nothing is logged).
 //
 //nolint:revive // argument-limit: exported entry point of cmd/fetch and serve; an options struct would change its callers, left for a separate change (#238)
-func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time, l *slog.Logger) (res FetchResult, err error) {
+func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance, cfg settings.Fetch, now func() time.Time, l *slog.Logger) (res FetchResult, err error) {
 	l = logging.OrDiscard(l)
 	ctx, stopRun := shutdownContext(ctx)
 	defer stopRun()
@@ -160,7 +160,7 @@ type fetchRun struct {
 }
 
 // prepareFetch loads the category registry and the sources of inst.
-func prepareFetch(client *httpfetch.Client, inst instance.Instance, cfg settings.FetchSettings, now func() time.Time, l *slog.Logger) (*fetchRun, error) {
+func prepareFetch(client *httpfetch.Client, inst instance.Instance, cfg settings.Fetch, now func() time.Time, l *slog.Logger) (*fetchRun, error) {
 	f := &fetchRun{inst: inst, clk: model.Clock{Loc: inst.Location, Now: now}, l: l, failed: map[string]bool{}}
 	// Loaded and validated up front, before spending time fetching, so a
 	// typo in the registry fails fast.
@@ -353,7 +353,7 @@ func previousSources(prev []model.Event) []string {
 }
 
 // sourcePriorities maps source name -> "priority" from its source file.
-func sourcePriorities(configs []config.SourceConfig) map[string]int {
+func sourcePriorities(configs []config.Source) map[string]int {
 	p := make(map[string]int, len(configs))
 	for _, c := range configs {
 		p[c.Name] = c.Priority
@@ -363,7 +363,7 @@ func sourcePriorities(configs []config.SourceConfig) map[string]int {
 
 // sourceInfos lists every enabled configured source plus the inbox, in the
 // public shape of data/sources.json.
-func sourceInfos(configs []config.SourceConfig, statuses *sources.StatusLog) []writer.SourceInfo {
+func sourceInfos(configs []config.Source, statuses *sources.StatusLog) []writer.SourceInfo {
 	infos := make([]writer.SourceInfo, 0, len(configs))
 	for _, c := range configs {
 		if c.Disabled {
@@ -390,7 +390,7 @@ func sourceInfos(configs []config.SourceConfig, statuses *sources.StatusLog) []w
 }
 
 // fetchTimeout is the Timeout of s, else instance.DefaultFetchTimeout.
-func fetchTimeout(s settings.FetchSettings) time.Duration {
+func fetchTimeout(s settings.Fetch) time.Duration {
 	if s.Timeout <= 0 {
 		return instance.DefaultFetchTimeout
 	}

@@ -1,5 +1,5 @@
 // Package settings resolves what the commands take from flags, OL_
-// variables and instance.json (ResolveSettings), and holds the names of the
+// variables and instance.json (Resolve), and holds the names of the
 // variables and the version of the build.
 package settings
 
@@ -68,7 +68,7 @@ type Setting[T comparable] struct {
 
 // Settings are the values that can come from a command-line flag, an OL_
 // variable and instance.json. They are resolved once at start-up
-// (ResolveSettings), in this order: flag, OL_ variable, instance.json,
+// (Resolve), in this order: flag, OL_ variable, instance.json,
 // default. The environment wins over instance.json so one Compose file can
 // align several instances.
 type Settings struct {
@@ -123,8 +123,8 @@ type Flags struct {
 	LogLevel *string
 }
 
-// FetchSettings are the settings one fetch run needs.
-type FetchSettings struct {
+// Fetch holds the settings one fetch run needs.
+type Fetch struct {
 	Timeout   time.Duration
 	Contact   string
 	HTTPCache bool
@@ -144,9 +144,9 @@ func (s Settings) SiteOptions() SiteOptions {
 	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value, Embed: s.Embed.Value}
 }
 
-// Fetch are the settings of a fetch run.
-func (s Settings) Fetch() FetchSettings {
-	return FetchSettings{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value}
+// Fetch returns the settings of a fetch run.
+func (s Settings) Fetch() Fetch {
+	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value}
 }
 
 // Disabled are the monitoring endpoints that are switched off.
@@ -177,12 +177,12 @@ func (s Settings) String() string {
 		s.LogLevel.Value, s.LogLevel.Source, s.serveSettings)
 }
 
-// ResolveSettings combines flags, the OL_ variables and instance.json.
+// Resolve combines flags, the OL_ variables and instance.json.
 // An invalid value on any layer is an error; all of them are reported
 // together (errors.Join), each naming the setting, the layer and the value.
 // An OL_ variable that differs from a value set in instance.json is recorded
 // in Conflicts; the command logs them once (LogConflicts).
-func ResolveSettings(c instance.Config, f Flags) (Settings, error) {
+func Resolve(c instance.Config, f Flags) (Settings, error) {
 	var r resolver
 	if f.FetchInterval != nil {
 		r.checkFlag("-interval", *f.FetchInterval, 0, maxDurationSetting)

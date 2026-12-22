@@ -25,7 +25,7 @@ type FieldRule struct {
 	Regex string `json:"regex,omitempty"`
 	// Format is a Go reference time layout (or a friendly alias: "RFC3339",
 	// "RFC1123Z", "RFC1123") used to parse the resolved string as a
-	// time.Time. Only relevant for the Start/End fields of SourceMapping.
+	// time.Time. Only relevant for the Start/End fields of Rules.
 	Format string `json:"format,omitempty"`
 	// Default is used verbatim when Path resolves to nothing/empty.
 	Default string `json:"default,omitempty"`
@@ -35,7 +35,7 @@ type FieldRule struct {
 	// empty values are tidied up ("Musterweg 1, , Berlin" can't happen).
 	Template string `json:"template,omitempty"`
 
-	// re is Regex compiled by SourceMapping.Compile.
+	// re is Regex compiled by Rules.Compile.
 	re *regexp.Regexp
 }
 
@@ -229,7 +229,7 @@ func (r BoolRule) resolve(item interface{}) bool {
 	return Bool(item, r.Path)
 }
 
-// SourceMapping declares, per source, how to translate one generic item into
+// Rules declare, per source, how to translate one generic item into
 // a model.Event.
 //
 // For timing, either:
@@ -240,7 +240,7 @@ func (r BoolRule) resolve(item interface{}) bool {
 //   - set Date/StartTime/EndTime directly for sources that already hand you
 //     those exact strings (they're used as-is/regex-extracted, not
 //     reformatted, so they must already match YYYY-MM-DD / HH:MM).
-type SourceMapping struct {
+type Rules struct {
 	SourceID    FieldRule `json:"sourceId"`
 	Title       FieldRule `json:"title"`
 	Description FieldRule `json:"description"`
@@ -300,15 +300,15 @@ type SourceMapping struct {
 // entities, soft hyphens, whitespace) - feeds and CMS APIs routinely ship
 // HTML where the event model expects plain text. URL and Image are kept only
 // as absolute http(s) URLs (URL also as a mailto address), see
-// textclean.SafeURL.
-func BuildEvent(item interface{}, m *SourceMapping, sourceName string, clk model.Clock) model.Event {
+// textclean.SafeURL and textclean.SafeLinkOrMailto.
+func BuildEvent(item interface{}, m *Rules, sourceName string, clk model.Clock) model.Event {
 	ev := model.Event{
 		Title:       textclean.CleanText(m.Title.resolveString(item)),
 		Description: textclean.CleanMultiline(m.Description.resolveString(item)),
 		Category:    textclean.CleanText(m.Category.resolveString(item)),
 		Organizer:   textclean.CleanText(m.Organizer.resolveString(item)),
-		URL:         textclean.SafeURL(m.URL.resolveString(item), true),
-		Image:       textclean.SafeURL(m.Image.resolveString(item), false),
+		URL:         textclean.SafeLinkOrMailto(m.URL.resolveString(item)),
+		Image:       textclean.SafeURL(m.Image.resolveString(item)),
 		Location: model.Location{
 			Name:    textclean.CleanText(m.LocationName.resolveString(item)),
 			Address: textclean.CleanText(m.LocationAddress.resolveString(item)),
@@ -352,9 +352,9 @@ func BuildEvent(item interface{}, m *SourceMapping, sourceName string, clk model
 }
 
 // MarshalJSON omits rules that aren't set. config.RecordAttempt rewrites a
-// source file through SourceConfig after every fetch; without this, every
+// source file through config.Source after every fetch; without this, every
 // unused rule would show up as `"date": {}` etc. in the hand-written file.
-func (m SourceMapping) MarshalJSON() ([]byte, error) { //nolint:gocritic // value receiver so json.Marshal also uses it for non-pointer values
+func (m Rules) MarshalJSON() ([]byte, error) { //nolint:gocritic // value receiver so json.Marshal also uses it for non-pointer values
 	fr := func(r FieldRule) *FieldRule {
 		if r == (FieldRule{}) {
 			return nil

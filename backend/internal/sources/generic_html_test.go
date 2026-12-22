@@ -46,7 +46,7 @@ const jeventsSource = `{
 
 func TestHTMLSourceJEventsList(t *testing.T) {
 	t.Parallel()
-	var cfg config.SourceConfig
+	var cfg config.Source
 	if err := json.Unmarshal([]byte(jeventsSource), &cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestHTMLSourceJEventsList(t *testing.T) {
 
 func TestHTMLSourceNoMatchIsAnError(t *testing.T) {
 	t.Parallel()
-	cfg := config.SourceConfig{Name: "t", URL: "https://x.example/", ItemSelector: ".gone"}
+	cfg := config.Source{Name: "t", URL: "https://x.example/", ItemSelector: ".gone"}
 	if _, err := parseHTMLEvents("<html><body><p>neu gestaltet</p></body></html>", cfg, liveClock, 0); err == nil {
 		t.Error("a selector that matches nothing should be reported (site redesign), not silently return zero events")
 	}
@@ -114,7 +114,7 @@ func TestExtractRuleShorthandRoundTrip(t *testing.T) {
 
 func TestExtractRegexAlternatives(t *testing.T) {
 	t.Parallel()
-	cfg := config.SourceConfig{
+	cfg := config.Source{
 		Name: "t", URL: "https://x.example/", ItemSelector: ".e",
 		Extract: map[string]config.ExtractRule{
 			"price": {Selector: "p", Regex: `(?i)Tickets:\s*(?:ab\s*)?(\d+(?:,\d+)?)\s*€|eintritt\s+(frei)`},
@@ -164,7 +164,7 @@ func TestHTMLSourceSectionSelector(t *testing.T) {
 	  <h3 class="day">Sonntag, 22.11.2026</h3>
 	  <div class="entry"><a href="/film/a/3">11:00 Film A</a></div>
 	</aside></body></html>`
-	var cfg config.SourceConfig
+	var cfg config.Source
 	if err := json.Unmarshal([]byte(`{
 	  "name": "kino", "type": "html", "url": "https://kino.example/",
 	  "itemSelector": "div.entry", "sectionSelector": "h3.day",
@@ -209,7 +209,7 @@ func TestHTMLSourceCoordinates(t *testing.T) {
 	  <article data-lat="52.5534" data-lng="13.4675"><h2>Mit Ort</h2><time>21.11.2026 19:00</time></article>
 	  <article data-lat="95" data-lng="13.4675"><h2>Kaputt</h2><time>22.11.2026 19:00</time></article>
 	</body></html>`
-	var cfg config.SourceConfig
+	var cfg config.Source
 	if err := json.Unmarshal([]byte(`{
 	  "name": "geo", "type": "html", "url": "https://geo.example/",
 	  "itemSelector": "article",

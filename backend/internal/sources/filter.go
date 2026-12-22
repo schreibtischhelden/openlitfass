@@ -21,7 +21,7 @@ import (
 // isn't in cfg.Categories (if set) are dropped. This lets every source
 // declare these as plain config instead of every fetcher reimplementing
 // them (or forgetting to).
-func withCommonFilters(inner Source, cfg config.SourceConfig, clk model.Clock, l *slog.Logger) Source {
+func withCommonFilters(inner Source, cfg config.Source, clk model.Clock, l *slog.Logger) Source {
 	l = logging.OrDiscard(l)
 	rules, err := compileFilterRules(cfg, l)
 	return &filteringSource{inner: inner, cfg: cfg, rules: rules, err: err, clock: clk, log: l}
@@ -29,7 +29,7 @@ func withCommonFilters(inner Source, cfg config.SourceConfig, clk model.Clock, l
 
 type filteringSource struct {
 	inner Source
-	cfg   config.SourceConfig
+	cfg   config.Source
 	// rules are the include, exclude and category rules, compiled once; err is
 	// an invalid regex among them, which fails every fetch.
 	rules filterRules
@@ -67,7 +67,7 @@ const (
 // taken from clk; an invalid regex is an error. dropped, if not nil, is called
 // for every event a rule drops, with the event as far as it was processed and
 // one of the Drop* reasons. It logs nothing.
-func filterEvents(events []model.Event, cfg config.SourceConfig, clk model.Clock, dropped func(model.Event, string)) ([]model.Event, error) {
+func filterEvents(events []model.Event, cfg config.Source, clk model.Clock, dropped func(model.Event, string)) ([]model.Event, error) {
 	rules, err := compileFilterRules(cfg, nil)
 	if err != nil {
 		return nil, err
@@ -84,7 +84,7 @@ type filterRules struct {
 // compileFilterRules compiles the regexes of cfg once. An invalid regex fails
 // the source; rules with an unknown field or without a category are logged
 // and skipped (to l, nil: not logged).
-func compileFilterRules(cfg config.SourceConfig, l *slog.Logger) (filterRules, error) {
+func compileFilterRules(cfg config.Source, l *slog.Logger) (filterRules, error) {
 	l = logging.OrDiscard(l)
 	var r filterRules
 	var err error
@@ -101,7 +101,7 @@ func compileFilterRules(cfg config.SourceConfig, l *slog.Logger) (filterRules, e
 }
 
 //nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
-func applyFilters(events []model.Event, cfg config.SourceConfig, rules filterRules, clk model.Clock, dropped func(model.Event, string), l *slog.Logger) []model.Event {
+func applyFilters(events []model.Event, cfg config.Source, rules filterRules, clk model.Clock, dropped func(model.Event, string), l *slog.Logger) []model.Event {
 	l = logging.OrDiscard(l)
 	drop := func(e model.Event, reason string) {
 		if dropped != nil {
@@ -144,7 +144,11 @@ func applyFilters(events []model.Event, cfg config.SourceConfig, rules filterRul
 		if e.Postponed {
 			e.Cancelled = true
 		}
-		e.Image = keptImage(e.Image, cfg.Images)
+		if cfg.Images {
+			e.Image = keptImage(e.Image)
+		} else {
+			e.Image = ""
+		}
 		if e.Place == "" {
 			e.Place = cfg.Place
 		}
@@ -201,7 +205,7 @@ func categoryKeySet(names []string) map[string]bool {
 	return set
 }
 
-func newSourceCategories(cfg config.SourceConfig) sourceCategories {
+func newSourceCategories(cfg config.Source) sourceCategories {
 	sc := sourceCategories{separator: cfg.CategorySeparator}
 	if len(cfg.CategoryMap) > 0 {
 		sc.categoryMap = make(map[string]string, len(cfg.CategoryMap))
@@ -341,12 +345,12 @@ func markCancelledByTitle(e *model.Event) {
 	}
 }
 
-// keptImage returns raw if the source allows images and raw is an absolute
-// https URL with a host, "" otherwise. Plain http would be blocked or
-// rewritten as mixed content on an https site, and anything else (data:,
-// javascript:, relative paths) has no business in og:image or an <img>.
-func keptImage(raw string, allowed bool) string {
-	if !allowed || raw == "" {
+// keptImage returns raw if it is an absolute https URL with a host, ""
+// otherwise. Plain http would be blocked or rewritten as mixed content on
+// an https site, and anything else (data:, javascript:, relative paths) has
+// no business in og:image or an <img>.
+func keptImage(raw string) string {
+	if raw == "" {
 		return ""
 	}
 	u, err := url.Parse(strings.TrimSpace(raw))

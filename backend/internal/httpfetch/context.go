@@ -57,6 +57,15 @@ func isHTMLPage(ctx context.Context) bool {
 	return v
 }
 
+// robotsAgentsFor returns the X-Robots-Tag directives that apply to the
+// request: unprefixed ones only on an HTML page.
+func robotsAgentsFor(ctx context.Context) robotsAgents {
+	if isHTMLPage(ctx) {
+		return ownTokenOrUnprefixed
+	}
+	return ownToken
+}
+
 type credentialsKey struct{}
 
 // WithCredentials marks ctx so that requests made with it carry c where

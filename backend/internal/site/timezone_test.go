@@ -15,7 +15,7 @@ import (
 // its own.
 //
 //nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
-func TestBuildSiteUsesInstanceTimezoneAroundMidnight(t *testing.T) {
+func TestBuildUsesInstanceTimezoneAroundMidnight(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	ev := func(id, title, date, start string) string {
 		return `{"id":"` + id + `","title":"` + title + `","category":"Kino","date":"` + date + `","startTime":"` + start +
@@ -48,7 +48,7 @@ func TestBuildSiteUsesInstanceTimezoneAroundMidnight(t *testing.T) {
 			now := func() time.Time { return tt.now }
 
 			// Act
-			err = BuildSite(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, now, nil)
+			err = Build(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, now, nil)
 
 			// Assert
 			if err != nil {

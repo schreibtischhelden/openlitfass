@@ -107,7 +107,7 @@ func TestEscapeLabel(t *testing.T) {
 func TestMetricsReportBlockedSources(t *testing.T) {
 	// Arrange
 	inst, web := testInstance(t)
-	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}}
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: settings.Fetch{HTTPCache: true, AllowPrivateAddresses: true}}
 	s.metrics.lastFetch = &app.FetchResult{PerSource: []app.SourceRun{
 		{Name: "open"},
 		{Name: "closed", Blocked: httpfetch.BlockRobots},
@@ -138,7 +138,7 @@ func TestMetricsReportBlockedSources(t *testing.T) {
 func TestMetricsReportHTTPCacheHits(t *testing.T) {
 	// Arrange
 	inst, web := testInstance(t)
-	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: settings.FetchSettings{HTTPCache: true, AllowPrivateAddresses: true}}
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), FetchSettings: settings.Fetch{HTTPCache: true, AllowPrivateAddresses: true}}
 	s.metrics.lastFetch = &app.FetchResult{PerSource: []app.SourceRun{{Name: "feed", CacheHits: 3}}}
 
 	// Act

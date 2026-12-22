@@ -1,6 +1,6 @@
 // Package mapping resolves dot-notation paths against generic JSON-shaped
 // trees (nested map[string]interface{} / []interface{}) and turns one such
-// "item" into a model.Event according to a per-source SourceMapping — the
+// "item" into a model.Event according to the per-source Rules — the
 // mechanism that lets new RSS/JSON sources be added via config instead of Go
 // code (see <instance>/sources/*.json and sources/generic_json.go,
 // sources/generic_rss.go).

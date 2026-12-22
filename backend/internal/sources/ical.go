@@ -18,7 +18,7 @@ import (
 	"openlitfass/backend/internal/textclean"
 )
 
-// ICalSource reads an iCalendar (.ics, RFC 5545) feed - the export format
+// icalSource reads an iCalendar (.ics, RFC 5545) feed - the export format
 // of Google/Nextcloud/Outlook calendars and of most WordPress event plugins
 // (Events Manager, The Events Calendar, MEC, ...).
 //
@@ -40,16 +40,16 @@ import (
 // organizer (else the config's "organizer"), X-APPLE-STRUCTURED-LOCATION
 // title/address or LOCATION -> location (else "locationDefault"). iCal has
 // no price field, so the price is unknown (nothing shown).
-type ICalSource struct {
-	cfg config.SourceConfig
+type icalSource struct {
+	cfg config.Source
 	run Run
 }
 
-func NewICalSource(cfg config.SourceConfig, run Run) *ICalSource {
-	return &ICalSource{cfg: cfg, run: run}
+func newICalSource(cfg config.Source, run Run) *icalSource {
+	return &icalSource{cfg: cfg, run: run}
 }
 
-func (s *ICalSource) Name() string { return s.cfg.Name }
+func (s *icalSource) Name() string { return s.cfg.Name }
 
 // defaultICalWindowDays bounds RRULE expansion when the source sets no
 // daysAhead; maxOccurrences bounds the occurrences of one event inside the
@@ -59,7 +59,7 @@ const (
 	maxOccurrences        = 500
 )
 
-func (s *ICalSource) Fetch(ctx context.Context) ([]model.Event, error) {
+func (s *icalSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.cfg.URL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
@@ -94,7 +94,7 @@ func (s *ICalSource) Fetch(ctx context.Context) ([]model.Event, error) {
 }
 
 //nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
-func parseICal(body string, cfg config.SourceConfig, from, to time.Time, clk model.Clock, maxEvents int, l *slog.Logger) ([]model.Event, error) {
+func parseICal(body string, cfg config.Source, from, to time.Time, clk model.Clock, maxEvents int, l *slog.Logger) ([]model.Event, error) {
 	l = logging.OrDiscard(l)
 	if err := checkICalSize(body); err != nil {
 		return nil, err
@@ -224,7 +224,7 @@ func exdates(v vevent, calTZ string, loc *time.Location) map[int64]bool {
 }
 
 //nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
-func buildICalEvent(v vevent, cfg config.SourceConfig, start time.Time, length time.Duration, allDay bool, clk model.Clock) model.Event {
+func buildICalEvent(v vevent, cfg config.Source, start time.Time, length time.Duration, allDay bool, clk model.Clock) model.Event {
 	ev := model.Event{
 		Title:          textclean.CleanText(v.text("SUMMARY")),
 		Description:    textclean.CleanMultiline(v.text("DESCRIPTION")),

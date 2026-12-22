@@ -15,7 +15,7 @@ import (
 // scripts/check.sh bench (https://docs.openlitfass.org/?page=development#benchmarks).
 
 func BenchmarkParseHTMLEvents(b *testing.B) {
-	var cfg config.SourceConfig
+	var cfg config.Source
 	if err := json.Unmarshal([]byte(jeventsSource), &cfg); err != nil {
 		b.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func BenchmarkParseICalExport(b *testing.B) {
 	now := time.Now()
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := parseICal(string(body), config.SourceConfig{Name: "bench"}, from, to, fixedClock(now), 0, nil); err != nil {
+		if _, err := parseICal(string(body), config.Source{Name: "bench"}, from, to, fixedClock(now), 0, nil); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -64,7 +64,7 @@ func BenchmarkParseICalRecurring(b *testing.B) {
 	now := time.Now()
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := parseICal(body, config.SourceConfig{Name: "bench"}, from, to, fixedClock(now), 0, nil); err != nil {
+		if _, err := parseICal(body, config.Source{Name: "bench"}, from, to, fixedClock(now), 0, nil); err != nil {
 			b.Fatal(err)
 		}
 	}

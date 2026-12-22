@@ -84,7 +84,7 @@ func TestMainURLsMonths(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			// Arrange
-			cfg := config.SourceConfig{URL: tc.url, DaysAhead: 20}
+			cfg := config.Source{URL: tc.url, DaysAhead: 20}
 			if tc.forEach.Var != "" {
 				cfg.ForEach = &tc.forEach
 			}

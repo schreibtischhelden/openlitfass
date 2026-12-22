@@ -77,7 +77,7 @@ func checkOrigin(p Place, clk model.Clock) error {
 			return fmt.Errorf("origin %q: name is missing", k)
 		case utf8.RuneCountInString(o.Name) > maxOriginName:
 			return fmt.Errorf("origin %q: name is longer than %d characters", k, maxOriginName)
-		case o.URL != "" && textclean.SafeURL(o.URL, false) == "":
+		case o.URL != "" && textclean.SafeURL(o.URL) == "":
 			return fmt.Errorf("origin %q: url %q must be an absolute http or https URL", k, o.URL)
 		}
 		if o.Checked != "" {
