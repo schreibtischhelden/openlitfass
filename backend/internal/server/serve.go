@@ -78,6 +78,9 @@ type Server struct {
 	current atomic.Pointer[string] // live build directory
 	policy  atomic.Pointer[string] // ContentPolicy of the live build
 	conns   atomic.Pointer[connLimiter]
+	// draining is set when shutdown starts: /healthz then answers 503 so a
+	// load balancer stops sending visitors while open requests finish.
+	draining atomic.Bool
 
 	// lifetime ends when Run shuts down; background goroutines (the cleanup
 	// of old builds) stop with it. nil means they only stop on their own.
@@ -123,7 +126,7 @@ func (s *Server) Status() Status {
 	defer s.mu.Unlock()
 	st := s.status
 	st.Instance = s.Instance.Config.Name
-	st.Serving = s.current.Load() != nil
+	st.Serving = s.serving()
 	return st
 }
 
@@ -335,7 +338,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	if healthLn != nil {
 		healthSrv = internalServer(s.HealthAddr, s.HealthHandler())
 		s.tasks.Go(func() {
-			log.Printf("health check on %s/healthz", s.HealthAddr)
+			log.Printf("health check on %s/healthz and %s/livez", s.HealthAddr, s.HealthAddr)
 			if err := healthSrv.Serve(healthLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- err
 			}
@@ -370,6 +373,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	case <-ctx.Done():
 	}
 	log.Printf("shutting down")
+	s.draining.Store(true)
 	stopAll()
 	shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
@@ -411,12 +415,12 @@ func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
 	return srv, limiter.listener(ln)
 }
 
-// writeHealth answers a health check: 200 while a build is live, 503
-// before the first one, with body as JSON.
-func writeHealth(w http.ResponseWriter, serving bool, body any) {
+// writeHealth answers a health check: 200 when ok, 503 otherwise, with
+// body as JSON.
+func writeHealth(w http.ResponseWriter, ok bool, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	if !serving {
+	if !ok {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}
 	_ = json.NewEncoder(w).Encode(body)
@@ -470,31 +474,47 @@ func (s *Server) MetricsHandler() http.Handler {
 	return mux
 }
 
+// serving reports whether the site is ready for visitors: a build is live
+// and shutdown has not started.
+func (s *Server) serving() bool {
+	return s.current.Load() != nil && !s.draining.Load()
+}
+
+// publicLive answers /livez: 200 as long as the process runs and can
+// answer, independent of builds and shutdown (liveness).
+func (s *Server) publicLive(w http.ResponseWriter, _ *http.Request) {
+	writeHealth(w, true, struct {
+		Alive bool `json:"alive"`
+	}{true})
+}
+
 // publicHealth answers /healthz the way anyone may see it: only whether
-// the site is up.
+// the site is up (503 before the first build and once shutdown has started).
 func (s *Server) publicHealth(w http.ResponseWriter, _ *http.Request) {
-	serving := s.current.Load() != nil
+	serving := s.serving()
 	writeHealth(w, serving, struct {
 		Serving bool `json:"serving"`
 	}{serving})
 }
 
-// HealthHandler serves the minimal /healthz and nothing else, for the
+// HealthHandler serves the minimal /healthz and /livez and nothing else, for the
 // listener of HealthAddr.
 func (s *Server) HealthHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", s.publicHealth)
+	mux.HandleFunc("/livez", s.publicLive)
 	return mux
 }
 
 // Handler serves the live build plus a minimal /healthz. Anyone can reach
 // it, so /healthz says only whether the site is up; errors, failed sources
 // and metrics stay on the metrics listener. With Disable.PublicHealthz,
-// /healthz is an ordinary path of the site (404).
+// /healthz and /livez are ordinary paths of the site (404).
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	if !s.Disable.PublicHealthz {
 		mux.HandleFunc("/healthz", s.publicHealth)
+		mux.HandleFunc("/livez", s.publicLive)
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		dir := s.current.Load()
