@@ -417,3 +417,81 @@ func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
 		t.Errorf("old build still there (stat: %v), want it removed at shutdown", err)
 	}
 }
+
+func TestHealthzIs503ButLivezStays200OnceShutdownStarts(t *testing.T) {
+	// Arrange
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), MetricsAddr: ":0", HealthAddr: "127.0.0.1:0"}
+	if err := s.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	handlers := map[string]http.Handler{"site": s.Handler(), "health listener": s.HealthHandler()}
+
+	for name, h := range handlers {
+		// Act
+		healthBefore, liveBefore := get(t, h, "/healthz").StatusCode, get(t, h, "/livez")
+		liveBody, _ := io.ReadAll(liveBefore.Body)
+		s.draining.Store(true)
+		healthAfter, liveAfter := get(t, h, "/healthz").StatusCode, get(t, h, "/livez").StatusCode
+		s.draining.Store(false)
+
+		// Assert
+		if healthBefore != http.StatusOK || liveBefore.StatusCode != http.StatusOK {
+			t.Errorf("%s before shutdown: /healthz = %d, /livez = %d, want 200 and 200", name, healthBefore, liveBefore.StatusCode)
+		}
+		if strings.TrimSpace(string(liveBody)) != `{"alive":true}` {
+			t.Errorf("%s /livez body = %s", name, liveBody)
+		}
+		if healthAfter != http.StatusServiceUnavailable || liveAfter != http.StatusOK {
+			t.Errorf("%s after shutdown started: /healthz = %d, /livez = %d, want 503 and 200", name, healthAfter, liveAfter)
+		}
+	}
+	s.draining.Store(true)
+	if code := get(t, s.MetricsHandler(), "/healthz").StatusCode; code != http.StatusServiceUnavailable {
+		t.Errorf("detailed /healthz while draining = %d, want 503", code)
+	}
+}
+
+func TestLivezIs200BeforeTheFirstBuild(t *testing.T) {
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+
+	live, health := get(t, s.Handler(), "/livez").StatusCode, get(t, s.Handler(), "/healthz").StatusCode
+
+	if live != http.StatusOK || health != http.StatusServiceUnavailable {
+		t.Errorf("/livez = %d, /healthz = %d, want 200 and 503", live, health)
+	}
+}
+
+func TestLivezSwitchesOffWithThePublicHealthz(t *testing.T) {
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), Disable: settings.Endpoints{PublicHealthz: true}}
+	if err := s.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+
+	site, health := get(t, s.Handler(), "/livez").StatusCode, get(t, s.HealthHandler(), "/livez").StatusCode
+
+	if site != http.StatusNotFound || health != http.StatusOK {
+		t.Errorf("/livez on the site = %d (want 404), on the health listener = %d (want 200)", site, health)
+	}
+}
+
+func TestRunMarksTheServerAsDrainingOnShutdown(t *testing.T) {
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+	ctx, cancel := context.WithCancel(context.Background())
+	runDone := make(chan error, 1)
+	go func() { runDone <- s.Run(ctx, "127.0.0.1:0") }()
+	time.Sleep(200 * time.Millisecond)
+	if s.draining.Load() {
+		t.Fatal("draining before the shutdown")
+	}
+
+	cancel()
+	<-runDone
+
+	if !s.draining.Load() {
+		t.Error("draining = false after Run returned, want true")
+	}
+}
