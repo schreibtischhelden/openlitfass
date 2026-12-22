@@ -10,7 +10,7 @@ import (
 // and the compile error for the first invalid expression. Call it on the
 // mapping a source uses before the first BuildEvent; rules whose regex is
 // not compiled ignore it.
-func (m *SourceMapping) Compile() error {
+func (m *Rules) Compile() error {
 	fields := []struct {
 		name string
 		rule *FieldRule

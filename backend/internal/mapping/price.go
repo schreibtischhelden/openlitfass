@@ -42,7 +42,7 @@ type PriceRule struct {
 	DoorRegex    string `json:"doorRegex,omitempty"`
 
 	// amountRe, advanceRe and doorRe are the regexes compiled by
-	// SourceMapping.Compile.
+	// Rules.Compile.
 	amountRe, advanceRe, doorRe *regexp.Regexp
 }
 

@@ -220,7 +220,7 @@ func FuzzParseRSS(f *testing.F) {
 	f.Add(`<rss><channel><item><title>A</title><title>B</title><pubDate>x</pubDate></item><item/></channel></rss>`)
 	f.Add(`<rss><channel><item><title><![CDATA[<b>x</b>]]></title><a:b xmlns:a="u"><c/></a:b></item></channel></rss>`)
 	f.Add(`not xml`)
-	m := mapping.SourceMapping{
+	m := mapping.Rules{
 		Title: mapping.FieldRule{Path: "title"},
 		Start: mapping.FieldRule{Path: "pubdate", Format: "RFC1123Z"},
 		Image: mapping.FieldRule{Path: "enclosure@url"},

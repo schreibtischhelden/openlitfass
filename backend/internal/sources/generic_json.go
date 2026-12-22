@@ -157,8 +157,8 @@ func windowEnd(daysAhead int, clk model.Clock) string {
 
 // compiledMapping returns a copy of cfg's mapping with its regexes compiled
 // once for the whole fetch. An invalid regex fails the source.
-func compiledMapping(cfg config.Source) (mapping.SourceMapping, error) {
-	m := mapping.SourceMapping{}
+func compiledMapping(cfg config.Source) (mapping.Rules, error) {
+	m := mapping.Rules{}
 	if cfg.Mapping != nil {
 		m = *cfg.Mapping
 	}

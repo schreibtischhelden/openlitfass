@@ -309,7 +309,7 @@ func TestEverySourceTypeSendsTheUserAgent(t *testing.T) {
 	run := runAt(liveClock, httpfetch.WithUserAgent("1.2.3", "https://instance.example"))
 	want := "openLitfass/1.2.3 (+https://openlitfass.org; +https://instance.example)"
 	rec := newUARecorder(t, "")
-	m := &mapping.SourceMapping{Title: mapping.FieldRule{Path: "title"}}
+	m := &mapping.Rules{Title: mapping.FieldRule{Path: "title"}}
 
 	tests := []struct {
 		name  string
@@ -365,7 +365,7 @@ func TestBlockedSourceReportsTheReason(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := newUARecorder(t, "User-agent: openLitfass\nDisallow: /\n")
-	src := newJSONSource(config.Source{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.SourceMapping{}}, runAt(liveClock))
+	src := newJSONSource(config.Source{Name: "closed", URL: rec.URL + "/events", Mapping: &mapping.Rules{}}, runAt(liveClock))
 
 	// Act
 	_, err := src.Fetch(context.Background())

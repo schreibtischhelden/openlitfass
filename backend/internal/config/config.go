@@ -108,7 +108,7 @@ type Source struct {
 	// used by "rss"/"json" sources. Pointer + omitempty so "wcs" sources
 	// (which don't use it) don't get a large empty "mapping" block written
 	// back into their file every time RecordAttempt runs.
-	Mapping *mapping.SourceMapping `json:"mapping,omitempty"`
+	Mapping *mapping.Rules `json:"mapping,omitempty"`
 
 	// The two fields below apply uniformly to every source type ("rss",
 	// "json", "wcs", ...) — enforced by withCommonFilters in

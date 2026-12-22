@@ -53,7 +53,7 @@ func jsonCfg(url string) config.Source {
 		URL:       url,
 		ItemsPath: "events",
 		NextPath:  "next",
-		Mapping: &mapping.SourceMapping{
+		Mapping: &mapping.Rules{
 			SourceID: mapping.FieldRule{Path: "id"},
 			Title:    mapping.FieldRule{Path: "title"},
 			Start:    mapping.FieldRule{Path: "start", Format: "2006-01-02 15:04:05"},

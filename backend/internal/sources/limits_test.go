@@ -161,7 +161,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 	const maxEvents = 10
 	const items = 101
 	now := time.Now()
-	titleMapping := &mapping.SourceMapping{Title: mapping.FieldRule{Path: "title"}}
+	titleMapping := &mapping.Rules{Title: mapping.FieldRule{Path: "title"}}
 
 	t.Run("json", func(t *testing.T) {
 		// Arrange

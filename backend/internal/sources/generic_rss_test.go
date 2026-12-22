@@ -23,7 +23,7 @@ func TestRSSAttributesForImages(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	m := &mapping.SourceMapping{
+	m := &mapping.Rules{
 		Title: mapping.FieldRule{Path: "title"},
 		Start: mapping.FieldRule{Path: "pubdate", Format: "RFC1123Z"},
 		Image: mapping.FieldRule{Path: "enclosure@url"},
@@ -50,14 +50,14 @@ func TestInvalidMappingRegexFailsSource(t *testing.T) {
 	t.Parallel()
 	const feed = `<rss><channel><item><title>Konzert</title><description>5 €</description></item></channel></rss>`
 	tests := map[string]struct {
-		m    mapping.SourceMapping
+		m    mapping.Rules
 		want string
 	}{
-		"field rule":  {mapping.SourceMapping{Title: mapping.FieldRule{Path: "title", Regex: "("}}, "mapping title: regex"},
-		"price rule":  {mapping.SourceMapping{Price: mapping.PriceRule{AmountPath: "description", AmountRegex: "("}}, "mapping price: amountRegex"},
-		"advance":     {mapping.SourceMapping{Price: mapping.PriceRule{AdvancePath: "description", AdvanceRegex: "[a"}}, "mapping price: advanceRegex"},
-		"door":        {mapping.SourceMapping{Price: mapping.PriceRule{DoorPath: "description", DoorRegex: "*"}}, "mapping price: doorRegex"},
-		"date format": {mapping.SourceMapping{StartTime: mapping.FieldRule{Path: "title", Regex: `\p{Nope}`}}, "mapping startTime: regex"},
+		"field rule":  {mapping.Rules{Title: mapping.FieldRule{Path: "title", Regex: "("}}, "mapping title: regex"},
+		"price rule":  {mapping.Rules{Price: mapping.PriceRule{AmountPath: "description", AmountRegex: "("}}, "mapping price: amountRegex"},
+		"advance":     {mapping.Rules{Price: mapping.PriceRule{AdvancePath: "description", AdvanceRegex: "[a"}}, "mapping price: advanceRegex"},
+		"door":        {mapping.Rules{Price: mapping.PriceRule{DoorPath: "description", DoorRegex: "*"}}, "mapping price: doorRegex"},
+		"date format": {mapping.Rules{StartTime: mapping.FieldRule{Path: "title", Regex: `\p{Nope}`}}, "mapping startTime: regex"},
 	}
 	for name, tt := range tests {
 		m := tt.m
@@ -76,7 +76,7 @@ func TestInvalidMappingRegexFailsSource(t *testing.T) {
 func TestValidMappingRegexWithoutMatchKeepsDefault(t *testing.T) {
 	t.Parallel()
 	const feed = `<rss><channel><item><title>Konzert</title></item></channel></rss>`
-	m := mapping.SourceMapping{Category: mapping.FieldRule{Path: "title", Regex: `\d+`, Default: "Sonstiges"}}
+	m := mapping.Rules{Category: mapping.FieldRule{Path: "title", Regex: `\d+`, Default: "Sonstiges"}}
 	got, err := parseRSS([]byte(feed), config.Source{Name: "t", Mapping: &m}, liveClock, 0)
 	if err != nil || len(got) != 1 || got[0].Category != "Sonstiges" {
 		t.Errorf("got %+v, %v; want category Sonstiges", got, err)

@@ -35,8 +35,8 @@ func TestTemplate(t *testing.T) {
 	}
 }
 
-func TestSourceMappingMarshalOmitsEmptyRules(t *testing.T) {
-	m := SourceMapping{
+func TestRulesMarshalOmitsEmptyRules(t *testing.T) {
+	m := Rules{
 		Title: FieldRule{Path: "title"},
 		Price: PriceRule{AmountPath: "p", UnknownIfMissing: true},
 	}
@@ -48,7 +48,7 @@ func TestSourceMappingMarshalOmitsEmptyRules(t *testing.T) {
 	if string(b) != want {
 		t.Errorf("got %s\nwant %s", b, want)
 	}
-	var back SourceMapping
+	var back Rules
 	if err := json.Unmarshal(b, &back); err != nil || back != m {
 		t.Errorf("round trip mismatch: %+v (%v)", back, err)
 	}
@@ -69,7 +69,7 @@ func TestBoolRuleEquals(t *testing.T) {
 }
 
 func TestStartGermanMonthsAndDateOnly(t *testing.T) {
-	m := SourceMapping{
+	m := Rules{
 		Title: FieldRule{Path: "t"},
 		Start: FieldRule{Template: "{d} {m} {y} {s}", Format: "2 Jan 2006 15:04|2 Jan 2006"},
 		End:   FieldRule{Template: "{d} {m} {y} {e}", Format: "2 Jan 2006 15:04|2 Jan 2006"},
@@ -145,7 +145,7 @@ func TestRegexValue(t *testing.T) {
 
 func TestPlaceRef(t *testing.T) {
 	// Arrange
-	m := &SourceMapping{PlaceRef: FieldRule{Template: "brotfabrik:{venue.id}"}}
+	m := &Rules{PlaceRef: FieldRule{Template: "brotfabrik:{venue.id}"}}
 
 	// Act
 	ev := BuildEvent(item(t, `{"venue":{"id":42}}`), m, "brotfabrik", testClock)
@@ -189,7 +189,7 @@ func TestRulesAcceptJSONNumbers(t *testing.T) {
 }
 
 func TestLocationCoords(t *testing.T) {
-	m := &SourceMapping{
+	m := &Rules{
 		LocationLat: FieldRule{Path: "geo.lat"},
 		LocationLng: FieldRule{Path: "geo.lng"},
 	}
@@ -238,7 +238,7 @@ func TestLocationCoords(t *testing.T) {
 
 func TestLocationCoordsRegexAndMarshal(t *testing.T) {
 	// Arrange
-	m := &SourceMapping{
+	m := &Rules{
 		LocationLat: FieldRule{Path: "map", Regex: `q=(-?[\d.]+),`},
 		LocationLng: FieldRule{Path: "map", Regex: `q=[-\d.]+,(-?[\d.]+)`},
 	}
@@ -262,7 +262,7 @@ func TestLocationCoordsRegexAndMarshal(t *testing.T) {
 
 func TestBuildEventStatusRules(t *testing.T) {
 	// Arrange: peteredel.de marks each card with data-status.
-	m := SourceMapping{
+	m := Rules{
 		Title:     FieldRule{Path: "t"},
 		SoldOut:   BoolRule{Path: "status", Equals: "ausverkauft"},
 		Postponed: BoolRule{Path: "status", Equals: "verschoben"},
@@ -288,8 +288,8 @@ func TestBuildEventStatusRules(t *testing.T) {
 	}
 }
 
-func TestSourceMappingMarshalStatusRules(t *testing.T) {
-	m := SourceMapping{
+func TestRulesMarshalStatusRules(t *testing.T) {
+	m := Rules{
 		SoldOut:   BoolRule{Path: "status", Equals: "ausverkauft"},
 		Postponed: BoolRule{Path: "status", Equals: "verschoben"},
 	}
@@ -303,7 +303,7 @@ func TestSourceMappingMarshalStatusRules(t *testing.T) {
 	if string(b) != want {
 		t.Errorf("got %s\nwant %s", b, want)
 	}
-	var back SourceMapping
+	var back Rules
 	if err := json.Unmarshal(b, &back); err != nil || back != m {
 		t.Errorf("round trip mismatch: %+v (%v)", back, err)
 	}
@@ -311,7 +311,7 @@ func TestSourceMappingMarshalStatusRules(t *testing.T) {
 
 func TestBuildEventDropsUnsafeURLs(t *testing.T) {
 	// Arrange
-	m := SourceMapping{
+	m := Rules{
 		Title: FieldRule{Path: "title"},
 		URL:   FieldRule{Path: "link"},
 		Image: FieldRule{Path: "image"},
@@ -333,13 +333,13 @@ func TestBuildEventDropsUnsafeURLs(t *testing.T) {
 
 func TestCompileInvalidRegex(t *testing.T) {
 	tests := map[string]struct {
-		m    SourceMapping
+		m    Rules
 		want string
 	}{
-		"field":   {SourceMapping{Title: FieldRule{Path: "t", Regex: "("}}, "mapping title: regex: "},
-		"amount":  {SourceMapping{Price: PriceRule{AmountPath: "p", AmountRegex: "("}}, "mapping price: amountRegex: "},
-		"advance": {SourceMapping{Price: PriceRule{AdvancePath: "p", AdvanceRegex: "("}}, "mapping price: advanceRegex: "},
-		"door":    {SourceMapping{Price: PriceRule{DoorPath: "p", DoorRegex: "("}}, "mapping price: doorRegex: "},
+		"field":   {Rules{Title: FieldRule{Path: "t", Regex: "("}}, "mapping title: regex: "},
+		"amount":  {Rules{Price: PriceRule{AmountPath: "p", AmountRegex: "("}}, "mapping price: amountRegex: "},
+		"advance": {Rules{Price: PriceRule{AdvancePath: "p", AdvanceRegex: "("}}, "mapping price: advanceRegex: "},
+		"door":    {Rules{Price: PriceRule{DoorPath: "p", DoorRegex: "("}}, "mapping price: doorRegex: "},
 	}
 	for name, tt := range tests {
 		err := tt.m.Compile()
@@ -350,7 +350,7 @@ func TestCompileInvalidRegex(t *testing.T) {
 }
 
 func TestCompileValidRegexNoMatchKeepsDefault(t *testing.T) {
-	m := SourceMapping{Category: FieldRule{Path: "c", Regex: `\d+`, Default: "Sonstiges"}}
+	m := Rules{Category: FieldRule{Path: "c", Regex: `\d+`, Default: "Sonstiges"}}
 	if err := m.Compile(); err != nil {
 		t.Fatal(err)
 	}

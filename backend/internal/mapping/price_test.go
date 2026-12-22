@@ -81,7 +81,7 @@ func TestPriceMixesKinds(t *testing.T) {
 
 func TestPriceRuleMarshalKeepsLabelledPaths(t *testing.T) {
 	// Arrange
-	m := SourceMapping{Price: PriceRule{AdvancePath: "vvk", DoorRegex: `(\d+)`, DoorPath: "ak"}}
+	m := Rules{Price: PriceRule{AdvancePath: "vvk", DoorRegex: `(\d+)`, DoorPath: "ak"}}
 
 	// Act
 	b, err := m.MarshalJSON()
@@ -156,10 +156,10 @@ func TestPriceAmountRegex(t *testing.T) {
 	}
 }
 
-// compilePrice compiles the regexes of r like SourceMapping.Compile does.
+// compilePrice compiles the regexes of r like Rules.Compile does.
 func compilePrice(t *testing.T, r PriceRule) PriceRule {
 	t.Helper()
-	m := SourceMapping{Price: r}
+	m := Rules{Price: r}
 	if err := m.Compile(); err != nil {
 		t.Fatal(err)
 	}

@@ -41,7 +41,7 @@ func FuzzBuildEvent(f *testing.F) {
 	f.Add(`{"venue":{"address":null},"tags":{"0":1}}`, "15:04")
 	f.Add(`{"title":"a\rb\u0000","description":"x\rBEGIN:VALARM","url":"javascript:alert(1)","image":{"url":"data:image/png;base64,AA"}}`, "")
 	f.Add(`{"title":"x","url":"https://a.example/x\r\nX-INJECTED:1","image":{"url":"https://a.example/b.jpg"}}`, "")
-	m := SourceMapping{
+	m := Rules{
 		SourceID:        FieldRule{Path: "id"},
 		Title:           FieldRule{Path: "title"},
 		Description:     FieldRule{Path: "description", Default: "keine"},
