@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -44,7 +45,11 @@ func main() {
 		log.Fatalf("load instance: %v", err)
 	}
 	log.Printf("instance %q (%s), timezone %s", inst.Config.Name, inst.Dir, inst.Location)
-	resolved := settings.ResolveSettings(inst.Config, settings.Flags{})
+	resolved, err := settings.ResolveSettings(inst.Config, settings.Flags{})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
+		os.Exit(cli.ExitUsage)
+	}
 	log.Printf("settings: %s", resolved)
 
 	// SIGTERM or SIGINT (a cancelled CI job, Ctrl-C) cancels the run, which

@@ -14,6 +14,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"time"
@@ -50,7 +51,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("load instance: %v", err)
 	}
-	resolved := settings.ResolveSettings(inst.Config, flags)
+	resolved, err := settings.ResolveSettings(inst.Config, flags)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
+		os.Exit(cli.ExitUsage)
+	}
 	log.Printf("settings: %s", resolved)
 	out := *outDir
 	if out == "" {

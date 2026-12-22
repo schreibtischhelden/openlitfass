@@ -24,9 +24,19 @@ func captureLog(t *testing.T) *bytes.Buffer {
 // into a test.
 func clearSettingsEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvHTTPCacheMaxMB, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvMaxConnectionsPerClient, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus} {
+	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvHTTPCacheMaxMB, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvMaxConnectionsPerClient, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus, EnvUpdateCheck} {
 		t.Setenv(key, "")
 	}
+}
+
+// mustResolve resolves settings that must be valid.
+func mustResolve(t *testing.T, c instance.Config, f Flags) Settings {
+	t.Helper()
+	s, err := ResolveSettings(c, f)
+	if err != nil {
+		t.Fatalf("ResolveSettings: %v", err)
+	}
+	return s
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -45,8 +55,6 @@ func TestResolveSettingsPrecedence(t *testing.T) {
 		{"environment", nil, "true", nil, true, EnvStaticPages},
 		{"environment overrides instance.json", nil, "false", ptr(true), false, EnvStaticPages},
 		{"flag overrides environment and instance.json", ptr(true), "false", ptr(false), true, "-static-pages"},
-		{"invalid environment falls through to instance.json", nil, "maybe", ptr(true), true, "instance.json staticPages"},
-		{"invalid environment falls through to the default", nil, "maybe", nil, false, "default"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,7 +65,7 @@ func TestResolveSettingsPrecedence(t *testing.T) {
 			cfg := instance.Config{StaticPages: tt.file}
 
 			// Act
-			got := ResolveSettings(cfg, Flags{StaticPages: tt.flag}).StaticPages
+			got := mustResolve(t, cfg, Flags{StaticPages: tt.flag}).StaticPages
 
 			// Assert
 			if got.Value != tt.want || got.Source != tt.wantSource {
@@ -76,7 +84,7 @@ func TestResolveSettingsWarnsOnceWhenEnvironmentAndInstanceDiffer(t *testing.T) 
 	cfg := instance.Config{Sitemap: ptr(true), HTTPCache: ptr(true)}
 
 	// Act
-	s := ResolveSettings(cfg, Flags{})
+	s := mustResolve(t, cfg, Flags{})
 
 	// Assert
 	if s.Sitemap.Value {
@@ -86,24 +94,6 @@ func TestResolveSettingsWarnsOnceWhenEnvironmentAndInstanceDiffer(t *testing.T) 
 	want := "warning: OL_SITEMAP_GENERATOR=false and instance.json sitemap=true differ; using false (OL_SITEMAP_GENERATOR)"
 	if strings.Count(out, "warning:") != 1 || !strings.Contains(out, want) {
 		t.Errorf("log:\n%s\nwant exactly one warning: %s", out, want)
-	}
-}
-
-func TestResolveSettingsLogsInvalidEnvironment(t *testing.T) {
-	// Arrange
-	clearSettingsEnv(t)
-	logs := captureLog(t)
-	t.Setenv(EnvFetchTimeout, "0")
-
-	// Act
-	s := ResolveSettings(instance.Config{FetchTimeoutMinutes: 15}, Flags{})
-
-	// Assert
-	if s.FetchTimeout.Value != 15*time.Minute || s.FetchTimeout.Source != "instance.json fetchTimeoutMinutes" {
-		t.Errorf("FetchTimeout = %s from %q, want 15m from instance.json", s.FetchTimeout.Value, s.FetchTimeout.Source)
-	}
-	if !strings.Contains(logs.String(), `ignoring invalid OL_FETCH_TIMEOUT="0"`) {
-		t.Errorf("log:\n%s\nwant a line about the invalid OL_FETCH_TIMEOUT", logs)
 	}
 }
 
@@ -118,9 +108,7 @@ func TestResolveSettingsFetchInterval(t *testing.T) {
 		{"default", "", nil, 6 * time.Hour, "default"},
 		{"instance.json", "", ptr(90), 90 * time.Minute, "instance.json fetchIntervalMinutes"},
 		{"instance.json 0 only serves", "", ptr(0), 0, "instance.json fetchIntervalMinutes"},
-		{"negative instance.json is ignored", "", ptr(-5), 6 * time.Hour, "default"},
 		{"environment overrides instance.json", "0", ptr(30), 0, EnvFetchInterval},
-		{"invalid environment falls through", "soon", ptr(30), 30 * time.Minute, "instance.json fetchIntervalMinutes"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -130,7 +118,7 @@ func TestResolveSettingsFetchInterval(t *testing.T) {
 			t.Setenv(EnvFetchInterval, tt.env)
 
 			// Act
-			got := ResolveSettings(instance.Config{FetchIntervalMinutes: tt.minutes}, Flags{}).FetchInterval
+			got := mustResolve(t, instance.Config{FetchIntervalMinutes: tt.minutes}, Flags{}).FetchInterval
 
 			// Assert
 			if got.Value != tt.want || got.Source != tt.wantSource {
@@ -148,7 +136,6 @@ func TestResolveSettingsFetchTimeout(t *testing.T) {
 		want    time.Duration
 	}{
 		{"default", "", 0, instance.DefaultFetchTimeout},
-		{"negative instance.json is the default", "", -1, instance.DefaultFetchTimeout},
 		{"instance.json", "", 15, 15 * time.Minute},
 		{"environment overrides instance.json", "90s", 15, 90 * time.Second},
 	}
@@ -160,7 +147,7 @@ func TestResolveSettingsFetchTimeout(t *testing.T) {
 			t.Setenv(EnvFetchTimeout, tt.env)
 
 			// Act
-			got := ResolveSettings(instance.Config{FetchTimeoutMinutes: tt.minutes}, Flags{}).Fetch().Timeout
+			got := mustResolve(t, instance.Config{FetchTimeoutMinutes: tt.minutes}, Flags{}).Fetch().Timeout
 
 			// Assert
 			if got != tt.want {
@@ -182,7 +169,6 @@ func TestResolveSettingsUserAgentContact(t *testing.T) {
 		{"baseUrl", "", instance.Config{BaseURL: " https://example.org "}, "https://example.org", "instance.json baseUrl"},
 		{"instance.json", "", instance.Config{BaseURL: "https://example.org", UserAgentContact: "mailto:a@example.org"}, "mailto:a@example.org", "instance.json userAgentContact"},
 		{"environment overrides instance.json", "https://fork.example", instance.Config{UserAgentContact: "mailto:a@example.org"}, "https://fork.example", EnvUserAgentContact},
-		{"blank environment is not set", "  ", instance.Config{BaseURL: "https://example.org"}, "https://example.org", "instance.json baseUrl"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -192,7 +178,7 @@ func TestResolveSettingsUserAgentContact(t *testing.T) {
 			t.Setenv(EnvUserAgentContact, tt.env)
 
 			// Act
-			got := ResolveSettings(tt.cfg, Flags{}).UserAgentContact
+			got := mustResolve(t, tt.cfg, Flags{}).UserAgentContact
 
 			// Assert
 			if got.Value != tt.want || got.Source != tt.wantSource {
@@ -214,7 +200,6 @@ func TestResolveSettingsHTTPCache(t *testing.T) {
 		{"environment off", "false", nil, false},
 		{"environment overrides instance.json", "false", ptr(true), false},
 		{"environment on overrides instance.json off", "true", ptr(false), true},
-		{"invalid environment falls back to instance.json", "maybe", ptr(false), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -224,7 +209,7 @@ func TestResolveSettingsHTTPCache(t *testing.T) {
 			t.Setenv(EnvHTTPCache, tt.env)
 
 			// Act
-			got := ResolveSettings(instance.Config{HTTPCache: tt.file}, Flags{}).Fetch().HTTPCache
+			got := mustResolve(t, instance.Config{HTTPCache: tt.file}, Flags{}).Fetch().HTTPCache
 
 			// Assert
 			if got != tt.want {
@@ -246,7 +231,6 @@ func TestResolveSettingsAllowPrivateAddresses(t *testing.T) {
 		{"environment on", "true", nil, true},
 		{"environment off overrides instance.json on", "false", ptr(true), false},
 		{"environment on overrides instance.json off", "true", ptr(false), true},
-		{"invalid environment falls back to the default", "maybe", nil, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -256,7 +240,7 @@ func TestResolveSettingsAllowPrivateAddresses(t *testing.T) {
 			t.Setenv(EnvAllowPrivate, tt.env)
 
 			// Act
-			got := ResolveSettings(instance.Config{AllowPrivateAddresses: tt.file}, Flags{}).Fetch().AllowPrivateAddresses
+			got := mustResolve(t, instance.Config{AllowPrivateAddresses: tt.file}, Flags{}).Fetch().AllowPrivateAddresses
 
 			// Assert
 			if got != tt.want {
@@ -274,7 +258,7 @@ func TestSettingsStringNamesEverySource(t *testing.T) {
 	cfg := instance.Config{Sitemap: ptr(true), BaseURL: "https://example.org"}
 
 	// Act
-	got := ResolveSettings(cfg, Flags{StaticPages: ptr(true)}).String()
+	got := mustResolve(t, cfg, Flags{StaticPages: ptr(true)}).String()
 
 	// Assert
 	for _, want := range []string{
@@ -308,9 +292,6 @@ func TestResolveSettingsMaxEventsPerSource(t *testing.T) {
 		{"instance.json", "", 800, 800},
 		{"environment", "20000", 0, 20000},
 		{"environment overrides instance.json", "300", 800, 300},
-		{"invalid environment falls back to instance.json", "many", 800, 800},
-		{"zero in the environment is invalid", "0", 0, 5000},
-		{"negative value in instance.json is ignored", "", -1, 5000},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -320,7 +301,7 @@ func TestResolveSettingsMaxEventsPerSource(t *testing.T) {
 			t.Setenv(EnvMaxEvents, tt.env)
 
 			// Act
-			got := ResolveSettings(instance.Config{MaxEventsPerSource: tt.file}, Flags{}).Fetch().MaxEventsPerSource
+			got := mustResolve(t, instance.Config{MaxEventsPerSource: tt.file}, Flags{}).Fetch().MaxEventsPerSource
 
 			// Assert
 			if got != tt.want {
@@ -341,9 +322,6 @@ func TestResolveSettingsMaxConnections(t *testing.T) {
 		{"instance.json", "", 100, 100},
 		{"environment", "1000", 0, 1000},
 		{"environment overrides instance.json", "50", 100, 50},
-		{"invalid environment falls back to instance.json", "lots", 100, 100},
-		{"zero in the environment is invalid", "0", 0, 256},
-		{"negative value in instance.json is ignored", "", -5, 256},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -353,7 +331,7 @@ func TestResolveSettingsMaxConnections(t *testing.T) {
 			t.Setenv(EnvMaxConnections, tt.env)
 
 			// Act
-			got := ResolveSettings(instance.Config{MaxConnections: tt.file}, Flags{}).MaxConnections.Value
+			got := mustResolve(t, instance.Config{MaxConnections: tt.file}, Flags{}).MaxConnections.Value
 
 			// Assert
 			if got != tt.want {
@@ -376,8 +354,6 @@ func TestResolveSettingsMaxConnectionsPerClient(t *testing.T) {
 		{"zero in instance.json switches the limit off", "", intp(0), 0},
 		{"environment overrides instance.json", "32", intp(4), 32},
 		{"zero in the environment switches the limit off", "0", intp(4), 0},
-		{"invalid environment falls back to instance.json", "many", intp(4), 4},
-		{"negative value in instance.json is ignored", "", intp(-1), 16},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -387,7 +363,7 @@ func TestResolveSettingsMaxConnectionsPerClient(t *testing.T) {
 			t.Setenv(EnvMaxConnectionsPerClient, tt.env)
 
 			// Act
-			got := ResolveSettings(instance.Config{MaxConnectionsPerClient: tt.file}, Flags{}).MaxConnectionsPerClient.Value
+			got := mustResolve(t, instance.Config{MaxConnectionsPerClient: tt.file}, Flags{}).MaxConnectionsPerClient.Value
 
 			// Assert
 			if got != tt.want {
@@ -432,7 +408,6 @@ func TestResolveSettingsMonitoringEndpoints(t *testing.T) {
 		{"environment off", "false", nil, false, "env", false},
 		{"environment on overrides instance.json off", "true", ptr(false), true, "env", true},
 		{"environment off overrides instance.json on", "false", ptr(true), false, "env", true},
-		{"invalid environment falls back to instance.json", "maybe", ptr(false), false, "instance.json ", false},
 	}
 	for _, ep := range endpoints {
 		for _, tt := range tests {
@@ -452,7 +427,7 @@ func TestResolveSettingsMonitoringEndpoints(t *testing.T) {
 				}
 
 				// Act
-				s := ResolveSettings(cfg, Flags{})
+				s := mustResolve(t, cfg, Flags{})
 				got := ep.value(s)
 
 				// Assert
@@ -481,9 +456,6 @@ func TestResolveSettingsHTTPCacheMaxMB(t *testing.T) {
 		{"instance.json", "", 64, 64},
 		{"environment", "1024", 0, 1024},
 		{"environment overrides instance.json", "32", 64, 32},
-		{"invalid environment falls back to instance.json", "much", 64, 64},
-		{"zero in the environment is invalid", "0", 0, 256},
-		{"negative value in instance.json is ignored", "", -1, 256},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -493,7 +465,7 @@ func TestResolveSettingsHTTPCacheMaxMB(t *testing.T) {
 			t.Setenv(EnvHTTPCacheMaxMB, tt.env)
 
 			// Act
-			got := ResolveSettings(instance.Config{HTTPCacheMaxMB: tt.file}, Flags{}).Fetch().HTTPCacheMaxMB
+			got := mustResolve(t, instance.Config{HTTPCacheMaxMB: tt.file}, Flags{}).Fetch().HTTPCacheMaxMB
 
 			// Assert
 			if got != tt.want {
@@ -534,7 +506,7 @@ func TestResolveSettingsEmbed(t *testing.T) {
 			t.Setenv(EnvEmbed, tt.env)
 
 			// Act
-			got := ResolveSettings(instance.Config{Embed: tt.file}, Flags{Embed: tt.flag})
+			got := mustResolve(t, instance.Config{Embed: tt.file}, Flags{Embed: tt.flag})
 
 			// Assert
 			if got.Embed.Value != tt.want || got.Embed.Source != tt.wantSource {
