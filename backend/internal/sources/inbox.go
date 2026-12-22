@@ -56,7 +56,9 @@ func (s *InboxSource) Name() string { return "inbox" }
 // Fetch reads every *.json file in dir (skipping *.example.json templates),
 // parses each into a model.Event, and deletes any whose event date has
 // already passed. A missing directory yields zero events, not an error -
-// same convention as config.Load for <instance>/sources/.
+// same convention as config.LoadDir for <instance>/sources/ - but is
+// logged as a warning, as it may be a wrongly mounted instance directory.
+// An existing directory logs the number of events it loaded, also none.
 //
 // A single malformed file is logged and left in place (not deleted, so
 // nothing is silently lost) rather than failing the whole run - the same
@@ -65,6 +67,7 @@ func (s *InboxSource) Name() string { return "inbox" }
 func (s *InboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 	entries, err := os.ReadDir(s.dir)
 	if os.IsNotExist(err) {
+		log.Printf("warning: inbox directory %s does not exist, no inbox events", s.dir)
 		return nil, nil
 	}
 	if err != nil {
@@ -113,6 +116,7 @@ func (s *InboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 
 		events = append(events, evs...)
 	}
+	log.Printf("inbox %s: %d event(s) loaded", s.dir, len(events))
 	return events, nil
 }
 

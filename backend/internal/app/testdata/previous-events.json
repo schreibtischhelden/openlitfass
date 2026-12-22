@@ -1,0 +1,8 @@
+{"events":[
+  {"id":"a1","title":"Alpha-Termin","date":"2030-06-17","source":"alpha","price":{"free":true}},
+  {"id":"b1","title":"Kaputt-Termin","date":"2030-06-18","source":"broken","price":{"free":true}},
+  {"id":"e1","title":"Leer-Termin","date":"2030-06-19","source":"empty","price":{"free":true}},
+  {"id":"u1","title":"Unlesbar-Termin","date":"2030-06-20","source":"unreadable","price":{"free":true}},
+  {"id":"p1","title":"Vergangen-Termin","date":"2030-06-01","source":"broken","price":{"free":true}},
+  {"id":"i1","title":"Alter-Inbox-Termin","date":"2030-06-21","source":"inbox","price":{"free":true}}
+]}

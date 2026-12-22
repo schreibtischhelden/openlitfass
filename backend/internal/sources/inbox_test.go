@@ -1,10 +1,13 @@
 package sources
 
 import (
+	"bytes"
 	"context"
+	"log"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -226,5 +229,36 @@ func TestInboxOpenEndedFileStays(t *testing.T) {
 	}
 	if _, err := NewInboxSource(inbox, holidays, testClock).Fetch(context.Background()); err == nil {
 		t.Error("a broken holidays.json should fail the source")
+	}
+}
+
+func TestInboxLogsMissingAndEmptyDirectory(t *testing.T) {
+	// Arrange
+	root := t.TempDir()
+	empty := filepath.Join(root, "inbox")
+	if err := os.Mkdir(empty, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	missing := filepath.Join(root, "no-inbox")
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	// Act
+	_, errMissing := NewInboxSource(missing, "", testClock).Fetch(context.Background())
+	_, errEmpty := NewInboxSource(empty, "", testClock).Fetch(context.Background())
+
+	// Assert
+	if errMissing != nil || errEmpty != nil {
+		t.Fatalf("errors = %v, %v; want none", errMissing, errEmpty)
+	}
+	for _, want := range []string{
+		"warning: inbox directory " + missing + " does not exist",
+		"inbox " + empty + ": 0 event(s) loaded",
+	} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("log = %q, want %q", buf.String(), want)
+		}
 	}
 }
