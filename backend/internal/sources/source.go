@@ -39,6 +39,9 @@ type Run struct {
 	// Status, when set, receives the status each source wrote back into its
 	// file.
 	Status *StatusLog
+	// InstanceDir is the instance directory; a credentials file (authEnv
+	// with _FILE) must not lie inside it. Empty skips that check.
+	InstanceDir string
 }
 
 // Load reads the source files of sourcesDir (<instance>/sources/) once for a
@@ -161,9 +164,9 @@ func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source 
 			src = withIgnoreNoindex(src)
 		}
 		if c.AuthEnv != "" {
-			log.Printf("source %q: authEnv set, credentials from %s are sent to the host of its url", c.Name, c.AuthEnv)
-			logMissingAuth(c, os.Getenv)
-			src = withAuth(src, c)
+			log.Printf("source %q: authEnv set, credentials from %s (or its _FILE) are sent to the host of its url", c.Name, c.AuthEnv)
+			logMissingAuth(c, os.Getenv, run.InstanceDir)
+			src = withAuth(src, c, run.InstanceDir)
 		}
 		lane := laneKey(c.URL)
 		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c, clk), run.MaxEvents), timeout), lane, timedOut)

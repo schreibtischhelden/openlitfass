@@ -104,9 +104,10 @@ func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance
 			httpfetch.WithPrivateAddresses(cfg.AllowPrivateAddresses),
 			httpfetch.WithHTTPCache(cache),
 		),
-		Clock:     clk,
-		MaxEvents: cfg.MaxEventsPerSource,
-		Status:    &sources.StatusLog{},
+		Clock:       clk,
+		MaxEvents:   cfg.MaxEventsPerSource,
+		Status:      &sources.StatusLog{},
+		InstanceDir: inst.Dir,
 	}
 	loaded, unloaded := sources.Load(inst.SourcesDir())
 	all := sources.All(loaded, inst.InboxDir(), inst.HolidaysFile(), run)
