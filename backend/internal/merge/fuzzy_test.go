@@ -29,6 +29,7 @@ func titlesOf(events []model.Event) []string {
 	return out
 }
 
+//nolint:funlen // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestFuzzyMerge(t *testing.T) {
 	const theater = "Theater Vorpommern, Robert-Blum-Straße 22, 17489 Greifswald"
 	tests := []struct {

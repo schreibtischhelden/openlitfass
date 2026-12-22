@@ -86,6 +86,7 @@ func (p *pacer) do(ctx context.Context, rawURL string, request func(context.Cont
 	return request(ctx)
 }
 
+//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func (s *stepSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	p := &pacer{delay: s.delay, timeout: s.requestTimeout, readyAt: s.run.Client.ReadyAt}
 	clk := s.run.Clock.Frozen()

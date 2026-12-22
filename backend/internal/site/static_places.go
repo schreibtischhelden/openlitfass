@@ -67,6 +67,8 @@ func writePlaces(inst instance.Instance, out string, clk model.Clock) (*places.F
 
 // buildPlacePages renders orte/index.html and orte/<id>.html (with
 // OL_STATIC_PAGES). events are the upcoming events (loadStaticEvents).
+//
+//nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func buildPlacePages(inst instance.Instance, webDir, out string, logo template.HTML, pl *places.File, events []staticEvent, clk model.Clock, l *slog.Logger) error {
 	tdir := filepath.Join(webDir, templatesDir)
 	if _, err := os.Stat(filepath.Join(tdir, "place.html")); errors.Is(err, fs.ErrNotExist) {

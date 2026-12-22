@@ -150,6 +150,7 @@ func TestSchemaOpeningHours(t *testing.T) {
 	}
 }
 
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func FuzzParseHours(f *testing.F) {
 	for _, s := range []string{"Mo-Fr 10:00-18:00", "Apr-Sep Mo-Fr 09:00-17:30; PH off", "2026 Dec 24-2027 Jan 02 off",
 		`Mo 10:00-12:00, Tu 14:00-16:00 "x"`, "24/7", "Dec 24-26 off"} {

@@ -121,6 +121,8 @@ func sameDates(a, b []DateRange) bool {
 // one line per exception (rules with dates but no weekdays) and, without
 // seasons, the week for the whole year. It approximates the rules for a
 // reader; the exact evaluation ("open now") happens in the frontend.
+//
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func View(rules []Rule) []Period {
 	type group struct {
 		dates  []DateRange
@@ -180,6 +182,8 @@ func View(rules []Rule) []Period {
 
 // week returns the rows for Monday to Sunday, consecutive days with the
 // same hours on one row, and a row for public holidays if a rule names them.
+//
+//nolint:gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func week(rules []Rule) []Row {
 	var texts [7]string
 	allUnknown := true

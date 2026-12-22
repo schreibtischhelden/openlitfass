@@ -92,6 +92,7 @@ func TestFetchKeepsEventsWhenSourcesDirCannotBeListed(t *testing.T) {
 	}
 }
 
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestFetchKeepsEventsOfSourceFilesThatCannotBeLoaded(t *testing.T) {
 	// Arrange: an invalid, an empty and an unreadable source file next to
 	// a working source "open".

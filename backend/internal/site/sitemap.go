@@ -18,6 +18,8 @@ import (
 // (site/robots.txt), a robots.txt pointing to it. Sitemaps need absolute
 // URLs, so without baseUrl nothing is written. events are the static event
 // pages to list (nil when static pages are off: only the start page).
+//
+//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func buildSitemap(inst instance.Instance, out string, events []staticEvent, withPages bool, placeIDs []string, clk model.Clock, l *slog.Logger) error {
 	siteURL := strings.TrimRight(inst.Config.BaseURL, "/")
 	if siteURL == "" {
@@ -57,6 +59,8 @@ type sitemapSet struct {
 }
 
 // writeSitemap writes the sitemap; today is the lastmod of the start page.
+//
+//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func writeSitemap(path, siteURL string, events []staticEvent, withPages bool, placeIDs []string, today string) error {
 	set := sitemapSet{XMLNS: "http://www.sitemaps.org/schemas/sitemap/0.9", URLs: []sitemapURL{
 		{Loc: siteURL + "/", LastMod: today},

@@ -16,6 +16,8 @@ import (
 // version sent, as RFC 9110 has it: a range of a gzip response is a range
 // of the compressed bytes, and a client that resumes sends the same
 // Accept-Encoding again.
+//
+//nolint:nestif,revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func serveFile(w http.ResponseWriter, r *http.Request, root http.FileSystem) {
 	name, ok := fileName(r.URL.Path)
 	if ok {

@@ -45,6 +45,8 @@ type feedIndex struct {
 // buildFeeds writes the calendar files into out. It reads the events from
 // out/data/events.json, after assignPlaces has set their places. No
 // events.json (an instance that has never fetched) means no feeds.
+//
+//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.Clock) (*feedIndex, error) {
 	data, err := os.ReadFile(filepath.Join(out, "data", "events.json"))
 	if errors.Is(err, fs.ErrNotExist) {

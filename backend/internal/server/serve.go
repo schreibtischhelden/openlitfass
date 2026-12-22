@@ -299,6 +299,8 @@ func (s *Server) lifetimeDone() <-chan struct{} {
 // On shutdown a running fetch is cancelled and writes nothing (see
 // app.Fetch); Run waits for every goroutine it started and returns within
 // shutdownTimeout.
+//
+//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func (s *Server) Run(ctx context.Context, addr string) error {
 	if s.PublicDir == "" {
 		// Not "public": that is build-site's default output, which wipes

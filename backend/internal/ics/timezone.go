@@ -33,6 +33,7 @@ func writeTimezone(w *lineWriter, loc *time.Location, minDate, maxDate string) {
 	w.line("END:VTIMEZONE")
 }
 
+//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func writeObservance(w *lineWriter, kind, dtstart string, from, to int, name string) {
 	w.line("BEGIN:" + kind)
 	w.prop("DTSTART", dtstart)

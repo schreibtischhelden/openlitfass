@@ -190,6 +190,7 @@ type optOutSite struct {
 	body        string
 }
 
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func (s optOutSite) start(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -359,6 +359,7 @@ func TestResolveSettingsMaxConnectionsPerClient(t *testing.T) {
 	}
 }
 
+//nolint:funlen // existing code over the size and complexity limits, reduced on its next change (#238)
 func TestResolveSettingsMonitoringEndpoints(t *testing.T) {
 	type endpoint struct {
 		name  string

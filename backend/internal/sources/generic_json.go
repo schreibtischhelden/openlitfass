@@ -36,6 +36,8 @@ func (s *JSONSource) Fetch(ctx context.Context) ([]model.Event, error) {
 
 // fetch is Fetch with the client that makes the requests and the clock the
 // mapping takes as now (RunSample serves a sample through client).
+//
+//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func (s *JSONSource) fetch(ctx context.Context, client *http.Client, clk model.Clock) ([]model.Event, error) {
 	// Mapping is a pointer (see config.SourceConfig doc comment) so "wcs"
 	// sources don't carry an empty mapping block; "rss"/"json" sources

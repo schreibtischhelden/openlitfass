@@ -28,6 +28,8 @@ const (
 //
 // usage is the synopsis (without "Usage:"), summary one line on what the
 // command does.
+//
+//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
 func Parse(fs *flag.FlagSet, summary, usage string, args []string, stdout, stderr io.Writer) (done bool, code int) {
 	fs.Init(fs.Name(), flag.ContinueOnError) // flag.CommandLine would exit on its own
 	showVersion := fs.Bool("version", false, "print the version and exit")

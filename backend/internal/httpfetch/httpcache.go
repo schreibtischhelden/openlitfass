@@ -109,6 +109,8 @@ type cacheFile struct {
 // sources that did not get their turn keep theirs. Then, while the cache
 // is larger than its limit, entries go oldest first, the unused ones
 // before those of this run.
+//
+//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func (c *HTTPCache) Prune(complete bool) (PruneResult, error) {
 	var res PruneResult
 	names, err := os.ReadDir(c.dir)
