@@ -37,10 +37,11 @@ const StaticDir = "termine"
 
 const templatesDir = "templates"
 
-// validPageID limits which event IDs become file names. merge.EventID
-// produces such slugs; anything else (hand-written inbox IDs) is skipped
-// instead of escaped, so a page name can never leave StaticDir.
-var validPageID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$`)
+// validPageID limits which event IDs become file names: the slugs of
+// merge.EventID and of the inbox, the latter with "@<date>" for repeating
+// files. Anything else is skipped instead of escaped, so a page name can
+// never leave StaticDir.
+var validPageID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,150}(@[0-9]{4}-[0-9]{2}-[0-9]{2})?$`)
 
 type staticEvent struct {
 	model.Event
