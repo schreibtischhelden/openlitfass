@@ -1,0 +1,53 @@
+{
+  "files": { "includes": ["web/js/**", "web/sw.js", "!web/js/theme-init.js"] },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "complexity": {
+        "useArrowFunction": "off",
+        "useMathMinMax": "off",
+        "useOptionalChain": "off"
+      },
+      "correctness": { "noInnerDeclarations": "off" },
+      "style": {
+        "useConst": "off",
+        "useExponentiationOperator": "off",
+        "useTemplate": "off"
+      },
+      "suspicious": { "noRedundantUseStrict": "off" }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["web/js/app.js"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noDuplicateObjectKeys": "off",
+            "noGlobalIsFinite": "off",
+            "useIterableCallbackReturn": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["web/js/embed.js"],
+      "linter": {
+        "rules": {
+          "correctness": { "noUnusedVariables": "off" },
+          "suspicious": { "noPrototypeBuiltins": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["web/js/map.js"],
+      "linter": { "rules": { "suspicious": { "noGlobalIsFinite": "off" } } }
+    },
+    {
+      "includes": ["web/js/search.js"],
+      "linter": { "rules": { "suspicious": { "useIterableCallbackReturn": "off" } } }
+    }
+  ]
+}

@@ -11,6 +11,8 @@
 #   scripts/check.sh verify     go mod verify
 #   scripts/check.sh test       go test -race -shuffle=on, prints the coverage
 #                               total (no threshold)
+#   scripts/check.sh lint-js    Biome linter on web/js and web/sw.js
+#                               (biome.json; warnings fail, no npm)
 #   scripts/check.sh js         front-end unit tests (web/js/*.test.js,
 #                               node --test, no npm packages)
 #   scripts/check.sh smoke      build-site against example-instance/, and every
@@ -43,8 +45,8 @@
 # workflows and image also write SARIF reports there for code scanning.
 set -eu
 
-# Tool versions. The golang, golangci-lint, actionlint, zizmor, Trivy and Node
-# images are pinned by version and digest in scripts/check-tools/Dockerfile,
+# Tool versions. The golang, golangci-lint, actionlint, zizmor, Trivy, Node and
+# Biome images are pinned by version and digest in scripts/check-tools/Dockerfile,
 # which Dependabot updates. The Go image matches the go line of backend/go.mod
 # (GOTOOLCHAIN=local makes a too old image fail instead of downloading Go).
 # CHECK_GOCACHE_DIR and CHECK_GOMOD_DIR (CI) mount host directories as the Go
@@ -73,6 +75,7 @@ actionlint_image=$(tool_image actionlint)
 zizmor_image=$(tool_image zizmor)
 trivy_image=$(tool_image trivy)
 node_image=$(tool_image node)
+biome_image=$(tool_image biome)
 # Debian rather than Alpine: the race detector needs cgo and gcc.
 go_image=$(tool_image golang)
 golangci_lint_image=$(tool_image golangci-lint)
@@ -132,9 +135,15 @@ check_test() {
 	fi
 }
 
+# The image's entry point is biome.
+check_lint_js() {
+	docker run --rm -v "$host_repo:/src:ro" -w /src "$biome_image" \
+		lint --error-on-warnings
+}
+
 check_js() {
 	docker run --rm -v "$host_repo:/src:ro" -w /src "$node_image" \
-		node --test "web/js/*.test.js"
+		node --test --test-forbid-only "web/js/*.test.js"
 }
 
 check_smoke() {
@@ -265,18 +274,19 @@ check_bench() {
 
 run() {
 	echo "==> $1"
-	"check_$1"
+	# Function names cannot contain "-".
+	"check_$(echo "$1" | tr - _)"
 }
 
 if [ $# -eq 0 ]; then
-	set -- fmt vet lint tidy verify test js smoke vuln
+	set -- fmt vet lint tidy verify test lint-js js smoke vuln
 fi
 
 for step in "$@"; do
 	case $step in
-	fmt | vet | lint | tidy | verify | test | js | smoke | vuln | workflows | image | pushed | bench | fuzz) run "$step" ;;
+	fmt | vet | lint | tidy | verify | test | lint-js | js | smoke | vuln | workflows | image | pushed | bench | fuzz) run "$step" ;;
 	*)
-		echo "unknown check: $step (fmt, vet, lint, tidy, verify, test, js, smoke, vuln, workflows, image, pushed, bench, fuzz)" >&2
+		echo "unknown check: $step (fmt, vet, lint, tidy, verify, test, lint-js, js, smoke, vuln, workflows, image, pushed, bench, fuzz)" >&2
 		exit 2
 		;;
 	esac
