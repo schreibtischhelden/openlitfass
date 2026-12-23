@@ -18,6 +18,11 @@ const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 // Only to resolve relative links; the result is never used.
 const ANY_BASE = "https://base.invalid/";
 
+// Not URL.canParse: Safari has it since version 17 only.
+function parseUrl(text, base) {
+  try { return new URL(text, base); } catch { return null; }
+}
+
 /**
  * Lets only http(s), mailto and relative links through: a "javascript:" link
  * from a feed would be executable code. Links with user information
@@ -29,10 +34,9 @@ const ANY_BASE = "https://base.invalid/";
  */
 export function safeUrl(url) {
   const text = String(url || "").trim();
-  if (!URL.canParse(text, ANY_BASE)) return "#";
-  const parsed = new URL(text, ANY_BASE);
-  if (!SAFE_PROTOCOLS.has(parsed.protocol) || parsed.username || parsed.password) return "#";
-  const isRelative = !URL.canParse(text);
+  const parsed = parseUrl(text, ANY_BASE);
+  if (!parsed || !SAFE_PROTOCOLS.has(parsed.protocol) || parsed.username || parsed.password) return "#";
+  const isRelative = !parseUrl(text);
   if (isRelative && parsed.origin !== new URL(ANY_BASE).origin) return "#";
   return text;
 }
@@ -43,7 +47,8 @@ export function safeUrl(url) {
  * @returns {boolean} Does the link leave the site?
  */
 export function isExternal(url, base) {
-  return URL.canParse(url, base) && new URL(url, base).origin !== new URL(base).origin;
+  const target = parseUrl(url, base);
+  return target !== null && target.origin !== new URL(base).origin;
 }
 
 const TRAILING_PUNCTUATION = ".,;:!?)]";
