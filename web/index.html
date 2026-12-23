@@ -39,6 +39,7 @@
 {{if .CustomScript}}<script src="custom-script.js" defer></script>{{end}}
 </head>
 <body>
+<a class="skip-link" href="#main">Zum Inhalt springen</a>
 <div class="app">
 
   <header class="app-header">
@@ -156,7 +157,7 @@
     </a>
   </nav>
 
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="toast" id="toast" role="status"></div>
 </div>
 
 <!-- The import chain of main.js, so the browser fetches it in one go
@@ -181,6 +182,7 @@
 <link rel="modulepreload" href="js/strings.de.js">
 <link rel="modulepreload" href="js/ui/cards.js">
 <link rel="modulepreload" href="js/ui/filter-panel.js">
+<link rel="modulepreload" href="js/ui/focus.js">
 <link rel="modulepreload" href="js/ui/image.js">
 <link rel="modulepreload" href="js/ui/layout.js">
 <link rel="modulepreload" href="js/ui/map.js">

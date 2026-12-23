@@ -39,13 +39,13 @@ export class Suggest {
     this.#list = list;
     this.#onPick = onPick;
     this.#onSubmit = onSubmit;
-    // mousedown, not click: the input would lose the focus first and close
-    // the list before the click arrives.
-    list.addEventListener("mousedown", (e) => {
+    // Without this the input would lose the focus and close the list before
+    // the click arrives.
+    list.addEventListener("mousedown", (e) => e.preventDefault());
+    // click, not mousedown: moving away before letting go picks nothing.
+    list.addEventListener("click", (e) => {
       const item = e.target.closest("[data-i]");
-      if (!item) return;
-      e.preventDefault();
-      this.#onPick(this.#items[Number(item.dataset.i)]);
+      if (item) this.#onPick(this.#items[Number(item.dataset.i)]);
     });
     input.addEventListener("keydown", (e) => this.#onKey(e));
     input.addEventListener("focus", () => this.update());
@@ -114,6 +114,6 @@ export class Suggest {
     return `<li class="sg-item${isActive ? " is-active" : ""}" id="sg-${i}" role="option" data-i="${i}" aria-selected="${isActive}">` +
       `${svg(icon)}<span class="sg-label">${highlight(item.label, this.#input.value)}</span>` +
       `<span class="sg-type">${escapeHtml(label)}</span>` +
-      `<span class="sg-count" aria-label="${t("list.eventCount", { count: item.count })}">${item.count}</span></li>`;
+      `<span class="sg-count"><span aria-hidden="true">${item.count}</span><span class="sr-only">${t("list.eventCount", { count: item.count })}</span></span></li>`;
   }
 }

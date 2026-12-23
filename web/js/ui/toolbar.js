@@ -22,7 +22,7 @@ export function buildToolbar() {
     `<label class="date-label" title="${t("period.pickDate")}"><span class="date-label__text" id="dateText"></span>${svg(ICON.calendar)}` +
     `<input type="date" class="date-input" id="dateInput" aria-label="${t("period.pickDate")}"></label>` +
     iconButton("date-step", 'data-step="1"', t("period.later"), svg(ICON.forward)) +
-    `<span class="active-filters" id="activeFilters" aria-label="${t("filter.active")}"></span>` +
+    `<span class="active-filters" id="activeFilters" role="group" aria-label="${t("filter.active")}"></span>` +
     iconButton("filter-toggle", 'id="filterToggle" aria-expanded="false" aria-controls="filterPanel"', t("filter.label"),
       `${svg(ICON.filter)}<span class="badge" id="filterCount" hidden></span>`);
   for (const id of ["dateText", "dateInput", "activeFilters", "filterToggle", "filterCount"]) el[id] = $(id);

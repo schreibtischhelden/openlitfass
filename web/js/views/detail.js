@@ -5,7 +5,7 @@ import { eventIcsPath } from "../lib/feeds.js";
 import { distanceText, longDate, priceText, relativeTime, timeText } from "../lib/format.js";
 import { escapeHtml, linkify } from "../lib/html.js";
 import { $, distanceTo, el, feeds, matchingEvents, saved, savedEvents, state, todayISO, upcomingAt } from "../state.js";
-import { cancelLabel, categoryLabel, toggleSaved } from "../ui/cards.js";
+import { cancelLabel, categoryLabel, toggleStar } from "../ui/cards.js";
 import { eventImage, extLink, fact, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
 import { shareEvent } from "../ui/share.js";
 
@@ -41,26 +41,30 @@ function navButton(id, icon, label, target) {
     `aria-label="${escapeHtml(target ? `${label}: ${target.title}` : label)}" title="${label}">${svg(icon)}</button>`;
 }
 
-function barHtml(ev) {
+function pagingHtml(ev) {
   const { previous, next } = neighbours(ev);
+  return navButton("detailPrev", ICON.back, t("event.previous"), previous) +
+    navButton("detailNext", ICON.forward, t("event.next"), next);
+}
+
+function barHtml(ev) {
   const isSaved = saved.has(ev.id);
   const action = isSaved ? t("event.unsave") : t("event.save");
   return `<div class="detail__bar">` +
     `<button type="button" class="detail__back" id="detailBack">${svg(ICON.back)} ${t("event.back")}</button>` +
     `<div class="detail__actions">` +
-    navButton("detailPrev", ICON.back, t("event.previous"), previous) +
-    navButton("detailNext", ICON.forward, t("event.next"), next) +
-    `<button type="button" class="icon-btn star-btn${isSaved ? " is-active" : ""}" id="detailStar" aria-pressed="${isSaved}" ` +
+    `<span class="detail__paging" id="detailPaging">${pagingHtml(ev)}</span>` +
+    `<button type="button" class="icon-btn star-btn${isSaved ? " is-active" : ""}" id="detailStar" data-star="${escapeHtml(ev.id)}" aria-pressed="${isSaved}" ` +
     `aria-label="${action}" title="${action}">${svg(ICON.star)}</button></div></div>`;
 }
 
 function noticeHtml(ev) {
   if (ev.cancelled) {
-    return `<div class="cancelled-notice" role="status"><strong>${cancelLabel(ev)}</strong> ` +
+    return `<div class="cancelled-notice" id="detailNotice" role="status"><strong>${cancelLabel(ev)}</strong> ` +
       `${ev.postponed ? t("event.postponedNotice") : t("event.cancelledNotice")}</div>`;
   }
   if (!ev.soldOut) return "";
-  return `<p class="soldout-notice" role="status"><span class="soldout-badge">${t("event.soldOut")}</span> ${t("event.soldOutNotice")}</p>`;
+  return `<p class="soldout-notice" id="detailNotice" role="status"><span class="soldout-badge">${t("event.soldOut")}</span> ${t("event.soldOutNotice")}</p>`;
 }
 
 function placeOf(ev) { return ev.placeId ? state.placeById.get(ev.placeId) : undefined; }
@@ -134,8 +138,10 @@ function sourceHtml(ev) {
 
 /** @param {object} ev */
 export function renderDetail(ev) {
-  el.viewDetail.innerHTML = barHtml(ev) + noticeHtml(ev) + categoryLabel(ev.category) +
-    `<h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}">${escapeHtml(ev.title)}</h1>` +
+  // The focus moves to the heading, which is below the notice.
+  const notice = noticeHtml(ev);
+  el.viewDetail.innerHTML = barHtml(ev) + notice + categoryLabel(ev.category) +
+    `<h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${notice ? ' aria-describedby="detailNotice"' : ""}>${escapeHtml(ev.title)}</h1>` +
     eventImage(ev) + factsHtml(ev) + mapHtml(ev) +
     (ev.description ? `<p class="detail__desc">${linkify(ev.description, textLink)}</p>` : "") +
     buttonsHtml(ev) + sourceHtml(ev);
@@ -144,11 +150,11 @@ export function renderDetail(ev) {
     if (state.cameFromList && history.length > 1) history.back();
     else location.hash = "";
   });
-  $("detailStar").addEventListener("click", () => {
-    toggleSaved(ev.id);
-    renderDetail(ev);
+  $("detailStar").addEventListener("click", (e) => {
+    toggleStar(e.currentTarget);
+    // Opened from "Gemerkt", the events before and after are the saved ones.
+    $("detailPaging").innerHTML = pagingHtml(ev);
   });
   $("detailShare").addEventListener("click", () => shareEvent(ev));
   mountExternal(el.viewDetail);
-  el.main.focus({ preventScroll: true });
 }

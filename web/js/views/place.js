@@ -8,7 +8,7 @@ import { dateText, hoursText } from "../lib/format.js";
 import { hoursRuleOn, hoursStatus } from "../lib/hours.js";
 import { escapeHtml, linkify } from "../lib/html.js";
 import { $, el, feeds, instanceNow, state, upcomingAt } from "../state.js";
-import { cardHtml, placeTypeLabel, toggleSaved } from "../ui/cards.js";
+import { cardHtml, placeTypeLabel, toggleStar } from "../ui/cards.js";
 import { extLink, fact, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
 import { openSubscribe, sharePlace } from "../ui/share.js";
 
@@ -102,8 +102,7 @@ export function renderPlace(place) {
   el.viewPlace.querySelector(".place-events")?.addEventListener("click", (e) => {
     if (e.target.closest(".event-card")) state.cameFromList = true; // "back" leads here again
     const star = e.target.closest("[data-star]");
-    if (star) { toggleSaved(star.dataset.star); renderPlace(place); }
+    if (star) toggleStar(star);
   });
   mountExternal(el.viewPlace);
-  el.main.focus({ preventScroll: true });
 }

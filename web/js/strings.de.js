@@ -76,6 +76,7 @@ export const DE = {
   "list.eventCount.one": "{count} Termin",
   "list.eventCount.other": "{count} Termine",
   "list.cancelledCount": "davon {count} abgesagt",
+  "list.heading": "Termine",
   "list.savedHeading": "Gemerkt",
   "list.longRunning": "Läuft noch",
   "list.nextEvent": "Nächster Termin: {day}",
@@ -139,6 +140,8 @@ export const DE = {
   "image.note": "Erst nach dem Klick. Dabei sieht der Server des Veranstalters deine IP-Adresse.",
   "image.credit": "Bild: {host}",
   "image.alt": "Bild zu „{title}“",
+
+  "share.link": "Link zum Kopieren",
 
   "subscribe.button": "Abonnieren",
   "subscribe.title": "Kalender abonnieren",

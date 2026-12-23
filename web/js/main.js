@@ -10,7 +10,7 @@
 
    lib/ holds logic without DOM, ui/ the controls, views/ the pages. filters.js
    changes what the list shows, router.js shows the view for the address. */
-import { bindFilters, showList } from "./filters.js";
+import { bindFilters, refreshShownList } from "./filters.js";
 import { t } from "./i18n.js";
 import { subscribeOptions } from "./lib/feeds.js";
 import { escapeHtml } from "./lib/html.js";
@@ -19,6 +19,7 @@ import { route } from "./router.js";
 import { $, bindElements, el, feeds, saved, state, todayISO } from "./state.js";
 import { syncSavedCount, toggleStar, updateLongStrip } from "./ui/cards.js";
 import { buildFilterPanel, syncFilters } from "./ui/filter-panel.js";
+import { focusText } from "./ui/focus.js";
 import { measureSticky, scrollToNow, updateColumns } from "./ui/layout.js";
 import { buildNearMenu } from "./ui/near.js";
 import { openSubscribe } from "./ui/share.js";
@@ -108,9 +109,18 @@ function bindList() {
     e.preventDefault();
     state.period = "tag";
     state.anchor = "";
+    state.openedId = "";
     if (location.hash) history.pushState(null, "", location.pathname + location.search);
     route();
     scrollToNow();
+  });
+}
+
+// "#main" is no address of a view, so the skip link must not change the hash.
+function bindSkipLink() {
+  document.querySelector(".skip-link").addEventListener("click", (e) => {
+    e.preventDefault();
+    focusText(el.main);
   });
 }
 
@@ -145,7 +155,7 @@ function keepCurrent() {
       shownDay = today;
       syncToolbar();
     }
-    if (!document.hidden) showList();
+    if (!document.hidden) refreshShownList();
   };
   setInterval(refresh, REFRESH_MS);
   document.addEventListener("visibilitychange", refresh);
@@ -167,6 +177,7 @@ async function start() {
   bindPaging();
   bindList();
   bindWindow();
+  bindSkipLink();
   route();
   keepCurrent();
 }
