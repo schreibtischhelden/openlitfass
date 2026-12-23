@@ -118,7 +118,9 @@ EXPOSE 8080
 # unless OL_HEALTH_ADDR is set; set to nothing, the listener is off and
 # the check uses the site's port, which then must keep its /healthz
 # (OL_PUBLIC_HEALTHZ not false).
-HEALTHCHECK --interval=1m --timeout=5s --start-period=30s \
+# The start period is long because the first build can take several minutes on
+# slow storage; the first successful check ends it.
+HEALTHCHECK --interval=1m --timeout=5s --start-period=10m \
   CMD a="${OL_HEALTH_ADDR-127.0.0.1:8081}"; wget -qO- "http://${a:-127.0.0.1:8080}/healthz" >/dev/null || exit 1
 # Unprivileged by default, so a container escape does not get root. The
 # mounted instance directory must be writable by this user, or the container
