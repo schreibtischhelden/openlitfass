@@ -15,3 +15,40 @@ test('a starred event shows under "Gemerkt" and survives a reload', async ({ pag
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   await expect(page.getByRole('button', { name: `Nicht mehr merken: ${EVENTS.market}` })).toBeVisible();
 });
+
+test('a list saved under the former key is still there', async ({ page, request }) => {
+  const { events } = await (await request.get('/data/events.json')).json();
+  const market = events.find((event) => event.title === EVENTS.market);
+  const sport = events.find((event) => event.title === EVENTS.sport);
+  await page.goto('/');
+  // What an earlier version left after visits to "/" and "/index.html".
+  await page.evaluate(([current, former]) => {
+    localStorage.setItem('openlitfass:saved:/', JSON.stringify([current]));
+    localStorage.setItem('openlitfass:saved:/index.html', JSON.stringify([former]));
+  }, [market.id, sport.id]);
+
+  await page.goto('/#gemerkt');
+  await page.reload();
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
+  await expect(cardHeading(page, EVENTS.sport)).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('openlitfass:saved:/index.html'))).toBeNull();
+});
+
+test('asks for persistent storage with the first saved event, not on load', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.persistCalls = 0;
+    // Not every engine has the API, and none should prompt in a test.
+    Object.defineProperty(navigator, 'storage', {
+      value: { persist: () => { window.persistCalls += 1; return Promise.resolve(false); } },
+    });
+  });
+  await page.goto('/');
+  const calls = () => page.evaluate(() => window.persistCalls);
+  const star = page.getByRole('button', { name: `Merken: ${EVENTS.market}` });
+  await expect(star).toBeVisible();
+  expect(await calls()).toBe(0);
+
+  await star.click();
+  await page.getByRole('button', { name: `Merken: ${EVENTS.sport}` }).click();
+  expect(await calls()).toBe(1);
+});

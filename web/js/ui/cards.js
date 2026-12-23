@@ -5,6 +5,7 @@ import { minutes, timeState } from "../lib/dates.js";
 import { ATTRIBUTES } from "../lib/filter.js";
 import { distanceText, priceText } from "../lib/format.js";
 import { escapeHtml } from "../lib/html.js";
+import { requestPersistence } from "../lib/saved-list.js";
 import { distanceTo, el, saved, state } from "../state.js";
 import { setPressed } from "./markup.js";
 
@@ -101,7 +102,7 @@ export function syncSavedCount() {
 
 /** @param {string} id */
 export function toggleSaved(id) {
-  saved.toggle(id);
+  if (saved.toggle(id)) requestPersistence();
   syncSavedCount();
 }
 
