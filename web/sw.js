@@ -14,6 +14,16 @@ const CACHE = "openlitfass-__BUILD_ID__";
 /* Eigener Cache für die Daten, damit sie einen neuen Shell-Cache
    überstehen. Das Präfix "openlitfass-" braucht js/settings.js zum Löschen. */
 const DATA_CACHE = "openlitfass-data";
+/* Die Daten, die js/app.js lädt (sw.test.js hält beide Listen gleich). Sie
+   gehören nicht in SHELL: sonst gäbe jeder neue Datenstand einen neuen
+   Shell-Cache. */
+const DATA = [
+  "data/events.json",
+  "data/categories.json",
+  "data/sources.json",
+  "data/site.json",
+  "data/places.json"
+];
 const SHELL = [
   "./",
   "css/tokens.css",
@@ -34,12 +44,25 @@ const SHELL = [
 /* cache: "no-cache" fragt beim Server nach, statt eine alte Datei aus dem
    HTTP-Cache zu übernehmen: sie bliebe sonst bis zur nächsten Änderung
    der Shell im neuen Cache. */
+function loadShell() {
+  return caches.open(CACHE)
+    .then((c) => c.addAll(SHELL.map((path) => new Request(path, { cache: "no-cache" }))));
+}
+
+/* Beim ersten Besuch holt die Seite die Daten, bevor der Worker aktiv ist.
+   Er lädt sie deshalb selbst; unveränderte beantwortet der Server dabei mit
+   304. Jede Datei einzeln: eine fehlende (places.json ist optional) oder
+   ein Fehler bricht die Installation nicht ab und lässt die alte Kopie
+   stehen. */
+function loadData() {
+  return caches.open(DATA_CACHE).then((c) => Promise.all(DATA.map((path) =>
+    fetch(path, { cache: "no-cache" })
+      .then((res) => res.ok ? c.put(path, res) : undefined)
+      .catch(() => {}))));
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE)
-      .then((c) => c.addAll(SHELL.map((path) => new Request(path, { cache: "no-cache" }))))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(Promise.all([loadShell(), loadData()]).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
