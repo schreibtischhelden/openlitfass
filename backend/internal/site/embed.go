@@ -130,7 +130,7 @@ func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent
 		}
 		d.Events = append(d.Events, ee)
 	}
-	if err := renderTo(tmpl, "embed.html", p, filepath.Join(out, EmbedFile)); err != nil {
+	if err := (&pageRenderer{}).render(tmpl, "embed.html", p, filepath.Join(out, EmbedFile)); err != nil {
 		return fmt.Errorf("%s: %w", EmbedFile, err)
 	}
 	l.Debug("embed written", slog.Int("events", n), slog.Int("not_listed", p.More))
