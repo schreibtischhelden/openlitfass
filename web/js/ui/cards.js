@@ -8,7 +8,11 @@ import { escapeHtml } from "../lib/html.js";
 import { distanceTo, el, saved, state } from "../state.js";
 import { setPressed } from "./markup.js";
 
-/** Attributes of an event, in the order of the filter panel. */
+/**
+ * Attributes of an event, in the order of the filter panel.
+ *
+ * @type {{ key: import("../lib/filter.js").Attribute, label: string, icon: string[] }[]}
+ */
 export const ATTRS = [
   { key: "free", label: t("attribute.free"), icon: ICON.free },
   { key: "family", label: t("attribute.family"), icon: ICON.family },
@@ -42,6 +46,7 @@ export function placeTypeLabel(type) {
  */
 export function cancelLabel(ev) { return ev.postponed ? t("event.postponed") : t("event.cancelled"); }
 
+/** @param {CalendarEvent} ev */
 function metaHtml(ev) {
   const meta = [];
   if (ev.location?.name) meta.push(`<span>${svg(ICON.pin)} ${escapeHtml(ev.location.name)}</span>`);
@@ -56,6 +61,10 @@ function metaHtml(ev) {
 // Cancelled events stay in the list, so that people who meant to go learn of
 // it. The badge is text, not only a colour. Cancelled wins over the time
 // status, sold out only counts while the event takes place.
+/**
+ * @param {CalendarEvent} ev
+ * @param {ReturnType<typeof timeState>} status
+ */
 function badgesHtml(ev, status) {
   const badge = ev.cancelled ? `<span class="cancelled-badge">${cancelLabel(ev)}</span>`
     : ev.soldOut ? `<span class="soldout-badge">${t("event.soldOut")}</span>` : "";
@@ -64,6 +73,7 @@ function badgesHtml(ev, status) {
   return badge;
 }
 
+/** @param {CalendarEvent} ev */
 function timeHtml(ev) {
   if (!ev.startTime) return `<small>${t("time.allDay")}</small>`;
   return `${escapeHtml(ev.startTime)}${ev.endTime ? `<small>– ${escapeHtml(ev.endTime)}</small>` : ""}`;
@@ -72,7 +82,7 @@ function timeHtml(ev) {
 /**
  * Card of an event with its star next to (not inside) the link.
  *
- * @param {object} ev
+ * @param {CalendarEvent} ev
  * @param {Date} now Read once for all cards: instanceNow is slow.
  * @param {string} today
  * @returns {string}
@@ -112,7 +122,7 @@ export function toggleSaved(id) {
  * @param {HTMLElement} star
  */
 export function toggleStar(star) {
-  const id = star.dataset.star;
+  const id = /** @type {string} */ (star.dataset.star);
   toggleSaved(id);
   const isSaved = saved.has(id);
   const action = isSaved ? t("event.unsave") : t("event.save");
@@ -125,7 +135,7 @@ export function toggleStar(star) {
 /**
  * Strip with the events that run longer than the next one, see longRunning.
  *
- * @param {object[]} events
+ * @param {CalendarEvent[]} events
  * @returns {string}
  */
 export function longStripHtml(events) {
@@ -147,7 +157,7 @@ export function longStripHtml(events) {
  */
 export function updateLongStrip() {
   for (const strip of el.groups.querySelectorAll(".day-sticky .long-strip")) {
-    const group = strip.closest(".day-group");
+    const group = /** @type {Element} */ (strip.closest(".day-group"));
     const items = [...strip.querySelectorAll("li")];
     for (const li of items) li.hidden = false;
     const slots = items.map((li) => li.getBoundingClientRect().bottom);

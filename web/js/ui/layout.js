@@ -32,8 +32,12 @@ export function measureSticky() {
 }
 
 // Height of the strip for the entries whose cards end up above the target.
+/**
+ * @param {Element} group
+ * @param {Element} target
+ */
 function stripHeight(group, target) {
-  const strip = group.querySelector(".long-strip");
+  const strip = /** @type {HTMLElement | null} */ (group.querySelector(".long-strip"));
   if (!strip) return 0;
   for (const item of strip.querySelectorAll("li")) {
     const card = group.querySelector(`.event-card[href="${item.dataset.card}"]`);
@@ -48,17 +52,17 @@ function stripHeight(group, target) {
  * today, it is the first event of a later day.
  */
 export function scrollToNow() {
-  const cards = [...el.groups.querySelectorAll(".event-card")];
+  const cards = [.../** @type {NodeListOf<HTMLElement>} */ (el.groups.querySelectorAll(".event-card"))];
   const current = minutesOfDay(instanceNow());
   const target = cards.find((card) => !("start" in card.dataset) || Number(card.dataset.start) >= current);
   // Sorted by distance the cards are not in the order of time.
   const isByDistance = state.near.sort && state.near.origin;
   if (isByDistance || !target || target === cards[0]) { window.scrollTo({ top: 0 }); return; }
   measureSticky();
-  const item = target.closest("li");
-  const group = target.closest(".day-group");
+  const item = /** @type {HTMLElement} */ (target.closest("li"));
+  const group = /** @type {HTMLElement} */ (target.closest(".day-group"));
   const isFirst = group.querySelector("li") === item;
-  const heading = group.querySelector(".day-sticky") || group.querySelector(".day-heading");
+  const heading = /** @type {HTMLElement} */ (group.querySelector(".day-sticky") || group.querySelector(".day-heading"));
   // First the strip: it is part of the heading and changes its height.
   const strip = isFirst ? 0 : stripHeight(group, target);
   const covered = isFirst ? 0 : heading.offsetHeight + strip;

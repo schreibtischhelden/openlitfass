@@ -31,12 +31,14 @@ import { bindSettings } from "./views/settings.js";
 const REFRESH_MS = 60 * 1000;
 const RESIZE_DELAY_MS = 120;
 
+/** @param {string} path */
 async function getJSON(path) {
   const res = await fetch(path);
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
   return res.json();
 }
 
+/** @param {PlacesFile} file */
 function setPlaces({ places, types, holidayDates }) {
   if (!places?.length) return;
   state.places = places;
@@ -47,6 +49,7 @@ function setPlaces({ places, types, holidayDates }) {
   el.navPlaces.hidden = false;
 }
 
+/** @param {Category[]} categories */
 function setCategories(categories) {
   state.categories = categories;
   state.categoryIcons = new Map(categories.map((c) => [c.name, c.icon]));
@@ -59,8 +62,9 @@ function setCategories(categories) {
   }
 }
 
+/** @param {EventsFile} file */
 function setEvents({ events, generatedAt }) {
-  const startOf = (ev) => ev.date + (ev.startTime || "");
+  const startOf = (/** @type {CalendarEvent} */ ev) => ev.date + (ev.startTime || "");
   state.generatedAt = generatedAt ? new Date(generatedAt) : null;
   state.events = [...(events || [])].sort((a, b) => startOf(a).localeCompare(startOf(b)));
   state.byId = new Map(state.events.map((ev) => [ev.id, ev]));
@@ -82,7 +86,7 @@ async function loadData() {
   ]);
   if (places.status === "fulfilled") setPlaces(places.value);
   if (site.status === "fulfilled") state.site = site.value || {};
-  if (sources.status === "fulfilled") state.sources = new Map((sources.value.sources || []).map((s) => [s.name, s]));
+  if (sources.status === "fulfilled") state.sources = new Map((sources.value.sources || []).map((/** @type {SourceInfo} */ s) => [s.name, s]));
   if (categories.status === "fulfilled") setCategories(categories.value.categories || []);
   else console.warn("categories.json is missing, the category menu stays empty", categories.reason);
   if (events.status === "rejected") throw events.reason;
@@ -92,19 +96,20 @@ async function loadData() {
 function bindSubscribe() {
   const button = $("subscribeBtn");
   if (!button) return; // build-site leaves it out without feeds
-  button.closest(".fp-group").hidden = !feeds();
+  /** @type {HTMLElement} */ (button.closest(".fp-group")).hidden = !feeds();
   button.addEventListener("click", () => openSubscribe(subscribeOptions(feeds(), state.categoriesOn, t("subscribe.all"))));
 }
 
 function bindList() {
   el.groups.addEventListener("click", (e) => {
-    const star = e.target.closest("[data-star]");
+    const target = /** @type {Element} */ (e.target);
+    const star = /** @type {HTMLElement | null} */ (target.closest("[data-star]"));
     if (star) toggleStar(star);
-    else if (e.target.closest(".event-card")) state.cameFromList = true;
+    else if (target.closest(".event-card")) state.cameFromList = true;
   });
   // "Termine" in the bottom navigation starts over with today and the current
   // time, also when the list is already open.
-  document.querySelector('.bottom-nav__item[data-view="list"]').addEventListener("click", (e) => {
+  /** @type {HTMLElement} */ (document.querySelector('.bottom-nav__item[data-view="list"]')).addEventListener("click", (e) => {
     e.preventDefault();
     state.period = "tag";
     state.anchor = "";

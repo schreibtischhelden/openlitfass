@@ -5,12 +5,18 @@ import { escapeHtml } from "../lib/html.js";
 import { el, state, upcomingAt } from "../state.js";
 import { placeTypeLabel } from "../ui/cards.js";
 
+/**
+ * @param {string} type
+ * @param {string} label
+ * @param {string[]} icon
+ */
 function typeChip(type, label, icon) {
   const isOn = state.placeType === type;
   return `<button type="button" class="chip${isOn ? " is-active" : ""}" data-place-type="${escapeHtml(type)}" aria-pressed="${isOn}">` +
     `${svg(icon)}<span>${escapeHtml(label)}</span></button>`;
 }
 
+/** @param {Place} place */
 function placeCard(place) {
   const count = upcomingAt(place).length;
   return `<li><a class="event-card place-card" href="#ort/${encodeURIComponent(place.id)}">` +
@@ -20,6 +26,7 @@ function placeCard(place) {
     `${count ? `<span class="place-count">${t("list.eventCount", { count })}</span>` : ""}</p></div></a></li>`;
 }
 
+/** @param {string} type */
 function groupHtml(type) {
   const places = state.places.filter((place) => place.type === type);
   return `<section class="place-group"><h2 class="day-heading">${escapeHtml(type)}</h2>` +
@@ -41,10 +48,11 @@ export function renderPlaces() {
 /** Binds the type filter and the cards. */
 export function bindPlaces() {
   el.viewPlaces.addEventListener("click", (e) => {
-    if (e.target.closest(".place-card")) state.cameFromPlaces = true;
-    const chip = e.target.closest("[data-place-type]");
+    const target = /** @type {Element} */ (e.target);
+    if (target.closest(".place-card")) state.cameFromPlaces = true;
+    const chip = /** @type {HTMLElement | null} */ (target.closest("[data-place-type]"));
     if (!chip) return;
-    state.placeType = chip.dataset.placeType;
+    state.placeType = /** @type {string} */ (chip.dataset.placeType);
     renderPlaces();
   });
 }

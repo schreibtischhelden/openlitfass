@@ -12,19 +12,24 @@ import { renderPlace } from "./views/place.js";
 import { renderPlaces } from "./views/places.js";
 import { renderSettings } from "./views/settings.js";
 
+/** @typedef {import("./lib/route.js").View} View */
+/** @typedef {"viewList" | "viewDetail" | "viewPlaces" | "viewPlace" | "viewAbout" | "viewSettings"} ViewElement */
+
 // Per view: its element, the entry of the bottom navigation, how to draw it.
+/** @type {Record<View, { element: ViewElement, nav: string, render: () => void }>} */
 const VIEWS = {
   list: { element: "viewList", nav: "list", render: showList },
   saved: { element: "viewList", nav: "saved", render: showList },
-  detail: { element: "viewDetail", nav: "list", render: () => renderDetail(state.byId.get(state.detailId)) },
+  detail: { element: "viewDetail", nav: "list", render: () => renderDetail(/** @type {CalendarEvent} */ (state.byId.get(state.detailId))) },
   places: { element: "viewPlaces", nav: "places", render: renderPlaces },
-  place: { element: "viewPlace", nav: "places", render: () => renderPlace(state.placeById.get(state.placeId)) },
+  place: { element: "viewPlace", nav: "places", render: () => renderPlace(/** @type {Place} */ (state.placeById.get(state.placeId))) },
   about: { element: "viewAbout", nav: "about", render: renderAbout },
   settings: { element: "viewSettings", nav: "about", render: renderSettings }
 };
 
 // Links to events and places that are gone lead to the list.
-function exists({ view, id }) {
+/** @param {ReturnType<typeof parseRoute>} target */
+function exists({ view, id = "" }) {
   if (view === "detail") return state.byId.has(id);
   if (view === "place") return state.placeById.has(id);
   return view !== "places" || state.places.length > 0;
@@ -39,6 +44,10 @@ function currentHash() {
   return id;
 }
 
+/**
+ * @param {View} view
+ * @param {View} from
+ */
 function scrollFor(view, from) {
   if (view === "list" || view === "saved") {
     if (from !== "detail") scrollToNow();
@@ -55,12 +64,12 @@ export function route() {
   // Without a period in the address the last one stays.
   if (target.period) {
     state.period = target.period;
-    state.anchor = periodStart(target.period, target.day);
+    state.anchor = periodStart(target.period, /** @type {string} */ (target.day));
   }
   state.view = view;
-  if (view === "place") state.placeId = target.id;
+  if (view === "place") state.placeId = /** @type {string} */ (target.id);
   if (view === "detail") {
-    state.detailId = target.id;
+    state.detailId = /** @type {string} */ (target.id);
     if (from !== "detail") state.detailFrom = from;
   }
 

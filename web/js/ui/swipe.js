@@ -17,6 +17,7 @@ export function isSliding() { return sliding; }
 
 function motionOk() { return !matchMedia("(prefers-reduced-motion: reduce)").matches; }
 
+/** @param {HTMLElement} view */
 function resetSlide(view) {
   Object.assign(view.style, { transition: "", transform: "", opacity: "" });
   view.classList.remove("is-sliding");
@@ -70,7 +71,7 @@ export function slide(view, dir, change) {
  * @returns {boolean}
  */
 export function inHorizontalScroller(node, limit) {
-  for (let n = node; n && n !== limit && n.nodeType === Node.ELEMENT_NODE; n = n.parentElement) {
+  for (let n = /** @type {Element | null} */ (node); n && n !== limit && n.nodeType === Node.ELEMENT_NODE; n = n.parentElement) {
     if (n.scrollWidth > n.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
   }
   return false;
@@ -92,7 +93,8 @@ export class Swipe {
   #active;
   #canGo;
   #go;
-  #touch = null;
+  #touch = /** @type {{ x: number, y: number, dx: number, axis: "" | "x" | "y", time: number,
+    hasNext: boolean, hasPrevious: boolean } | null} */ (null);
 
   /**
    * @param {HTMLElement} view
@@ -112,14 +114,16 @@ export class Swipe {
     view.addEventListener("touchcancel", () => this.#cancel());
   }
 
+  /** @param {TouchEvent} e */
   #start(e) {
     this.#touch = null;
     if (!this.#active() || sliding || isZoomed() || e.touches.length !== 1) return;
     const { clientX: x, clientY: y } = e.touches[0];
-    if (x < EDGE_PX || x > window.innerWidth - EDGE_PX || inHorizontalScroller(e.target, this.#view)) return;
+    if (x < EDGE_PX || x > window.innerWidth - EDGE_PX || inHorizontalScroller(/** @type {Element} */ (e.target), this.#view)) return;
     this.#touch = { x, y, dx: 0, axis: "", time: Date.now(), hasNext: this.#canGo(1), hasPrevious: this.#canGo(-1) };
   }
 
+  /** @param {TouchEvent} e */
   #move(e) {
     const touch = this.#touch;
     if (!touch) return;

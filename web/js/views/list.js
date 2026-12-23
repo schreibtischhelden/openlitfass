@@ -11,8 +11,13 @@ import { updateColumns } from "../ui/layout.js";
 
 const isSavedView = () => state.view === "saved";
 
+/**
+ * @param {string} id
+ * @param {string} label
+ */
 function linkButton(id, label) { return `<button type="button" class="link-btn" id="${id}">${label}</button>`; }
 
+/** @param {CalendarEvent[]} events */
 function countText(events) {
   const cancelled = events.filter((ev) => ev.cancelled).length;
   return [
@@ -22,6 +27,10 @@ function countText(events) {
   ].filter(Boolean).join(" · ");
 }
 
+/**
+ * @param {CalendarEvent[]} events
+ * @param {number} noCoords
+ */
 function renderResultCount(events, noCoords) {
   const isLater = !isSavedView() && !state.search && currentRange().from > todayISO();
   const hasCount = events.length > 0 || isLater;
@@ -33,6 +42,11 @@ function renderResultCount(events, noCoords) {
   el.resultCount.hidden = !hasCount && !noCoords;
 }
 
+/**
+ * @param {string} day
+ * @param {CalendarEvent[]} events
+ * @param {Date} now
+ */
 function dayHtml(day, events, now) {
   const today = iso(now);
   const heading = `<h2 class="day-heading">${escapeHtml(dayHeading(day, now))}</h2>`;
@@ -53,6 +67,7 @@ function emptyMessage() {
   return { title: t("list.emptyNoData"), hint: t("list.emptyNoDataHint") };
 }
 
+/** @param {boolean} isEmpty */
 function renderEmpty(isEmpty) {
   el.empty.hidden = !isEmpty;
   if (!isEmpty) return;

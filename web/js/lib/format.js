@@ -3,7 +3,7 @@
 import { locale, t } from "../i18n.js";
 import { addDays, iso, parseDate } from "./dates.js";
 
-const dateFormat = (options) => new Intl.DateTimeFormat(locale, options);
+const dateFormat = (/** @type {Intl.DateTimeFormatOptions} */ options) => new Intl.DateTimeFormat(locale, options);
 const weekdayLong = dateFormat({ weekday: "long" });
 const weekdayShort = dateFormat({ weekday: "short" });
 const monthShort = dateFormat({ month: "short" });
@@ -12,13 +12,14 @@ const dayAndMonth = dateFormat({ day: "2-digit", month: "2-digit" });
 const numericDate = dateFormat({ day: "2-digit", month: "2-digit", year: "numeric" });
 
 const oneDecimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false });
-const euroFormat = (digits) => new Intl.NumberFormat(locale, {
+const euroFormat = (/** @type {number} */ digits) => new Intl.NumberFormat(locale, {
   style: "currency", currency: "EUR", minimumFractionDigits: digits, maximumFractionDigits: digits
 });
 const wholeEuro = euroFormat(0);
 const euroCents = euroFormat(2);
 
 // "23. Dez". The combined Intl format would add a full stop to some months.
+/** @param {Date} d */
 function shortDate(d) {
   return t("date.short", { day: d.getDate(), month: monthShort.format(d) });
 }
@@ -59,7 +60,7 @@ export function dateText(day) { return numericDate.format(parseDate(day)); }
  * @returns {string} "Mi, 23.12.", "23.12.–29.12."
  */
 export function rangeText(period, { start, from, to }) {
-  const text = (day) => dayAndMonth.format(parseDate(day));
+  const text = (/** @type {string} */ day) => dayAndMonth.format(parseDate(day));
   if (period === "tag") return t("date.weekdayAndDay", { weekday: weekdayShort.format(parseDate(start)), date: text(start) });
   return from === to ? text(to) : `${text(from)}–${text(to)}`;
 }
@@ -86,8 +87,13 @@ export function relativeTime(date, now = Date.now()) {
   return t("time.onDate", { date: shortDate(date) });
 }
 
+/** @param {number} minute */
 function clockText(minute) { return `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}`; }
 
+/**
+ * @param {number} n Days from today.
+ * @param {Date} now
+ */
 function dayName(n, now) {
   if (n === 0) return t("date.todayInline");
   return n === 1 ? t("date.tomorrowInline") : weekdayLong.format(addDays(now, n));
@@ -109,6 +115,7 @@ export function hoursText({ isOpen, change }, now) {
 
 // Same rule as the static pages (priceTextDE): whole euros without decimals,
 // otherwise always two.
+/** @param {number} v */
 function euro(v) {
   return Math.round(v * 100) % 100 === 0 ? wholeEuro.format(v) : euroCents.format(v);
 }
@@ -118,7 +125,7 @@ function euro(v) {
  * door price win over the price without a kind: the back end never sets both,
  * older or foreign data might.
  *
- * @param {{ free?: boolean, advance?: number, door?: number, amount?: number } | null | undefined} price
+ * @param {Partial<Price> | null | undefined} price
  * @returns {string} "Kostenlos", "12 €", "VVK 11,34 € · AK 15 €"; "" when
  *   nothing is known.
  */
@@ -126,10 +133,10 @@ export function priceText(price) {
   if (!price) return "";
   if (price.free) return t("attribute.free");
   const parts = [];
-  if (Number.isFinite(price.advance)) parts.push(t("price.advance", { price: euro(price.advance) }));
-  if (Number.isFinite(price.door)) parts.push(t("price.door", { price: euro(price.door) }));
+  if (Number.isFinite(price.advance)) parts.push(t("price.advance", { price: euro(/** @type {number} */ (price.advance)) }));
+  if (Number.isFinite(price.door)) parts.push(t("price.door", { price: euro(/** @type {number} */ (price.door)) }));
   if (parts.length) return parts.join(" · ");
-  return Number.isFinite(price.amount) ? euro(price.amount) : "";
+  return Number.isFinite(price.amount) ? euro(/** @type {number} */ (price.amount)) : "";
 }
 
 /**
@@ -140,7 +147,7 @@ export function priceText(price) {
  * @returns {string} "350 m", "2,4 km", "12 km"; "" for an invalid distance.
  */
 export function distanceText(km) {
-  if (!Number.isFinite(km) || km < 0) return "";
+  if (km === null || !Number.isFinite(km) || km < 0) return "";
   if (km < 0.1) return t("distance.under100m");
   const metres = Math.round((km * 1000) / 50) * 50;
   if (metres < 1000) return t("distance.metres", { value: metres });

@@ -2,6 +2,7 @@
    Pure functions without DOM. Texts and URLs come from feeds of other sites:
    everything that goes into markup passes through here. */
 
+/** @type {Record<string, string>} */
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
 /**
@@ -19,6 +20,10 @@ const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 const ANY_BASE = "https://base.invalid/";
 
 // Not URL.canParse: Safari has it since version 17 only.
+/**
+ * @param {string} text
+ * @param {string} [base]
+ */
 function parseUrl(text, base) {
   try { return new URL(text, base); } catch { return null; }
 }

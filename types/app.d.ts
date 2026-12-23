@@ -1,0 +1,78 @@
+/* State the front end keeps while it runs (web/js/state.js). */
+
+/** Filter "In der Nähe". */
+interface NearState {
+  /** km, 0 = any distance */
+  radius: number;
+  sort: boolean;
+  origin: import("../web/js/lib/distance.js").Coords | null;
+  locating: boolean;
+  message: string;
+}
+
+interface AppState {
+  events: CalendarEvent[];
+  byId: Map<string, CalendarEvent>;
+  aliasOf: Map<string, string>;
+  generatedAt: Date | null;
+  categories: Category[];
+  categoryIcons: Map<string, string[]>;
+  categoryGroup: Map<string, string>;
+  groupMembers: Map<string, Category[]>;
+  places: Place[];
+  placeTypes: PlaceType[];
+  placeById: Map<string, Place>;
+  placeTypeIcons: Map<string, string[]>;
+  holidays: Set<string>;
+  sources: Map<string, SourceInfo>;
+  site: SiteConfig;
+
+  search: string;
+  categoriesOn: Set<string>;
+  attrsOn: Set<import("../web/js/lib/filter.js").Attribute>;
+  period: import("../web/js/lib/dates.js").Period;
+  anchor: string;
+  near: NearState;
+  placeType: string;
+
+  view: import("../web/js/lib/route.js").View;
+  placeId: string;
+  detailId: string;
+  detailFrom: import("../web/js/lib/route.js").View;
+  cameFromList: boolean;
+  cameFromPlaces: boolean;
+}
+
+/** Elements of index.html that stay as long as the page. */
+interface AppElements {
+  header: HTMLElement;
+  main: HTMLElement;
+  footer: HTMLElement;
+  toolbar: HTMLElement;
+  filterPanel: HTMLElement;
+  categoryMenu: HTMLElement;
+  quickFilters: HTMLElement;
+  dateNav: HTMLElement;
+  searchToggle: HTMLButtonElement;
+  searchBar: HTMLElement;
+  searchInput: HTMLInputElement;
+  resultCount: HTMLElement;
+  groups: HTMLElement;
+  empty: HTMLElement;
+  viewList: HTMLElement;
+  viewDetail: HTMLElement;
+  viewAbout: HTMLElement;
+  viewSettings: HTMLElement;
+  viewPlaces: HTMLElement;
+  viewPlace: HTMLElement;
+  navPlaces: HTMLElement;
+  navItems: NodeListOf<HTMLElement>;
+  savedCount: HTMLElement;
+  // Added by ui/filter-panel.js and ui/toolbar.js when they build their parts.
+  searchClear: HTMLElement;
+  dateText: HTMLElement;
+  dateInput: HTMLInputElement;
+  activeFilters: HTMLElement;
+  filterToggle: HTMLButtonElement;
+  filterCount: HTMLElement;
+}

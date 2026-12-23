@@ -14,11 +14,16 @@ import { openSubscribe, sharePlace } from "../ui/share.js";
 
 const MAX_EVENTS = 30;
 
+/** @param {Place} place */
 function mapUrl({ lat, lon, address, name }) {
   if (lat || lon) return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
   return `https://www.openstreetmap.org/search?query=${encodeURIComponent(address || name)}`;
 }
 
+/**
+ * @param {Place} place
+ * @param {Date} now
+ */
 function hoursStatusHtml(place, now) {
   const status = place.hoursRules?.length ? hoursStatus(place.hoursRules, now, state.holidays) : null;
   if (!status) return "";
@@ -27,10 +32,12 @@ function hoursStatusHtml(place, now) {
 }
 
 // Overview of the hours, one table per season; the current one is marked.
+/** @param {Place} place */
 function hoursHtml(place) {
   const now = instanceNow();
-  const seasons = place.hoursView.map(({ title, dates, rows }) => {
-    const isCurrent = place.hoursView.length > 1 && dates?.length && hoursRuleOn({ dates }, now, false);
+  const periods = /** @type {HoursPeriod[]} */ (place.hoursView);
+  const seasons = periods.map(({ title, dates, rows }) => {
+    const isCurrent = periods.length > 1 && dates?.length && hoursRuleOn({ dates }, now, false);
     const caption = title ? `<caption>${escapeHtml(title)}${isCurrent ? ` (${t("hours.currentPeriod")})` : ""}</caption>` : "";
     const lines = rows.map((row) => `<tr><th scope="row">${escapeHtml(row.days || "")}</th><td>${escapeHtml(row.times)}</td></tr>`);
     return `<table class="hours${isCurrent ? " is-current" : ""}">${caption}${lines.join("")}</table>`;
@@ -39,16 +46,22 @@ function hoursHtml(place) {
 }
 
 // Where a detail comes from (places.json "origin", checked in places/origin.go).
+/**
+ * @param {Place} place
+ * @param {string} key JSON name of the detail.
+ * @param {string} [label]
+ */
 function originHtml(place, key, label) {
   const origin = place.origin?.[key];
   if (!origin?.name) return "";
   const name = origin.url ? extLink(origin.url, escapeHtml(origin.name)) : escapeHtml(origin.name);
-  const checked = /^\d{4}-\d{2}-\d{2}$/.test(origin.checked || "") ? `, ${t("place.originChecked", { date: dateText(origin.checked) })}` : "";
+  const checked = /^\d{4}-\d{2}-\d{2}$/.test(origin.checked || "") ? `, ${t("place.originChecked", { date: dateText(/** @type {string} */ (origin.checked)) })}` : "";
   return `<small class="place-origin">${label ? `${label} – ` : ""}` +
     `${origin.unconfirmed ? `<span class="origin-unconfirmed">${t("place.originUnconfirmed")}</span> · ` : ""}` +
     `${t("place.origin")} ${name}${checked}</small>`;
 }
 
+/** @param {Place} place */
 function factsHtml(place) {
   const map = extLink(mapUrl(place), t("place.openMap"));
   const facts = [
@@ -60,6 +73,7 @@ function factsHtml(place) {
   return `<ul class="facts">${facts.join("")}</ul>`;
 }
 
+/** @param {Place} place */
 function buttonsHtml(place) {
   return `<div class="btn-row">` +
     `<button type="button" class="btn" id="placeShare">${svg(ICON.share)} ${t("event.share")}</button>` +
@@ -68,6 +82,7 @@ function buttonsHtml(place) {
     `</div>`;
 }
 
+/** @param {Place} place */
 function eventsHtml(place) {
   const events = upcomingAt(place);
   const heading = `<h2 class="place-events-heading">${t("place.upcoming")}${events.length ? ` (${events.length})` : ""}</h2>`;
@@ -79,7 +94,7 @@ function eventsHtml(place) {
     (more > 0 ? `<p class="static-more">${t("place.moreEvents", { count: more })}</p>` : "");
 }
 
-/** @param {object} place */
+/** @param {Place} place */
 export function renderPlace(place) {
   const origins = (place.description ? originHtml(place, "description", t("place.description")) : "") +
     (place.url ? originHtml(place, "url", t("place.website")) : "");
@@ -100,9 +115,10 @@ export function renderPlace(place) {
   $("placeShare").addEventListener("click", () => sharePlace(place));
   $("placeSubscribe")?.addEventListener("click", () => openSubscribe([{ label: place.name, path: placeFeedPath(feeds(), place.id) }]));
   el.viewPlace.querySelector(".place-events")?.addEventListener("click", (e) => {
-    if (e.target.closest(".event-card")) state.cameFromList = true; // "back" leads here again
-    const star = e.target.closest("[data-star]");
-    if (star) { toggleSaved(star.dataset.star); renderPlace(place); }
+    const target = /** @type {Element} */ (e.target);
+    if (target.closest(".event-card")) state.cameFromList = true; // "back" leads here again
+    const star = /** @type {HTMLElement | null} */ (target.closest("[data-star]"));
+    if (star) { toggleSaved(/** @type {string} */ (star.dataset.star)); renderPlace(place); }
   });
   mountExternal(el.viewPlace);
   el.main.focus({ preventScroll: true });

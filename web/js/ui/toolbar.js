@@ -10,6 +10,12 @@ import { ATTRS } from "./cards.js";
 import { setPressed } from "./markup.js";
 
 // Button with an icon: the label is its name and its tooltip.
+/**
+ * @param {string} className
+ * @param {string} attributes
+ * @param {string} label
+ * @param {string} content
+ */
 function iconButton(className, attributes, label, content) {
   return `<button type="button" class="${className}" ${attributes} aria-label="${label}" title="${label}">${content}</button>`;
 }
@@ -25,7 +31,9 @@ export function buildToolbar() {
     `<span class="active-filters" id="activeFilters" aria-label="${t("filter.active")}"></span>` +
     iconButton("filter-toggle", 'id="filterToggle" aria-expanded="false" aria-controls="filterPanel"', t("filter.label"),
       `${svg(ICON.filter)}<span class="badge" id="filterCount" hidden></span>`);
-  for (const id of ["dateText", "dateInput", "activeFilters", "filterToggle", "filterCount"]) el[id] = $(id);
+  for (const id of ["dateText", "dateInput", "activeFilters", "filterToggle", "filterCount"]) {
+    /** @type {Record<string, HTMLElement>} */ (/** @type {unknown} */ (el))[id] = $(id);
+  }
 }
 
 /** Shows the chosen period; with a search the list covers all days. */
@@ -39,12 +47,20 @@ export function syncToolbar() {
   el.dateInput.value = range.from;
   el.dateNav.classList.toggle("is-searching", isSearching);
   const isFirst = isSearching || range.from <= today;
-  el.dateNav.querySelector('[data-step="-1"]').disabled = isFirst;
-  el.dateNav.querySelector("[data-today]").disabled = isFirst;
-  el.dateNav.querySelector('[data-step="1"]').disabled = isSearching;
-  for (const chip of $("periodMenu").querySelectorAll("[data-period]")) setPressed(chip, chip.dataset.period === state.period);
+  const dateButton = (/** @type {string} */ selector) => /** @type {HTMLButtonElement} */ (el.dateNav.querySelector(selector));
+  dateButton('[data-step="-1"]').disabled = isFirst;
+  dateButton("[data-today]").disabled = isFirst;
+  dateButton('[data-step="1"]').disabled = isSearching;
+  for (const chip of /** @type {NodeListOf<HTMLElement>} */ ($("periodMenu").querySelectorAll("[data-period]"))) {
+    setPressed(chip, chip.dataset.period === state.period);
+  }
 }
 
+/**
+ * @param {string} attribute
+ * @param {string} label
+ * @param {string[]} icon
+ */
 function activeFilter(attribute, label, icon) {
   const text = escapeHtml(`${label} – ${t("common.remove")}`);
   return `<button type="button" class="active-filter" ${attribute} title="${text}" aria-label="${text}">${svg(icon)}</button>`;

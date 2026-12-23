@@ -12,6 +12,7 @@ import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { escapeHtml } from "../lib/html.js";
 
+/** @param {Element} box */
 function source(box) {
   try {
     const u = new URL(box.getAttribute("data-src") || "");
@@ -21,6 +22,10 @@ function source(box) {
   }
 }
 
+/**
+ * @param {HTMLElement} box
+ * @param {URL} u
+ */
 function show(box, u) {
   const img = document.createElement("img");
   img.alt = box.getAttribute("data-alt") || "";
@@ -38,6 +43,7 @@ function show(box, u) {
   box.classList.add("is-loaded");
 }
 
+/** @param {HTMLElement} box */
 function mount(box) {
   if (box.getAttribute("data-mounted")) return;
   const u = source(box);
@@ -52,7 +58,7 @@ function mount(box) {
   box.innerHTML =
     `<button type="button" class="btn event-image__load">${svg(ICON.image)} ${escapeHtml(t("image.load", { host: u.hostname }))}</button>` +
     `<p class="event-image__note">${escapeHtml(t("image.note"))}</p>`;
-  box.querySelector("button").addEventListener("click", () => show(box, u));
+  /** @type {HTMLButtonElement} */ (box.querySelector("button")).addEventListener("click", () => show(box, u));
 }
 
 /**
@@ -61,5 +67,5 @@ function mount(box) {
  * @param {ParentNode} root
  */
 export function mountImages(root) {
-  for (const box of root.querySelectorAll(".event-image[data-src]")) mount(box);
+  for (const box of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(".event-image[data-src]"))) mount(box);
 }

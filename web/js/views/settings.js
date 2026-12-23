@@ -10,13 +10,21 @@ import { syncSavedCount } from "../ui/cards.js";
 import { syncThemeToggle } from "../ui/theme.js";
 import { toast } from "../ui/toast.js";
 
+/** @typedef {import("../device-settings.js").Setting} Setting */
+
 const EXTERNAL = [["click", t("settings.externalClick")], ["auto", t("settings.externalAuto")], ["off", t("settings.externalOff")]];
+/** @type {Record<Setting, string[][]>} */
 const CHOICES = {
   theme: [["system", t("settings.themeSystem")], ["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]],
   maps: EXTERNAL,
   images: EXTERNAL
 };
 
+/**
+ * @param {Setting} name
+ * @param {string} label
+ * @param {string} [hint]
+ */
 function settingHtml(name, label, hint) {
   const current = settings.get(name);
   const chips = CHOICES[name].map(([value, text]) =>
@@ -28,6 +36,7 @@ function settingHtml(name, label, hint) {
     `<div class="fp-chips">${chips.join("")}</div></fieldset>`;
 }
 
+/** @param {string} value */
 function savedEventsLabel(value) {
   let count = 0;
   try {
@@ -37,12 +46,17 @@ function savedEventsLabel(value) {
   return t("storage.savedEvents", { count });
 }
 
+/**
+ * @param {string} key
+ * @param {string} value
+ */
 function entryLabel(key, value) {
   if (key === "openlitfass:settings") return t("storage.settings");
   if (key === "openlitfass:theme") return t("storage.legacyTheme");
   return key.startsWith("openlitfass:saved:") ? savedEventsLabel(value) : t("storage.otherEntry");
 }
 
+/** @param {{ key: string, value: string }} entry */
 function entryHtml({ key, value }) {
   const size = new Blob([key + value]).size;
   return `<li><span>${escapeHtml(entryLabel(key, value))}<br><small><code>${escapeHtml(key)}</code> · ${sizeText(size)}</small></span>` +
@@ -65,6 +79,7 @@ export function renderSettings() {
     `<p><button type="button" class="btn" id="clearAllData">${t("storage.clear")}</button></p>`;
 }
 
+/** @param {string} message */
 function showChange(message) {
   syncThemeToggle();
   renderSettings();
@@ -79,18 +94,20 @@ function forgetSaved() {
 /** Binds the choices and the delete buttons. */
 export function bindSettings() {
   el.viewSettings.addEventListener("change", (e) => {
-    const group = e.target.closest("input[type=radio]")?.closest("[data-setting]");
-    if (!group) return;
-    settings.set(group.dataset.setting, e.target.value);
+    const radio = /** @type {HTMLInputElement | null} */ (/** @type {Element} */ (e.target).closest("input[type=radio]"));
+    const group = /** @type {HTMLElement | null | undefined} */ (radio?.closest("[data-setting]"));
+    if (!radio || !group) return;
+    settings.set(/** @type {Setting} */ (group.dataset.setting), radio.value);
     showChange(t("settings.saved"));
   });
   el.viewSettings.addEventListener("click", (e) => {
-    const remove = e.target.closest("[data-remove]");
+    const target = /** @type {Element} */ (e.target);
+    const remove = /** @type {HTMLElement | null} */ (target.closest("[data-remove]"));
     if (remove) {
-      settings.remove(remove.dataset.remove);
+      settings.remove(/** @type {string} */ (remove.dataset.remove));
       if (remove.dataset.remove === saved.key) forgetSaved();
       showChange(t("storage.deleted"));
-    } else if (e.target.closest("#clearAllData") && window.confirm(t("storage.clearConfirm"))) {
+    } else if (target.closest("#clearAllData") && window.confirm(t("storage.clearConfirm"))) {
       settings.clearAll().then(() => {
         forgetSaved();
         showChange(t("storage.cleared"));

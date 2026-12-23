@@ -11,8 +11,10 @@ const EARTH_RADIUS_KM = 6371.0088;
 /** Radii the filter offers, in km. */
 export const RADII_KM = [1, 3, 10];
 
+/** @param {number} deg */
 function toRad(deg) { return (deg * Math.PI) / 180; }
 
+/** @param {unknown} v */
 function isBlank(v) { return v === null || v === undefined || v === ""; }
 
 /**
@@ -52,8 +54,8 @@ export function distanceKm(from, to) {
  * Coordinates of an event: from the source (location.lat/lng), otherwise
  * those of the recognised place in places.json (lat/lon).
  *
- * @param {object} ev
- * @param {Map<string, object>} [placeById]
+ * @param {CalendarEvent} ev
+ * @param {Map<string, Place>} [placeById]
  * @returns {Coords | null}
  */
 export function eventCoords(ev, placeById) {
@@ -68,14 +70,15 @@ export function eventCoords(ev, placeById) {
  * Keeps the events within a radius. Events without coordinates drop out and
  * are counted, so the list can say how many are missing.
  *
- * @param {object[]} events
+ * @template T
+ * @param {T[]} events
  * @param {Coords} origin
  * @param {number} radiusKm
- * @param {(ev: object) => Coords | null} coordsOf
- * @returns {{ kept: object[], noCoords: number }}
+ * @param {(ev: T) => Coords | null} coordsOf
+ * @returns {{ kept: T[], noCoords: number }}
  */
 export function filterByRadius(events, origin, radiusKm, coordsOf) {
-  const kept = [];
+  const kept = /** @type {typeof events} */ ([]);
   let noCoords = 0;
   for (const ev of events) {
     const c = coordsOf(ev);
@@ -90,10 +93,11 @@ export function filterByRadius(events, origin, radiusKm, coordsOf) {
  * order, events without a distance go to the end of their group, ties keep
  * their previous order.
  *
- * @param {object[]} events
- * @param {(ev: object) => number | null | undefined} distanceOf
- * @param {(ev: object) => string} [groupOf]
- * @returns {object[]} A new array.
+ * @template T
+ * @param {T[]} events
+ * @param {(ev: T) => number | null | undefined} distanceOf
+ * @param {(ev: T) => string} [groupOf]
+ * @returns {T[]} A new array.
  */
 export function sortByDistance(events, distanceOf, groupOf) {
   const groupRank = new Map();

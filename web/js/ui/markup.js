@@ -7,7 +7,7 @@ import { escapeHtml, isExternal, safeUrl } from "../lib/html.js";
 import { mountImages } from "./image.js";
 import { mountMaps } from "./map.js";
 
-const classAttr = (className) => (className ? ` class="${className}"` : "");
+const classAttr = (/** @type {string | undefined} */ className) => (className ? ` class="${className}"` : "");
 
 /**
  * Link to another site: opens a new tab and says so, visibly and for screen
@@ -90,7 +90,7 @@ export function setPressed(button, on) {
  *
  * @param {number} lat
  * @param {number} lon
- * @param {string} label
+ * @param {string | undefined} label
  * @returns {string} "" without coordinates (0/0 counts as none).
  */
 export function mapSnippet(lat, lon, label) {

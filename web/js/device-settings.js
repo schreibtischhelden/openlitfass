@@ -17,6 +17,11 @@ const KEY = "openlitfass:settings";
 const PREFIX = "openlitfass:";
 const SCHEMA = { v: "0.6.0", rev: 0 };
 
+/** @typedef {"theme" | "maps" | "images"} Setting */
+/** @typedef {Record<string, unknown> & { v?: string, rev?: number }} Stored What the key holds, unknown fields included. */
+/** @typedef {ReturnType<typeof safeStore>} Store */
+
+/** @type {Record<Setting, { values: string[], fallback: string }>} */
 const FIELDS = {
   theme: { values: ["system", "light", "dark"], fallback: "system" },
   maps: { values: ["click", "auto", "off"], fallback: "click" },
@@ -30,7 +35,7 @@ const MIGRATIONS = [
     v: "0.6.0", rev: 0,
     // Up to 0.5: only the colour scheme under openlitfass:theme
     // ("light"/"dark", missing = system).
-    migrate(s, store) {
+    migrate(/** @type {Stored} */ s, /** @type {Store} */ store) {
       const old = store.get(`${PREFIX}theme`);
       if (old === "light" || old === "dark") s.theme = old;
       store.remove(`${PREFIX}theme`);
@@ -38,6 +43,7 @@ const MIGRATIONS = [
   }
 ];
 
+/** @param {unknown} v */
 function semver(v) {
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v || ""));
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0];
@@ -57,19 +63,29 @@ export function compareSchema(a, b) {
   return (Number(a.rev) || 0) - (Number(b.rev) || 0);
 }
 
+/**
+ * @param {string} name
+ * @param {unknown} value
+ */
 function isValid(name, value) {
-  return Object.hasOwn(FIELDS, name) && FIELDS[name].values.includes(value);
+  return Object.hasOwn(FIELDS, name) &&
+    FIELDS[/** @type {Setting} */ (name)].values.includes(/** @type {string} */ (value));
 }
 
 // Access to localStorage that never throws: it may be blocked or full.
+/** @param {() => Storage} storage */
 function safeStore(storage) {
   return {
-    get(k) { try { return storage().getItem(k); } catch { return null; } },
-    set(k, v) { try { storage().setItem(k, v); return true; } catch { return false; } },
-    remove(k) { try { storage().removeItem(k); } catch { /* blocked */ } }
+    get(/** @type {string} */ k) { try { return storage().getItem(k); } catch { return null; } },
+    set(/** @type {string} */ k, /** @type {string} */ v) { try { storage().setItem(k, v); return true; } catch { return false; } },
+    remove(/** @type {string} */ k) { try { storage().removeItem(k); } catch { /* blocked */ } }
   };
 }
 
+/**
+ * @param {string | null} raw
+ * @returns {Stored | null}
+ */
 function parseStored(raw) {
   try {
     const parsed = JSON.parse(raw || "null");
@@ -83,7 +99,7 @@ function parseStored(raw) {
 export class DeviceSettings {
   #env;
   #store;
-  #data = {}; // the stored object (including unknown fields)
+  #data = /** @type {Stored} */ ({}); // the stored object (including unknown fields)
   #readOnly = false;
 
   /**
@@ -143,7 +159,7 @@ export class DeviceSettings {
    */
   get(name) {
     const v = this.#data[name];
-    return isValid(name, v) ? v : FIELDS[name].fallback;
+    return isValid(name, v) ? /** @type {string} */ (v) : FIELDS[name].fallback;
   }
 
   /**
@@ -201,7 +217,7 @@ export class DeviceSettings {
   async #deleteCaches() {
     const { caches } = this.#env;
     const keys = await caches?.keys() ?? [];
-    await Promise.all(keys.filter((k) => k.startsWith("openlitfass-")).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k.startsWith("openlitfass-")).map((k) => /** @type {CacheStorage} */ (caches).delete(k)));
   }
 
   async #unregisterWorker() {

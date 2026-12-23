@@ -5,6 +5,7 @@ import { distanceKm, eventCoords } from "./lib/distance.js";
 import { filterEvents, filterNear } from "./lib/filter.js";
 import { SavedList } from "./lib/saved-list.js";
 
+/** @type {AppState} */
 export const state = {
   // Data (data/*.json, see main.js)
   events: [],                 // sorted by date and time
@@ -48,21 +49,22 @@ export const saved = new SavedList(`openlitfass:saved:${globalThis.location?.pat
 
 /**
  * @param {string} id
- * @returns {HTMLElement | null}
+ * @returns {HTMLElement} For ids that are on the page; where one may be
+ *   missing, callers still check or use ?.
  */
-export const $ = (id) => document.getElementById(id);
+export const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 /** Elements that never change, filled by bindElements. */
-export const el = {};
+export const el = /** @type {AppElements} */ ({});
 
 /** Looks up the fixed elements of index.html. */
 export function bindElements() {
   for (const id of ["searchToggle", "searchBar", "searchInput", "toolbar", "categoryMenu", "dateNav", "quickFilters",
     "filterPanel", "main", "viewList", "viewDetail", "viewAbout", "viewSettings", "viewPlaces", "viewPlace",
     "navPlaces", "resultCount", "savedCount"]) {
-    el[id] = $(id);
+    /** @type {Record<string, HTMLElement>} */ (/** @type {unknown} */ (el))[id] = $(id);
   }
-  el.header = document.querySelector(".app-header");
+  el.header = /** @type {HTMLElement} */ (document.querySelector(".app-header"));
   el.groups = $("eventGroups");
   el.empty = $("emptyState");
   el.footer = $("siteFooter");
@@ -83,27 +85,29 @@ export function currentRange() { return periodRange(state.period, state.anchor, 
 /** @returns {import("./lib/feeds.js").Feeds | null} */
 export function feeds() { return state.site.feeds || null; }
 
+/** @param {CalendarEvent} ev */
 function coordsOf(ev) { return eventCoords(ev, state.placeById); }
 
 // Distances per position; a new position is a new object.
 const distances = new WeakMap();
 
 /**
- * @param {object} ev
+ * @param {CalendarEvent} ev
  * @returns {number | null} Distance in km, null without position or coordinates.
  */
 export function distanceTo(ev) {
   const { origin } = state.near;
   if (!origin) return null;
   if (!distances.has(origin)) distances.set(origin, new Map());
-  const known = distances.get(origin);
+  const known = /** @type {Map<string, number | null>} */ (distances.get(origin));
   if (!known.has(ev.id)) {
     const coords = coordsOf(ev);
     known.set(ev.id, coords ? distanceKm(origin, coords) : null);
   }
-  return known.get(ev.id);
+  return /** @type {number | null} */ (known.get(ev.id));
 }
 
+/** @param {{ from: string, to: string } | null} range */
 function filteredEvents(range) {
   const found = filterEvents(state.events, {
     today: todayISO(), range, search: state.search,
@@ -112,21 +116,21 @@ function filteredEvents(range) {
   return filterNear(found, state.near, coordsOf, distanceTo);
 }
 
-/** @returns {object[]} Upcoming saved events. */
+/** @returns {CalendarEvent[]} Upcoming saved events. */
 export function savedEvents() {
   const today = todayISO();
   return state.events.filter((ev) => ev.date >= today && saved.has(ev.id));
 }
 
-/** @returns {{ events: object[], noCoords: number }} Events of the list or of "Gemerkt"; see filterNear. */
+/** @returns {{ events: CalendarEvent[], noCoords: number }} Events of the list or of "Gemerkt"; see filterNear. */
 export function shownEvents() {
   return state.view === "saved" ? { events: savedEvents(), noCoords: 0 } : filteredEvents(currentRange());
 }
 
-/** @returns {object[]} Events that match the filters on any day. */
+/** @returns {CalendarEvent[]} Events that match the filters on any day. */
 export function matchingEvents() { return filteredEvents(null).events; }
 
-/** @returns {object | undefined} First matching event after the period. */
+/** @returns {CalendarEvent | undefined} First matching event after the period. */
 export function nextEventAfterRange() {
   const { to } = currentRange();
   return matchingEvents().find((ev) => ev.date > to);
@@ -134,7 +138,7 @@ export function nextEventAfterRange() {
 
 /**
  * @param {{ id: string }} place
- * @returns {object[]} Upcoming events at a place.
+ * @returns {CalendarEvent[]} Upcoming events at a place.
  */
 export function upcomingAt(place) {
   const today = todayISO();

@@ -98,22 +98,26 @@ function loadData() {
       .catch(() => {}))));
 }
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(Promise.all([loadShell(), loadData()]).then(() => self.skipWaiting()));
+// The worker's own type of self; TypeScript only knows the shared one.
+const worker = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
+
+worker.addEventListener("install", (event) => {
+  event.waitUntil(Promise.all([loadShell(), loadData()]).then(() => worker.skipWaiting()));
 });
 
-self.addEventListener("activate", (event) => {
+worker.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys
         .filter((k) => k.startsWith("openlitfass-") && k !== CACHE && k !== DATA_CACHE)
         .map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+      .then(() => worker.clients.claim())
   );
 });
 
 /* Startseite im Hintergrund erneuern, damit der nächste Besuch nicht mit
    einem Tage alten Starttag beginnt. Offline bleibt die alte Kopie. */
+/** @param {Request | string} req */
 function refreshPage(req) {
   return fetch(req)
     .then((res) => {
@@ -122,7 +126,7 @@ function refreshPage(req) {
     .catch(() => {});
 }
 
-self.addEventListener("fetch", (event) => {
+worker.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
@@ -140,7 +144,9 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req))
+        // Without a copy this resolves to nothing, which the browser reports
+        // as a network error, like the failed fetch itself.
+        .catch(() => /** @type {Promise<Response>} */ (caches.match(req)))
     );
     return;
   }
@@ -149,7 +155,7 @@ self.addEventListener("fetch", (event) => {
      serve leitet „index.html“ dorthin um, und eine umgeleitete Antwort lehnt
      der Browser für eine Navigation ab. */
   const navigation = req.mode === "navigate";
-  const start = new URL("./", self.location).href;
+  const start = new URL("./", /** @type {string} */ (/** @type {unknown} */ (self.location))).href;
   url.hash = "";
   const page = navigation && url.href === start + "index.html" ? start : req;
 

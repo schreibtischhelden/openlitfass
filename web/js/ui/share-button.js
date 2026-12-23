@@ -8,7 +8,7 @@ import { t } from "../i18n.js";
 export function mountShareButton() {
   const button = document.getElementById("staticShare");
   if (!button || !(navigator.share || navigator.clipboard)) return;
-  const canonical = document.querySelector("link[rel=canonical]");
+  const canonical = /** @type {HTMLLinkElement | null} */ (document.querySelector("link[rel=canonical]"));
   const url = canonical ? canonical.href : location.href;
   button.hidden = false;
   button.addEventListener("click", () => {

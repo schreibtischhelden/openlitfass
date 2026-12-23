@@ -12,6 +12,7 @@ import { shareEvent } from "../ui/share.js";
 // Order as in the view the event was opened from: the list with its filters
 // (beyond the period), "Gemerkt" or the page of a place. When the event is
 // not in there (a link from outside), all upcoming events.
+/** @param {CalendarEvent} ev */
 function sequence(ev) {
   const place = state.detailFrom === "place" && state.placeById.get(state.placeId);
   let events = matchingEvents;
@@ -26,8 +27,8 @@ function sequence(ev) {
 /**
  * Events before and after an event.
  *
- * @param {object} ev
- * @returns {{ previous: object | null, next: object | null }}
+ * @param {CalendarEvent} ev
+ * @returns {{ previous: CalendarEvent | null, next: CalendarEvent | null }}
  */
 export function neighbours(ev) {
   const events = sequence(ev);
@@ -36,11 +37,18 @@ export function neighbours(ev) {
   return { previous: events[i - 1] || null, next: events[i + 1] || null };
 }
 
+/**
+ * @param {string} id
+ * @param {string[]} icon
+ * @param {string} label
+ * @param {CalendarEvent | null} target
+ */
 function navButton(id, icon, label, target) {
   return `<button type="button" class="icon-btn detail__nav" id="${id}"${target ? "" : " disabled"} ` +
     `aria-label="${escapeHtml(target ? `${label}: ${target.title}` : label)}" title="${label}">${svg(icon)}</button>`;
 }
 
+/** @param {CalendarEvent} ev */
 function barHtml(ev) {
   const { previous, next } = neighbours(ev);
   const isSaved = saved.has(ev.id);
@@ -54,6 +62,7 @@ function barHtml(ev) {
     `aria-label="${action}" title="${action}">${svg(ICON.star)}</button></div></div>`;
 }
 
+/** @param {CalendarEvent} ev */
 function noticeHtml(ev) {
   if (ev.cancelled) {
     return `<div class="cancelled-notice" role="status"><strong>${cancelLabel(ev)}</strong> ` +
@@ -63,8 +72,13 @@ function noticeHtml(ev) {
   return `<p class="soldout-notice" role="status"><span class="soldout-badge">${t("event.soldOut")}</span> ${t("event.soldOutNotice")}</p>`;
 }
 
+/** @param {CalendarEvent} ev */
 function placeOf(ev) { return ev.placeId ? state.placeById.get(ev.placeId) : undefined; }
 
+/**
+ * @param {EventLocation} location
+ * @param {CalendarEvent} ev
+ */
 function locationHtml({ name, address }, ev) {
   // The address finds more: the name is sometimes only a room.
   const mapUrl = `https://www.openstreetmap.org/search?query=${encodeURIComponent(address || name)}`;
@@ -79,8 +93,9 @@ function locationHtml({ name, address }, ev) {
   return `${escapeHtml(name || address)}<small>${details.filter(Boolean).join(" · ")}</small>`;
 }
 
-const hasLocation = (ev) => Boolean(ev.location?.name || ev.location?.address);
+const hasLocation = (/** @type {CalendarEvent} */ ev) => Boolean(ev.location?.name || ev.location?.address);
 
+/** @param {CalendarEvent} ev */
 function factsHtml(ev) {
   const price = [
     priceText(ev.price),
@@ -96,6 +111,7 @@ function factsHtml(ev) {
 }
 
 // Coordinates from the source, otherwise those of the recognised place.
+/** @param {CalendarEvent} ev */
 function mapHtml(ev) {
   if (!hasLocation(ev)) return "";
   const { lat, lng, name, address } = ev.location;
@@ -106,11 +122,13 @@ function mapHtml(ev) {
 
 // Without a link of its own an event gets one to this site (baseUrl/#id)
 // from the back end; a button for it would lead in a circle.
+/** @param {string} url */
 function isSelfLink(url) {
   const base = (state.site.baseUrl || "").replace(/\/+$/, "");
   return (base && url.startsWith(`${base}/#`)) || url.startsWith("#");
 }
 
+/** @param {CalendarEvent} ev */
 function buttonsHtml(ev) {
   const ics = eventIcsPath(feeds(), ev.id);
   return `<div class="btn-row">` +
@@ -123,8 +141,9 @@ function buttonsHtml(ev) {
 
 // The same event can come from several sources (merged by the back end); the
 // one shown is the first.
+/** @param {CalendarEvent} ev */
 function sourceHtml(ev) {
-  const names = (ev.sources?.length ? ev.sources : [ev.source]).filter(Boolean);
+  const names = /** @type {string[]} */ ((ev.sources?.length ? ev.sources : [ev.source]).filter(Boolean));
   const labels = new Set(names.map((name) => (name === "inbox" ? t("event.enteredByHand") : state.sources.get(name)?.label ?? name)));
   const parts = [];
   if (labels.size) parts.push(`${names.length > 1 ? t("event.sources") : t("event.source")}: ${escapeHtml([...labels].join(", "))}`);
@@ -132,7 +151,7 @@ function sourceHtml(ev) {
   return parts.length ? `<p class="detail__source">${parts.join(" · ")}</p>` : "";
 }
 
-/** @param {object} ev */
+/** @param {CalendarEvent} ev */
 export function renderDetail(ev) {
   el.viewDetail.innerHTML = barHtml(ev) + noticeHtml(ev) + categoryLabel(ev.category) +
     `<h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}">${escapeHtml(ev.title)}</h1>` +

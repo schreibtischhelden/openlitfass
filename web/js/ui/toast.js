@@ -4,7 +4,7 @@ let timer = 0;
 
 /** @param {string} text */
 export function toast(text) {
-  const box = document.getElementById("toast");
+  const box = /** @type {HTMLElement} */ (document.getElementById("toast"));
   box.textContent = text;
   box.hidden = false;
   clearTimeout(timer);

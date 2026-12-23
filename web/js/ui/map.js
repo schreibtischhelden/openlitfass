@@ -22,6 +22,10 @@ const PIN = '<svg class="map-snippet__pin" viewBox="0 0 24 24" aria-hidden="true
   '<circle cx="12" cy="9" r="2.6"/></svg>';
 
 // Position on the tile grid of the zoom level (Web Mercator).
+/**
+ * @param {number} lat
+ * @param {number} lon
+ */
 function tilePoint(lat, lon) {
   const n = 2 ** ZOOM;
   const r = lat * Math.PI / 180;
@@ -31,6 +35,10 @@ function tilePoint(lat, lon) {
   };
 }
 
+/**
+ * @param {number} lat
+ * @param {number} lon
+ */
 function tilesHtml(lat, lon) {
   const p = tilePoint(lat, lon);
   const ix = Math.floor(p.x);
@@ -52,9 +60,10 @@ function tilesHtml(lat, lon) {
   return html;
 }
 
+/** @param {Element} box */
 function show(box) {
-  const lat = parseFloat(box.getAttribute("data-lat"));
-  const lon = parseFloat(box.getAttribute("data-lon"));
+  const lat = parseFloat(box.getAttribute("data-lat") ?? "");
+  const lon = parseFloat(box.getAttribute("data-lon") ?? "");
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
   const label = box.getAttribute("data-label") || "";
   box.innerHTML =
@@ -66,6 +75,7 @@ function show(box) {
 
 // Setting "maps": "click" shows the button first, "auto" loads at once,
 // "off" shows nothing.
+/** @param {HTMLElement} box */
 function mount(box) {
   if (box.getAttribute("data-mounted")) return;
   const mode = settings.get("maps");
@@ -79,7 +89,7 @@ function mount(box) {
   box.innerHTML =
     `<button type="button" class="btn map-snippet__load">${svg(ICON.map)} ${escapeHtml(t("map.load"))}</button>` +
     `<p class="map-snippet__note">${escapeHtml(t("map.note"))}</p>`;
-  box.querySelector("button").addEventListener("click", () => show(box));
+  /** @type {HTMLButtonElement} */ (box.querySelector("button")).addEventListener("click", () => show(box));
 }
 
 /**
@@ -88,5 +98,5 @@ function mount(box) {
  * @param {ParentNode} root
  */
 export function mountMaps(root) {
-  for (const box of root.querySelectorAll(".map-snippet[data-lat]")) mount(box);
+  for (const box of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(".map-snippet[data-lat]"))) mount(box);
 }
