@@ -111,11 +111,13 @@ func parseICal(body string, cfg config.Source, from, to time.Time, clk model.Clo
 		shiftUTCTimes(vevents, shift)
 	}
 
+	zones := zoneCache{}
+
 	// RECURRENCE-ID overrides: UID -> set of replaced occurrence starts.
 	overridden := map[string]map[int64]bool{}
 	for _, v := range vevents {
 		if rid, ok := v.first("RECURRENCE-ID"); ok {
-			if t, _, err := parseICalTime(rid, calTZ, clk.Loc); err == nil {
+			if t, _, err := parseICalTime(rid, calTZ, clk.Loc, zones); err == nil {
 				uid := v.text("UID")
 				if overridden[uid] == nil {
 					overridden[uid] = map[int64]bool{}
@@ -144,7 +146,7 @@ func parseICal(body string, cfg config.Source, from, to time.Time, clk model.Clo
 		if !ok {
 			continue
 		}
-		start, allDay, err := parseICalTime(dtstart, calTZ, clk.Loc)
+		start, allDay, err := parseICalTime(dtstart, calTZ, clk.Loc, zones)
 		if err != nil {
 			l.Warn("skipping event with invalid DTSTART", slog.String("source", cfg.Name), logging.Text("title", v.text("SUMMARY")), logging.Err(err))
 			continue
@@ -152,7 +154,7 @@ func parseICal(body string, cfg config.Source, from, to time.Time, clk model.Clo
 
 		var length time.Duration
 		if dtend, ok := v.first("DTEND"); ok {
-			if end, _, err := parseICalTime(dtend, calTZ, clk.Loc); err == nil {
+			if end, _, err := parseICalTime(dtend, calTZ, clk.Loc, zones); err == nil {
 				length = end.Sub(start)
 			}
 		} else if dur, ok := v.first("DURATION"); ok {
@@ -170,7 +172,7 @@ func parseICal(body string, cfg config.Source, from, to time.Time, clk model.Clo
 		if recurring {
 			// An occurrence that began before the window can still run into it.
 			var err error
-			starts, err = expandRRule(start, rr.value, exdates(v, calTZ, clk.Loc), rruleWindow{from: from.Add(-max(length, 0)), to: to, loc: clk.Loc})
+			starts, err = expandRRule(start, rr.value, exdates(v, calTZ, clk.Loc, zones), rruleWindow{from: from.Add(-max(length, 0)), to: to, loc: clk.Loc})
 			if err != nil {
 				l.Warn("RRULE not supported, using first occurrence only", slog.String("source", cfg.Name), logging.Text("title", v.text("SUMMARY")), logging.Err(err))
 			}
@@ -191,7 +193,7 @@ func parseICal(body string, cfg config.Source, from, to time.Time, clk model.Clo
 			case recurring:
 				ev.Source.SourceID = uid + "|" + occ.UTC().Format("20060102T150405")
 			case isOverride:
-				if t, _, err := parseICalTime(rid, calTZ, clk.Loc); err == nil {
+				if t, _, err := parseICalTime(rid, calTZ, clk.Loc, zones); err == nil {
 					ev.Source.SourceID = uid + "|" + t.UTC().Format("20060102T150405")
 				}
 			case plainUIDs[uid] > 1:
@@ -209,13 +211,13 @@ func parseICal(body string, cfg config.Source, from, to time.Time, clk model.Clo
 	return events, nil
 }
 
-func exdates(v vevent, calTZ string, loc *time.Location) map[int64]bool {
+func exdates(v vevent, calTZ string, loc *time.Location, zones zoneCache) map[int64]bool {
 	out := map[int64]bool{}
 	for _, p := range v.props["EXDATE"] {
 		for _, val := range strings.Split(p.value, ",") {
 			q := p
 			q.value = val
-			if t, _, err := parseICalTime(q, calTZ, loc); err == nil {
+			if t, _, err := parseICalTime(q, calTZ, loc, zones); err == nil {
 				out[t.Unix()] = true
 			}
 		}

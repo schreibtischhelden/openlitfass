@@ -57,3 +57,41 @@ func TestUnescapeText(t *testing.T) {
 		}
 	}
 }
+
+func TestParseICalTimeZoneCache(t *testing.T) {
+	t.Parallel()
+	for name, zones := range map[string]zoneCache{"kept": {}, "nil": nil} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			// Twice, so that the second pass is served from the cache.
+			checkICalZones(t, zones)
+			checkICalZones(t, zones)
+			if zones == nil {
+				return
+			}
+			if l, ok := zones["W. Europe Standard Time"]; !ok || l != nil {
+				t.Errorf("unknown zone: cached %v, %v, want a nil entry", l, ok)
+			}
+			if len(zones) != 2 {
+				t.Errorf("cached %d zones, want 2", len(zones))
+			}
+		})
+	}
+}
+
+// checkICalZones parses 10:00 in a known, a slash-prefixed and an unknown
+// zone.
+func checkICalZones(t *testing.T, zones zoneCache) {
+	t.Helper()
+	for tzid, want := range map[string]string{
+		"Europe/London":           "2026-12-02T10:00:00Z",
+		"/Europe/London":          "2026-12-02T10:00:00Z",
+		"W. Europe Standard Time": "2026-12-02T09:00:00Z", // unknown: instance timezone
+	} {
+		p := icalProp{value: "20261202T100000", params: map[string]string{"TZID": tzid}}
+		got, _, err := parseICalTime(p, "", testLoc, zones)
+		if err != nil || got.UTC().Format(time.RFC3339) != want {
+			t.Errorf("TZID %q: got %v, %v, want %s", tzid, got, err, want)
+		}
+	}
+}
