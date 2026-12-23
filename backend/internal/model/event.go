@@ -1,7 +1,7 @@
 // Package model defines the normalized event schema shared by every source
 // and written out as JSON for the frontend to consume.
 //
-// The shape of Event is dictated by the existing frontend (web/js/main.js reads
+// The shape of Event is dictated by the front end (web/js/ reads
 // ev.title, ev.description, ev.category, ev.date, ev.startTime, ev.endTime,
 // ev.location.name, ev.price.free/.amount) — keep them in sync if either
 // side changes.
@@ -131,7 +131,7 @@ type Event struct {
 	// Cross-cutting attributes, not categories: an event can be all, some or
 	// none of these regardless of its Category. Deliberately real bool
 	// fields (not pointers, no omitempty) so the frontend's attribute
-	// filter row (web/js/main.js FILTER_OPTIONS: Kostenlos/Ticketpflichtig/
+	// filter row (ATTRIBUTES in web/js/lib/filter.js: Kostenlos/Ticketpflichtig/
 	// Anmeldung erforderlich/Familie & Kinder) always sees an explicit
 	// true/false rather than an absent field defaulting ambiguously.
 	//

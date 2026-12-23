@@ -3,7 +3,7 @@ import { showList } from "./filters.js";
 import { t } from "./i18n.js";
 import { periodStart } from "./lib/dates.js";
 import { longDate } from "./lib/format.js";
-import { parseRoute } from "./lib/route.js";
+import { decodeHash, parseRoute } from "./lib/route.js";
 import { el, pageTitle, state } from "./state.js";
 import { toggleFilterPanel } from "./ui/filter-panel.js";
 import { focusText } from "./ui/focus.js";
@@ -42,7 +42,7 @@ function exists({ view, id }) {
 
 // Links with a former id of an event stay valid.
 function currentHash() {
-  const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
+  const hash = decodeHash(location.hash);
   const id = state.aliasOf.get(hash);
   if (id === undefined) return hash;
   history.replaceState(null, "", `#${encodeURIComponent(id)}`);
@@ -74,7 +74,7 @@ function openerLink(view, from) {
   if (from === "place" && view === "places") hash = `ort/${state.placeId}`;
   if (!hash) return undefined;
   const cards = el[VIEWS[view].element].querySelectorAll(".event-card");
-  return [...cards].find((card) => decodeURIComponent(card.hash.slice(1)) === hash);
+  return [...cards].find((card) => decodeHash(card.hash) === hash);
 }
 
 // A keyboard or a screen reader goes on at the new content: at the heading, or
