@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -135,6 +136,65 @@ func TestLoadRefusesUnknownFields(t *testing.T) {
 		_, err := Load(writeCats(t, tc.body))
 		if err == nil || !strings.Contains(err.Error(), "unknown field") || !strings.Contains(err.Error(), tc.field) {
 			t.Errorf("%s: err = %v, want an unknown field error naming %s", name, err, tc.field)
+		}
+	}
+}
+
+func TestAssignFallback(t *testing.T) {
+	cfg := Config{Fallback: "Sonstiges"}
+	for name, tc := range map[string]struct {
+		cfg        Config
+		category   string
+		categories []string
+		want       string
+		wantList   []string
+	}{
+		"none":               {cfg: cfg, want: "Sonstiges"},
+		"spaces only":        {cfg: cfg, category: " \t ", want: "Sonstiges"},
+		"only blank entries": {cfg: cfg, categories: []string{"", "  "}, want: "Sonstiges"},
+		"blank entry":        {cfg: cfg, category: "Kino", categories: []string{" ", "Kino"}, want: "Kino", wantList: []string{"Kino"}},
+		"given":              {cfg: cfg, category: "Kino", categories: []string{"Kino"}, want: "Kino", wantList: []string{"Kino"}},
+		"no fallback":        {cfg: Config{}, category: " ", categories: []string{""}, want: " ", wantList: []string{""}},
+	} {
+		events := []model.Event{{Category: tc.category, Categories: tc.categories}}
+		tc.cfg.AssignFallback(events)
+		e := events[0]
+		if e.Category != tc.want || !reflect.DeepEqual(e.Categories, tc.wantList) || e.FamilyFriendly {
+			t.Errorf("%s: event = %q %#v, family-friendly %t; want %q %#v", name, e.Category, e.Categories, e.FamilyFriendly, tc.want, tc.wantList)
+		}
+	}
+}
+
+func TestAssignFallbackFamilyFriendly(t *testing.T) {
+	// Arrange
+	c := Config{Fallback: "Familie", FamilyFriendly: map[string]bool{"Familie": true}}
+	events := []model.Event{{Title: "none"}, {Title: "own", Category: "Kino"}}
+
+	// Act
+	c.AssignFallback(events)
+
+	// Assert
+	if !events[0].FamilyFriendly || events[1].FamilyFriendly {
+		t.Errorf("events = %+v", events)
+	}
+}
+
+func TestClearFallback(t *testing.T) {
+	// Arrange
+	c := Config{Fallback: "Sonstiges"}
+	events := []model.Event{
+		{Title: "assigned", Category: "Sonstiges"},
+		{Title: "given", Category: "Sonstiges", Categories: []string{"Sonstiges"}},
+		{Title: "other", Category: "Kino"},
+	}
+
+	// Act
+	c.ClearFallback(events)
+
+	// Assert
+	for i, want := range []string{"", "Sonstiges", "Kino"} {
+		if events[i].Category != want {
+			t.Errorf("%s: category = %q, want %q", events[i].Title, events[i].Category, want)
 		}
 	}
 }

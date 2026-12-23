@@ -1,0 +1,7 @@
+{
+  "fallback": "Sonstiges",
+  "categories": [
+    { "name": "Kultur", "icon": ["M0 0"] },
+    { "name": "Sonstiges", "icon": ["M0 0"] }
+  ]
+}
