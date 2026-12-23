@@ -33,8 +33,8 @@ function valueHtml(value) {
  * nothing. Everything else becomes text, also false ("aria-pressed").
  *
  * Escaping protects element content and quoted attribute values only. An
- * unquoted attribute throws; tag names, attribute names, <script> and
- * <style> must not contain data. A link from data also needs safeUrl.
+ * unquoted attribute throws; tag names, attribute names, script and style
+ * elements must not contain data. A link from data also needs safeUrl.
  *
  * @param {TemplateStringsArray} strings
  * @param {...unknown} values

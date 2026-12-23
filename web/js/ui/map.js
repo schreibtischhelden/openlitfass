@@ -31,7 +31,8 @@ function tilePoint(lat, lon) {
   };
 }
 
-function tilesHtml(lat, lon) {
+// The tiles around the point, with their place relative to it in px.
+function tilesAround(lat, lon) {
   const p = tilePoint(lat, lon);
   const ix = Math.floor(p.x);
   const iy = Math.floor(p.y);
@@ -44,23 +45,30 @@ function tilesHtml(lat, lon) {
     if (ty < 0 || ty >= max) continue;
     for (let dx = -COLS; dx <= COLS; dx++) {
       const tx = (((ix + dx) % max) + max) % max;
-      tiles.push(html`<img src="${TILE}${ZOOM}/${tx}/${ty}.png" alt=""
-        width="256" height="256" crossorigin="anonymous" referrerpolicy="strict-origin-when-cross-origin"
-        style="left:${Math.round(dx * SIZE - fx)}px;top:${Math.round(dy * SIZE - fy)}px">`);
+      tiles.push({ src: `${TILE}${ZOOM}/${tx}/${ty}.png`, left: Math.round(dx * SIZE - fx), top: Math.round(dy * SIZE - fy) });
     }
   }
   return tiles;
 }
+
+const tileHtml = ({ src }) => html`<img src="${src}" alt="" width="256" height="256"
+  crossorigin="anonymous" referrerpolicy="strict-origin-when-cross-origin">`;
 
 function show(box) {
   const lat = parseFloat(box.getAttribute("data-lat"));
   const lon = parseFloat(box.getAttribute("data-lon"));
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
   const label = box.getAttribute("data-label") || "";
+  const tiles = tilesAround(lat, lon);
   setHtml(box, html`
     <div class="map-snippet__map" role="img" aria-label="${t("map.label")}${label ? `: ${label}` : ""}">
-      <div class="map-snippet__tiles">${tilesHtml(lat, lon)}</div>${PIN}</div>
+      <div class="map-snippet__tiles">${tiles.map(tileHtml)}</div>${PIN}</div>
     <p class="map-snippet__credit">${fillHtml(t("map.credit"), { link: COPYRIGHT })}</p>`);
+  // Not as style attributes: the Content-Security-Policy blocks those.
+  box.querySelectorAll(".map-snippet__tiles img").forEach((img, i) => {
+    img.style.left = `${tiles[i].left}px`;
+    img.style.top = `${tiles[i].top}px`;
+  });
   box.classList.add("is-loaded");
 }
 

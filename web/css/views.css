@@ -14,6 +14,7 @@
 .about h1 { font-size: 1.45rem; margin: 0 0 var(--space-3); }
 .about h2 { font-size: 1rem; margin: var(--space-5) 0 var(--space-2); }
 .about p { margin: 0 0 var(--space-3); }
+.about .about__core { margin-top: var(--space-5); }
 .source-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--color-border); }
 .source-list li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); font-size: 0.92rem; }
 .source-list small { color: var(--color-text-muted); white-space: nowrap; }

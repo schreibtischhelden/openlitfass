@@ -14,6 +14,9 @@ const files = fs.readdirSync(import.meta.dirname, { recursive: true })
 const SINK = /\.(?:innerHTML|outerHTML|srcdoc)\b|\b(?:insertAdjacentHTML|setHTMLUnsafe|parseHTMLUnsafe|createContextualFragment|parseFromString)\b|document\.write/;
 const UNTAGGED = /(?<!\bhtml)`\s*<[a-z]|["']<[a-z][^"']*>/i;
 
+// The Content-Security-Policy blocks both; element.style.x = … works.
+const INLINE_STYLE = /\sstyle=["'$]|<style\b|setAttribute\(["']style["']|createElement\(["']style["']/i;
+
 // "file: line" of every line that matches.
 function linesWith(pattern, found = files) {
   return found.flatMap(({ file, code }) => code.split("\n").filter((line) => pattern.test(line)).map((line) => `${file}: ${line.trim()}`));
@@ -29,9 +32,14 @@ test("markup is written with the html tag", () => {
   assert.deepEqual(linesWith(UNTAGGED), []);
 });
 
+test("no module writes inline styles", () => {
+  assert.deepEqual(linesWith(INLINE_STYLE), []);
+});
+
 test("the patterns of this file find what they should", () => {
-  const code = ["el.innerHTML = x;", "el.insertAdjacentHTML('beforeend', x);", "x = `<b>y</b>`;", "x = '<b>' + y;", "x = html`<b>y</b>`;", "@returns {Promise<string>}"].join("\n");
+  const code = ["el.innerHTML = x;", "el.insertAdjacentHTML('beforeend', x);", "x = `<b>y</b>`;", "x = '<b>' + y;", "x = html`<b>y</b>`;", "x = html`<b style=\"color:red\">y</b>`;", "@returns {Promise<string>}", "el.style.left = x;"].join("\n");
   const found = [{ file: "a.js", code }];
   assert.equal(linesWith(SINK, found).length, 2);
   assert.equal(linesWith(UNTAGGED, found).length, 2);
+  assert.equal(linesWith(INLINE_STYLE, found).length, 1);
 });
