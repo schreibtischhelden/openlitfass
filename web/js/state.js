@@ -3,7 +3,7 @@
 import { iso, periodRange, zonedNow } from "./lib/dates.js";
 import { distanceKm, eventCoords } from "./lib/distance.js";
 import { filterEvents, filterNear } from "./lib/filter.js";
-import { SavedList } from "./lib/saved-list.js";
+import { SavedList, savedKeys } from "./lib/saved-list.js";
 
 export const state = {
   // Data (data/*.json, see main.js)
@@ -44,8 +44,11 @@ export const state = {
   cameFromPlaces: false
 };
 
-/** Saved events; one list per path, as several instances can share a host. */
-export const saved = new SavedList(`openlitfass:saved:${globalThis.location?.pathname ?? ""}`);
+// The directory above js/ is the site, whatever the address of the page.
+const savedEntry = savedKeys(new URL("../", import.meta.url));
+
+/** Saved events; one list per site, see savedKeys. */
+export const saved = new SavedList(savedEntry.key, () => localStorage, savedEntry.formerKeys);
 
 /**
  * @param {string} id
