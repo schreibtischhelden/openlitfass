@@ -56,6 +56,10 @@ type Place struct {
 	// where a value comes from) can be added next to them later.
 	HoursRules []openinghours.Rule   `json:"hoursRules,omitempty"`
 	HoursView  []openinghours.Period `json:"hoursView,omitempty"`
+
+	// Set by Load: the folded match terms (see foldTerms), so that they are
+	// not folded again for every event. nil in a Place made otherwise.
+	folded []string
 }
 
 // File is the places file (places.json), as Load returns it.
@@ -117,6 +121,7 @@ func Load(path string, clk model.Clock) (*File, error) {
 		}
 		ids[p.ID] = true
 		pl := &f.Places[i]
+		pl.folded = foldTerms(pl)
 		if err := checkOrigin(p, clk); err != nil {
 			return nil, fmt.Errorf("%s: place %q: %w", path, p.ID, err)
 		}
@@ -190,8 +195,9 @@ func (f *File) PlaceFor(e model.Event) (p *Place, known bool) {
 		}
 		known = false
 	}
+	hay := foldLocation(e)
 	for i := range f.Places {
-		if f.Places[i].Matches(e) {
+		if f.Places[i].matches(hay) {
 			return &f.Places[i], known
 		}
 	}
@@ -224,17 +230,42 @@ func (f *File) Assign(events []model.Event) (unknown []string) {
 // compared without case, accents and with ß = ss. It is the fallback for
 // events without a known Place reference (see PlaceFor).
 func (p Place) Matches(e model.Event) bool {
-	hay := Fold(e.Location.Name + " " + e.Location.Address)
-	terms := p.Match
-	if len(terms) == 0 {
-		terms = []string{p.Name}
+	return p.matches(foldLocation(e))
+}
+
+// matches is Matches for a location already folded by foldLocation.
+func (p *Place) matches(hay string) bool {
+	terms := p.folded
+	if terms == nil {
+		terms = foldTerms(p)
 	}
 	for _, t := range terms {
-		if t = Fold(t); t != "" && strings.Contains(hay, t) {
+		if strings.Contains(hay, t) {
 			return true
 		}
 	}
 	return false
+}
+
+// foldLocation is the text of an event that the match terms are searched in.
+func foldLocation(e model.Event) string {
+	return Fold(e.Location.Name + " " + e.Location.Address)
+}
+
+// foldTerms returns the folded match terms of p: p.Match or, without it,
+// p.Name. Empty terms are left out; the result is never nil.
+func foldTerms(p *Place) []string {
+	terms := p.Match
+	if len(terms) == 0 {
+		terms = []string{p.Name}
+	}
+	folded := make([]string, 0, len(terms))
+	for _, t := range terms {
+		if t = Fold(t); t != "" {
+			folded = append(folded, t)
+		}
+	}
+	return folded
 }
 
 // foldReplacer removes the accents that occur in German and neighbouring
