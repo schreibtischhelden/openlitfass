@@ -24,6 +24,7 @@ import (
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/places"
 	"openlitfass/backend/internal/settings"
 )
 
@@ -47,6 +48,7 @@ type page struct {
 	TouchIcon    bool   // site/icon-192.png exists (apple-touch-icon)
 	CustomScript bool   // site/custom-script.js exists
 	Feeds        bool   // calendar feeds exist (data/events.json, see feeds.go)
+	Places       bool   // the instance has places.json (data/places.json)
 	// Start is pre-rendered into the list (today's events, else the next
 	// day with events) for crawlers and visitors without JavaScript; the
 	// app replaces it once it has loaded the data. nil = no events.
@@ -100,6 +102,9 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	logo, err := readLogo(webDir, inst)
 	if err != nil {
 		return err
+	}
+	if hasInlineStyle(logo) {
+		l.Warn("site/logo.svg has inline styles, so the pages allow them (Content-Security-Policy); presentation attributes such as fill=\"…\" avoid that")
 	}
 	fav, err := makeFavicon(logo, inst.Config.ThemeColor)
 	if err != nil {
@@ -295,7 +300,8 @@ func renderIndex(webDir string, inst instance.Instance, logo template.HTML, star
 	if err := tmpl.Execute(f, page{Config: inst.Config, Logo: logo, SiteURL: strings.TrimRight(inst.Config.BaseURL, "/"), StaticDir: StaticDir, StaticPages: opts.StaticPages, Start: start,
 		TouchIcon:    fileExists(filepath.Join(filepath.Dir(dst), "icon-192.png")),
 		CustomScript: fileExists(filepath.Join(filepath.Dir(dst), CustomScriptFile)),
-		Feeds:        fileExists(filepath.Join(filepath.Dir(dst), "data", "events.json"))}); err != nil {
+		Feeds:        fileExists(filepath.Join(filepath.Dir(dst), "data", "events.json")),
+		Places:       fileExists(filepath.Join(inst.Dir, places.FileName))}); err != nil {
 		_ = f.Close() // the template error is the one to report
 		return err
 	}

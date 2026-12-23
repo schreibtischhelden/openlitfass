@@ -4,18 +4,53 @@
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { dayHeading } from "../lib/format.js";
-import { escapeHtml } from "../lib/html.js";
+import { html, safeUrl, setHtml } from "../lib/html.js";
 import { instanceNow } from "../state.js";
 import { cancelLabel } from "./cards.js";
 import { toast } from "./toast.js";
 
 const pageUrl = () => location.href.split("#")[0];
 
-// Without a clipboard the toast shows the link itself.
+/**
+ * @param {string} id
+ * @param {string} headingId
+ */
+function createDialog(id, headingId) {
+  const dialog = document.createElement("dialog");
+  dialog.id = id;
+  dialog.className = "subscribe-dialog";
+  dialog.setAttribute("aria-labelledby", headingId);
+  document.body.appendChild(dialog);
+  return dialog;
+}
+
+/** @param {HTMLDialogElement} dialog */
+function openDialog(dialog) {
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
+}
+
+const closeButton = () => html`<form method="dialog"><button class="btn">${t("common.close")}</button></form>`;
+
+// Without a clipboard: the link in a field, selected, until it is closed.
+/** @param {string} url */
+function showLink(url) {
+  const dialog = /** @type {HTMLDialogElement | null} */ (document.getElementById("linkDialog")) ||
+    createDialog("linkDialog", "linkHead");
+  setHtml(dialog, html`
+    <h2 id="linkHead">${t("share.link")}</h2>
+    <input type="text" class="link-field" readonly aria-labelledby="linkHead" value="${url}">
+    ${closeButton()}`);
+  openDialog(dialog);
+  const field = /** @type {HTMLInputElement} */ (dialog.querySelector("input"));
+  field.focus();
+  field.select();
+}
+
 /** @param {string} url */
 function copyLink(url) {
-  if (!navigator.clipboard?.writeText) { toast(url); return; }
-  navigator.clipboard.writeText(url).then(() => toast(t("common.linkCopied")), () => toast(url));
+  if (!navigator.clipboard?.writeText) { showLink(url); return; }
+  navigator.clipboard.writeText(url).then(() => toast(t("common.linkCopied")), () => showLink(url));
 }
 
 /**
@@ -46,12 +81,8 @@ export function sharePlace(place) {
   shareLink(place.name, [place.type, place.address].filter(Boolean).join(" · "), `ort/${encodeURIComponent(place.id)}`);
 }
 
-function createDialog() {
-  const dialog = document.createElement("dialog");
-  dialog.id = "subscribeDialog";
-  dialog.className = "subscribe-dialog";
-  dialog.setAttribute("aria-labelledby", "subscribeHead");
-  document.body.appendChild(dialog);
+function createSubscribeDialog() {
+  const dialog = createDialog("subscribeDialog", "subscribeHead");
   dialog.addEventListener("click", (e) => {
     // The dialog itself is only hit outside its content.
     if (e.target === dialog) { dialog.close(); return; }
@@ -64,11 +95,11 @@ function createDialog() {
 /** @param {{ label: string, path: string }} option */
 function feedHtml({ label, path }) {
   const url = new URL(path, pageUrl()).href;
-  const webcal = url.replace(/^https?:/i, "webcal:");
-  return `<section class="subscribe-feed"><h3>${escapeHtml(label)}</h3><div class="btn-row">` +
-    `<a class="btn btn--primary" href="${escapeHtml(webcal)}">${svg(ICON.calendarPlus)} ${t("subscribe.open")}</a>` +
-    `<button type="button" class="btn" data-copy="${escapeHtml(url)}">${svg(ICON.share)} ${t("subscribe.copy")}</button>` +
-    `</div></section>`;
+  const webcal = safeUrl(url).replace(/^https?:/i, "webcal:");
+  return html`<section class="subscribe-feed"><h3>${label}</h3><div class="btn-row">
+    <a class="btn btn--primary" href="${webcal}">${svg(ICON.calendarPlus)} ${t("subscribe.open")}</a>
+    <button type="button" class="btn" data-copy="${url}">${svg(ICON.share)} ${t("subscribe.copy")}</button>
+    </div></section>`;
 }
 
 /**
@@ -77,13 +108,12 @@ function feedHtml({ label, path }) {
  * @param {{ label: string, path: string }[]} options
  */
 export function openSubscribe(options) {
-  const dialog = /** @type {HTMLDialogElement | null} */ (document.getElementById("subscribeDialog")) || createDialog();
-  dialog.innerHTML =
-    `<h2 id="subscribeHead">${t("subscribe.title")}</h2>` +
-    `<p class="subscribe-dialog__intro">${t("subscribe.intro")}</p>` +
-    options.map(feedHtml).join("") +
-    `<p class="subscribe-dialog__hint">${t("subscribe.copyHint")}</p>` +
-    `<form method="dialog"><button class="btn">${t("common.close")}</button></form>`;
-  if (typeof dialog.showModal === "function") dialog.showModal();
-  else dialog.setAttribute("open", "");
+  const dialog = /** @type {HTMLDialogElement | null} */ (document.getElementById("subscribeDialog")) || createSubscribeDialog();
+  setHtml(dialog, html`
+    <h2 id="subscribeHead">${t("subscribe.title")}</h2>
+    <p class="subscribe-dialog__intro">${t("subscribe.intro")}</p>
+    ${options.map(feedHtml)}
+    <p class="subscribe-dialog__hint">${t("subscribe.copyHint")}</p>
+    ${closeButton()}<div class="toast" role="status"></div>`);
+  openDialog(dialog);
 }

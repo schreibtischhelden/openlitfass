@@ -4,8 +4,8 @@
    arrows, Enter, Escape. */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
-import { escapeHtml, highlight } from "../lib/html.js";
-import { suggest, suggestionIndex } from "../lib/search.js";
+import { highlight, html, setHtml } from "../lib/html.js";
+import { nextIndex, suggest, suggestionIndex } from "../lib/search.js";
 import { state, todayISO } from "../state.js";
 
 /** @type {{ key: Suggestion["type"], label: string, icon: string[], max: number }[]} */
@@ -41,13 +41,13 @@ export class Suggest {
     this.#list = list;
     this.#onPick = onPick;
     this.#onSubmit = onSubmit;
-    // mousedown, not click: the input would lose the focus first and close
-    // the list before the click arrives.
-    list.addEventListener("mousedown", (e) => {
+    // Without this the input would lose the focus and close the list before
+    // the click arrives.
+    list.addEventListener("mousedown", (e) => e.preventDefault());
+    // click, not mousedown: moving away before letting go picks nothing.
+    list.addEventListener("click", (e) => {
       const item = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest("[data-i]"));
-      if (!item) return;
-      e.preventDefault();
-      this.#onPick(this.#items[Number(item.dataset.i)]);
+      if (item) this.#onPick(this.#items[Number(item.dataset.i)]);
     });
     input.addEventListener("keydown", (e) => this.#onKey(e));
     input.addEventListener("focus", () => this.update());
@@ -97,8 +97,7 @@ export class Suggest {
 
   /** @param {1 | -1} step */
   #move(step) {
-    const n = this.#items.length;
-    this.#active = (this.#active + step + n) % n;
+    this.#active = nextIndex(this.#active, step, this.#items.length);
     this.#render();
     document.getElementById(`sg-${this.#active}`)?.scrollIntoView({ block: "nearest" });
   }
@@ -107,7 +106,7 @@ export class Suggest {
     const isOpen = this.#items.length > 0 && document.activeElement === this.#input;
     this.#list.hidden = !isOpen;
     this.#input.setAttribute("aria-expanded", String(isOpen));
-    if (isOpen) this.#list.innerHTML = this.#items.map((item, i) => this.#itemHtml(item, i)).join("");
+    if (isOpen) setHtml(this.#list, html`${this.#items.map((item, i) => this.#itemHtml(item, i))}`);
     if (isOpen && this.#active >= 0) this.#input.setAttribute("aria-activedescendant", `sg-${this.#active}`);
     else this.#input.removeAttribute("aria-activedescendant");
   }
@@ -119,9 +118,9 @@ export class Suggest {
   #itemHtml(item, i) {
     const { icon, label } = /** @type {typeof TYPES[number]} */ (typeByKey.get(item.type));
     const isActive = i === this.#active;
-    return `<li class="sg-item${isActive ? " is-active" : ""}" id="sg-${i}" role="option" data-i="${i}" aria-selected="${isActive}">` +
-      `${svg(icon)}<span class="sg-label">${highlight(item.label, this.#input.value)}</span>` +
-      `<span class="sg-type">${escapeHtml(label)}</span>` +
-      `<span class="sg-count" aria-label="${t("list.eventCount", { count: item.count })}">${item.count}</span></li>`;
+    return html`<li class="sg-item${isActive ? " is-active" : ""}" id="sg-${i}" role="option" data-i="${i}" aria-selected="${isActive}">
+      ${svg(icon)}<span class="sg-label">${highlight(item.label, this.#input.value)}</span>
+      <span class="sg-type">${label}</span>
+      <span class="sg-count"><span aria-hidden="true">${item.count}</span><span class="sr-only">${t("list.eventCount", { count: item.count })}</span></span></li>`;
   }
 }

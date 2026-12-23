@@ -10,7 +10,7 @@
 import { settings } from "../device-settings.js";
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
-import { escapeHtml } from "../lib/html.js";
+import { html, setHtml } from "../lib/html.js";
 
 /** @param {Element} box */
 function source(box) {
@@ -55,9 +55,9 @@ function mount(box) {
     show(box, u);
     return;
   }
-  box.innerHTML =
-    `<button type="button" class="btn event-image__load">${svg(ICON.image)} ${escapeHtml(t("image.load", { host: u.hostname }))}</button>` +
-    `<p class="event-image__note">${escapeHtml(t("image.note"))}</p>`;
+  setHtml(box, html`
+    <button type="button" class="btn event-image__load">${svg(ICON.image)} ${t("image.load", { host: u.hostname })}</button>
+    <p class="event-image__note">${t("image.note")}</p>`);
   /** @type {HTMLButtonElement} */ (box.querySelector("button")).addEventListener("click", () => show(box, u));
 }
 

@@ -1,9 +1,12 @@
 /* openLitfass – shows the view for the address, see lib/route.js */
 import { showList } from "./filters.js";
+import { t } from "./i18n.js";
 import { periodStart } from "./lib/dates.js";
-import { parseRoute } from "./lib/route.js";
-import { el, state } from "./state.js";
+import { longDate } from "./lib/format.js";
+import { decodeHash, parseRoute } from "./lib/route.js";
+import { el, pageTitle, state } from "./state.js";
 import { toggleFilterPanel } from "./ui/filter-panel.js";
+import { focusText } from "./ui/focus.js";
 import { measureSticky, scrollToNow } from "./ui/layout.js";
 import { syncToolbar } from "./ui/toolbar.js";
 import { renderAbout } from "./views/about.js";
@@ -15,16 +18,24 @@ import { renderSettings } from "./views/settings.js";
 /** @typedef {import("./lib/route.js").View} View */
 /** @typedef {"viewList" | "viewDetail" | "viewPlaces" | "viewPlace" | "viewAbout" | "viewSettings"} ViewElement */
 
-// Per view: its element, the entry of the bottom navigation, how to draw it.
-/** @type {Record<View, { element: ViewElement, nav: string, render: () => void }>} */
+// Only for their views, so exists() has found the event or place.
+const shownEvent = () => /** @type {CalendarEvent} */ (state.byId.get(state.detailId));
+const shownPlace = () => /** @type {Place} */ (state.placeById.get(state.placeId));
+
+// Per view: its element, the entry of the bottom navigation, how to draw it,
+// its name in the title of the page.
+/** @type {Record<View, { element: ViewElement, nav: string, render: () => void, label: () => string }>} */
 const VIEWS = {
-  list: { element: "viewList", nav: "list", render: showList },
-  saved: { element: "viewList", nav: "saved", render: showList },
-  detail: { element: "viewDetail", nav: "list", render: () => renderDetail(/** @type {CalendarEvent} */ (state.byId.get(state.detailId))) },
-  places: { element: "viewPlaces", nav: "places", render: renderPlaces },
-  place: { element: "viewPlace", nav: "places", render: () => renderPlace(/** @type {Place} */ (state.placeById.get(state.placeId))) },
-  about: { element: "viewAbout", nav: "about", render: renderAbout },
-  settings: { element: "viewSettings", nav: "about", render: renderSettings }
+  list: { element: "viewList", nav: "list", render: showList, label: () => "" },
+  saved: { element: "viewList", nav: "saved", render: showList, label: () => t("list.savedHeading") },
+  detail: {
+    element: "viewDetail", nav: "list", render: () => renderDetail(shownEvent()),
+    label: () => `${shownEvent().title} – ${longDate(shownEvent().date)}`
+  },
+  places: { element: "viewPlaces", nav: "places", render: renderPlaces, label: () => t("place.heading") },
+  place: { element: "viewPlace", nav: "places", render: () => renderPlace(shownPlace()), label: () => shownPlace().name },
+  about: { element: "viewAbout", nav: "about", render: renderAbout, label: () => t("about.label") },
+  settings: { element: "viewSettings", nav: "about", render: renderSettings, label: () => t("settings.label") }
 };
 
 // Links to events and places that are gone lead to the list.
@@ -37,7 +48,7 @@ function exists({ view, id = "" }) {
 
 // Links with a former id of an event stay valid.
 function currentHash() {
-  const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
+  const hash = decodeHash(location.hash);
   const id = state.aliasOf.get(hash);
   if (id === undefined) return hash;
   history.replaceState(null, "", `#${encodeURIComponent(id)}`);
@@ -56,6 +67,52 @@ function scrollFor(view, from) {
   }
 }
 
+// "page" for the entry of the view itself, "true" when it only leads there.
+/**
+ * @param {View} view
+ * @param {string} nav
+ */
+function markNavigation(view, nav) {
+  for (const item of el.navItems) {
+    const isActive = item.dataset.view === nav;
+    item.classList.toggle("is-active", isActive);
+    if (isActive) item.setAttribute("aria-current", nav === view ? "page" : "true");
+    else item.removeAttribute("aria-current");
+  }
+}
+
+// Link that opened the view the visitor comes back from.
+/**
+ * @param {View} view
+ * @param {View} from
+ */
+function openerLink(view, from) {
+  let hash = "";
+  if (from === "detail" && (view === "list" || view === "saved")) hash = state.openedId;
+  if (from === "place" && view === "places") hash = `ort/${state.placeId}`;
+  if (!hash) return undefined;
+  const cards = /** @type {NodeListOf<HTMLAnchorElement>} */ (el[VIEWS[view].element].querySelectorAll(".event-card"));
+  return [...cards].find((card) => decodeHash(card.hash) === hash);
+}
+
+// A keyboard or a screen reader goes on at the new content: at the heading, or
+// after "back" at the link the visitor left from.
+/**
+ * @param {View} view
+ * @param {View} from
+ */
+function moveFocus(view, from) {
+  // Opening the search from another view leads to the list.
+  if (view === "list" && document.activeElement === el.searchInput) return;
+  const link = openerLink(view, from);
+  if (!link) { focusText(/** @type {HTMLElement} */ (el[VIEWS[view].element].querySelector("h1"))); return; }
+  link.focus({ preventScroll: true });
+  const { top, bottom } = link.getBoundingClientRect();
+  if (bottom < 0 || top > window.innerHeight) link.scrollIntoView({ block: "center" });
+}
+
+let shown = ""; // view with its event or place, "" before the first one
+
 /** Shows the view for the current address. */
 export function route() {
   const target = parseRoute(currentHash());
@@ -70,18 +127,26 @@ export function route() {
   if (view === "place") state.placeId = /** @type {string} */ (target.id);
   if (view === "detail") {
     state.detailId = /** @type {string} */ (target.id);
-    if (from !== "detail") state.detailFrom = from;
+    if (from !== "detail") {
+      state.detailFrom = from;
+      state.openedId = state.detailId;
+    }
   }
 
-  const { element, nav, render } = VIEWS[view];
+  const { element, nav, render, label } = VIEWS[view];
   for (const name of new Set(Object.values(VIEWS).map((v) => v.element))) el[name].hidden = name !== element;
   el.toolbar.hidden = view !== "list";
   if (view !== "list") toggleFilterPanel(false);
   syncToolbar();
-  for (const item of el.navItems) item.classList.toggle("is-active", item.dataset.view === nav);
+  markNavigation(view, nav);
 
   render();
+  document.title = pageTitle(label());
   scrollFor(view, from);
+  // The first view belongs to loading the page: there the focus starts at the top.
+  const current = view === "detail" || view === "place" ? `${view}/${target.id}` : view;
+  if (shown && shown !== current) moveFocus(view, from);
+  shown = current;
   if (view !== "detail") state.cameFromList = false;
   measureSticky();
 }

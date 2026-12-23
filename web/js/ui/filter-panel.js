@@ -3,7 +3,7 @@
    group has its own "zurücksetzen". */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
-import { escapeHtml } from "../lib/html.js";
+import { appendHtml, html, setHtml } from "../lib/html.js";
 import { $, el, state } from "../state.js";
 import { ATTRS } from "./cards.js";
 import { measureSticky } from "./layout.js";
@@ -25,26 +25,25 @@ function categoryHtml(category) {
   const chip = filterChip("category", category.name, category.name, category.icon);
   const members = state.groupMembers.get(category.name);
   if (!members?.length) return chip;
-  return `<span class="chip-group" role="group" aria-label="${escapeHtml(category.name)}">${chip}` +
-    `${members.map((m) => filterChip("category", m.name, m.name, m.icon, "chip chip--sub")).join("")}</span>`;
+  const memberChips = members.map((m) => filterChip("category", m.name, m.name, m.icon, "chip chip--sub"));
+  return html`<span class="chip-group" role="group" aria-label="${category.name}">${chip}${memberChips}</span>`;
 }
 
 function searchClearButton() {
-  const label = escapeHtml(t("search.clear"));
-  return `<button type="button" class="icon-btn search-clear" data-clear="search" hidden aria-label="${label}" title="${label}">${svg(ICON.clear)}</button>`;
+  const label = t("search.clear");
+  return html`<button type="button" class="icon-btn search-clear" data-clear="search" hidden aria-label="${label}" title="${label}">${svg(ICON.clear)}</button>`;
 }
 
 /** Builds the panel and the button that empties the search. */
 export function buildFilterPanel() {
-  $("periodMenu").innerHTML = PERIODS.map((p) => filterChip("period", p.key, p.label, p.icon)).join("");
-  el.categoryMenu.innerHTML = state.categories
-    .filter((c) => !c.group || !state.categoryIcons.has(c.group))
-    .map(categoryHtml).join("");
-  $("catClearSlot").innerHTML = resetLink("categories");
+  setHtml($("periodMenu"), html`${PERIODS.map((p) => filterChip("period", p.key, p.label, p.icon))}`);
+  const topLevel = state.categories.filter((c) => !c.group || !state.categoryIcons.has(c.group));
+  setHtml(el.categoryMenu, html`${topLevel.map(categoryHtml)}`);
+  setHtml($("catClearSlot"), resetLink("categories"));
   /** @type {HTMLElement} */ (el.categoryMenu.closest(".fp-group")).hidden = state.categories.length === 0;
-  el.quickFilters.innerHTML = ATTRS.map((a) => filterChip("attr", a.key, a.label, a.icon)).join("");
-  $("attrClearSlot").innerHTML = resetLink("quick");
-  el.searchBar.insertAdjacentHTML("beforeend", searchClearButton());
+  setHtml(el.quickFilters, html`${ATTRS.map((a) => filterChip("attr", a.key, a.label, a.icon))}`);
+  setHtml($("attrClearSlot"), resetLink("quick"));
+  appendHtml(el.searchBar, searchClearButton());
   el.searchClear = /** @type {HTMLElement} */ (el.searchBar.querySelector("[data-clear]"));
 }
 

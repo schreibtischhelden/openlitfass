@@ -1,5 +1,6 @@
 // Shared setup of all specs: the browser clock stands still on the first day
-// of the prepared instance, and an uncaught error on any page fails the test.
+// of the prepared instance, and an uncaught error on any page fails the test,
+// as does anything the Content-Security-Policy blocks.
 import { test as base, expect } from '@playwright/test';
 
 const date = process.env.E2E_DATE;
@@ -12,6 +13,12 @@ export const test = base.extend({
   page: async ({ page }, use) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    await page.exposeFunction('reportViolation', (text) => errors.push(text));
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (e) => {
+        window.reportViolation(`blocked by ${e.effectiveDirective}: ${e.blockedURI} ${e.sample} (${location.pathname})`);
+      });
+    });
     await page.clock.setFixedTime(now);
     await use(page);
     expect(errors, 'uncaught errors on the page').toEqual([]);

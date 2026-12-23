@@ -24,12 +24,12 @@
 <meta name="twitter:card" content="summary_large_image">
 {{else}}<meta name="twitter:card" content="summary">{{end}}
 <link rel="icon" href="{{.Root}}favicon.svg" type="image/svg+xml">
-{{/* Farbschema vor dem ersten Zeichnen (wie index.html). */}}
-<script src="{{.Root}}js/theme-init.js"></script>
 <link rel="stylesheet" href="{{.Root}}css/tokens.css">
 <link rel="stylesheet" href="{{.Root}}css/theme.css">
 <link rel="stylesheet" href="{{.Root}}css/style.css">
 <link rel="stylesheet" href="{{.Root}}css/detail.css">
+{{/* Colour scheme before the first paint, after the stylesheets (see index.html). */}}
+<script src="{{.Root}}js/theme-init.js"></script>
 {{/* device-settings.js moves old entries and applies the theme; the event and place
      pages also need the map, the image and the share button. */}}
 {{if or .Event .Place}}<link rel="modulepreload" href="{{.Root}}js/device-settings.js">
@@ -46,13 +46,14 @@
 {{if .CustomScript}}<script src="{{.Root}}custom-script.js" defer></script>{{end}}
 </head>
 <body>
+<a class="skip-link" href="#main">Zum Inhalt springen</a>
 <div class="app static-page">
   <header class="app-header">
     <div class="app-header__inner">
       <a class="logo" href="{{.Root}}">{{.Logo}}<span>{{.Name}}</span></a>
     </div>
   </header>
-  <main class="content" id="main">
+  <main class="content" id="main" tabindex="-1">
 {{end}}
 
 {{define "bottom"}}

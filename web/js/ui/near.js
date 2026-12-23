@@ -5,6 +5,7 @@
 import { t } from "../i18n.js";
 import { ICON } from "../icons.js";
 import { RADII_KM, validCoords } from "../lib/distance.js";
+import { html, setHtml } from "../lib/html.js";
 import { $, state } from "../state.js";
 import { filterChip, resetLink, setPressed } from "./markup.js";
 
@@ -24,9 +25,9 @@ function isAllowed() {
 /** Builds the chips; without permission for the position the group stays hidden. */
 export function buildNearMenu() {
   if (!isAllowed()) return;
-  $("nearMenu").innerHTML = RADII_KM.map((km) => filterChip("near", String(km), t("near.radius", { km }), ICON.near)).join("") +
-    filterChip("near", "sort", t("near.sort"), ICON.sort);
-  $("nearClearSlot").innerHTML = resetLink("near");
+  const radii = RADII_KM.map((km) => filterChip("near", String(km), t("near.radius", { km }), ICON.near));
+  setHtml($("nearMenu"), html`${radii}${filterChip("near", "sort", t("near.sort"), ICON.sort)}`);
+  setHtml($("nearClearSlot"), resetLink("near"));
   $("fpNear").hidden = false;
 }
 

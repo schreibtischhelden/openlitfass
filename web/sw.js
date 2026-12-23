@@ -1,22 +1,20 @@
-/* openLitfass – Service Worker
-   App-Shell (HTML/CSS/JS/Logo) cache-first, Daten (data/*.json)
-   network-first mit Fallback auf die zuletzt geladene Version: die Seite
-   startet offline und zeigt dann die letzten bekannten Termine.
-   __BUILD_ID__ ersetzt build-site durch einen Hash über den Inhalt aller
-   Dateien in SHELL (stampServiceWorker in backend/internal/site/site.go).
-   Ohne Änderung an der Shell bleibt sw.js damit Byte für Byte gleich, und
-   der Browser lädt nichts neu; jede Änderung ergibt einen neuen Cache.
-   Der vorgerenderte Starttag in index.html zählt nicht zum Hash, ihn
-   frischt refreshPage auf.
-   build-site liest SHELL aus dieser Datei: nur Pfade in doppelten
-   Anführungszeichen, keine Kommentare in der Liste. */
+/* openLitfass – service worker
+   The app shell (HTML, CSS, JS, logo) comes from the cache, the data
+   (data/*.json) from the network with the last loaded version as fallback: the
+   page starts offline and then shows the last known events.
+   build-site replaces __BUILD_ID__ with a hash over the content of all files
+   in SHELL (stampServiceWorker in backend/internal/site/site.go). Without a
+   change to the shell sw.js stays the same byte for byte and the browser loads
+   nothing again; every change gives a new cache. The pre-rendered first day in
+   index.html is not part of the hash, refreshPage keeps it up to date.
+   build-site reads SHELL from this file: only paths in double quotes, no
+   comments in the list. */
 const CACHE = "openlitfass-__BUILD_ID__";
-/* Eigener Cache für die Daten, damit sie einen neuen Shell-Cache
-   überstehen. Das Präfix "openlitfass-" braucht js/device-settings.js zum Löschen. */
+/* The data has its own cache, so that it survives a new shell cache.
+   js/device-settings.js deletes by the prefix "openlitfass-". */
 const DATA_CACHE = "openlitfass-data";
-/* Die Daten, die js/main.js lädt (sw.test.js hält beide Listen gleich). Sie
-   gehören nicht in SHELL: sonst gäbe jeder neue Datenstand einen neuen
-   Shell-Cache. */
+/* The data js/data.js requests (sw.test.js keeps both lists equal). Not part of
+   SHELL, or new data would give a new shell cache every time. */
 const DATA = [
   "data/events.json",
   "data/categories.json",
@@ -34,6 +32,7 @@ const SHELL = [
   "css/views.css",
   "css/detail.css",
   "js/theme-init.js",
+  "js/data.js",
   "js/device-settings.js",
   "js/filters.js",
   "js/i18n.js",
@@ -56,6 +55,7 @@ const SHELL = [
   "js/strings.de.js",
   "js/ui/cards.js",
   "js/ui/filter-panel.js",
+  "js/ui/focus.js",
   "js/ui/image.js",
   "js/ui/layout.js",
   "js/ui/map.js",
@@ -78,26 +78,36 @@ const SHELL = [
   "manifest.webmanifest"
 ];
 
-/* cache: "no-cache" fragt beim Server nach, statt eine alte Datei aus dem
-   HTTP-Cache zu übernehmen: sie bliebe sonst bis zur nächsten Änderung
-   der Shell im neuen Cache. */
+/* How long a page waits for new data when there is an older copy. A slow
+   connection usually makes it in this time, a hanging one never does. */
+const PATIENCE_MS = 4000;
+/* Ends a request on a dead connection. js/data.js gives up at the same time. */
+const NETWORK_TIMEOUT_MS = 30000;
+
+/* cache: "no-cache" asks the server instead of taking an old file from the
+   HTTP cache, which would stay in the new cache until the next change of the
+   shell. */
 function loadShell() {
   return caches.open(CACHE)
     .then((c) => c.addAll(SHELL.map((path) => new Request(path, { cache: "no-cache" }))));
 }
 
-/* Beim ersten Besuch holt die Seite die Daten, bevor der Worker aktiv ist.
-   Er lädt sie deshalb selbst; unveränderte beantwortet der Server dabei mit
-   304. Jede Datei einzeln: eine fehlende (places.json ist optional) oder
-   ein Fehler bricht die Installation nicht ab und lässt die alte Kopie
-   stehen. */
+/* On the first visit the page loads the data before the worker is active, so
+   the worker loads it itself; the server answers unchanged files with 304. One
+   by one: a missing file (places.json is optional) or an error does not stop
+   the installation and keeps the old copy. */
 function loadData() {
   return caches.open(DATA_CACHE).then((c) => Promise.all(DATA.map((path) =>
-    fetch(path, { cache: "no-cache" })
+    fetch(path, { cache: "no-cache", signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS) })
       .then((res) => res.ok ? c.put(path, res) : undefined)
       .catch(() => {}))));
 }
 
+/* The new worker takes over at once instead of waiting until every page is
+   closed: an installed app is rarely closed, and visitors would keep the old
+   version for days. Open pages keep working, because they load all their
+   modules at the start and nothing from the shell later. Whoever adds a
+   dynamic import() has to reconsider this. */
 // The worker's own type of self; TypeScript only knows the shared one.
 const worker = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 
@@ -115,8 +125,8 @@ worker.addEventListener("activate", (event) => {
   );
 });
 
-/* Startseite im Hintergrund erneuern, damit der nächste Besuch nicht mit
-   einem Tage alten Starttag beginnt. Offline bleibt die alte Kopie. */
+/* Renews the start page in the background, so that the next visit does not
+   begin with a first day from days ago. Offline the old copy stays. */
 /** @param {Request | string} req */
 function refreshPage(req) {
   return fetch(req)
@@ -126,6 +136,56 @@ function refreshPage(req) {
     .catch(() => {});
 }
 
+/* Resolves only when the whole body is here: a connection can also hang after
+   the headers. */
+/** @param {Request} req */
+async function loadFresh(req) {
+  const res = await fetch(req, { signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS) });
+  await res.clone().arrayBuffer();
+  return res;
+}
+
+/* Keeps a 404 (e.g. places.json removed) but no server error, which would
+   overwrite the last known data. */
+/**
+ * @param {Request} req
+ * @param {Response} res
+ */
+async function keepData(req, res) {
+  if (!res.ok && res.status !== 404) return;
+  const copy = res.clone();
+  await (await caches.open(DATA_CACHE)).put(req, copy);
+}
+
+/* New data, or the older copy when the network fails or takes too long. The
+   request goes on in that case, so the next visit has the new data. */
+/** @param {FetchEvent} event */
+function answerData(event) {
+  const req = event.request;
+  const fresh = loadFresh(req);
+  event.waitUntil(fresh.then((res) => keepData(req, res)).catch(() => {}));
+  const older = caches.match(req);
+  const late = new Promise((resolve) => { setTimeout(resolve, PATIENCE_MS); })
+    .then(() => older)
+    .then((copy) => copy ?? fresh);
+  const orOlder = fresh.catch(async (err) => {
+    const copy = await older;
+    if (copy) return copy;
+    throw err;
+  });
+  return Promise.race([orOlder, late]);
+}
+
+/* "index.html" and "./" are the same start page, also with a query (a link
+   with a campaign parameter, the start address of an installed app). Only
+   "./" is in the cache: serve redirects "index.html" there, and the browser
+   refuses a redirected response for a navigation. */
+/** @param {URL} url */
+function isStartPage(url) {
+  const start = new URL("./", /** @type {string} */ (/** @type {unknown} */ (self.location)));
+  return url.pathname === start.pathname || url.pathname === `${start.pathname}index.html`;
+}
+
 worker.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -133,31 +193,12 @@ worker.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (url.pathname.includes("/data/")) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          // 404 merken (z. B. places.json entfernt), Serverfehler nicht:
-          // sie würden die letzten bekannten Daten überschreiben.
-          if (res.ok || res.status === 404) {
-            const copy = res.clone();
-            event.waitUntil(caches.open(DATA_CACHE).then((c) => c.put(req, copy)));
-          }
-          return res;
-        })
-        // Without a copy this resolves to nothing, which the browser reports
-        // as a network error, like the failed fetch itself.
-        .catch(() => /** @type {Promise<Response>} */ (caches.match(req)))
-    );
+    event.respondWith(answerData(event));
     return;
   }
 
-  /* „index.html“ und „./“ sind dieselbe Startseite, im Cache liegt nur „./“:
-     serve leitet „index.html“ dorthin um, und eine umgeleitete Antwort lehnt
-     der Browser für eine Navigation ab. */
   const navigation = req.mode === "navigate";
-  const start = new URL("./", /** @type {string} */ (/** @type {unknown} */ (self.location))).href;
-  url.hash = "";
-  const page = navigation && url.href === start + "index.html" ? start : req;
+  const page = navigation && isStartPage(url) ? new URL("./", /** @type {string} */ (/** @type {unknown} */ (self.location))).href : req;
 
   const cached = caches.match(page);
   event.respondWith(cached.then((hit) =>

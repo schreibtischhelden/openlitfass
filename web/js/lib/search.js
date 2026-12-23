@@ -132,3 +132,17 @@ export function debounce(fn, delay) {
     cancel
   };
 }
+
+/**
+ * The entry of a list that the arrow keys select next.
+ *
+ * @param {number} active Selected entry, -1 for none.
+ * @param {1 | -1} step Arrow down or up.
+ * @param {number} count Number of entries, at least one.
+ * @returns {number} Wraps at both ends; with none selected, down starts at the
+ *   first and up at the last entry.
+ */
+export function nextIndex(active, step, count) {
+  if (active < 0) return step > 0 ? 0 : count - 1;
+  return (active + step + count) % count;
+}

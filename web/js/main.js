@@ -1,7 +1,7 @@
-/* openLitfass – entry of the app (index.html): loads the data and starts it
+/* openLitfass – entry of the app (index.html): takes the data and starts it
    Plain JavaScript without dependencies and without a build step.
 
-   Data, written by fetch and build-site (https://docs.openlitfass.org/?page=data-formats):
+   Data, requested by data.js, written by fetch and build-site (https://docs.openlitfass.org/?page=data-formats):
      data/events.json      events
      data/categories.json  categories with their icons, in the order of the menu
      data/sources.json     sources, for "Quelle: …" and the page "Über"
@@ -10,15 +10,17 @@
 
    lib/ holds logic without DOM, ui/ the controls, views/ the pages. filters.js
    changes what the list shows, router.js shows the view for the address. */
-import { bindFilters, showList } from "./filters.js";
+import { data } from "./data.js";
+import { bindFilters, refreshShownList } from "./filters.js";
 import { t } from "./i18n.js";
 import { subscribeOptions } from "./lib/feeds.js";
-import { escapeHtml } from "./lib/html.js";
+import { html, setHtml } from "./lib/html.js";
 import { bindPaging } from "./paging.js";
 import { route } from "./router.js";
 import { $, bindElements, el, feeds, saved, state, todayISO } from "./state.js";
 import { syncSavedCount, toggleStar, updateLongStrip } from "./ui/cards.js";
 import { buildFilterPanel, syncFilters } from "./ui/filter-panel.js";
+import { focusText } from "./ui/focus.js";
 import { measureSticky, scrollToNow, updateColumns } from "./ui/layout.js";
 import { buildNearMenu } from "./ui/near.js";
 import { openSubscribe } from "./ui/share.js";
@@ -31,22 +33,15 @@ import { bindSettings } from "./views/settings.js";
 const REFRESH_MS = 60 * 1000;
 const RESIZE_DELAY_MS = 120;
 
-/** @param {string} path */
-async function getJSON(path) {
-  const res = await fetch(path);
-  if (!res.ok) throw new Error(`${path}: ${res.status}`);
-  return res.json();
-}
-
 /** @param {PlacesFile} file */
 function setPlaces({ places, types, holidayDates }) {
+  el.navPlaces.hidden = !places?.length;
   if (!places?.length) return;
   state.places = places;
   state.placeById = new Map(places.map((place) => [place.id, place]));
   state.placeTypes = types || [];
   state.placeTypeIcons = new Map(state.placeTypes.map((type) => [type.name, type.icon]));
   state.holidays = new Set(holidayDates || []);
-  el.navPlaces.hidden = false;
 }
 
 /** @param {Category[]} categories */
@@ -77,14 +72,8 @@ function setEvents({ events, generatedAt }) {
 
 // Without events the app cannot start, everything else may be missing.
 async function loadData() {
-  const [events, categories, sources, site, places] = await Promise.allSettled([
-    getJSON("data/events.json"),
-    getJSON("data/categories.json"),
-    getJSON("data/sources.json"),
-    getJSON("data/site.json"),
-    getJSON("data/places.json")
-  ]);
-  if (places.status === "fulfilled") setPlaces(places.value);
+  const [events, categories, sources, site, places] = await data;
+  setPlaces(places.status === "fulfilled" ? places.value : {});
   if (site.status === "fulfilled") state.site = site.value || {};
   if (sources.status === "fulfilled") state.sources = new Map((sources.value.sources || []).map((/** @type {SourceInfo} */ s) => [s.name, s]));
   if (categories.status === "fulfilled") setCategories(categories.value.categories || []);
@@ -113,9 +102,18 @@ function bindList() {
     e.preventDefault();
     state.period = "tag";
     state.anchor = "";
+    state.openedId = "";
     if (location.hash) history.pushState(null, "", location.pathname + location.search);
     route();
     scrollToNow();
+  });
+}
+
+// "#main" is no address of a view, so the skip link must not change the hash.
+function bindSkipLink() {
+  /** @type {HTMLElement} */ (document.querySelector(".skip-link")).addEventListener("click", (e) => {
+    e.preventDefault();
+    focusText(el.main);
   });
 }
 
@@ -126,7 +124,7 @@ function bindWindow() {
     resizeTimer = setTimeout(() => {
       updateColumns();
       measureSticky();
-      updateLongStrip();
+      updateLongStrip({ remeasure: true });
     }, RESIZE_DELAY_MS);
   });
   let frame = 0;
@@ -150,7 +148,7 @@ function keepCurrent() {
       shownDay = today;
       syncToolbar();
     }
-    if (!document.hidden) showList();
+    if (!document.hidden) refreshShownList();
   };
   setInterval(refresh, REFRESH_MS);
   document.addEventListener("visibilitychange", refresh);
@@ -172,12 +170,13 @@ async function start() {
   bindPaging();
   bindList();
   bindWindow();
+  bindSkipLink();
   route();
   keepCurrent();
 }
 
 function registerWorker() {
-  if (!("serviceWorker" in navigator) || (location.protocol !== "https:" && location.hostname !== "localhost")) return;
+  if (!window.isSecureContext || !("serviceWorker" in navigator)) return;
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js").catch((err) => console.warn("Service Worker:", err));
   });
@@ -188,5 +187,5 @@ registerWorker();
 start().catch((err) => {
   console.error(err);
   el.empty.hidden = false;
-  el.empty.innerHTML = `<strong>${escapeHtml(t("common.loadError"))}</strong>`;
+  setHtml(el.empty, html`<strong>${t("common.loadError")}</strong>`);
 });

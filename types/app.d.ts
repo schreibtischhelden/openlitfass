@@ -39,6 +39,7 @@ interface AppState {
   placeId: string;
   detailId: string;
   detailFrom: import("../web/js/lib/route.js").View;
+  openedId: string;
   cameFromList: boolean;
   cameFromPlaces: boolean;
 }
@@ -59,6 +60,7 @@ interface AppElements {
   resultCount: HTMLElement;
   groups: HTMLElement;
   empty: HTMLElement;
+  listHeading: HTMLElement;
   viewList: HTMLElement;
   viewDetail: HTMLElement;
   viewAbout: HTMLElement;

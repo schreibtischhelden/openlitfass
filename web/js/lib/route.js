@@ -8,6 +8,19 @@ const PERIOD = /^(tag|wochenende|woche)\/(\d{4}-\d{2}-\d{2})$/;
 const NAMED = /** @type {Map<string, View>} */ (new Map([["", "list"], ["gemerkt", "saved"], ["ueber", "about"], ["einstellungen", "settings"], ["orte", "places"]]));
 
 /**
+ * @param {string} hash As in location.hash, with or without "#".
+ * @returns {string} Decoded, without "#". Empty, the address of the list, for
+ *   a hash that is not valid percent-encoding, such as "#%".
+ */
+export function decodeHash(hash) {
+  try {
+    return decodeURIComponent(hash.replace(/^#/, ""));
+  } catch {
+    return "";
+  }
+}
+
+/**
  * @param {string} hash Decoded, without "#".
  * @returns {{ view: View, id?: string, period?: import("./dates.js").Period, day?: string }}
  *   id of the place or event; period and day for a link to a period.

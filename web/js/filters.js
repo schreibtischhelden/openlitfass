@@ -9,7 +9,7 @@ import { measureSticky, scrollToNow } from "./ui/layout.js";
 import { Near } from "./ui/near.js";
 import { Suggest } from "./ui/suggest.js";
 import { syncToolbar } from "./ui/toolbar.js";
-import { renderList } from "./views/list.js";
+import { refreshList, renderList } from "./views/list.js";
 
 /** @typedef {import("./lib/filter.js").Attribute} Attribute */
 
@@ -31,6 +31,11 @@ export function showList() {
     syncToolbar();
   }
   if (isListView()) renderList();
+}
+
+/** Brings the time status of the list up to date, if it is the current view. */
+export function refreshShownList() {
+  if (isListView() && !searchRedraw.pending()) refreshList();
 }
 
 function applyFilters({ scroll = true } = {}) {
