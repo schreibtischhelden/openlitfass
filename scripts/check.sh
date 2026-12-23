@@ -51,6 +51,19 @@
 #                               warns about slowdowns above BENCH_THRESHOLD
 #                               percent (default 15)
 #
+#   scripts/check.sh clean      remove the images and leftover containers of
+#                               this checkout (not the shared caches)
+#
+# Several checkouts (git worktrees) can run the checks at the same time. The
+# images and containers carry the id of the checkout, a checksum of its path
+# (CHECK_ID overrides it): openlitfass:e2e-<id>, openlitfass:check-<id> and
+# ol-e2e-site-<id>-<pid>. All have the label openlitfass.checkout=<path>:
+#   docker images --filter label=openlitfass.checkout
+#   docker ps -a --filter label=openlitfass.checkout
+# npm modules go into anonymous volumes that are removed with their
+# container. Only the caches are shared, all safe for parallel use:
+# ol-gocache, ol-gomod, ol-lintcache and ol-trivycache (volumes).
+#
 # Works from any directory, in Git Bash on Windows as well. Set GH_TOKEN to
 # let zizmor run its online audits too. With CHECK_SARIF_DIR set (CI),
 # workflows and image also write SARIF reports there for code scanning.
@@ -69,15 +82,19 @@ set -eu
 GOVULNCHECK_VERSION=v1.10.0
 BENCHSTAT_VERSION=v0.0.0-20261117185222-4febdb082b2c # golang.org/x/perf has no tags
 
-# Image tag for the local scan; CI's image.yml scans its own build.
-CHECK_IMAGE=${CHECK_IMAGE:-openlitfass:check}
-
 # Keep Git Bash from rewriting container paths such as /src.
 export MSYS_NO_PATHCONV=1
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 # Docker Desktop on Windows needs C:/... rather than /c/...
 host_repo=$(cd "$repo" && { pwd -W 2>/dev/null || pwd; })
+
+# Names that one checkout must not share with another, see above.
+CHECK_ID=${CHECK_ID:-$(printf '%s' "$host_repo" | cksum | cut -d ' ' -f 1)}
+checkout_label="openlitfass.checkout=$host_repo"
+e2e_image="openlitfass:e2e-$CHECK_ID"
+# Image tag for the local scan; CI's image.yml scans its own build.
+CHECK_IMAGE=${CHECK_IMAGE:-openlitfass:check-$CHECK_ID}
 
 tool_image() {
 	sed -n "s/^FROM \([^ ]*\) AS $1\$/\1/p" "$repo/scripts/check-tools/Dockerfile"
@@ -152,10 +169,11 @@ check_lint_js() {
 		lint --error-on-warnings
 }
 
-# The modules get a volume of their own, so a run does not empty the one a
-# running e2e check uses. Both projects run, also after a finding.
+# The modules go into an anonymous volume (--rm removes it): npm ci installs
+# from scratch anyway, and no other run can empty it. Both projects run, also
+# after a finding.
 check_types() {
-	docker run --rm -v "$host_repo:/src" -v ol-types-modules:/src/e2e/node_modules -w /src/e2e \
+	docker run --rm -v "$host_repo:/src" -v /src/e2e/node_modules -w /src/e2e \
 		"$node_image" \
 		sh -c 'npm ci --ignore-scripts && npm audit signatures || exit 1
 			status=0
@@ -220,8 +238,10 @@ trivy() {
 		"$@"
 }
 
+# --cache-backend memory: Trivy locks its scan cache on disk, so a second
+# run sharing ol-trivycache would fail or wait; the databases stay cached.
 check_image() {
-	docker build -q -t "$CHECK_IMAGE" -f "$host_repo/Containerfile" "$host_repo" >/dev/null
+	docker build -q -t "$CHECK_IMAGE" --label "$checkout_label" -f "$host_repo/Containerfile" "$host_repo" >/dev/null
 	for cmd in fetch build-site serve; do
 		docker run --rm "$CHECK_IMAGE" "$cmd" -h | grep -q "^  $cmd " || {
 			echo "the image does not run $cmd" >&2
@@ -229,10 +249,10 @@ check_image() {
 		}
 	done
 	if [ -n "${CHECK_SARIF_DIR:-}" ]; then
-		trivy image --scanners vuln --ignore-unfixed --format sarif --output /out/trivy-image.sarif "$CHECK_IMAGE"
+		trivy image --cache-backend memory --scanners vuln --ignore-unfixed --format sarif --output /out/trivy-image.sarif "$CHECK_IMAGE"
 	fi
 	# Only what can be fixed by an update; unfixed CVEs would block forever.
-	trivy image --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$CHECK_IMAGE"
+	trivy image --cache-backend memory --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$CHECK_IMAGE"
 	trivy config --severity CRITICAL,HIGH --exit-code 1 /src/Containerfile
 }
 
@@ -241,7 +261,7 @@ check_pushed() {
 	failed=""
 	for platform in ${CHECK_PLATFORMS:-linux/amd64 linux/arm64}; do
 		echo "--- $platform"
-		trivy image --image-src remote --platform "$platform" \
+		trivy image --cache-backend memory --image-src remote --platform "$platform" \
 			--scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$CHECK_IMAGE" ||
 			failed="$failed $platform"
 	done
@@ -269,12 +289,12 @@ check_e2e() {
 	docker run --rm -e E2E_DATE -v "$host_repo:/src" -w /src/e2e "$node_image" \
 		node prepare-instance.js .instance
 
-	docker build -q -t openlitfass:e2e -f "$host_repo/Containerfile" "$host_repo" >/dev/null
-	e2e_site=ol-e2e-site-$$
+	docker build -q -t "$e2e_image" --label "$checkout_label" -f "$host_repo/Containerfile" "$host_repo" >/dev/null
+	e2e_site=ol-e2e-site-$CHECK_ID-$$
 	trap 'docker rm -f "$e2e_site" >/dev/null 2>&1 || true' EXIT
-	docker run -d --name "$e2e_site" -e OL_STATIC_PAGES=true -e OL_EMBED=true \
+	docker run -d --name "$e2e_site" --label "$checkout_label" -e OL_STATIC_PAGES=true -e OL_EMBED=true \
 		-v "$host_repo/e2e/.instance:/instance:ro" \
-		openlitfass:e2e serve -interval 0 -public /tmp/public /instance >/dev/null
+		"$e2e_image" serve -interval 0 -public /tmp/public /instance >/dev/null
 	tries=60
 	until docker exec "$e2e_site" wget -qO /dev/null http://127.0.0.1:8080/healthz 2>/dev/null; do
 		tries=$((tries - 1))
@@ -290,7 +310,7 @@ check_e2e() {
 	status=0
 	# shellcheck disable=SC2086 # word splitting of E2E_ARGS is wanted
 	docker run --rm --ipc=host --network "container:$e2e_site" -e CI -e E2E_DATE \
-		-v "$host_repo:/src" -v ol-e2e-modules:/src/e2e/node_modules -w /src/e2e \
+		-v "$host_repo:/src" -v /src/e2e/node_modules -w /src/e2e \
 		"$playwright_image" \
 		sh -c 'npm ci --ignore-scripts && npm audit signatures && npx playwright test "$@"' e2e ${E2E_ARGS:-} || status=$?
 	if [ "$status" -ne 0 ]; then docker logs "$e2e_site" >&2; fi
@@ -341,6 +361,20 @@ check_bench() {
 		}' "$work/benchstat.txt"
 }
 
+# Removes only what carries this checkout's label or id. The image of an
+# earlier build is left without a tag; prune removes those.
+check_clean() {
+	containers=$(docker ps -aq --filter "label=$checkout_label")
+	if [ -n "$containers" ]; then
+		# shellcheck disable=SC2086 # one id per line
+		docker rm -f -v $containers
+	fi
+	for image in "$e2e_image" "openlitfass:check-$CHECK_ID"; do
+		if docker image inspect "$image" >/dev/null 2>&1; then docker rmi "$image"; fi
+	done
+	docker image prune -f --filter "label=$checkout_label"
+}
+
 run() {
 	echo "==> $1"
 	# Function names cannot contain "-".
@@ -354,10 +388,11 @@ fi
 for step in "$@"; do
 	case $step in
 	fmt | vet | lint | tidy | verify | test | lint-js | types | js | smoke | vuln | workflows | image | pushed | bench | fuzz | e2e) run "$step" ;;
+	clean) run "$step" ;;
 	*)
-		echo "unknown check: $step (fmt, vet, lint, tidy, verify, test, lint-js, types, js, smoke, vuln, workflows, image, pushed, bench, fuzz, e2e)" >&2
+		echo "unknown check: $step (fmt, vet, lint, tidy, verify, test, lint-js, types, js, smoke, vuln, workflows, image, pushed, bench, fuzz, e2e, clean)" >&2
 		exit 2
 		;;
 	esac
 done
-echo "==> all checks passed"
+if [ "$*" != clean ]; then echo "==> all checks passed"; fi
