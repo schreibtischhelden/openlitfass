@@ -181,10 +181,30 @@ func parseCalendar(s string) (events []vevent, calTZ string) {
 	return events, calTZ
 }
 
+// zoneCache holds the time zones loaded during one parse run, by name, so
+// that each is unpacked only once. An unknown name is kept as nil. A nil
+// zoneCache loads without keeping.
+type zoneCache map[string]*time.Location
+
+// load returns the time zone name, or nil when it is unknown.
+func (c zoneCache) load(name string) *time.Location {
+	if l, ok := c[name]; ok {
+		return l
+	}
+	l, err := time.LoadLocation(name)
+	if err != nil {
+		l = nil
+	}
+	if c != nil {
+		c[name] = l
+	}
+	return l
+}
+
 // parseICalTime returns the instant and whether it is a date-only value.
 // A date or floating time without TZID or calTZ is in loc, the instance
 // timezone.
-func parseICalTime(p icalProp, calTZ string, loc *time.Location) (time.Time, bool, error) {
+func parseICalTime(p icalProp, calTZ string, loc *time.Location, zones zoneCache) (time.Time, bool, error) {
 	v := strings.TrimSpace(p.value)
 	if strings.EqualFold(p.params["VALUE"], "DATE") || len(v) == 8 {
 		t, err := time.ParseInLocation("20060102", v, loc)
@@ -199,7 +219,7 @@ func parseICalTime(p icalProp, calTZ string, loc *time.Location) (time.Time, boo
 		tz = calTZ
 	}
 	if tz != "" {
-		if l, err := time.LoadLocation(strings.TrimPrefix(tz, "/")); err == nil {
+		if l := zones.load(strings.TrimPrefix(tz, "/")); l != nil {
 			loc = l
 		}
 		// Unknown zone names (e.g. Windows "W. Europe Standard Time"):

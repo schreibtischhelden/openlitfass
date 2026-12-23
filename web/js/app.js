@@ -531,7 +531,16 @@
 
   // ---- Suche ----
   // js/search.js: Vergleichsform und Prüfung je Termin.
-  const { fold, matcher } = window.openLitfassSearch;
+  const { matcher, suggestionIndex, suggest, debounce } = window.openLitfassSearch;
+
+  // Der Aufbau der Liste kostet bei vielen Treffern weit mehr als ein
+  // Tastendruck dauert, deshalb erst in einer Tipppause. 300 ms liegen über
+  // dem mittleren Tastenabstand am Schreibtisch (rund 240 ms).
+  const SEARCH_DELAY_MS = 300;
+  const searchRedraw = debounce(() => {
+    syncDateNav();
+    renderList();
+  }, SEARCH_DELAY_MS);
 
   // ---- Preis ----
   // js/price.js; fehlt das Skript (alte Kopie im Cache), lieber kein Preis
@@ -968,45 +977,15 @@
   let suggestItems = [];
   let suggestActive = -1;
 
-  // "KINO" -> "Kino": Versalien aus Ortsnamen lesbar machen.
-  function niceWord(w) {
-    return w.length > 3 && w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w;
-  }
-
+  // Der Index der Namen entsteht beim ersten Vorschlag und bleibt, bis sich
+  // die Daten oder der Tag ändern (js/search.js).
+  let suggestCache = null;
   function buildSuggestions(query) {
-    const q = fold(query.trim());
-    if (q.length < 2) return [];
     const today = todayISO();
-    const pools = { place: new Map(), type: new Map(), name: new Map() };
-    const add = (pool, label) => {
-      if (!label) return;
-      const key = fold(label);
-      const hit = pool.get(key);
-      if (hit) hit.count++;
-      else pool.set(key, { key, label, count: 1 });
-    };
-    for (const ev of state.events) {
-      if (ev.date < today) continue;
-      const place = ev.location && ev.location.name;
-      add(pools.place, place);
-      if (place) {
-        // Einzelwörter nur, wenn der Name aus mehreren besteht.
-        const words = [...new Set(place.split(/[\s,/–-]+/).filter((w) => w.length >= 4))];
-        if (words.length > 1) words.forEach((w) => add(pools.place, niceWord(w)));
-      }
-      add(pools.type, ev.category);
-      add(pools.name, ev.title);
+    if (!suggestCache || suggestCache.events !== state.events || suggestCache.today !== today) {
+      suggestCache = { events: state.events, today, index: suggestionIndex(state.events, today) };
     }
-    const rank = (e) => (e.key.startsWith(q) ? 0 : e.key.includes(" " + q) ? 1 : 2);
-    const out = [];
-    for (const t of SUGGEST) {
-      [...pools[t.key].values()]
-        .filter((e) => e.key.includes(q))
-        .sort((a, b) => rank(a) - rank(b) || b.count - a.count || a.label.localeCompare(b.label, "de"))
-        .slice(0, t.max)
-        .forEach((e) => out.push({ type: t.key, label: e.label, count: e.count }));
-    }
-    return out;
+    return suggest(suggestCache.index, query, SUGGEST);
   }
 
   function highlight(label, query) {
@@ -1091,6 +1070,7 @@
         const act = $(`sg-${suggestActive}`);
         if (act) act.scrollIntoView({ block: "nearest" });
       } else if (e.key === "Enter") {
+        searchRedraw.flush();
         if (suggestActive >= 0 && suggestItems[suggestActive]) {
           e.preventDefault();
           applySuggestion(suggestItems[suggestActive]);
@@ -1131,8 +1111,9 @@
     el.searchInput.addEventListener("input", (e) => {
       state.search = e.target.value.trim().toLowerCase();
       if (el.searchClear) el.searchClear.hidden = !state.search;
-      syncDateNav();
-      renderList();
+      // Leeren wirkt sofort, Tippen erst in der Pause.
+      searchRedraw.schedule();
+      if (!state.search) searchRedraw.flush();
       updateSuggestions();
     });
     bindSuggestions();
@@ -1450,6 +1431,12 @@
   }
 
   function renderList() {
+    // Jeder andere Aufbau zeigt bereits die aktuelle Suche: der noch wartende
+    // ist damit erledigt.
+    if (searchRedraw.pending()) {
+      searchRedraw.cancel();
+      syncDateNav();
+    }
     if (state.view !== "list" && state.view !== "saved") return;
     const { events: results, noCoords } = filterEvents();
     const savedView = state.view === "saved";

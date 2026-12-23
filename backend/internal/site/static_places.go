@@ -215,11 +215,14 @@ func assignPlaces(out string, pl *places.File, events []staticEvent, l *slog.Log
 	if err := writeJSON(path, o); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
+	// events were read from the same file: take over the places resolved
+	// above instead of matching a second time.
+	placeIDs := make(map[string]string, len(o.Events))
+	for _, e := range o.Events {
+		placeIDs[e.ID] = e.PlaceID
+	}
 	for i := range events {
-		events[i].PlaceID = ""
-		if p, _ := pl.PlaceFor(events[i].Event); p != nil {
-			events[i].PlaceID = p.ID
-		}
+		events[i].PlaceID = placeIDs[events[i].ID]
 	}
 	return nil
 }
