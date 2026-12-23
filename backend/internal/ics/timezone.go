@@ -5,13 +5,46 @@ import (
 	"time"
 )
 
+// ZoneCache keeps rendered VTIMEZONE blocks, so that calendars sharing a
+// time zone and years compute its offset changes only once. The zero value
+// is ready to use; it is not safe for concurrent use.
+type ZoneCache struct{ blocks map[zoneKey][]byte }
+
+type zoneKey struct {
+	loc         *time.Location
+	first, last int // years of the first and the last event
+}
+
+// write writes the VTIMEZONE for events between minDate and maxDate, from
+// the cache if it holds it. A nil cache keeps nothing.
+func (c *ZoneCache) write(w *lineWriter, loc *time.Location, minDate, maxDate string) {
+	key := zoneKey{loc, parseDate(minDate).Year(), parseDate(maxDate).Year()}
+	if c == nil {
+		writeTimezone(w, key)
+		return
+	}
+	block, ok := c.blocks[key]
+	if !ok {
+		bw := &lineWriter{}
+		writeTimezone(bw, key)
+		block = bw.buf.Bytes()
+		if c.blocks == nil {
+			c.blocks = map[zoneKey][]byte{}
+		}
+		c.blocks[key] = block
+	}
+	w.buf.Write(block)
+}
+
 // writeTimezone writes the VTIMEZONE that RFC 5545 requires for the TZID
 // of timed events. It lists the zone's actual offset changes from the
-// year before minDate to the end of maxDate's year, read from Go's time
-// zone data, so it is right for every zone and needs no rules table.
-func writeTimezone(w *lineWriter, loc *time.Location, minDate, maxDate string) {
-	from := time.Date(parseDate(minDate).Year()-1, 1, 1, 0, 0, 0, 0, time.UTC)
-	to := time.Date(parseDate(maxDate).Year()+1, 1, 1, 0, 0, 0, 0, time.UTC)
+// year before the first event to the end of the last event's year, read
+// from Go's time zone data, so it is right for every zone and needs no
+// rules table.
+func writeTimezone(w *lineWriter, key zoneKey) {
+	loc := key.loc
+	from := time.Date(key.first-1, 1, 1, 0, 0, 0, 0, time.UTC)
+	to := time.Date(key.last+1, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	w.line("BEGIN:VTIMEZONE")
 	w.prop("TZID", tzid(loc))

@@ -79,6 +79,7 @@ func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.C
 		SiteURL:     siteURL,
 		Location:    clk.Loc,
 		Stamp:       stamp,
+		Zones:       &ics.ZoneCache{},
 	}
 	write := func(rel string, cal ics.Calendar) error {
 		path := filepath.Join(out, filepath.FromSlash(rel))
