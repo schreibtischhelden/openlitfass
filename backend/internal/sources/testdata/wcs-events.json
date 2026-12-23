@@ -1,0 +1,47 @@
+[
+  {
+    "title": "<strong>Eltern&nbsp;&amp;&nbsp;Kind</strong> &#8211; Caf\u00e9\u00ad treff\r\n",
+    "id": 1,
+    "timestamp": 1798106400,
+    "start": "2026-12-08T10:00:00+00:00",
+    "end": "2026-12-08T11:30:00+00:00",
+    "visible": true,
+    "permalink": "/class/eltern-kind/?wcs_timestamp=1798106400",
+    "terms": {
+      "wcs_type": [{ "slug": "kurse", "name": "Spiel &amp; Spa\u00df" }],
+      "wcs_room": [{ "slug": "cafe", "name": "Caf\u00e9 <em>(EG)</em>" }]
+    }
+  },
+  {
+    "title": "Relativ ohne Schr\u00e4gstrich",
+    "id": 2,
+    "timestamp": 1798106400,
+    "start": "2026-12-08T12:00:00+00:00",
+    "visible": true,
+    "permalink": "class/relativ/"
+  },
+  {
+    "title": "Skript-Link",
+    "id": 3,
+    "timestamp": 1798106400,
+    "start": "2026-12-08T13:00:00+00:00",
+    "visible": true,
+    "permalink": "javascript:alert(1)"
+  },
+  {
+    "title": "Kaputter Link",
+    "id": 4,
+    "timestamp": 1798106400,
+    "start": "2026-12-08T14:00:00+00:00",
+    "visible": true,
+    "permalink": "https://exa mple.org/"
+  },
+  {
+    "title": "Ohne Link",
+    "id": 5,
+    "timestamp": 1798106400,
+    "start": "2026-12-08T15:00:00+00:00",
+    "visible": true,
+    "permalink": ""
+  }
+]
