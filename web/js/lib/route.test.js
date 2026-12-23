@@ -1,7 +1,7 @@
 // Unit tests for lib/route.js. Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseRoute } from "./route.js";
+import { decodeHash, parseRoute } from "./route.js";
 
 for (const [hash, want] of [
   ["", { view: "list" }],
@@ -17,4 +17,15 @@ for (const [hash, want] of [
   ["tag/morgen", { view: "detail", id: "tag/morgen" }]
 ]) {
   test(`parseRoute reads #${hash}`, () => assert.deepEqual(parseRoute(hash), want));
+}
+
+for (const [hash, want] of [
+  ["#ort/caf%C3%A9", "ort/café"],
+  ["gemerkt", "gemerkt"],
+  ["#", ""],
+  ["#%", ""],
+  ["#termin/%E0", ""],
+  ["#ort/%zz", ""]
+]) {
+  test(`decodeHash reads ${hash}`, () => assert.equal(decodeHash(hash), want));
 }

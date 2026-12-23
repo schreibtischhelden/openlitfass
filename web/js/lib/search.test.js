@@ -114,3 +114,15 @@ test("suggest ranks start of name, then start of word, then count and label, per
   assert.equal(S.suggest(index, "flohmarkt", TYPES).length, 1);
   assert.equal(index.name.length, 6);
 });
+
+for (const [name, active, step, count, want] of [
+  ["down with no selection selects the first", -1, 1, 4, 0],
+  ["up with no selection selects the last", -1, -1, 4, 3],
+  ["down moves one on", 1, 1, 4, 2],
+  ["up moves one back", 2, -1, 4, 1],
+  ["down wraps from the last", 3, 1, 4, 0],
+  ["up wraps from the first", 0, -1, 4, 3],
+  ["a single entry stays selected", 0, 1, 1, 0]
+]) {
+  test(`nextIndex: ${name}`, () => assert.equal(S.nextIndex(active, step, count), want));
+}

@@ -5,7 +5,7 @@
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { escapeHtml, highlight } from "../lib/html.js";
-import { suggest, suggestionIndex } from "../lib/search.js";
+import { nextIndex, suggest, suggestionIndex } from "../lib/search.js";
 import { state, todayISO } from "../state.js";
 
 const TYPES = [
@@ -93,8 +93,7 @@ export class Suggest {
   }
 
   #move(step) {
-    const n = this.#items.length;
-    this.#active = (this.#active + step + n) % n;
+    this.#active = nextIndex(this.#active, step, this.#items.length);
     this.#render();
     document.getElementById(`sg-${this.#active}`)?.scrollIntoView({ block: "nearest" });
   }
