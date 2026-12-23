@@ -450,11 +450,11 @@
     });
   }
 
-  function dayHeading(dateStr) {
+  function dayHeading(dateStr, now = instanceNow()) {
     const d = parseDate(dateStr);
     const base = `${WEEKDAYS_SHORT[d.getDay()]} ${d.getDate()}. ${MONTHS_SHORT[d.getMonth()]}`;
-    if (dateStr === todayISO()) return `${STR.today} · ${base}`;
-    if (dateStr === iso(addDays(instanceNow(), 1))) return `${STR.tomorrow} · ${base}`;
+    if (dateStr === iso(now)) return `${STR.today} · ${base}`;
+    if (dateStr === iso(addDays(now, 1))) return `${STR.tomorrow} · ${base}`;
     return base;
   }
   function longDate(dateStr) {
@@ -528,6 +528,10 @@
     if (h < 48) return `vor ${h} Std.`;
     return `am ${date.getDate()}. ${MONTHS_SHORT[date.getMonth()]}`;
   }
+
+  // ---- Suche ----
+  // js/search.js: Vergleichsform und Prüfung je Termin.
+  const { fold, matcher } = window.openLitfassSearch;
 
   // ---- Preis ----
   // js/price.js; fehlt das Skript (alte Kopie im Cache), lieber kein Preis
@@ -964,10 +968,6 @@
   let suggestItems = [];
   let suggestActive = -1;
 
-  // Vergleichsform: klein, ohne Akzente, ß = ss ("Weißensee" ~ "weissensee").
-  function fold(s) {
-    return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss");
-  }
   // "KINO" -> "Kino": Versalien aus Ortsnamen lesbar machen.
   function niceWord(w) {
     return w.length > 3 && w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w;
@@ -1421,6 +1421,8 @@
     // Die Suche gilt über alle Daten hinweg, nicht nur im Zeitraum.
     const [from, to] = ignoreRange || state.search ? [today, "9999-12-31"] : currentRange();
 
+    const matches = state.search ? matcher(state.search) : null;
+
     let events = state.events.filter((ev) => {
       if (ev.date < today) return false;
       if (savedOnly) return saved.has(ev.id);
@@ -1430,12 +1432,8 @@
       for (const a of ATTRS) {
         if (state.attrsOn.has(a.key) && !a.test(ev)) return false;
       }
-      if (state.search) {
-        const hay = [ev.title, ev.description, ev.category, ev.organizer, ev.location && ev.location.name]
-          .filter(Boolean).join(" ");
-        // Ohne Akzente, ß = ss: "weissensee" findet "Weißensee".
-        if (!fold(hay).includes(fold(state.search))) return false;
-      }
+      // Ohne Akzente, ß = ss: "weissensee" findet "Weißensee".
+      if (matches && !matches(ev)) return false;
       return true;
     });
     let noCoords = 0;
@@ -1467,13 +1465,15 @@
       if (!groups.has(ev.date)) groups.set(ev.date, []);
       groups.get(ev.date).push(ev);
     });
-    const today = todayISO();
+    // Die Uhr nur einmal je Aufbau lesen: instanceNow ist vergleichsweise teuer.
+    const now = instanceNow();
+    const today = iso(now);
     el.groups.innerHTML = [...groups].map(([date, evs]) => {
-      const heading = `<h2 class="day-heading">${escapeHtml(dayHeading(date))}</h2>`;
-      const long = date === today ? longRunning(evs) : [];
+      const heading = `<h2 class="day-heading">${escapeHtml(dayHeading(date, now))}</h2>`;
+      const long = date === today ? longRunning(evs, now) : [];
       return `<section class="day-group" aria-label="${escapeHtml(longDate(date))}">` +
         (long.length ? `<div class="day-sticky">${heading}${longStripHtml(long)}</div>` : heading) +
-        `<ul class="event-list">${evs.map(cardHtml).join("")}</ul></section>`;
+        `<ul class="event-list">${evs.map((ev) => cardHtml(ev, now, today)).join("")}</ul></section>`;
     }).join("");
     updateColumns(groups.size || 1);
     updateLongStrip();
@@ -1532,7 +1532,8 @@
     return `<span class="category-label">${svg(state.categoryIcons.get(cat) || ICON.fallback)}${escapeHtml(cat)}</span>`;
   }
 
-  function cardHtml(ev) {
+  // now/today: Uhr der Instanz, vom Aufrufer einmal für alle Karten gelesen.
+  function cardHtml(ev, now, today) {
     const time = ev.startTime
       ? `${escapeHtml(ev.startTime)}${ev.endTime ? `<small>– ${escapeHtml(ev.endTime)}</small>` : ""}`
       : `<small>${STR.allDay}</small>`;
@@ -1555,12 +1556,12 @@
       : ev.soldOut ? `<span class="soldout-badge">${STR.soldOut}</span>` : "";
     // Abgesagt schlägt den Zeitstatus: keine "Läuft"-/"Beendet"-Färbung und
     // kein Etikett.
-    const ts = ev.cancelled ? "" : timeState(ev);
+    const ts = ev.cancelled ? "" : timeState(ev, now);
     const tsBadge = ts === "running"
       ? `<span class="running-badge">${STR.running}</span>`
       : ts === "ended" ? `<span class="sr-only">${STR.ended}: </span>` : "";
     const isSaved = saved.has(ev.id);
-    const start = ev.date === todayISO() ? ` data-start="${minutes(ev.startTime) ?? -1}"` : "";
+    const start = ev.date === today ? ` data-start="${minutes(ev.startTime) ?? -1}"` : "";
     return `<li class="event-item"><a class="event-card${ev.cancelled ? " event-card--cancelled" : ""}${ts ? ` event-card--${ts}` : ""}"${start} href="#${encodeURIComponent(ev.id)}">` +
       `<div class="event-card__time">${time}</div>` +
       `<div class="event-card__body">${tsBadge}${cancelled}${categoryLabelHtml(ev.category)}` +
@@ -1579,7 +1580,7 @@
   // Parks, Spielstätten … ohne Datum. build-site resolves each event's place
   // (reference from the source, else the match terms) into ev.placeId.
   function placeForEvent(ev) {
-    return (ev.placeId && state.places.find((p) => p.id === ev.placeId)) || null;
+    return (ev.placeId && state.placeById.get(ev.placeId)) || null;
   }
   function upcomingAt(place) {
     const today = todayISO();
@@ -1751,6 +1752,8 @@
     const otherOrigins = (p.description ? originHtml(p, "description", STR.description) : "") + (p.url ? originHtml(p, "url", STR.website) : "");
     const events = upcomingAt(p);
     const shown = events.slice(0, 30);
+    const now = instanceNow();
+    const today = iso(now);
     el.viewPlace.innerHTML =
       `<div class="detail__bar"><button type="button" class="detail__back" id="placeBack">${svg(ICON.back)} ${STR.allPlaces}</button></div>` +
       placeTypeLabel(p.type) +
@@ -1766,7 +1769,7 @@
       (otherOrigins ? `<p class="place-origins">${otherOrigins}</p>` : "") +
       `<h2 class="place-events-heading">${STR.upcomingHere}${events.length ? ` (${events.length})` : ""}</h2>` +
       (shown.length
-        ? `<ul class="event-list place-events">${shown.map(cardHtml).join("")}</ul>` +
+        ? `<ul class="event-list place-events">${shown.map((ev) => cardHtml(ev, now, today)).join("")}</ul>` +
           (events.length > shown.length ? `<p class="static-more">${STR.moreEvents(events.length - shown.length)}</p>` : "")
         : `<p class="place-none">${STR.noUpcomingHere}</p>`);
     $("placeBack").addEventListener("click", () => {
