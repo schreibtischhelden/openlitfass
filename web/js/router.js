@@ -1,7 +1,7 @@
 /* openLitfass – shows the view for the address, see lib/route.js */
 import { showList } from "./filters.js";
 import { periodStart } from "./lib/dates.js";
-import { parseRoute } from "./lib/route.js";
+import { decodeHash, parseRoute } from "./lib/route.js";
 import { el, state } from "./state.js";
 import { toggleFilterPanel } from "./ui/filter-panel.js";
 import { measureSticky, scrollToNow } from "./ui/layout.js";
@@ -32,7 +32,7 @@ function exists({ view, id }) {
 
 // Links with a former id of an event stay valid.
 function currentHash() {
-  const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
+  const hash = decodeHash(location.hash);
   const id = state.aliasOf.get(hash);
   if (id === undefined) return hash;
   history.replaceState(null, "", `#${encodeURIComponent(id)}`);
