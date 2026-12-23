@@ -53,6 +53,9 @@ type Calendar struct {
 	// Collapse writes daily repeats as one series (see collapse).
 	Collapse bool
 	Events   []model.Event
+	// Zones, shared by calendars rendered one after another, saves
+	// computing the VTIMEZONE for each of them; nil computes it anew.
+	Zones *ZoneCache
 }
 
 // Render returns the calendar as an .ics file (CRLF line ends, lines
@@ -112,7 +115,7 @@ func Render(c Calendar) []byte {
 		}
 	}
 	if minDate != "" {
-		writeTimezone(w, c.Location, minDate, maxDate)
+		c.Zones.write(w, c.Location, minDate, maxDate)
 	}
 
 	stamp := c.Stamp.UTC().Format("20060102T150405Z")

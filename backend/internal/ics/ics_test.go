@@ -201,6 +201,38 @@ func daily(title, start string, dates ...string) []model.Event {
 	return out
 }
 
+func TestRender_SharedZoneCacheDoesNotChangeOutput(t *testing.T) {
+	berlin := cal(false).Location
+	cases := []struct {
+		loc  *time.Location
+		date string
+	}{
+		{berlin, "2027-06-01"},
+		{berlin, "2029-06-01"},
+		{time.UTC, "2027-06-01"},
+		{berlin, "2027-12-01"},
+	}
+	zones := &ZoneCache{}
+	// Twice, so that the second round is served from the cache.
+	for range 2 {
+		for _, tc := range cases {
+			c := cal(false, model.Event{ID: "a-1", Title: "A", Date: tc.date, StartTime: "10:00"})
+			c.Location = tc.loc
+			want := string(Render(c))
+
+			c.Zones = zones
+			got := string(Render(c))
+
+			if got != want {
+				t.Errorf("%v %s with cache:\n%s\nwithout:\n%s", tc.loc, tc.date, got, want)
+			}
+		}
+	}
+	if n := len(zones.blocks); n != 3 { // Berlin 2027 and 2029, UTC 2027
+		t.Errorf("cached blocks = %d, want 3", n)
+	}
+}
+
 func TestCollapse_TimedDailySeriesWithGap(t *testing.T) {
 	// Arrange: five days, the 3rd missing.
 	ev := daily("Hof geöffnet", "09:00", "2026-12-15", "2026-12-16", "2026-12-18", "2026-12-19")
