@@ -1,0 +1,36 @@
+name: E2E
+
+# Browser tests of the front end on Chromium, Firefox and WebKit (e2e/,
+# Playwright). The one step calls scripts/check.sh e2e, which runs the same
+# way locally. It runs on every pull request, without a path filter, so that
+# it can be a required check: a skipped workflow never reports a result.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: browser tests
+        run: scripts/check.sh e2e
+
+      # HTML report and the traces of retried tests.
+      - name: Upload report and traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7

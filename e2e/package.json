@@ -1,0 +1,13 @@
+{
+  "name": "openlitfass-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Cross-engine browser tests of the openLitfass front end (scripts/check.sh e2e)",
+  "license": "MIT",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}
