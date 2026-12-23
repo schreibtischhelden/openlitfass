@@ -1,0 +1,38 @@
+// Copies example-instance/ and moves its events so that FIRST_DAY of the
+// example data falls on E2E_DATE. The site is built with the real clock
+// (static pages and the embed page leave out past events), so the dates have
+// to move with it; the tests then fix the browser clock on E2E_DATE.
+//
+//   E2E_DATE=2026-12-23 node prepare-instance.js <output directory>
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// The second day of the example data: it has two events in two categories,
+// and one earlier event that must not be listed any more.
+const FIRST_DAY = '2026-11-21';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const [out] = process.argv.slice(2);
+const date = process.env.E2E_DATE;
+if (!out || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) {
+  console.error('usage: E2E_DATE=YYYY-MM-DD node prepare-instance.js <output directory>');
+  process.exit(2);
+}
+
+const shift = Date.parse(date) - Date.parse(FIRST_DAY);
+const move = (day) => new Date(Date.parse(day) + shift).toISOString().slice(0, 10);
+
+rmSync(out, { recursive: true, force: true });
+cpSync(join(import.meta.dirname, '..', 'example-instance'), out, { recursive: true });
+
+const file = join(out, 'data', 'events.json');
+const data = JSON.parse(readFileSync(file, 'utf8'));
+for (const event of data.events) event.date = move(event.date);
+data.generatedAt = `${date}T05:00:00Z`;
+writeFileSync(file, JSON.stringify(data, null, 2));
+
+// Guards the tests against an example data set that no longer fits them.
+if (!data.events.some((event) => event.date === date)) {
+  console.error(`no example event on ${FIRST_DAY}: adjust FIRST_DAY and the specs`);
+  process.exit(1);
+}

@@ -36,6 +36,19 @@ updates:
       prefix: chore
       include: scope
 
+  # Browser tests. @playwright/test and the Playwright image in
+  # scripts/check-tools/Dockerfile must have the same version: merge both
+  # updates together (scripts/check.sh e2e fails on a mismatch).
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+
   # Actions are pinned to commit SHAs; Dependabot updates the SHA and the
   # version comment next to it. One pull request for all of them.
   - package-ecosystem: github-actions

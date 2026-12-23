@@ -27,6 +27,13 @@
 #                               linux/amd64 linux/arm64); CHECK_IMAGE names
 #                               it, e.g. ghcr.io/<owner>/<repo>@sha256:...
 #
+#   scripts/check.sh e2e        browser tests (e2e/, Playwright on Chromium,
+#                               Firefox and WebKit) against a site built
+#                               from example-instance/ and served by the
+#                               image; npm runs in the container only.
+#                               E2E_ARGS goes to playwright test, e.g.
+#                               E2E_ARGS="--project=firefox list.spec.js"
+#
 #   scripts/check.sh fuzz       run every fuzz target for FUZZ_TIME each
 #                               (default 30s); FUZZ_TARGET=FuzzParseICal
 #                               runs only that one. FUZZ_PARALLEL sets
@@ -229,6 +236,53 @@ check_pushed() {
 	fi
 }
 
+check_e2e() {
+	playwright_image=$(tool_image playwright)
+	version=$(sed -n 's/.*"@playwright\/test": "\([^"]*\)".*/\1/p' "$repo/e2e/package.json")
+	case $playwright_image in
+	*":v$version-noble@"*) ;;
+	*)
+		echo "@playwright/test $version (e2e/package.json) needs the image tag v$version-noble (scripts/check-tools/Dockerfile)" >&2
+		return 1
+		;;
+	esac
+
+	# "Today" of the instance, for its event dates and the browser clock.
+	E2E_DATE=$(docker run --rm "$node_image" node -p \
+		'new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date())')
+	export E2E_DATE
+	docker run --rm -e E2E_DATE -v "$host_repo:/src" -w /src/e2e "$node_image" \
+		node prepare-instance.js .instance
+
+	docker build -q -t openlitfass:e2e -f "$host_repo/Containerfile" "$host_repo" >/dev/null
+	e2e_site=ol-e2e-site-$$
+	trap 'docker rm -f "$e2e_site" >/dev/null 2>&1 || true' EXIT
+	docker run -d --name "$e2e_site" -e OL_STATIC_PAGES=true -e OL_EMBED=true \
+		-v "$host_repo/e2e/.instance:/instance:ro" \
+		openlitfass:e2e serve -interval 0 -public /tmp/public /instance >/dev/null
+	tries=60
+	until docker exec "$e2e_site" wget -qO /dev/null http://127.0.0.1:8080/healthz 2>/dev/null; do
+		tries=$((tries - 1))
+		if [ "$tries" -eq 0 ]; then
+			docker logs "$e2e_site" >&2
+			return 1
+		fi
+		sleep 1
+	done
+
+	# The tests share the server's network, so the site is on localhost, which
+	# the service worker needs.
+	status=0
+	# shellcheck disable=SC2086 # word splitting of E2E_ARGS is wanted
+	docker run --rm --ipc=host --network "container:$e2e_site" -e CI -e E2E_DATE \
+		-v "$host_repo:/src" -v ol-e2e-modules:/src/e2e/node_modules -w /src/e2e \
+		"$playwright_image" \
+		sh -c 'npm ci --ignore-scripts && npm audit signatures && npx playwright test "$@"' e2e ${E2E_ARGS:-} || status=$?
+	if [ "$status" -ne 0 ]; then docker logs "$e2e_site" >&2; fi
+	docker rm -f "$e2e_site" >/dev/null
+	return "$status"
+}
+
 check_fuzz() {
 	# go test -fuzz takes one target of one package per run.
 	go_run sh -c '
@@ -284,9 +338,9 @@ fi
 
 for step in "$@"; do
 	case $step in
-	fmt | vet | lint | tidy | verify | test | lint-js | js | smoke | vuln | workflows | image | pushed | bench | fuzz) run "$step" ;;
+	fmt | vet | lint | tidy | verify | test | lint-js | js | smoke | vuln | workflows | image | pushed | bench | fuzz | e2e) run "$step" ;;
 	*)
-		echo "unknown check: $step (fmt, vet, lint, tidy, verify, test, lint-js, js, smoke, vuln, workflows, image, pushed, bench, fuzz)" >&2
+		echo "unknown check: $step (fmt, vet, lint, tidy, verify, test, lint-js, js, smoke, vuln, workflows, image, pushed, bench, fuzz, e2e)" >&2
 		exit 2
 		;;
 	esac
