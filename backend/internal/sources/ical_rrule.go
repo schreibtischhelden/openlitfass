@@ -137,7 +137,7 @@ func rruleUntil(u string, to time.Time, loc *time.Location) time.Time {
 	if u == "" {
 		return to
 	}
-	t, _, err := parseICalTime(icalProp{value: u, params: map[string]string{}}, "", loc)
+	t, _, err := parseICalTime(icalProp{value: u, params: map[string]string{}}, "", loc, nil)
 	if err != nil {
 		return to
 	}
