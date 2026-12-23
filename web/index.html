@@ -62,7 +62,7 @@
     <div class="search-bar" id="searchBar" hidden>
       <input type="search" id="searchInput" placeholder="Ort, Art oder Name …" aria-label="Events durchsuchen" autocomplete="off"
              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSuggest">
-      <!-- Suchvorschläge (Ort, Typ, Name), gefüllt von app.js -->
+      <!-- Suchvorschläge (Ort, Typ, Name), gefüllt von main.js -->
       <ul class="search-suggest" id="searchSuggest" role="listbox" aria-label="Suchvorschläge" hidden></ul>
     </div>
   </header>
@@ -131,7 +131,7 @@
 
     <section id="viewAbout" class="view about" hidden></section>
 
-    <!-- Einstellungen auf dem Gerät (js/settings.js), gefüllt von app.js. -->
+    <!-- Einstellungen auf dem Gerät (js/device-settings.js), gefüllt von main.js. -->
     <section id="viewSettings" class="view settings" hidden></section>
 
     <footer class="site-footer" id="siteFooter"></footer>
@@ -159,12 +159,14 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="js/settings.js" defer></script>
-<script src="js/map.js" defer></script>
-<script src="js/image.js" defer></script>
-<script src="js/distance.js" defer></script>
-<script src="js/price.js" defer></script>
-<script src="js/search.js" defer></script>
-<script src="js/app.js" defer></script>
+<!-- The import chain of main.js, so the browser fetches it in one go
+     (modules.test.js keeps the list complete). -->
+<link rel="modulepreload" href="js/lib/distance.js">
+<link rel="modulepreload" href="js/ui/image.js">
+<link rel="modulepreload" href="js/ui/map.js">
+<link rel="modulepreload" href="js/lib/price.js">
+<link rel="modulepreload" href="js/lib/search.js">
+<link rel="modulepreload" href="js/device-settings.js">
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

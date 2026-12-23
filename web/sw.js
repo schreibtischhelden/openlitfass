@@ -12,9 +12,9 @@
    Anführungszeichen, keine Kommentare in der Liste. */
 const CACHE = "openlitfass-__BUILD_ID__";
 /* Eigener Cache für die Daten, damit sie einen neuen Shell-Cache
-   überstehen. Das Präfix "openlitfass-" braucht js/settings.js zum Löschen. */
+   überstehen. Das Präfix "openlitfass-" braucht js/device-settings.js zum Löschen. */
 const DATA_CACHE = "openlitfass-data";
-/* Die Daten, die js/app.js lädt (sw.test.js hält beide Listen gleich). Sie
+/* Die Daten, die js/main.js lädt (sw.test.js hält beide Listen gleich). Sie
    gehören nicht in SHELL: sonst gäbe jeder neue Datenstand einen neuen
    Shell-Cache. */
 const DATA = [
@@ -34,13 +34,15 @@ const SHELL = [
   "css/views.css",
   "css/detail.css",
   "js/theme-init.js",
-  "js/settings.js",
-  "js/map.js",
-  "js/image.js",
-  "js/distance.js",
-  "js/price.js",
-  "js/search.js",
-  "js/app.js",
+  "js/device-settings.js",
+  "js/lib/distance.js",
+  "js/lib/price.js",
+  "js/lib/search.js",
+  "js/main.js",
+  "js/static-page.js",
+  "js/ui/image.js",
+  "js/ui/map.js",
+  "js/ui/share-button.js",
   "favicon.svg",
   "manifest.webmanifest"
 ];

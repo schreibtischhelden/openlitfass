@@ -91,11 +91,11 @@ func TestBuildStaticPages(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(out, "templates")); err == nil {
 		t.Error("templates/ must not be copied to the output")
 	}
-	if _, err := os.Stat(filepath.Join(out, "js", "distance.test.js")); err == nil {
+	if _, err := os.Stat(filepath.Join(out, "js", "lib", "distance.test.js")); err == nil {
 		t.Error("front-end tests must not be copied to the output")
 	}
-	for _, js := range []string{"distance.js", "price.js"} {
-		if _, err := os.Stat(filepath.Join(out, "js", js)); err != nil {
+	for _, js := range []string{"main.js", "lib/distance.js"} {
+		if _, err := os.Stat(filepath.Join(out, "js", filepath.FromSlash(js))); err != nil {
 			t.Errorf("js/%s missing from the output: %v", js, err)
 		}
 	}

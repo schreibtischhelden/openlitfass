@@ -31,7 +31,7 @@ type Entry struct {
 // Config is the loaded, ready-to-use form of <instance>/categories.json:
 // Registry for O(1) name->icon lookups, Order for the fixed display
 // sequence (the same order the JSON file lists categories in - the same
-// role web/js/app.js's old Object.keys() insertion order used to play), and
+// role web/js/main.js's old Object.keys() insertion order used to play), and
 // Fallback for the name whose icon stands in for any Category value
 // Registry doesn't recognize (see Build).
 type Config struct {

@@ -62,7 +62,7 @@ func TestBuildEmbed(t *testing.T) {
 		`<title>Termine – Testkiez</title>`,
 		`<meta name="robots" content="noindex">`,
 		`<base target="_blank">`,
-		`<script src="js/embed.js" defer></script>`,
+		`<script type="module" src="js/embed.js"></script>`,
 		`Film &lt;am&gt; Hof`,
 		`data-kategorie="Kino|Kultur" data-ort="hof" data-ortname="KINO Hof"`,
 		`data-kategorie="Markt" data-ort="" data-ortname="Platz"`,
