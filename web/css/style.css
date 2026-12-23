@@ -149,6 +149,7 @@ button { font: inherit; }
 
 .result-count {
   margin: 0 0 var(--space-2);
+  min-height: 1.45em; /* one line, filled late by js/views/list.js */
   font-size: 0.8rem;
   color: var(--color-text-muted);
 }

@@ -108,6 +108,7 @@
 .event-image { margin: 0 0 var(--space-4); max-width: 720px; }
 .event-image img {
   display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain;
+  aspect-ratio: auto 3 / 2; /* reserved until the real size is known */
   border: 1px solid var(--color-border); border-radius: var(--radius-s); background: var(--color-surface);
 }
 .event-image__load svg { width: 18px; height: 18px; }

@@ -222,3 +222,45 @@ func TestBuildPlaceHoursUnknownHolidayList(t *testing.T) {
 		t.Errorf("got %v, want an error about the missing day list", err)
 	}
 }
+
+// The entry of the navigation is there from the start, so the others do not
+// move once the app has loaded the places.
+func TestNavigationEntryForPlaces(t *testing.T) {
+	const hiddenEntry = `id="navPlaces" hidden`
+	tests := []struct {
+		name   string
+		places string
+		want   bool
+	}{
+		{"with places.json", `{"types":[{"name":"Kultur","icon":["M0 0"]}],"places":[{"id":"hof","name":"Hof","type":"Kultur"}]}`, true},
+		{"without places.json", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			root := t.TempDir()
+			instDir := filepath.Join(root, "inst")
+			writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez"}`)
+			if tt.places != "" {
+				writeFile(t, filepath.Join(instDir, "places.json"), tt.places)
+			}
+			inst, err := instance.Load(instDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := filepath.Join(root, "out")
+
+			// Act
+			err = Build(inst, filepath.Join("..", "..", "..", "web"), out, settings.SiteOptions{}, fixedNow, nil)
+
+			// Assert
+			if err != nil {
+				t.Fatal(err)
+			}
+			index := readFile(t, filepath.Join(out, "index.html"))
+			if got := !strings.Contains(index, hiddenEntry); got != tt.want {
+				t.Errorf("navigation entry visible: %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
