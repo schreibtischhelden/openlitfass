@@ -10,7 +10,7 @@ import (
 	"openlitfass/backend/internal/model"
 )
 
-func write(t *testing.T, body string) string {
+func write(t testing.TB, body string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), FileName)
 	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
@@ -187,6 +187,59 @@ func TestLoadRefusesUnknownFields(t *testing.T) {
 		_, err := load(write(t, tc.body))
 		if err == nil || !strings.Contains(err.Error(), "unknown field") || !strings.Contains(err.Error(), tc.field) {
 			t.Errorf("%s: err = %v, want an unknown field error naming %s", name, err, tc.field)
+		}
+	}
+}
+
+// TestPlaceForFoldedTerms checks that the terms folded by Load give the
+// same result as Matches on a place that Load did not make, and that the
+// first place in file order wins.
+func TestPlaceForFoldedTerms(t *testing.T) {
+	// Arrange
+	f, err := load(write(t, `{"types":[{"name":"Ort","icon":["M0 0"]}],"places":[
+	  {"id":"see","name":"Park am Weißen See","type":"Ort","match":["Weißer See"]},
+	  {"id":"hoefe","name":"Grüne Höfe","type":"Ort"},
+	  {"id":"strasse","name":"Straße","type":"Ort","match":["","GRUENSTRASSE","Grünstraße 7"]},
+	  {"id":"delphi","name":"Theater im Delphi","type":"Ort","match":[]},
+	  {"id":"nichts","name":"Nichts","type":"Ort","match":[""]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, location, address, want string
+	}{
+		{"ss for ß", "Am Weisser See", "", "see"},
+		{"ß for ss", "WEIẞER SEE", "", "see"},
+		{"umlaut in name without match", "GRÜNE HÖFE", "", "hoefe"},
+		{"accents ignored", "Grune Hofe", "", "hoefe"},
+		{"term in address", "Kino", "Grunstraße 7, 13086 Berlin", "strasse"},
+		{"ue is not ü", "", "Gruenstrasse 1", "strasse"},
+		{"first place wins", "Grüne Höfe am Weißer See", "", "see"},
+		{"earlier place wins over longer term", "Grüne Höfe", "Grünstraße 7", "hoefe"},
+		{"empty match list uses the name", "theater im delphi", "", "delphi"},
+		{"term across name and address", "Theater im", "Delphi", "delphi"},
+		{"empty term matches nothing", "Nichts", "", ""},
+		{"empty location", "", "", ""},
+	}
+	for _, tt := range tests {
+		e := model.Event{Location: model.Location{Name: tt.location, Address: tt.address}}
+
+		// Act
+		p, _ := f.PlaceFor(e)
+
+		// Assert
+		got := ""
+		if p != nil {
+			got = p.ID
+		}
+		if got != tt.want {
+			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
+		for i := range f.Places {
+			plain := Place{Name: f.Places[i].Name, Match: f.Places[i].Match}
+			if plain.Matches(e) != f.Places[i].Matches(e) {
+				t.Errorf("%s: %s: loaded and plain place disagree", tt.name, f.Places[i].ID)
+			}
 		}
 	}
 }
