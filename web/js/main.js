@@ -14,11 +14,16 @@
    #ueber       Über-Seite
    #<event-id>  Detailansicht eines Termins
 --------------------------------------------------------- */
-import { RADII_KM, distanceKm, eventCoords, filterByRadius, formatDistance, sortByDistance, validCoords } from "./lib/distance.js";
+import { iso, addDays, longRunning, minutes, minutesOfDay, parseDate, periodRange, periodStart, stepDay, timeState, zonedNow } from "./lib/dates.js";
+import { RADII_KM, distanceKm, eventCoords, formatDistance, validCoords } from "./lib/distance.js";
+import { eventIcsPath, placeFeedPath, subscribeOptions } from "./lib/feeds.js";
+import { ATTRIBUTES, filterEvents, filterNear, toggleCategory } from "./lib/filter.js";
+import { hoursRuleOn, hoursStatus } from "./lib/hours.js";
+import { escapeHtml, highlight, isExternal, linkify, safeUrl } from "./lib/html.js";
 import { mountImages } from "./ui/image.js";
 import { mountMaps } from "./ui/map.js";
 import { priceText } from "./lib/price.js";
-import { debounce, matcher, suggest, suggestionIndex } from "./lib/search.js";
+import { debounce, suggest, suggestionIndex } from "./lib/search.js";
 import { settings } from "./device-settings.js";
 
 // ---- Projekt ----
@@ -26,7 +31,6 @@ import { settings } from "./device-settings.js";
 // openLitfass" und für Fehlermeldungen zur Software auf der Über-Seite.
 const CORE_HOMEPAGE = "https://openlitfass.org";
 const CORE_ISSUES_URL = "https://github.com/schreibtischhelden/openlitfass/issues";
-
 
 // ---- Texte ----
 // Alle sichtbaren Texte an einer Stelle, damit Mehrsprachigkeit später
@@ -221,14 +225,14 @@ const ICON = {
 
 function svg(paths, cls) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ` +
-    `stroke-linejoin="round" aria-hidden="true"${cls ? ` class="${cls}"` : ""}>${paths.map((d) => `<path d="${d}"/>`).join("")}</svg>`;
+    `stroke-linejoin="round" aria-hidden="true"${cls ? ` class="${cls}"` : ""}>${paths.map((d) => `<path d="${escapeHtml(d)}"/>`).join("")}</svg>`;
 }
 
 const ATTRS = [
-  { key: "free", label: STR.free, icon: ICON.free, test: (ev) => ev.price?.free },
-  { key: "family", label: STR.family, icon: ICON.family, test: (ev) => ev.familyFriendly },
-  { key: "ticket", label: STR.ticket, icon: ICON.ticket, test: (ev) => ev.ticketRequired },
-  { key: "registration", label: STR.registration, icon: ICON.registration, test: (ev) => ev.registrationRequired }
+  { key: "free", label: STR.free, icon: ICON.free },
+  { key: "family", label: STR.family, icon: ICON.family },
+  { key: "ticket", label: STR.ticket, icon: ICON.ticket },
+  { key: "registration", label: STR.registration, icon: ICON.registration }
 ];
 // Zeiträume der Datumsleiste: die Pfeile blättern um genau diese Einheit.
 // Eigene Symbole aus einer Familie (Tabler-Stil): derselbe Kalender, die
@@ -262,6 +266,7 @@ const state = {
   anchor: "",      // erster Tag des gewählten Zeitraums (YYYY-MM-DD); "" = heute
   view: "list",
   cameFromList: false,
+  cameFromPlaces: false,
   placeId: "",          // zuletzt geöffnete Ortsseite
   detailId: "",         // Termin in der Detailansicht
   detailFrom: "list",   // Ansicht, aus der die Detailansicht geöffnet wurde
@@ -324,95 +329,12 @@ function updateSavedCount() {
 }
 
 // ---- Datum ----
-// Bewusst lokale Datumsteile statt toISOString() (das rechnet in UTC um
-// und springt nahe Mitternacht auf das falsche Datum).
-function iso(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-function parseDate(s) {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-function addDays(d, n) {
-  const r = new Date(d);
-  r.setDate(r.getDate() + n);
-  return r;
-}
-// "Jetzt" als Wanduhrzeit der Instanz (instance.json "timezone"), nicht des
-// Geräts: die Termine gelten in der Zeitzone der Instanz, und Browser mit
-// Fingerprinting-Schutz (Firefox resistFingerprinting, LibreWolf, Tor)
-// melden UTC - dort wäre sonst bis 1 Uhr noch der Vortag "heute".
-// Liefert ein Date, dessen lokale Teile (getDate, getHours …) die Uhrzeit
-// der Instanz sind; ohne Intl-Unterstützung die Gerätezeit.
+// The events are in the time zone of the instance (instance.json "timezone").
 const DEFAULT_TZ = "Europe/Berlin";
-const zoneFormats = new Map();
-function instanceTz() { return state.site.timezone || DEFAULT_TZ; }
-function zoneFormat(tz) {
-  if (!zoneFormats.has(tz)) {
-    let f = null;
-    try {
-      f = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hourCycle: "h23",
-        year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
-    } catch (_) { /* unbekannte Zeitzone: Gerätezeit */ }
-    zoneFormats.set(tz, f);
-  }
-  return zoneFormats.get(tz);
-}
-function instanceNow() {
-  const now = new Date();
-  const f = zoneFormat(instanceTz());
-  if (!f) return now;
-  const p = {};
-  for (const part of f.formatToParts(now)) p[part.type] = Number(part.value);
-  return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-}
+function instanceNow() { return zonedNow(state.site.timezone || DEFAULT_TZ); }
 function todayISO() { return iso(instanceNow()); }
-
-// Zeitstatus eines Termins von heute: "running" (läuft gerade), "ended"
-// (heute schon vorbei) oder "" (später / anderer Tag). Ohne Endzeit
-// gilt ein Termin DEFAULT_DURATION Minuten lang als laufend; eine Endzeit
-// vor dem Beginn heißt "über Mitternacht" (läuft bis Tagesende).
-// Ganztägige Termine laufen den ganzen Tag.
-const DEFAULT_DURATION = 120;
-function minutes(hm) {
-  const m = /^(\d{1,2}):(\d{2})/.exec(hm || "");
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
-function timeState(ev, now = instanceNow()) {
-  if (ev.date !== iso(now)) return "";
-  const start = minutes(ev.startTime);
-  if (start === null) return "running";
-  let end = minutes(ev.endTime);
-  if (end === null) end = start + DEFAULT_DURATION;
-  else if (end <= start) end = 24 * 60;
-  const cur = now.getHours() * 60 + now.getMinutes();
-  if (cur >= end) return "ended";
-  if (cur >= start) return "running";
-  return "";
-}
-
-function endMinutes(ev) {
-  const start = minutes(ev.startTime);
-  const end = minutes(ev.endTime);
-  if (start === null) return 24 * 60;
-  if (end === null) return start + DEFAULT_DURATION;
-  return end <= start ? 24 * 60 : end;
-}
-
-// Lange Termine (#42): laufen gerade und enden später als der nächste
-// Termin, der nach ihnen beginnt. Beim Scrollen zur aktuellen Uhrzeit
-// lägen sie oberhalb, obwohl sie noch laufen - deshalb schweben sie mit
-// der Tagesüberschrift mit.
-function longRunning(evs, now = instanceNow()) {
-  const startOf = (ev) => minutes(ev.startTime) ?? -1;
-  return evs.filter((ev) => {
-    if (ev.cancelled || timeState(ev, now) !== "running") return false;
-    const next = evs
-      .filter((n) => !n.cancelled && startOf(n) > startOf(ev))
-      .reduce((a, n) => (!a || startOf(n) < startOf(a) ? n : a), null);
-    return next !== null && endMinutes(ev) > endMinutes(next);
-  });
-}
+// The chosen period: { start, from, to }, see periodRange.
+function currentRange() { return periodRange(state.period, state.anchor, todayISO()); }
 
 function longStripHtml(evs) {
   return `<ul class="long-strip" aria-label="${STR.longRunning}">` + evs.map((ev) => {
@@ -454,38 +376,6 @@ function longDate(dateStr) {
   return `${WEEKDAYS[d.getDay()]}, ${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 // ---- Zeitraum (Datumsleiste) ----
-// Normalisiert ein Datum auf den Anfang seines Zeitraums: Tag = der Tag,
-// Wochenende = dessen Samstag (am Sonntag: der Samstag davor), 7 Tage = das Datum selbst.
-function periodStart(period, dateStr) {
-  const d = parseDate(dateStr);
-  const dow = d.getDay(); // 0 = So
-  if (period === "wochenende") return iso(dow === 0 ? addDays(d, -1) : addDays(d, 6 - dow));
-  // "woche" ist ein Zeitraum von 7 Tagen ab dem gewählten Datum, keine
-  // Kalenderwoche Mo-So.
-  if (period === "woche") return dateStr;
-  return dateStr;
-}
-function periodLength(period) {
-  return period === "woche" ? 7 : period === "wochenende" ? 2 : 1;
-}
-function periodStep(period) {
-  return period === "tag" ? 1 : 7;
-}
-// Anfang des gewählten Zeitraums, nie vor dem Zeitraum von heute: ein
-// Anker aus einem alten Link oder von vor Mitternacht zählt als heute.
-function anchorDay() {
-  const today = periodStart(state.period, todayISO());
-  const a = periodStart(state.period, state.anchor || todayISO());
-  return a < today ? today : a;
-}
-// [erster, letzter] Tag des aktuellen Zeitraums; nie vor heute beginnend
-// (der Kalender hat keine vergangenen Termine).
-function currentRange() {
-  const today = todayISO();
-  const start = anchorDay();
-  const end = iso(addDays(parseDate(start), periodLength(state.period) - 1));
-  return [start < today ? today : start, end];
-}
 function shortDate(dateStr, withWeekday) {
   const d = parseDate(dateStr);
   // Immer tt.mm. (zweistellig), damit die Beschriftung nicht springt.
@@ -494,20 +384,18 @@ function shortDate(dateStr, withWeekday) {
 }
 function rangeLabel() {
   if (state.search) return STR.allDates;
-  const start = anchorDay();
-  const end = iso(addDays(parseDate(start), periodLength(state.period) - 1));
+  const { start, from, to } = currentRange();
   if (state.period === "tag") {
     // Immer Wochentag + Datum (kein "Heute"/"Morgen"), damit die
     // Beschriftung beim Blättern nicht die Breite wechselt.
     const d = parseDate(start);
     return `${WEEKDAYS_SHORT[d.getDay()]}, ${shortDate(start)}`;
   }
-  const visibleStart = currentRange()[0];
-  if (visibleStart === end) return shortDate(end);
+  if (from === to) return shortDate(to);
   // Immer tt.mm.–tt.mm.: gleich lang, egal ob der Zeitraum über einen
   // Monatswechsel geht; dass es ein Wochenende ist, zeigt der aktive
   // Zeitraum-Knopf.
-  return `${shortDate(visibleStart)}–${shortDate(end)}`;
+  return `${shortDate(from)}–${shortDate(to)}`;
 }
 function timeText(ev) {
   if (!ev.startTime) return STR.allDay;
@@ -609,7 +497,7 @@ Promise.allSettled([
   const subscribeBtn = $("subscribeBtn");
   if (subscribeBtn) {
     subscribeBtn.closest(".fp-group").hidden = !feeds();
-    subscribeBtn.addEventListener("click", () => openSubscribe(subscribeOptions()));
+    subscribeBtn.addEventListener("click", () => openSubscribe(subscribeOptions(feeds(), state.categoriesOn, STR.subscribeAll)));
   }
   bindEvents();
   route();
@@ -665,19 +553,8 @@ function buildCategoryMenu() {
   el.categoryMenu.closest(".fp-group").hidden = state.categories.length === 0;
 }
 
-// Kategorie an/aus mit Gruppen-Regeln: Oberkategorie an = ganze Gruppe
-// (Mitglieder einzeln werden dann überflüssig und entfernt); eine Sparte
-// antippen, während ihre Gruppe aktiv ist, engt auf diese Sparte ein.
-function toggleCategory(name) {
-  const on = state.categoriesOn;
-  const group = state.categoryGroup.get(name);
-  if (group && on.has(group)) {
-    on.delete(group);
-    on.add(name);
-    return;
-  }
-  toggleIn(on, name);
-  if (on.has(name)) (state.groupMembers.get(name) || []).forEach((m) => { on.delete(m.name); });
+function toggleCategoryFilter(name) {
+  toggleCategory(state.categoriesOn, name, state.categoryGroup, (state.groupMembers.get(name) || []).map((m) => m.name));
 }
 
 function buildQuickFilters() {
@@ -811,7 +688,7 @@ function buildDateNav() {
 function syncDateNav() {
   if (!el.dateText) return;
   const today = todayISO();
-  const [start] = currentRange();
+  const { from: start } = currentRange();
   el.dateText.textContent = rangeLabel();
   el.dateInput.min = today;
   el.dateInput.value = start;
@@ -973,13 +850,6 @@ function buildSuggestions(query) {
   return suggest(suggestCache.index, query, SUGGEST);
 }
 
-function highlight(label, query) {
-  const i = label.toLowerCase().indexOf(query.trim().toLowerCase());
-  if (i < 0 || !query.trim()) return escapeHtml(label);
-  const j = i + query.trim().length;
-  return escapeHtml(label.slice(0, i)) + "<mark>" + escapeHtml(label.slice(i, j)) + "</mark>" + escapeHtml(label.slice(j));
-}
-
 function renderSuggestions() {
   const list = $("searchSuggest");
   if (!list) return;
@@ -1135,9 +1005,9 @@ function bindEvents() {
     if (clear) { clearRow(clear.dataset.clear); return; }
     const b = e.target.closest(".chip");
     if (!b) return;
-    if (b.dataset.period) { setRange(b.dataset.period, currentRange()[0]); return; }
+    if (b.dataset.period) { setRange(b.dataset.period, currentRange().from); return; }
     if (b.dataset.near) { toggleNear(b.dataset.near); return; }
-    if (b.dataset.category) toggleCategory(b.dataset.category);
+    if (b.dataset.category) toggleCategoryFilter(b.dataset.category);
     if (b.dataset.attr) toggleIn(state.attrsOn, b.dataset.attr);
     afterFilterChange(false);
   });
@@ -1334,7 +1204,7 @@ function scrollToNow() {
   if (state.near.sort && state.near.origin) { window.scrollTo({ top: 0 }); return; }
   const cards = [...el.groups.querySelectorAll(".event-card")];
   const now = instanceNow();
-  const cur = now.getHours() * 60 + now.getMinutes();
+  const cur = minutesOfDay(now);
   const target = cards.find((c) => !("start" in c.dataset) || Number(c.dataset.start) >= cur);
   if (!target || target === cards[0]) { window.scrollTo({ top: 0 }); return; }
   measureSticky();
@@ -1374,41 +1244,26 @@ function refreshTimeStates() {
 }
 
 // ---- Liste ----
-// ignoreRange: für die Suche nach dem nächsten Termin außerhalb des
-// gewählten Zeitraums (Leerzustand).
-function filteredEvents(ignoreRange) {
-  return filterEvents(ignoreRange).events;
+
+function currentFilters() {
+  return {
+    today: todayISO(), range: currentRange(), search: state.search,
+    categories: state.categoriesOn, categoryGroup: state.categoryGroup, attributes: state.attrsOn
+  };
 }
-// noCoords: wie viele Termine der Entfernungsfilter mangels Koordinaten
-// ausgeblendet hat (Hinweis über der Liste).
-function filterEvents(ignoreRange) {
+// Events of the list or of "Gemerkt", see filterNear for noCoords.
+function shownEvents() {
+  if (state.view === "saved") return { events: savedEvents(), noCoords: 0 };
+  return nearEvents(currentFilters());
+}
+// Events that match the filters on any day.
+function matchingEvents() { return nearEvents({ ...currentFilters(), range: null }).events; }
+function nearEvents(filters) {
+  return filterNear(filterEvents(state.events, filters), state.near, coordsOf, distanceTo);
+}
+function savedEvents() {
   const today = todayISO();
-  const savedOnly = state.view === "saved";
-  // Die Suche gilt über alle Daten hinweg, nicht nur im Zeitraum.
-  const [from, to] = ignoreRange || state.search ? [today, "9999-12-31"] : currentRange();
-
-  const matches = state.search ? matcher(state.search) : null;
-
-  let events = state.events.filter((ev) => {
-    if (ev.date < today) return false;
-    if (savedOnly) return saved.has(ev.id);
-    if (ev.date < from || ev.date > to) return false;
-    if (state.categoriesOn.size && !state.categoriesOn.has(ev.category) &&
-        !state.categoriesOn.has(state.categoryGroup.get(ev.category))) return false;
-    for (const a of ATTRS) {
-      if (state.attrsOn.has(a.key) && !a.test(ev)) return false;
-    }
-    // Ohne Akzente, ß = ss: "weissensee" findet "Weißensee".
-    if (matches && !matches(ev)) return false;
-    return true;
-  });
-  let noCoords = 0;
-  const near = state.near;
-  if (!savedOnly && near.origin) {
-    if (near.radius) ({ kept: events, noCoords } = filterByRadius(events, near.origin, near.radius, coordsOf));
-    if (near.sort) events = sortByDistance(events, distanceTo, (ev) => ev.date);
-  }
-  return { events, noCoords };
+  return state.events.filter((ev) => ev.date >= today && saved.has(ev.id));
 }
 
 function hasActiveFilters() {
@@ -1423,7 +1278,7 @@ function renderList() {
     syncDateNav();
   }
   if (state.view !== "list" && state.view !== "saved") return;
-  const { events: results, noCoords } = filterEvents();
+  const { events: results, noCoords } = shownEvents();
   const savedView = state.view === "saved";
 
   const cancelledCount = results.filter((ev) => ev.cancelled).length;
@@ -1451,7 +1306,7 @@ function renderList() {
   updateLongStrip();
 
   // "Zurück zu heute", wenn ein anderer Zeitraum gewählt ist.
-  if (!savedView && !state.search && currentRange()[0] > todayISO()) {
+  if (!savedView && !state.search && currentRange().from > todayISO()) {
     el.resultCount.hidden = false;
     el.resultCount.insertAdjacentHTML("beforeend",
       ` · <button type="button" class="link-btn" id="backToToday">${STR.backToToday}</button>`);
@@ -1469,12 +1324,13 @@ function renderList() {
   if (results.length === 0) {
     let msg = STR.emptyNoData;
     let action = "";
+    let next = null;
     if (savedView) {
       msg = STR.emptySaved;
     } else if (!state.search) {
       // Leerer Zeitraum: zum nächsten Tag mit passenden Terminen springen.
-      const [, to] = currentRange();
-      const next = filteredEvents(true).find((ev) => ev.date > to);
+      const { to } = currentRange();
+      next = matchingEvents().find((ev) => ev.date > to);
       if (next) {
         msg = STR.emptyRange;
         action = `<br><button type="button" class="btn" id="emptyNext">${STR.nextEvent} ${escapeHtml(dayHeading(next.date))}</button>`;
@@ -1490,12 +1346,7 @@ function renderList() {
     el.empty.innerHTML = `<strong>${escapeHtml(msg[0])}</strong>${msg[1] ? `<span>${escapeHtml(msg[1])}</span>` : ""}` + action;
     const reset = $("emptyReset");
     if (reset) reset.addEventListener("click", resetFilters);
-    const nextBtn = $("emptyNext");
-    if (nextBtn) {
-      const [, to] = currentRange();
-      const next = filteredEvents(true).find((ev) => ev.date > to);
-      nextBtn.addEventListener("click", () => setRange(state.period, next.date));
-    }
+    if (next) $("emptyNext").addEventListener("click", () => setRange(state.period, next.date));
   }
 }
 
@@ -1515,7 +1366,7 @@ function cardHtml(ev, now, today) {
   if (dist) meta.push(`<span class="event-distance"><span class="sr-only">${STR.distance}: </span>${escapeHtml(dist)}</span>`);
   const price = eventPriceText(ev);
   if (price) meta.push(`<span>${escapeHtml(price)}</span>`);
-  const attrIcons = ATTRS.filter((a) => a.key !== "free" && a.test(ev))
+  const attrIcons = ATTRS.filter((a) => a.key !== "free" && ATTRIBUTES[a.key](ev))
     .map((a) => `<span title="${escapeHtml(a.label)}" aria-label="${escapeHtml(a.label)}">${svg(a.icon)}</span>`).join("");
   if (attrIcons) meta.push(attrIcons);
 
@@ -1611,88 +1462,25 @@ function renderPlaces() {
   });
 }
 
-// Öffnungszeiten (places.json "hours"): das Backend liefert die Regeln
-// fertig zerlegt (hoursRules, Semantik wie places/hours.go) und die
-// Wochenübersicht (hoursView). Hier wird nur "jetzt geöffnet" berechnet,
-// in der Zeitzone der Instanz (instanceNow), nicht der des Geräts.
-function hoursRuleOn(r, d, holiday) {
-  if (r.dates?.length) {
-    const md = (d.getMonth() + 1) * 100 + d.getDate();
-    const y = d.getFullYear();
-    const inDates = r.dates.some((x) => {
-      const wraps = x.from > x.to;
-      if (x.year) {
-        return wraps
-          ? (y === x.year && md >= x.from) || (y === x.year + 1 && md <= x.to)
-          : y === x.year && md >= x.from && md <= x.to;
-      }
-      return wraps ? md >= x.from || md <= x.to : md >= x.from && md <= x.to;
-    });
-    if (!inDates) return false;
-  }
-  if (r.ph && holiday) return true;
-  if (r.days?.length) return r.days.includes((d.getDay() + 6) % 7);
-  return !r.ph;
-}
-
-// Öffnungsspannen eines Tages in Minuten ab Mitternacht (Ende > 1440:
-// über Mitternacht); die letzte passende Regel gilt, "additional" ergänzt.
-function hoursOn(p, d) {
-  const holiday = state.holidays.has(iso(d));
-  let s = null;
-  for (const r of p.hoursRules || []) {
-    if (!hoursRuleOn(r, d, holiday)) continue;
-    const spans = r.off || r.unknown ? [] : (r.times?.length ? r.times : [{ start: 0, end: 1440 }]);
-    if (r.additional && s && !s.off && !s.unknown) {
-      if (!r.off && !r.unknown) s.spans = s.spans.concat(spans);
-      continue;
-    }
-    s = { spans, off: !!r.off, unknown: !!r.unknown };
-  }
-  return s || { spans: [], off: true, unknown: false };
-}
-
 function clockText(m) { return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; }
 
-// Status für jetzt, oder null, wenn die Zeiten heute unbekannt sind.
-function hoursStatus(p, now) {
-  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const m = now.getHours() * 60 + now.getMinutes();
-  const iv = [];
-  for (let n = -1; n <= 7; n++) {
-    const s = hoursOn(p, addDays(base, n));
-    if (n === 0 && s.unknown) return null;
-    s.spans.forEach((sp) => { iv.push([sp.start + n * 1440, sp.end + n * 1440]); });
-  }
-  iv.sort((a, b) => a[0] - b[0]);
-  const merged = [];
-  for (const x of iv) {
-    const last = merged[merged.length - 1];
-    if (last && x[0] <= last[1]) last[1] = Math.max(last[1], x[1]);
-    else merged.push(x.slice());
-  }
-  const dayLabel = (n) => (n === 0 ? STR.todayInline : n === 1 ? STR.tomorrowInline : WEEKDAYS[addDays(base, n).getDay()]);
-  const cur = merged.find((x) => x[0] <= m && m < x[1]);
-  if (cur) {
-    const end = cur[1];
-    if (end > 7 * 1440) return { open: true, text: STR.openNow };
-    let until;
-    if (end <= 1440) until = end === 1440 ? "24:00" : clockText(end);
-    else if (end < 1440 + 12 * 60) until = clockText(end - 1440);
-    else until = `${dayLabel(Math.floor(end / 1440))} ${clockText(end % 1440)}`;
-    return { open: true, text: `${STR.openNow} · ${STR.openUntil(until)}` };
-  }
-  const next = merged.find((x) => x[0] > m && x[0] < 8 * 1440);
-  if (!next) return { open: false, text: STR.closedNow };
-  return { open: false, text: `${STR.closedNow} · ${STR.opensAt(dayLabel(Math.floor(next[0] / 1440)), clockText(next[0] % 1440))}` };
+function hoursText({ isOpen, change }, now) {
+  const label = isOpen ? STR.openNow : STR.closedNow;
+  if (!change) return label;
+  const time = clockText(change.minute);
+  if (isOpen) return `${label} · ${STR.openUntil(change.day === 0 ? time : `${dayLabel(change.day, now)} ${time}`)}`;
+  return `${label} · ${STR.opensAt(dayLabel(change.day, now), time)}`;
+}
+function dayLabel(n, now) {
+  return n === 0 ? STR.todayInline : n === 1 ? STR.tomorrowInline : WEEKDAYS[addDays(now, n).getDay()];
 }
 
 function hoursHtml(p) {
   const now = instanceNow();
-  const st = p.hoursRules?.length ? hoursStatus(p, now) : null;
+  const st = p.hoursRules?.length ? hoursStatus(p.hoursRules, now, state.holidays) : null;
   const holiday = state.holidays.has(iso(now));
   const status = st
-    ? `<span class="hours-status hours-status--${st.open ? "open" : "closed"}">${escapeHtml(st.text)}${holiday ? ` (${STR.holidayToday})` : ""}</span>`
+    ? `<span class="hours-status hours-status--${st.isOpen ? "open" : "closed"}">${escapeHtml(hoursText(st, now))}${holiday ? ` (${STR.holidayToday})` : ""}</span>`
     : "";
   const periods = p.hoursView.map((h) => {
     const current = p.hoursView.length > 1 && h.dates && h.dates.length && hoursRuleOn({ dates: h.dates }, now, false);
@@ -1732,10 +1520,10 @@ function renderPlace(p) {
     `<h1 class="detail__title">${escapeHtml(p.name)}</h1>` +
     `<ul class="facts">${facts.join("")}</ul>` +
     mapSnippetHtml(Number(p.lat), Number(p.lon), p.name) +
-    (p.description ? `<p class="detail__desc">${linkify(p.description)}</p>` : "") +
+    (p.description ? `<p class="detail__desc">${linkify(p.description, textLink)}</p>` : "") +
     `<div class="btn-row">` +
     `<button type="button" class="btn" id="placeShare">${svg(ICON.share)} ${STR.share}</button>` +
-    (placeFeedPath(p) ? `<button type="button" class="btn" id="placeSubscribe">${svg(ICON.calendarPlus)} ${STR.subscribe}</button>` : "") +
+    (placeFeedPath(feeds(), p.id) ? `<button type="button" class="btn" id="placeSubscribe">${svg(ICON.calendarPlus)} ${STR.subscribe}</button>` : "") +
     (p.url ? extLink(p.url, STR.website, "btn btn--primary") : "") +
     `</div>` +
     (otherOrigins ? `<p class="place-origins">${otherOrigins}</p>` : "") +
@@ -1749,7 +1537,7 @@ function renderPlace(p) {
     else location.hash = "orte";
   });
   $("placeShare").addEventListener("click", () => sharePlace(p));
-  if ($("placeSubscribe")) $("placeSubscribe").addEventListener("click", () => openSubscribe([{ label: p.name, path: placeFeedPath(p) }]));
+  if ($("placeSubscribe")) $("placeSubscribe").addEventListener("click", () => openSubscribe([{ label: p.name, path: placeFeedPath(feeds(), p.id) }]));
   mountExternal(el.viewPlace);
   // Termin aus der Ortsseite öffnen: "Zurück" führt wieder hierher.
   el.viewPlace.querySelector(".place-events")?.addEventListener("click", (e) => {
@@ -1830,10 +1618,10 @@ function renderDetail(ev) {
     imageHtml(ev) +
     `<ul class="facts">${facts.join("")}</ul>` +
     map +
-    (ev.description ?`<p class="detail__desc">${linkify(ev.description)}</p>` : "") +
+    (ev.description ?`<p class="detail__desc">${linkify(ev.description, textLink)}</p>` : "") +
     `<div class="btn-row">` +
-    (eventIcsPath(ev)
-      ? `<a class="btn" id="detailIcs" href="${escapeHtml(eventIcsPath(ev))}" download="${escapeHtml(ev.id)}.ics">${svg(ICON.calendarPlus)} ${STR.addToCalendar}</a>`
+    (eventIcsPath(feeds(), ev.id)
+      ? `<a class="btn" id="detailIcs" href="${escapeHtml(eventIcsPath(feeds(), ev.id))}" download="${escapeHtml(ev.id)}.ics">${svg(ICON.calendarPlus)} ${STR.addToCalendar}</a>`
       : "") +
     `<button type="button" class="btn" id="detailShare">${svg(ICON.share)} ${STR.share}</button>` +
     `</div>` +
@@ -1864,8 +1652,8 @@ function detailSequence(ev) {
   const today = todayISO();
   const place = state.detailFrom === "place" && state.placeById.get(state.placeId);
   let seq = state.detailFrom === "saved"
-    ? state.events.filter((e) => e.date >= today && saved.has(e.id))
-    : place ? upcomingAt(place) : filteredEvents(true);
+    ? savedEvents()
+    : place ? upcomingAt(place) : matchingEvents();
   if (!seq.includes(ev)) seq = state.events.filter((e) => e.date >= today);
   return seq;
 }
@@ -1894,11 +1682,10 @@ function showNeighbour(dir) {
 // oder zurück, nie vor heute; mit Suche gilt die Liste für alle Tage.
 function canStepRange(dir) {
   if (state.search) return false;
-  return dir > 0 || currentRange()[0] > todayISO();
+  return dir > 0 || currentRange().from > todayISO();
 }
 function stepRange(dir) {
-  const from = dir > 0 ? anchorDay() : currentRange()[0];
-  setRange(state.period, iso(addDays(parseDate(from), dir * periodStep(state.period))));
+  setRange(state.period, stepDay(state.period, currentRange(), dir));
 }
 function slideRange(dir) {
   if (sliding || !canStepRange(dir)) { snapBack(el.viewList); return; }
@@ -2063,29 +1850,7 @@ function shareLink(title, text, url) {
 // build-site schreibt die Dateien (kalender/, backend/internal/site/feeds.go)
 // und listet sie in data/site.json unter "feeds". Ohne Termine gibt es
 // keine Feeds, dann fehlen die Knöpfe.
-const FEED_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$/;
 function feeds() { return (state.site?.feeds) || null; }
-function eventIcsPath(ev) {
-  const f = feeds();
-  return f?.events && FEED_ID.test(ev.id || "") ? f.events + ev.id + ".ics" : "";
-}
-function placeFeedPath(p) {
-  const f = feeds();
-  return f?.places && FEED_ID.test(p.id || "") ? f.places + p.id + ".ics" : "";
-}
-// Genau eine gewählte Kategorie: deren Feed zuerst, dann alle Termine.
-function subscribeOptions() {
-  const f = feeds();
-  if (!f) return [];
-  const opts = [];
-  if (state.categoriesOn.size === 1) {
-    const name = [...state.categoriesOn][0];
-    const path = f.categories?.[name];
-    if (path) opts.push({ label: name, path });
-  }
-  opts.push({ label: STR.subscribeAll, path: f.all });
-  return opts;
-}
 function openSubscribe(options) {
   let dlg = $("subscribeDialog");
   if (!dlg) {
@@ -2138,7 +1903,6 @@ function renderAbout() {
     const when = src.lastSuccess ? `<small>${STR.updated} ${relativeTime(new Date(src.lastSuccess))}</small>` : "";
     return `<li><span>${label}</span>${when}</li>`;
   }).join("");
-
 
   el.viewAbout.innerHTML =
     `<h1>${escapeHtml(s.name || document.title)}</h1>` + paras +
@@ -2269,20 +2033,6 @@ function toast(text) {
   toastTimer = setTimeout(() => { el.toast.hidden = true; }, 2500);
 }
 
-// Nur http(s), mailto und relative Links durchlassen: URLs kommen auch aus
-// fremden Feeds, ein "javascript:"-Link wäre sonst ausführbarer Code.
-// Auch http(s)-Adressen mit Benutzerangabe ("https://a@b/") werden verworfen.
-function safeUrl(url) {
-  const u = String(url || "").trim();
-  if (/^https?:\/\/[^/?#]*@/i.test(u)) return "#";
-  if (/^(https?:|mailto:)/i.test(u)) return u;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith("//")) return "#";
-  return u;
-}
-
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
 // Externe Links: öffnen in neuem Tab und tragen dasselbe Symbol wie
 // "Zur Veranstaltung", damit man vor dem Antippen sieht, dass es die
 // Seite verlässt. html ist bereits escapter Linktext.
@@ -2290,23 +2040,12 @@ function extLink(url, html, cls) {
   return `<a${cls ? ` class="${cls}"` : ""} href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noopener">` +
     `${html}<span class="ext-icon">${svg(ICON.external)}</span><span class="sr-only"> ${STR.newTab}</span></a>`;
 }
-function isExternal(url) {
-  try { return new URL(url, location.href).origin !== location.origin; } catch (_) { return false; }
-}
 // Links aus der Konfiguration (Impressum, Termin melden …): extern
 // gekennzeichnet, wenn sie die Seite verlassen.
+function textLink(url) { return extLink(url, escapeHtml(url)); }
 function siteLink(url, html, cls) {
-  if (isExternal(url)) return extLink(url, html, cls);
+  if (isExternal(url, location.href)) return extLink(url, html, cls);
   return `<a${cls ? ` class="${cls}"` : ""} href="${escapeHtml(safeUrl(url))}">${html}</a>`;
-}
-// Text escapen und darin enthaltene http(s)-Adressen als Links ausgeben
-// (neuer Tab). Satzzeichen am Ende gehören nicht zur Adresse.
-function linkify(text) {
-  return String(text).split(/(https?:\/\/[^\s<>"]+)/g).map((part, i) => {
-    if (i % 2 === 0) return escapeHtml(part);
-    const m = /^(.*?)([.,;:!?)\]]*)$/.exec(part);
-    return extLink(m[1], escapeHtml(m[1])) + escapeHtml(m[2]);
-  }).join("");
 }
 
 // ---- PWA ----

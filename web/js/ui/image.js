@@ -8,6 +8,7 @@
    CORS headers; whether the browser sends cookies of the other server
    depends on its settings. Used by the app and the static event pages. */
 import { settings } from "../device-settings.js";
+import { escapeHtml } from "../lib/html.js";
 
 const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12z"/>' +
@@ -20,10 +21,6 @@ function source(box) {
   } catch {
     return null;
   }
-}
-
-function esc(s) {
-  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
 
 function show(box, u) {
@@ -55,7 +52,7 @@ function mount(box) {
     return;
   }
   box.innerHTML =
-    `<button type="button" class="btn event-image__load">${ICON} Bild von ${esc(u.hostname)} laden</button>` +
+    `<button type="button" class="btn event-image__load">${ICON} Bild von ${escapeHtml(u.hostname)} laden</button>` +
     '<p class="event-image__note">Erst nach dem Klick. Dabei sieht der Server des Veranstalters deine IP-Adresse.</p>';
   box.querySelector("button").addEventListener("click", () => show(box, u));
 }
