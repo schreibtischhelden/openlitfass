@@ -245,12 +245,19 @@ func copyTree(src, dst string, skip func(rel string) bool) error {
 	})
 }
 
+// copyFile copies src to dst and gives the copy the source's modification
+// time: serve answers conditional requests by it, so a file that a rebuild
+// did not change stays "not modified".
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
+	info, err := in.Stat()
+	if err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
@@ -262,7 +269,12 @@ func copyFile(src, dst string) error {
 		_ = out.Close() // the copy error is the one to report
 		return err
 	}
-	return out.Close()
+	if err := out.Close(); err != nil {
+		return err
+	}
+	// After Close: a later write would set the time again. The zero access
+	// time stays as it is.
+	return os.Chtimes(dst, time.Time{}, info.ModTime())
 }
 
 // readLogo returns the instance logo if present, else the core default.
