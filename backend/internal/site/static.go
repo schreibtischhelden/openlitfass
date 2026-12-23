@@ -1,6 +1,7 @@
 package site
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"html/template"
@@ -119,6 +120,8 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 		return err
 	}
 
+	var r pageRenderer
+
 	// List page.
 	lp := base
 	lp.PageTitle = "Alle Termine – " + base.Name
@@ -126,7 +129,7 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 	lp.Canonical = abs(StaticDir + "/")
 	lp.Days = groupDays(events)
 	lp.Count = len(events)
-	if err := renderTo(tmpl, "list.html", lp, filepath.Join(dir, "index.html")); err != nil {
+	if err := r.render(tmpl, "list.html", lp, filepath.Join(dir, "index.html")); err != nil {
 		return fmt.Errorf("termine/index.html: %w", err)
 	}
 
@@ -139,10 +142,10 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 		p.MetaDesc = ev.Summary
 		p.Canonical = abs(StaticDir + "/" + ev.Page)
 		p.JSONLD = eventJSONLD(*ev, p.Canonical, clk.Loc)
-		if err := renderTo(tmpl, "event.html", p, filepath.Join(dir, ev.Page)); err != nil {
+		if err := r.render(tmpl, "event.html", p, filepath.Join(dir, ev.Page)); err != nil {
 			return fmt.Errorf("%s: %w", ev.Page, err)
 		}
-		if err := writeAliasPages(dir, *ev, p.Canonical); err != nil {
+		if err := writeAliasPages(&r, dir, *ev, p.Canonical); err != nil {
 			return err
 		}
 	}
@@ -198,16 +201,19 @@ func newStartDay(events []staticEvent, clk model.Clock) *startDay {
 		More: len(events) - len(days[0].Events)}
 }
 
-func renderTo(t *template.Template, name string, data any, dst string) error {
-	f, err := os.Create(dst)
-	if err != nil {
+// pageRenderer renders one page at a time into a buffer that it reuses, so
+// that a build writes each of its many pages with a single call instead of
+// one system call per template fragment. Not safe for concurrent use.
+type pageRenderer struct{ buf bytes.Buffer }
+
+// render executes the template name of t and writes the result to dst. A
+// template that fails leaves dst untouched.
+func (r *pageRenderer) render(t *template.Template, name string, data any, dst string) error {
+	r.buf.Reset()
+	if err := t.ExecuteTemplate(&r.buf, name, data); err != nil {
 		return err
 	}
-	if err := t.ExecuteTemplate(f, name, data); err != nil {
-		_ = f.Close() // the template error is the one to report
-		return err
-	}
-	return f.Close()
+	return os.WriteFile(dst, r.buf.Bytes(), 0o666) //nolint:gosec // public web page, the umask applies
 }
 
 // aliasPage forwards an earlier event id (model.Event.Aliases) to the
@@ -227,13 +233,13 @@ var aliasPage = template.Must(template.New("alias").Parse(`<!DOCTYPE html>
 </html>
 `))
 
-func writeAliasPages(dir string, ev staticEvent, canonical string) error {
+func writeAliasPages(r *pageRenderer, dir string, ev staticEvent, canonical string) error {
 	for _, a := range ev.Aliases {
 		if !validPageID.MatchString(a) || a == "index" {
 			continue
 		}
 		data := struct{ Title, Page, Canonical string }{ev.Title, ev.Page, canonical}
-		if err := renderTo(aliasPage, "alias", data, filepath.Join(dir, a+".html")); err != nil {
+		if err := r.render(aliasPage, "alias", data, filepath.Join(dir, a+".html")); err != nil {
 			return fmt.Errorf("%s.html: %w", a, err)
 		}
 	}
