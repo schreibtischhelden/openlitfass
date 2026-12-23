@@ -1,0 +1,116 @@
+/* openLitfass – app only: empty state, about, settings, bottom navigation,
+   toast, wide screens, subscribe dialog. */
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: var(--space-5) var(--space-4);
+  color: var(--color-text-muted);
+}
+.empty-state strong { display: block; color: var(--color-text); font-size: 1.05rem; margin-bottom: var(--space-1); }
+.empty-state .btn { margin-top: var(--space-3); }
+
+/* ---------- About page ---------- */
+.about h1 { font-size: 1.45rem; margin: 0 0 var(--space-3); }
+.about h2 { font-size: 1rem; margin: var(--space-5) 0 var(--space-2); }
+.about p { margin: 0 0 var(--space-3); }
+.source-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--color-border); }
+.source-list li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); font-size: 0.92rem; }
+.source-list small { color: var(--color-text-muted); white-space: nowrap; }
+.feedback h3 { font-size: 0.92rem; font-weight: 600; margin: var(--space-3) 0 var(--space-1); }
+.feedback p { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: 0.92rem; }
+
+/* ---------- Settings (app.js renderSettings) ---------- */
+.settings h1 { font-size: 1.45rem; margin: 0 0 var(--space-3); }
+.settings h2 { font-size: 1rem; margin: var(--space-5) 0 var(--space-2); }
+.settings p { margin: 0 0 var(--space-3); }
+.setting { border: 0; padding: 0; margin: 0 0 var(--space-4); min-width: 0; }
+.setting legend { padding: 0; font-weight: 600; font-size: 0.92rem; margin-bottom: var(--space-1); }
+.setting .setting__hint { margin: 0 0 var(--space-2); font-size: 0.8rem; color: var(--color-text-muted); }
+.setting .fp-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.setting .chip:focus-within { outline: 2px solid var(--focus-ring, var(--color-accent)); outline-offset: 2px; }
+.setting .chip:has(input:disabled) { cursor: default; opacity: 0.7; }
+.setting__warn { padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-s); background: var(--color-surface); }
+.local-data li { align-items: center; }
+.local-data small { white-space: normal; }
+.local-data code { font-size: 0.75rem; word-break: break-all; }
+.btn--small { min-height: 32px; padding: 4px 12px; font-size: 0.85rem; flex: 0 0 auto; }
+
+/* ---------- Bottom navigation ---------- */
+.bottom-nav {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 30;
+  height: calc(var(--bottom-nav-h) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  display: flex;
+  justify-content: space-around;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+.bottom-nav__item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+.bottom-nav__item svg { width: 22px; height: 22px; }
+.bottom-nav__item.is-active { color: var(--color-primary-text); font-weight: 700; }
+.badge {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 0.68rem;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + var(--space-3));
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: 0.88rem;
+}
+
+.noscript { padding: var(--space-4); text-align: center; }
+
+/* ---------- Columns: several days side by side ----------
+   app.js (updateColumns) sets --cols and .is-columns/.is-wide according to
+   the width (at least 260 px per column). The page then gets wider; detail
+   and about page stay readably narrow. */
+.is-wide .content { max-width: 1960px; }
+.is-wide .view.detail,
+.is-wide .view.about,
+.is-wide .view.settings,
+.is-wide .site-footer { max-width: 760px; margin-left: auto; margin-right: auto; }
+
+/* ---------- Subscribe to the calendar ---------- */
+.subscribe-dialog {
+  width: min(32rem, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.subscribe-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.subscribe-dialog h2 { margin: 0 0 var(--space-2); font-size: 1.15rem; }
+.subscribe-dialog h3 { margin: 0 0 var(--space-2); font-size: 1rem; }
+.subscribe-dialog__intro, .subscribe-dialog__hint { margin: 0 0 var(--space-3); color: var(--color-text-muted); font-size: 0.92rem; }
+.subscribe-feed { margin-bottom: var(--space-3); }
+.subscribe-dialog form { display: flex; justify-content: flex-end; }

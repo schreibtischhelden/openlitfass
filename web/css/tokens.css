@@ -1,7 +1,7 @@
 /* openLitfass — neutrales Standard-Farbsystem
    Jede Instanz überschreibt diese Tokens über ihr eigenes css/theme.css
    (<instance>/site/css/theme.css). Die Variablennamen sind die
-   Schnittstelle: style.css nutzt nur die hier definierten Namen. */
+   Schnittstelle: die übrigen Stylesheets nutzen nur die hier definierten Namen. */
 
 :root {
   /* Primary — Schiefer */

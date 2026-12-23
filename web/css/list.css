@@ -1,0 +1,140 @@
+/* openLitfass – app only: favourite star, time status, column view, long events. */
+
+/* Favourite star: its own button over the top right corner of the card (not
+   inside the link, so that tapping it does not open the detail view).
+   Grey = not saved, filled in the accent colour = saved. */
+.event-item { position: relative; }
+.event-item .event-card { padding-right: 44px; }
+.card-star {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  opacity: 0.6;
+  cursor: pointer;
+}
+.card-star svg { width: 20px; height: 20px; }
+.card-star:hover { opacity: 1; color: var(--color-accent); }
+.card-star.is-active { opacity: 1; color: var(--color-accent); }
+.card-star.is-active svg { fill: currentColor; }
+
+/* ---------- Time status (today's events only) ----------
+   Running events: tinted green plus the label "Läuft" (text, not only
+   colour). Ended events: stepped back further, but still readable and
+   tappable. color-mix tints the card surface, so it suits light and dark. */
+.event-card--running {
+  background: color-mix(in srgb, var(--color-erfolg-500) 12%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-erfolg-500) 45%, var(--color-border));
+  box-shadow: inset 4px 0 0 var(--color-erfolg-500);
+}
+.running-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-erfolg-500);
+  color: var(--color-erfolg-text-on-500, #fff);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+/* Ended: surface like the page, colours desaturated, text muted. Not by
+   opacity alone: in dark mode page and card are so close that it would
+   hardly be visible. */
+.event-card--ended {
+  background: var(--color-bg);
+  border-style: dashed;
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.event-card--ended .event-card__time,
+.event-card--ended .event-card__title { color: var(--color-text-muted); font-weight: 400; }
+.event-card--ended:hover { opacity: 0.8; }
+.event-card--ended + .card-star:not(.is-active) { opacity: 0.35; }
+
+#eventGroups.is-columns {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  gap: var(--space-2) 16px;
+  align-items: start;
+}
+.is-columns .day-heading {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) 2px;
+}
+
+/* Compact card: time, "Läuft" and category in one line, title and place
+   below. The time floats left, the title starts underneath. */
+.is-columns .event-card {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  padding-right: 40px;
+}
+.is-columns .event-card__time {
+  float: left;
+  margin-right: 8px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.is-columns .event-card__time small { display: inline; margin-left: 2px; }
+.is-columns .event-card__body { line-height: 1.45; }
+.is-columns .event-card__title { clear: both; margin-top: 2px; font-size: 0.95rem; }
+.is-columns .event-card__meta { font-size: 0.78rem; }
+
+/* Long events of today (#42, #50): heading and strip stick together. The
+   strip floats transparently above the list, only the entries have a
+   background; they appear once their card has scrolled under the heading. */
+.day-sticky {
+  position: sticky;
+  top: calc(var(--hdr, calc(var(--header-h) + var(--safe-top))) + var(--tb, 53px));
+  z-index: 5;
+  margin: 0 calc(-1 * var(--space-4)) var(--space-2);
+}
+.day-sticky > .day-heading { position: static; margin: 0; }
+.long-strip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  list-style: none;
+  margin: 0;
+  padding: 4px var(--space-4) 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  pointer-events: none;
+}
+.long-strip li { pointer-events: auto; }
+.long-strip__item {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 10px;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--color-erfolg-500) 12%, var(--color-surface));
+  box-shadow: inset 3px 0 0 var(--color-erfolg-500), 0 2px 6px rgb(0 0 0 / 0.18);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+.long-strip__time {
+  flex: none;
+  font-weight: 700;
+  color: var(--color-primary-text);
+  font-variant-numeric: tabular-nums;
+}
+.long-strip__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-columns .day-sticky { margin: 0 0 var(--space-2); }
+.is-columns .day-sticky > .day-heading { margin: 0; }
+.is-columns .long-strip { padding: 4px 0 0; }
+.is-columns .card-star { top: 2px; right: 2px; width: 36px; height: 36px; }
