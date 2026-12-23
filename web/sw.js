@@ -16,7 +16,6 @@ const CACHE = "openlitfass-__BUILD_ID__";
 const DATA_CACHE = "openlitfass-data";
 const SHELL = [
   "./",
-  "index.html",
   "css/tokens.css",
   "css/theme.css",
   "css/style.css",
@@ -86,9 +85,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const cached = caches.match(req);
-  event.respondWith(cached.then((hit) => hit || fetch(req)));
-  if (req.mode === "navigate") {
-    event.waitUntil(cached.then((hit) => hit && refreshPage(req)));
+  /* „index.html“ und „./“ sind dieselbe Startseite, im Cache liegt nur „./“:
+     serve leitet „index.html“ dorthin um, und eine umgeleitete Antwort lehnt
+     der Browser für eine Navigation ab. */
+  const navigation = req.mode === "navigate";
+  const start = new URL("./", self.location).href;
+  url.hash = "";
+  const page = navigation && url.href === start + "index.html" ? start : req;
+
+  const cached = caches.match(page);
+  event.respondWith(cached.then((hit) =>
+    hit && !(navigation && hit.redirected) ? hit : fetch(req)));
+  if (navigation) {
+    event.waitUntil(cached.then((hit) => hit && refreshPage(page)));
   }
 });
