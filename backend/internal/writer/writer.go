@@ -78,6 +78,10 @@ type Options struct {
 	// FuzzyMerge (instance.json "fuzzyMerge") also merges events whose
 	// titles are worded differently (see merge.Fuzzy).
 	FuzzyMerge bool
+	// Categories is the instance's category registry: after the merges, events
+	// still without a category get its fallback (see
+	// categories.Config.AssignFallback). The zero value assigns nothing.
+	Categories categories.Config
 	// Previous are the events of the last run (LoadPrevious). Their ids
 	// stay valid as aliases of the events that continue them (see
 	// merge.KeepPreviousIDs).
@@ -129,6 +133,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 	if opts.FuzzyMerge {
 		events = merge.Fuzzy(events, priority) // same event, worded differently
 	}
+	opts.Categories.AssignFallback(events)
 	SortEvents(events)
 
 	// Public ids from the source-independent match key (see merge.EventID);
