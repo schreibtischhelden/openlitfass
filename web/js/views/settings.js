@@ -4,7 +4,7 @@
 import { settings } from "../device-settings.js";
 import { t } from "../i18n.js";
 import { sizeText } from "../lib/format.js";
-import { escapeHtml } from "../lib/html.js";
+import { html, setHtml } from "../lib/html.js";
 import { $, el, saved } from "../state.js";
 import { syncSavedCount } from "../ui/cards.js";
 import { syncThemeToggle } from "../ui/theme.js";
@@ -20,10 +20,10 @@ const CHOICES = {
 // syncChoices shows which one is chosen.
 function settingHtml(name, label, hint) {
   const chips = CHOICES[name].map(([value, text]) =>
-    `<label class="chip"><input type="radio" class="sr-only" name="setting-${name}" value="${value}">${text}</label>`);
-  return `<fieldset class="setting" data-setting="${name}"><legend>${label}</legend>` +
-    (hint ? `<p class="setting__hint">${hint}</p>` : "") +
-    `<div class="fp-chips">${chips.join("")}</div></fieldset>`;
+    html`<label class="chip"><input type="radio" class="sr-only" name="setting-${name}" value="${value}">${text}</label>`);
+  return html`<fieldset class="setting" data-setting="${name}"><legend>${label}</legend>
+    ${hint ? html`<p class="setting__hint">${hint}</p>` : ""}
+    <div class="fp-chips">${chips}</div></fieldset>`;
 }
 
 function savedEventsLabel(value) {
@@ -43,13 +43,13 @@ function entryLabel(key, value) {
 
 function entryHtml({ key, value }) {
   const size = new Blob([key + value]).size;
-  return `<li><span>${escapeHtml(entryLabel(key, value))}<br><small><code>${escapeHtml(key)}</code> · ${sizeText(size)}</small></span>` +
-    `<button type="button" class="btn btn--small" data-remove="${escapeHtml(key)}">${t("storage.delete")}</button></li>`;
+  return html`<li><span>${entryLabel(key, value)}<br><small><code>${key}</code> · ${sizeText(size)}</small></span>
+    <button type="button" class="btn btn--small" data-remove="${key}">${t("storage.delete")}</button></li>`;
 }
 
 function storageHtml() {
-  const entries = settings.entries().map(entryHtml).join("");
-  return entries ? `<ul class="source-list local-data">${entries}</ul>` : `<p>${t("storage.none")}</p>`;
+  const entries = settings.entries().map(entryHtml);
+  return entries.length ? html`<ul class="source-list local-data">${entries}</ul>` : html`<p>${t("storage.none")}</p>`;
 }
 
 function syncChoices() {
@@ -64,17 +64,17 @@ function syncChoices() {
 
 /** Draws the page. */
 export function renderSettings() {
-  el.viewSettings.innerHTML =
-    `<h1>${t("settings.label")}</h1><p>${t("settings.intro")}</p>` +
-    `<p class="setting__warn" id="settingsReadOnly" role="status">${t("settings.readOnly")}</p>` +
-    `<h2>${t("settings.appearance")}</h2>${settingHtml("theme", t("settings.theme"))}` +
-    `<h2>${t("settings.external")}</h2><p>${t("settings.externalIntro")}</p>` +
-    settingHtml("maps", t("settings.maps"), t("settings.mapsHint")) +
-    settingHtml("images", t("settings.images"), t("settings.imagesHint")) +
-    `<h2>${t("storage.heading")}</h2>` +
-    `<div id="storedEntries">${storageHtml()}</div>` +
-    `<p><small>${t("storage.offlineCopy")}</small></p>` +
-    `<p><button type="button" class="btn" id="clearAllData">${t("storage.clear")}</button></p>`;
+  setHtml(el.viewSettings, html`
+    <h1>${t("settings.label")}</h1><p>${t("settings.intro")}</p>
+    <p class="setting__warn" id="settingsReadOnly" role="status">${t("settings.readOnly")}</p>
+    <h2>${t("settings.appearance")}</h2>${settingHtml("theme", t("settings.theme"))}
+    <h2>${t("settings.external")}</h2><p>${t("settings.externalIntro")}</p>
+    ${settingHtml("maps", t("settings.maps"), t("settings.mapsHint"))}
+    ${settingHtml("images", t("settings.images"), t("settings.imagesHint"))}
+    <h2>${t("storage.heading")}</h2>
+    <div id="storedEntries">${storageHtml()}</div>
+    <p><small>${t("storage.offlineCopy")}</small></p>
+    <p><button type="button" class="btn" id="clearAllData">${t("storage.clear")}</button></p>`);
   syncChoices();
 }
 
@@ -83,7 +83,7 @@ export function renderSettings() {
 function showChange(message) {
   syncThemeToggle();
   syncChoices();
-  $("storedEntries").innerHTML = storageHtml();
+  setHtml($("storedEntries"), storageHtml());
   toast(message);
 }
 

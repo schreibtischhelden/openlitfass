@@ -1,20 +1,12 @@
 /* openLitfass – HTML and URL helpers
    Pure functions without a DOM of their own. Texts and URLs come from feeds
    of other sites: all markup is written with the html tag, which escapes
-   every value, and reaches the page through setHtml or appendHtml. */
+   every value, and reaches the page through setHtml, appendHtml or
+   replaceHtml. There is deliberately no way to declare a string as markup. */
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
-/**
- * Escapes text for element content and quoted attributes. The html tag does
- * this by itself.
- *
- * @param {unknown} text
- * @returns {string}
- */
-export function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, (c) => ENTITIES[c]);
-}
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ENTITIES[c]);
 
 // Finished markup. The class is not exported, and html recognises it by its
 // prototype, which JSON data cannot have: no value from a feed passes as markup.
@@ -57,14 +49,6 @@ export function html(strings, ...values) {
   return new Markup(text);
 }
 
-/**
- * Declares a string to be markup, without escaping. Only for markup this
- * code has built itself, never for data.
- *
- * @param {string} text
- * @returns {Html}
- */
-export function trustedHtml(text) { return new Markup(text); }
 
 /**
  * Puts markup into the {placeholders} of a text; the text is escaped.
@@ -76,6 +60,17 @@ export function trustedHtml(text) { return new Markup(text); }
 export function fillHtml(text, values) {
   const parts = text.split(/\{(\w+)\}/g);
   return html`${parts.map((part, i) => (i % 2 === 0 ? part : Object.hasOwn(values, part) ? values[part] : `{${part}}`))}`;
+}
+
+/**
+ * Joins values with a separator. Without one an array in html does.
+ *
+ * @param {unknown[]} parts Treated like values of the html tag.
+ * @param {string} separator
+ * @returns {Html}
+ */
+export function joinHtml(parts, separator) {
+  return html`${parts.map((part, i) => (i ? [separator, part] : part))}`;
 }
 
 function markupOnly(markup) {
@@ -98,6 +93,14 @@ export function setHtml(element, markup) { element.innerHTML = markupOnly(markup
  * @param {Html} markup Anything else throws.
  */
 export function appendHtml(element, markup) { element.insertAdjacentHTML("beforeend", markupOnly(markup)); }
+
+/**
+ * Puts markup in the place of an element.
+ *
+ * @param {Element} element
+ * @param {Html} markup Anything else throws.
+ */
+export function replaceHtml(element, markup) { element.outerHTML = markupOnly(markup); }
 
 const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 // Only to resolve relative links; the result is never used.

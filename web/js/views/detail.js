@@ -3,7 +3,7 @@ import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { eventIcsPath } from "../lib/feeds.js";
 import { distanceText, longDate, priceText, relativeTime, timeText } from "../lib/format.js";
-import { escapeHtml, linkify } from "../lib/html.js";
+import { html, joinHtml, linkify, safeUrl, setHtml } from "../lib/html.js";
 import { $, distanceTo, el, feeds, matchingEvents, saved, savedEvents, state, todayISO, upcomingAt } from "../state.js";
 import { cancelLabel, categoryLabel, toggleStar } from "../ui/cards.js";
 import { eventImage, extLink, fact, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
@@ -37,34 +37,34 @@ export function neighbours(ev) {
 }
 
 function navButton(id, icon, label, target) {
-  return `<button type="button" class="icon-btn detail__nav" id="${id}"${target ? "" : " disabled"} ` +
-    `aria-label="${escapeHtml(target ? `${label}: ${target.title}` : label)}" title="${label}">${svg(icon)}</button>`;
+  return html`<button type="button" class="icon-btn detail__nav" id="${id}"${target ? "" : " disabled"}
+    aria-label="${target ? `${label}: ${target.title}` : label}" title="${label}">${svg(icon)}</button>`;
 }
 
 function pagingHtml(ev) {
   const { previous, next } = neighbours(ev);
-  return navButton("detailPrev", ICON.back, t("event.previous"), previous) +
-    navButton("detailNext", ICON.forward, t("event.next"), next);
+  return html`${navButton("detailPrev", ICON.back, t("event.previous"), previous)}${
+    navButton("detailNext", ICON.forward, t("event.next"), next)}`;
 }
 
 function barHtml(ev) {
   const isSaved = saved.has(ev.id);
   const action = isSaved ? t("event.unsave") : t("event.save");
-  return `<div class="detail__bar">` +
-    `<button type="button" class="detail__back" id="detailBack">${svg(ICON.back)} ${t("event.back")}</button>` +
-    `<div class="detail__actions">` +
-    `<span class="detail__paging" id="detailPaging">${pagingHtml(ev)}</span>` +
-    `<button type="button" class="icon-btn star-btn${isSaved ? " is-active" : ""}" id="detailStar" data-star="${escapeHtml(ev.id)}" aria-pressed="${isSaved}" ` +
-    `aria-label="${action}" title="${action}">${svg(ICON.star)}</button></div></div>`;
+  return html`<div class="detail__bar">
+    <button type="button" class="detail__back" id="detailBack">${svg(ICON.back)} ${t("event.back")}</button>
+    <div class="detail__actions">
+      <span class="detail__paging" id="detailPaging">${pagingHtml(ev)}</span>
+      <button type="button" class="icon-btn star-btn${isSaved ? " is-active" : ""}" id="detailStar" data-star="${ev.id}" aria-pressed="${isSaved}"
+        aria-label="${action}" title="${action}">${svg(ICON.star)}</button></div></div>`;
 }
 
 function noticeHtml(ev) {
   if (ev.cancelled) {
-    return `<div class="cancelled-notice" id="detailNotice" role="status"><strong>${cancelLabel(ev)}</strong> ` +
-      `${ev.postponed ? t("event.postponedNotice") : t("event.cancelledNotice")}</div>`;
+    return html`<div class="cancelled-notice" id="detailNotice" role="status"><strong>${cancelLabel(ev)}</strong> ${
+      ev.postponed ? t("event.postponedNotice") : t("event.cancelledNotice")}</div>`;
   }
   if (!ev.soldOut) return "";
-  return `<p class="soldout-notice" id="detailNotice" role="status"><span class="soldout-badge">${t("event.soldOut")}</span> ${t("event.soldOutNotice")}</p>`;
+  return html`<p class="soldout-notice" id="detailNotice" role="status"><span class="soldout-badge">${t("event.soldOut")}</span> ${t("event.soldOutNotice")}</p>`;
 }
 
 function placeOf(ev) { return ev.placeId ? state.placeById.get(ev.placeId) : undefined; }
@@ -75,12 +75,12 @@ function locationHtml({ name, address }, ev) {
   const distance = distanceText(distanceTo(ev));
   const place = placeOf(ev);
   const details = [
-    name && address ? escapeHtml(address) : "",
-    distance ? `<span class="event-distance">${escapeHtml(t("distance.away", { distance }))}</span>` : "",
+    name && address ? address : "",
+    distance ? html`<span class="event-distance">${t("distance.away", { distance })}</span>` : "",
     extLink(mapUrl, t("place.openMap")),
-    place ? `<a href="#ort/${encodeURIComponent(place.id)}">${t("place.about")}</a>` : ""
+    place ? html`<a href="#ort/${encodeURIComponent(place.id)}">${t("place.about")}</a>` : ""
   ];
-  return `${escapeHtml(name || address)}<small>${details.filter(Boolean).join(" · ")}</small>`;
+  return html`${name || address}<small>${joinHtml(details.filter(Boolean), " · ")}</small>`;
 }
 
 const hasLocation = (ev) => Boolean(ev.location?.name || ev.location?.address);
@@ -91,12 +91,12 @@ function factsHtml(ev) {
     ev.ticketRequired ? t("attribute.ticket") : "",
     ev.registrationRequired ? t("attribute.registration") : t("attribute.noRegistration")
   ];
-  const facts = [fact(ICON.calendar, escapeHtml(longDate(ev.date))), fact(ICON.clock, escapeHtml(timeText(ev)))];
+  const facts = [fact(ICON.calendar, longDate(ev.date)), fact(ICON.clock, timeText(ev))];
   if (hasLocation(ev)) facts.push(fact(ICON.pin, locationHtml(ev.location, ev)));
-  facts.push(fact(ICON.coin, escapeHtml(price.filter(Boolean).join(" · "))));
-  if (ev.familyFriendly) facts.push(fact(ICON.family, escapeHtml(t("attribute.family"))));
-  if (ev.organizer) facts.push(fact(ICON.users, escapeHtml(ev.organizer)));
-  return `<ul class="facts">${facts.join("")}</ul>`;
+  facts.push(fact(ICON.coin, price.filter(Boolean).join(" · ")));
+  if (ev.familyFriendly) facts.push(fact(ICON.family, t("attribute.family")));
+  if (ev.organizer) facts.push(fact(ICON.users, ev.organizer));
+  return html`<ul class="facts">${facts}</ul>`;
 }
 
 // Coordinates from the source, otherwise those of the recognised place.
@@ -117,12 +117,12 @@ function isSelfLink(url) {
 
 function buttonsHtml(ev) {
   const ics = eventIcsPath(feeds(), ev.id);
-  return `<div class="btn-row">` +
-    (ics ? `<a class="btn" id="detailIcs" href="${escapeHtml(ics)}" download="${escapeHtml(ev.id)}.ics">${svg(ICON.calendarPlus)} ${t("event.addToCalendar")}</a>` : "") +
-    `<button type="button" class="btn" id="detailShare">${svg(ICON.share)} ${t("event.share")}</button></div>` +
-    (ev.url && !isSelfLink(ev.url)
-      ? `<div class="btn-row" style="margin-top:var(--space-2)">${extLink(ev.url, t("event.toOrganiser"), "btn btn--primary")}</div>`
-      : "");
+  return html`<div class="btn-row">
+    ${ics ? html`<a class="btn" id="detailIcs" href="${safeUrl(ics)}" download="${ev.id}.ics">${svg(ICON.calendarPlus)} ${t("event.addToCalendar")}</a>` : ""}
+    <button type="button" class="btn" id="detailShare">${svg(ICON.share)} ${t("event.share")}</button></div>
+    ${ev.url && !isSelfLink(ev.url)
+      ? html`<div class="btn-row" style="margin-top:var(--space-2)">${extLink(ev.url, t("event.toOrganiser"), "btn btn--primary")}</div>`
+      : ""}`;
 }
 
 // The same event can come from several sources (merged by the back end); the
@@ -131,20 +131,20 @@ function sourceHtml(ev) {
   const names = (ev.sources?.length ? ev.sources : [ev.source]).filter(Boolean);
   const labels = new Set(names.map((name) => (name === "inbox" ? t("event.enteredByHand") : state.sources.get(name)?.label ?? name)));
   const parts = [];
-  if (labels.size) parts.push(`${names.length > 1 ? t("event.sources") : t("event.source")}: ${escapeHtml([...labels].join(", "))}`);
+  if (labels.size) parts.push(`${names.length > 1 ? t("event.sources") : t("event.source")}: ${[...labels].join(", ")}`);
   if (state.generatedAt) parts.push(t("event.updated", { when: relativeTime(state.generatedAt) }));
-  return parts.length ? `<p class="detail__source">${parts.join(" · ")}</p>` : "";
+  return parts.length ? html`<p class="detail__source">${parts.join(" · ")}</p>` : "";
 }
 
 /** @param {object} ev */
 export function renderDetail(ev) {
   // The focus moves to the heading, which is below the notice.
   const notice = noticeHtml(ev);
-  el.viewDetail.innerHTML = barHtml(ev) + notice + categoryLabel(ev.category) +
-    `<h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${notice ? ' aria-describedby="detailNotice"' : ""}>${escapeHtml(ev.title)}</h1>` +
-    eventImage(ev) + factsHtml(ev) + mapHtml(ev) +
-    (ev.description ? `<p class="detail__desc">${linkify(ev.description, textLink)}</p>` : "") +
-    buttonsHtml(ev) + sourceHtml(ev);
+  setHtml(el.viewDetail, html`${barHtml(ev)}${notice}${categoryLabel(ev.category)}
+    <h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${notice ? html` aria-describedby="detailNotice"` : ""}>${ev.title}</h1>
+    ${eventImage(ev)}${factsHtml(ev)}${mapHtml(ev)}
+    ${ev.description ? html`<p class="detail__desc">${linkify(ev.description, textLink)}</p>` : ""}
+    ${buttonsHtml(ev)}${sourceHtml(ev)}`);
   $("detailBack").addEventListener("click", () => {
     // Back keeps the scroll position of the list.
     if (state.cameFromList && history.length > 1) history.back();
@@ -153,7 +153,7 @@ export function renderDetail(ev) {
   $("detailStar").addEventListener("click", (e) => {
     toggleStar(e.currentTarget);
     // Opened from "Gemerkt", the events before and after are the saved ones.
-    $("detailPaging").innerHTML = pagingHtml(ev);
+    setHtml($("detailPaging"), pagingHtml(ev));
   });
   $("detailShare").addEventListener("click", () => shareEvent(ev));
   mountExternal(el.viewDetail);

@@ -4,7 +4,7 @@
    arrows, Enter, Escape. */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
-import { escapeHtml, highlight } from "../lib/html.js";
+import { highlight, html, setHtml } from "../lib/html.js";
 import { nextIndex, suggest, suggestionIndex } from "../lib/search.js";
 import { state, todayISO } from "../state.js";
 
@@ -102,7 +102,7 @@ export class Suggest {
     const isOpen = this.#items.length > 0 && document.activeElement === this.#input;
     this.#list.hidden = !isOpen;
     this.#input.setAttribute("aria-expanded", String(isOpen));
-    if (isOpen) this.#list.innerHTML = this.#items.map((item, i) => this.#itemHtml(item, i)).join("");
+    if (isOpen) setHtml(this.#list, html`${this.#items.map((item, i) => this.#itemHtml(item, i))}`);
     if (isOpen && this.#active >= 0) this.#input.setAttribute("aria-activedescendant", `sg-${this.#active}`);
     else this.#input.removeAttribute("aria-activedescendant");
   }
@@ -110,9 +110,9 @@ export class Suggest {
   #itemHtml(item, i) {
     const { icon, label } = typeByKey.get(item.type);
     const isActive = i === this.#active;
-    return `<li class="sg-item${isActive ? " is-active" : ""}" id="sg-${i}" role="option" data-i="${i}" aria-selected="${isActive}">` +
-      `${svg(icon)}<span class="sg-label">${highlight(item.label, this.#input.value)}</span>` +
-      `<span class="sg-type">${escapeHtml(label)}</span>` +
-      `<span class="sg-count"><span aria-hidden="true">${item.count}</span><span class="sr-only">${t("list.eventCount", { count: item.count })}</span></span></li>`;
+    return html`<li class="sg-item${isActive ? " is-active" : ""}" id="sg-${i}" role="option" data-i="${i}" aria-selected="${isActive}">
+      ${svg(icon)}<span class="sg-label">${highlight(item.label, this.#input.value)}</span>
+      <span class="sg-type">${label}</span>
+      <span class="sg-count"><span aria-hidden="true">${item.count}</span><span class="sr-only">${t("list.eventCount", { count: item.count })}</span></span></li>`;
   }
 }

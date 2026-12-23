@@ -100,7 +100,8 @@ test('a type chip and a star keep the focus in the places', async ({ page }) => 
   await expect(placeStar).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByRole('button', { name: 'Alle Orte' }).press('Enter');
-  await expect(page.getByRole('link', { name: 'Marktplatz' })).toBeFocused();
+  // Going back takes a moment, and the event cards of the place name it, too.
+  await expect(page.locator('.place-card', { hasText: 'Marktplatz' })).toBeFocused();
 });
 
 test('the time status changes without drawing the list again', async ({ page }) => {

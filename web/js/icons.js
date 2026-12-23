@@ -1,7 +1,7 @@
 /* openLitfass – icons (Tabler Icons, MIT, outline, 24x24; see
    THIRD-PARTY-NOTICES.txt). Each icon is a list of SVG paths. The icons of
    the categories come from categories.json in the same form. */
-import { escapeHtml } from "./lib/html.js";
+import { html } from "./lib/html.js";
 
 // Shared by the periods: the mark in the calendar shows the length.
 const CALENDAR = ["M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12", "M16 3v4", "M8 3v4", "M4 11h16"];
@@ -38,9 +38,9 @@ export const ICON = {
 /**
  * @param {string[]} paths
  * @param {string} [className]
- * @returns {string} SVG markup, hidden from assistive technology.
+ * @returns {import("./lib/html.js").Html} Hidden from assistive technology.
  */
 export function svg(paths, className) {
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ` +
-    `stroke-linejoin="round" aria-hidden="true"${className ? ` class="${className}"` : ""}>${paths.map((d) => `<path d="${escapeHtml(d)}"/>`).join("")}</svg>`;
+  return html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${
+    className ? html` class="${className}"` : ""}>${paths.map((d) => html`<path d="${d}"/>`)}</svg>`;
 }

@@ -14,7 +14,7 @@ import { data } from "./data.js";
 import { bindFilters, refreshShownList } from "./filters.js";
 import { t } from "./i18n.js";
 import { subscribeOptions } from "./lib/feeds.js";
-import { escapeHtml } from "./lib/html.js";
+import { html, setHtml } from "./lib/html.js";
 import { bindPaging } from "./paging.js";
 import { route } from "./router.js";
 import { $, bindElements, el, feeds, saved, state, todayISO } from "./state.js";
@@ -183,5 +183,5 @@ registerWorker();
 start().catch((err) => {
   console.error(err);
   el.empty.hidden = false;
-  el.empty.innerHTML = `<strong>${escapeHtml(t("common.loadError"))}</strong>`;
+  setHtml(el.empty, html`<strong>${t("common.loadError")}</strong>`);
 });

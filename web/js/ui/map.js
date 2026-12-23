@@ -8,7 +8,7 @@
 import { settings } from "../device-settings.js";
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
-import { fillHtml, html, setHtml, trustedHtml } from "../lib/html.js";
+import { fillHtml, html, setHtml } from "../lib/html.js";
 
 const TILE = "https://tile.openstreetmap.org/";
 const COPYRIGHT = html`<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>`;
@@ -77,7 +77,7 @@ function mount(box) {
     return;
   }
   setHtml(box, html`
-    <button type="button" class="btn map-snippet__load">${trustedHtml(svg(ICON.map))} ${t("map.load")}</button>
+    <button type="button" class="btn map-snippet__load">${svg(ICON.map)} ${t("map.load")}</button>
     <p class="map-snippet__note">${t("map.note")}</p>`);
   box.querySelector("button").addEventListener("click", () => show(box));
 }

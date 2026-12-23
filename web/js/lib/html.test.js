@@ -1,15 +1,12 @@
 // Unit tests for lib/html.js. Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendHtml, escapeHtml, fillHtml, highlight, html, isExternal, linkify, safeUrl, setHtml, trustedHtml } from "./html.js";
+import { appendHtml, fillHtml, highlight, html, isExternal, joinHtml, linkify, replaceHtml, safeUrl, setHtml } from "./html.js";
 
-test("escapeHtml escapes markup and both quotes", () => {
-  assert.equal(escapeHtml(`<a href="x" title='y'>&</a>`), "&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;");
-  assert.equal(escapeHtml(5), "5");
-});
 
 for (const [name, markup, want] of [
   ["escapes text", html`<p>${"<img src=x onerror=alert(1)>"} & more</p>`, "<p>&lt;img src=x onerror=alert(1)&gt; & more</p>"],
+  ["escapes markup and both quotes", html`${`<a href="x" title='y'>&</a>`}`, "&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;"],
   ["keeps a double-quoted attribute closed", html`<a title="${`" onclick="alert(1)`}">x</a>`, `<a title="&quot; onclick=&quot;alert(1)">x</a>`],
   ["keeps a single-quoted attribute closed", html`<a title='${"' onclick='alert(1)"}'>x</a>`, "<a title='&#39; onclick=&#39;alert(1)'>x</a>"],
   ["escapes a value that is already escaped once more", html`${"&lt;"}`, "&amp;lt;"],
@@ -20,8 +17,7 @@ for (const [name, markup, want] of [
   ["renders null and undefined as nothing", html`<p>${null}${undefined}${[null]}</p>`, "<p></p>"],
   ["renders numbers and booleans as text", html`${0} ${-1.5} ${false} ${true}`, "0 -1.5 false true"],
   ["escapes the text of objects", html`${{ toString: () => "<b>" }}`, "&lt;b&gt;"],
-  ["inserts replacement patterns in values unchanged", html`${"$1$`"}`, "$1$`"],
-  ["inserts trusted markup as it is", html`<p>${trustedHtml("<br>")}</p>`, "<p><br></p>"]
+  ["inserts replacement patterns in values unchanged", html`${"$1$`"}`, "$1$`"]
 ]) {
   test(`html ${name}`, () => assert.equal(String(markup), want));
 }
@@ -49,21 +45,30 @@ test("fillHtml puts markup into a text and escapes the rest", () => {
   assert.equal(String(fillHtml("{unknown} {toString}", {})), "{unknown} {toString}");
 });
 
-test("setHtml and appendHtml take only markup", () => {
+test("joinHtml puts the separator only between the parts", () => {
+  assert.equal(String(joinHtml(["<", html`<br>`, "b"], " & ")), "&lt; &amp; <br> &amp; b");
+  assert.equal(String(joinHtml(["a"], " · ")), "a");
+  assert.equal(String(joinHtml([], " · ")), "");
+});
+
+test("setHtml, appendHtml and replaceHtml take only markup", () => {
   // Arrange
   const added = [];
-  const element = { innerHTML: "old", insertAdjacentHTML: (...args) => added.push(args) };
+  const element = { innerHTML: "old", outerHTML: "old", insertAdjacentHTML: (...args) => added.push(args) };
 
   // Act
   setHtml(element, html`<p>${"<"}</p>`);
   appendHtml(element, html`<br>`);
+  replaceHtml(element, html`<hr>`);
 
   // Assert
   assert.equal(element.innerHTML, "<p>&lt;</p>");
   assert.deepEqual(added, [["beforeend", "<br>"]]);
+  assert.equal(element.outerHTML, "<hr>");
   for (const value of ["<p>", undefined, [html`<p>`]]) {
     assert.throws(() => setHtml(element, value), TypeError);
     assert.throws(() => appendHtml(element, value), TypeError);
+    assert.throws(() => replaceHtml(element, value), TypeError);
   }
 });
 

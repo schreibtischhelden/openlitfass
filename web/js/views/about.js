@@ -1,7 +1,7 @@
 /* openLitfass – page about the instance, and the footer */
 import { t } from "../i18n.js";
 import { relativeTime } from "../lib/format.js";
-import { escapeHtml } from "../lib/html.js";
+import { html, setHtml } from "../lib/html.js";
 import { el, siteName, state } from "../state.js";
 import { extLink, siteLink } from "../ui/markup.js";
 
@@ -10,9 +10,9 @@ const CORE_HOMEPAGE = "https://openlitfass.org";
 const CORE_ISSUES_URL = "https://github.com/schreibtischhelden/openlitfass/issues";
 
 function sourceHtml({ name, label, homepage, lastSuccess }) {
-  const text = escapeHtml(name === "inbox" ? t("event.enteredByHand") : label);
-  const when = lastSuccess ? `<small>${t("event.updated", { when: relativeTime(new Date(lastSuccess)) })}</small>` : "";
-  return `<li><span>${homepage ? extLink(homepage, text) : text}</span>${when}</li>`;
+  const text = name === "inbox" ? t("event.enteredByHand") : label;
+  const when = lastSuccess ? html`<small>${t("event.updated", { when: relativeTime(new Date(lastSuccess)) })}</small>` : "";
+  return html`<li><span>${homepage ? extLink(homepage, text) : text}</span>${when}</li>`;
 }
 
 // GitHub offers a form each for bugs and ideas, other trackers get one link.
@@ -25,31 +25,30 @@ function feedbackHtml(title, url) {
       extLink(`${base}/new?template=feature.yml`, t("about.feedbackFeature"))
     );
   }
-  return `<div class="feedback"><h3>${escapeHtml(title)}</h3><p>${links.join("")}</p></div>`;
+  return html`<div class="feedback"><h3>${title}</h3><p>${links}</p></div>`;
 }
 
 /** Draws the page. */
 export function renderAbout() {
   const { site } = state;
   const paragraphs = String(site.about || site.description || "").split(/\n\s*\n/).filter(Boolean);
-  const sources = [...state.sources.values()].map(sourceHtml).join("");
-  el.viewAbout.innerHTML =
-    `<h1>${escapeHtml(siteName())}</h1>` +
-    paragraphs.map((text) => `<p>${escapeHtml(text)}</p>`).join("") +
-    (site.submitUrl ? `<h2>${t("about.submit")}</h2><p>${siteLink(site.submitUrl, t("about.submitButton"), "btn")}</p>` : "") +
-    (sources ? `<h2>${t("about.sources")}</h2><ul class="source-list">${sources}</ul>` : "") +
-    `<h2>${t("about.feedback")}</h2>` +
-    (site.issuesUrl ? feedbackHtml(t("about.feedbackSite"), site.issuesUrl) : "") +
-    feedbackHtml(t("about.feedbackCore"), CORE_ISSUES_URL) +
-    `<p style="margin-top:var(--space-5)"><small>${extLink(CORE_HOMEPAGE, t("about.poweredBy"))}</small></p>`;
+  const sources = [...state.sources.values()].map(sourceHtml);
+  setHtml(el.viewAbout, html`
+    <h1>${siteName()}</h1>
+    ${paragraphs.map((text) => html`<p>${text}</p>`)}
+    ${site.submitUrl ? html`<h2>${t("about.submit")}</h2><p>${siteLink(site.submitUrl, t("about.submitButton"), "btn")}</p>` : ""}
+    ${sources.length ? html`<h2>${t("about.sources")}</h2><ul class="source-list">${sources}</ul>` : ""}
+    <h2>${t("about.feedback")}</h2>
+    ${site.issuesUrl ? feedbackHtml(t("about.feedbackSite"), site.issuesUrl) : ""}
+    ${feedbackHtml(t("about.feedbackCore"), CORE_ISSUES_URL)}
+    <p style="margin-top:var(--space-5)"><small>${extLink(CORE_HOMEPAGE, t("about.poweredBy"))}</small></p>`);
 }
 
 /** Fills the footer of the page. */
 export function renderFooter() {
   const { imprintUrl, privacyUrl, version } = state.site;
-  el.footer.innerHTML =
-    (imprintUrl ? siteLink(imprintUrl, t("about.imprint")) : "") +
-    (privacyUrl ? siteLink(privacyUrl, t("about.privacy")) : "") +
-    `<a href="#ueber">${t("about.label")}</a><a href="#einstellungen">${t("settings.label")}</a>` +
-    (version ? `<span class="site-footer__version">openLitfass ${escapeHtml(version)}</span>` : "");
+  setHtml(el.footer, html`${imprintUrl ? siteLink(imprintUrl, t("about.imprint")) : ""}${
+    privacyUrl ? siteLink(privacyUrl, t("about.privacy")) : ""
+  }<a href="#ueber">${t("about.label")}</a><a href="#einstellungen">${t("settings.label")}</a>${
+    version ? html`<span class="site-footer__version">openLitfass ${version}</span>` : ""}`);
 }
