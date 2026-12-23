@@ -25,6 +25,7 @@ on:
       - 'instance.json'
       - 'categories.json'
       - 'holidays.json'
+      - 'places.json'
       - 'sources/**'
       - 'inbox/**'
       - 'site/**'
@@ -33,6 +34,13 @@ on:
 
 permissions:
   contents: read
+
+# Never two runs at once (schedule + push): both would commit data/ and push
+# to the same branch. A running run is not cancelled, so it cannot be cut off
+# halfway through its commit or push; a further run waits for it.
+concurrency:
+  group: update-events
+  cancel-in-progress: false
 
 jobs:
   update:
