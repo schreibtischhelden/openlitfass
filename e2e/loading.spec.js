@@ -1,0 +1,60 @@
+// The first visit: requests, a dead connection and a stable layout. Without
+// the service worker, which would answer or repeat the requests.
+import { cardHeading, EVENTS, expect, test } from './fixtures.js';
+
+test.use({ serviceWorkers: 'block' });
+
+test('loads the data early and nothing twice', async ({ page }) => {
+  const requested = [];
+  page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+
+  await page.goto('/');
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+
+  expect(requested).toContain('/data/events.json');
+  expect(requested.filter((path, i) => requested.indexOf(path) !== i)).toEqual([]);
+});
+
+test('requests the data without waiting for the modules', async ({ page }) => {
+  // main.js waits until the data has been requested: a request that started
+  // only after the modules would never come.
+  let requestedData;
+  const dataRequested = new Promise((resolve) => { requestedData = resolve; });
+  await page.route('**/data/events.json', async (route) => { requestedData(); await route.continue(); });
+  await page.route('**/js/main.js', async (route) => { await dataRequested; await route.continue(); });
+
+  await page.goto('/');
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
+});
+
+test('a dead connection ends in a message', async ({ page }) => {
+  // The real limit is 30 s.
+  await page.addInitScript(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) => timeout(ms / 30);
+  });
+  await page.route('**/data/events.json', () => {}); // never answered
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.getByText('konnten nicht geladen werden')).toBeVisible();
+});
+
+test('the page does not jump when the app fills the toolbar', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium reports layout shifts');
+  await page.addInitScript(() => {
+    window.layoutShift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) window.layoutShift += entry.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  // The data arrives after the first paint, as on a slow connection.
+  await page.route('**/data/*.json', async (route) => {
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    await route.continue();
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeVisible();
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
+
+  expect(await page.evaluate(() => window.layoutShift)).toBeLessThan(0.01);
+});

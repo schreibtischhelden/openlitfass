@@ -159,21 +159,37 @@ export function longStripHtml(events) {
   return `<ul class="long-strip" aria-label="${t("list.longRunning")}">${items.join("")}</ul>`;
 }
 
+// Per strip its entries with their cards and places; a redraw makes new strips.
+const strips = new WeakMap();
+
+// Cards and entries have the same order, so the visible entries are always
+// the first ones; that is why the places are measured with the whole strip
+// open. They are relative to the strip, so scrolling does not change them.
+function measureStrip(strip) {
+  const group = strip.closest(".day-group");
+  const items = [...strip.querySelectorAll("li")];
+  for (const li of items) li.hidden = false;
+  const { top } = strip.getBoundingClientRect();
+  return items.map((li) => ({
+    li,
+    card: group.querySelector(`.event-card[href="${li.dataset.card}"]`),
+    slot: li.getBoundingClientRect().bottom - top
+  }));
+}
+
 /**
  * Shows an entry of the strip once its card has scrolled under its place in
- * the strip (#50). Cards and entries have the same order, so the visible
- * entries are always the first ones; that is why the places are measured
- * with the whole strip open.
+ * the strip (#50). Runs on every frame while scrolling: it reads all
+ * positions first and writes only what changes.
+ *
+ * @param {{ remeasure?: boolean }} [options] remeasure after a change of the width.
  */
-export function updateLongStrip() {
+export function updateLongStrip({ remeasure = false } = {}) {
   for (const strip of el.groups.querySelectorAll(".day-sticky .long-strip")) {
-    const group = strip.closest(".day-group");
-    const items = [...strip.querySelectorAll("li")];
-    for (const li of items) li.hidden = false;
-    const slots = items.map((li) => li.getBoundingClientRect().bottom);
-    items.forEach((li, i) => {
-      const card = group.querySelector(`.event-card[href="${li.dataset.card}"]`);
-      li.hidden = !card || card.getBoundingClientRect().bottom > slots[i];
-    });
+    if (remeasure || !strips.has(strip)) strips.set(strip, measureStrip(strip));
+    const entries = strips.get(strip);
+    const { top } = strip.getBoundingClientRect();
+    const hidden = entries.map(({ card, slot }) => !card || card.getBoundingClientRect().bottom > top + slot);
+    entries.forEach(({ li }, i) => { if (li.hidden !== hidden[i]) li.hidden = hidden[i]; });
   }
 }
