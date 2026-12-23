@@ -1,7 +1,7 @@
 name: CI
 
-# Checks the Go backend and the front end's unit tests on every push and
-# pull request. Every step calls
+# Checks the Go backend and lints and unit-tests the front end on every push
+# and pull request. Every step calls
 # scripts/check.sh, which runs the tools in pinned Docker images - the same
 # command works locally, so a green local run means a green CI run.
 # What has been verified beyond CI: https://docs.openlitfass.org/?page=development#verified-against-real-sources
@@ -55,6 +55,10 @@ jobs:
       # Also writes the coverage total to the job summary (no threshold).
       - name: go test -race -shuffle=on
         run: scripts/check.sh test
+
+      # Biome linter on the front-end scripts (biome.json).
+      - name: front-end lint
+        run: scripts/check.sh lint-js
 
       # Unit tests of the front end's pure functions (node --test).
       - name: front-end unit tests
