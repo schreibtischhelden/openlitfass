@@ -295,6 +295,7 @@ func foldGroup(events []model.Event, g []int, priority map[string]int) model.Eve
 	m.Sources = append([]string(nil), m.Sources...)
 	m.Aliases = append([]string(nil), m.Aliases...)
 	for _, e := range ms[1:] {
+		takeInboxID(&m, e)
 		fillGaps(&m, e)
 		m.Sources = append(m.Sources, e.Sources...)
 		m.Aliases = append(m.Aliases, publicID(e))
@@ -305,7 +306,7 @@ func foldGroup(events []model.Event, g []int, priority map[string]int) model.Eve
 
 // validAlias matches ids usable as link anchor and file name (the same
 // rule as the static event pages, site.validPageID).
-var validAlias = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$`)
+var validAlias = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,150}(@[0-9]{4}-[0-9]{2}-[0-9]{2})?$`)
 
 // CleanAliases keeps the aliases that can lead to their event: sorted,
 // without duplicates and without ids that are an event's own id (which
@@ -337,7 +338,10 @@ func CleanAliases(events []model.Event) {
 // once published for an upcoming event goes missing when the winner of a
 // fuzzy merge changes - for instance because the winning source no longer
 // lists the event. An event continues a previous one on the same date when
-// its id or one of its aliases was that one's id or one of its aliases.
+// its id or one of its aliases was that one's id or one of its aliases. An
+// event with an inbox part also continues the one published under its
+// EventID: that was the id of inbox events up to 0.14, and of an event a
+// feed listed before its inbox file was added.
 // Aliases live as long as their event; CleanAliases drops those that have
 // become another event's own id.
 func KeepPreviousIDs(events, prev []model.Event) {
@@ -357,7 +361,11 @@ func KeepPreviousIDs(events, prev []model.Event) {
 		e := &events[i]
 		seen := map[int]bool{}
 		var add []string
-		for _, id := range append([]string{e.ID}, e.Aliases...) {
+		ids := append([]string{e.ID}, e.Aliases...)
+		if hasInbox(*e) {
+			ids = append(ids, EventID(MatchKey(*e), e.Title))
+		}
+		for _, id := range ids {
 			for _, j := range byID[e.Date+"|"+id] {
 				if seen[j] {
 					continue

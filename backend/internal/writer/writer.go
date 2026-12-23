@@ -138,7 +138,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 	used := map[string]int{}
 	for i := range events {
 		e := &events[i]
-		if e.ID == "" { // inbox files may set an explicit id
+		if e.ID == "" { // set already: inbox events (from the file name) and carried-over ones
 			e.ID = merge.EventID(merge.MatchKey(*e), e.Title)
 		}
 		if n := used[e.ID]; n > 0 {
