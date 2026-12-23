@@ -14,15 +14,17 @@
    #ueber       Über-Seite
    #<event-id>  Detailansicht eines Termins
 --------------------------------------------------------- */
-import { iso, addDays, longRunning, minutes, minutesOfDay, parseDate, periodRange, periodStart, stepDay, timeState, zonedNow } from "./lib/dates.js";
-import { RADII_KM, distanceKm, eventCoords, formatDistance, validCoords } from "./lib/distance.js";
+import { t } from "./i18n.js";
+import { ICON, svg } from "./icons.js";
+import { iso, longRunning, minutes, minutesOfDay, periodRange, periodStart, stepDay, timeState, zonedNow } from "./lib/dates.js";
+import { RADII_KM, distanceKm, eventCoords, validCoords } from "./lib/distance.js";
 import { eventIcsPath, placeFeedPath, subscribeOptions } from "./lib/feeds.js";
 import { ATTRIBUTES, filterEvents, filterNear, toggleCategory } from "./lib/filter.js";
+import { dateText, dayHeading, distanceText, hoursText, longDate, priceText, rangeText, relativeTime, sizeText, timeText } from "./lib/format.js";
 import { hoursRuleOn, hoursStatus } from "./lib/hours.js";
 import { escapeHtml, highlight, isExternal, linkify, safeUrl } from "./lib/html.js";
 import { mountImages } from "./ui/image.js";
 import { mountMaps } from "./ui/map.js";
-import { priceText } from "./lib/price.js";
 import { debounce, suggest, suggestionIndex } from "./lib/search.js";
 import { settings } from "./device-settings.js";
 
@@ -32,217 +34,20 @@ import { settings } from "./device-settings.js";
 const CORE_HOMEPAGE = "https://openlitfass.org";
 const CORE_ISSUES_URL = "https://github.com/schreibtischhelden/openlitfass/issues";
 
-// ---- Texte ----
-// Alle sichtbaren Texte an einer Stelle, damit Mehrsprachigkeit später
-// ohne Umbau ergänzt werden kann.
-const STR = {
-  today: "Heute",
-  tomorrow: "Morgen",
-  periodDay: "Tag",
-  periodWeekend: "Wochenende",
-  periodWeek: "7 Tage",
-  period: "Zeitraum",
-  earlier: "Früher",
-  later: "Später",
-  pickDate: "Datum wählen",
-  allDates: "Alle Termine",
-  backToToday: "zurück zu heute",
-  nextEvent: "Nächster Termin:",
-  prevEventNav: "Vorheriger Termin",
-  nextEventNav: "Nächster Termin",
-  filters: "Filter",
-  activeFilters: "Gesetzte Filter",
-  remove: "entfernen",
-  reset: "zurücksetzen",
-  emptyRange: ["Keine Termine in diesem Zeitraum.", ""],
-  allDay: "ganztägig",
-  running: "Läuft",
-  longRunning: "Läuft noch",
-  ended: "Beendet",
-  free: "Kostenlos",
-  ticket: "Ticket nötig",
-  registration: "Anmeldung nötig",
-  family: "Familie & Kinder",
-  resultOne: "1 Termin",
-  resultMany: (n) => `${n} Termine`,
-  resultCancelled: (n) => ` · davon ${n} abgesagt`,
-  cancelled: "Abgesagt",
-  cancelledNotice: "Laut Veranstalter findet dieser Termin nicht statt.",
-  postponed: "Verschoben",
-  postponedNotice: "Laut Veranstalter findet dieser Termin nicht an diesem Tag statt.",
-  soldOut: "Ausverkauft",
-  soldOutNotice: "Laut Veranstalter sind keine Plätze mehr frei.",
-  savedHeading: "Gemerkt",
-  emptyNoData: ["Gerade stehen keine Termine an.", "Schau bald wieder vorbei."],
-  emptyFiltered: ["Keine Termine für diese Auswahl.", ""],
-  emptySaved: ["Noch nichts gemerkt.", "Tipp auf den Stern in einem Termin, um ihn hier zu sammeln."],
-  resetFilters: "Filter zurücksetzen",
-  clearCategories: "Kategorien zurücksetzen",
-  clearQuick: "Merkmale zurücksetzen",
-  clearSearch: "Suche leeren",
-  loadError: "Die Termine konnten nicht geladen werden. Bitte später erneut versuchen.",
-  back: "Zurück",
-  save: "Merken",
-  unsave: "Nicht mehr merken",
-  newTab: "(öffnet externe Seite in neuem Tab)",
-  placesHeading: "Orte",
-  allPlaces: "Alle Orte",
-  upcomingHere: "Kommende Termine hier",
-  noUpcomingHere: "Zurzeit sind hier keine Termine bekannt.",
-  openingHours: "Öffnungszeiten",
-  season: "Saison",
-  originSource: "Quelle:",
-  originChecked: (d) => `, geprüft am ${d}`,
-  originUnconfirmed: "Unbestätigt",
-  description: "Beschreibung",
-  openNow: "Jetzt geöffnet",
-  closedNow: "Geschlossen",
-  openUntil: (t) => `bis ${t} Uhr`,
-  opensAt: (day, t) => `öffnet ${day} um ${t} Uhr`,
-  todayInline: "heute",
-  tomorrowInline: "morgen",
-  holidayToday: "heute Feiertag",
-  currentPeriod: "aktuell",
-  website: "Website",
-  aboutPlace: "Mehr über diesen Ort",
-  moreEvents: (n) => `… und ${n} weitere Termine`,
-  suggestPlace: "Ort",
-  suggestType: "Typ",
-  suggestName: "Termin",
-  suggestEventOne: "Termin",
-  suggestEventMany: "Termine",
-  themeDark: "Dunkles Farbschema",
-  themeLight: "Helles Farbschema",
-  addToCalendar: "In Kalender",
-  subscribe: "Abonnieren",
-  subscribeTitle: "Kalender abonnieren",
-  subscribeIntro: "Die Termine erscheinen in deiner Kalender-App und bleiben dort aktuell.",
-  subscribeAll: "Alle Termine",
-  subscribeOpen: "In Kalender-App öffnen",
-  subscribeCopy: "Link kopieren",
-  subscribeCopyHint: "Für Google Kalender: Link kopieren und dort unter „Per URL hinzufügen“ einfügen.",
-  close: "Schließen",
-  share: "Teilen",
-  toEvent: "Zur Veranstaltung",
-  openMap: "Karte öffnen",
-  noRegistration: "keine Anmeldung nötig",
-  source: "Quelle",
-  sources: "Quellen",
-  updated: "aktualisiert",
-  linkCopied: "Link kopiert",
-  about: "Über",
-  aboutSources: "Woher die Termine kommen",
-  aboutSubmit: "Termin fehlt?",
-  aboutSubmitBtn: "Termin melden",
-  imprint: "Impressum",
-  privacy: "Datenschutz",
-  poweredBy: "Erstellt mit openLitfass",
-  aboutFeedback: "Fehler gefunden? Eine Idee?",
-  aboutFeedbackSite: "Zu dieser Seite – Termine, Quellen, Orte",
-  aboutFeedbackCore: "Zur Software openLitfass",
-  feedbackBug: "Fehler melden",
-  feedbackFeature: "Idee vorschlagen",
-  feedbackAll: "Alle Meldungen",
-  inbox: "Von Hand eingetragen",
-  settings: "Einstellungen",
-  settingsIntro: "Diese Einstellungen gelten nur für diesen Browser auf diesem Gerät. Sie werden nicht an uns oder andere geschickt, Cookies setzt diese Seite nicht.",
-  settingsReadOnly: "Die Einstellungen stammen von einer neueren Version dieser Seite. Sie werden hier angezeigt, aber nicht verändert.",
-  settingsAppearance: "Darstellung",
-  settingsTheme: "Farbschema",
-  themeSystem: "Wie das Gerät",
-  themeLightShort: "Hell",
-  themeDarkShort: "Dunkel",
-  settingsExternal: "Inhalte von anderen Seiten",
-  settingsExternalIntro: "Karten und Bilder kommen von fremden Servern. Beim Laden sieht der jeweilige Server deine IP-Adresse.",
-  settingsMaps: "Karten",
-  settingsMapsHost: "Kartenbilder von openstreetmap.org, ohne Cookies",
-  settingsImages: "Bilder zu Terminen",
-  settingsImagesHost: "direkt von den Servern der Veranstalter, ohne Angabe dieser Seite (Cookies je nach Browser)",
-  externalClick: "Nach Klick laden",
-  externalAuto: "Immer laden",
-  externalOff: "Nie anzeigen",
-  settingsLocal: "Gespeichert auf diesem Gerät",
-  settingsLocalNone: "Zurzeit ist nichts gespeichert.",
-  settingsLocalOffline: "Außerdem hält der Browser eine Offline-Kopie der Seite, damit sie ohne Netz startet.",
-  localSettings: "Einstellungen",
-  localSaved: (n) => `Merkliste (${n === 1 ? "1 Termin" : `${n} Termine`})`,
-  localLegacyTheme: "Farbschema (ältere Version)",
-  localOther: "Sonstiger Eintrag",
-  localDelete: "Löschen",
-  clearAll: "Alle Daten auf diesem Gerät löschen",
-  clearAllConfirm: "Alle Einstellungen, die Merkliste und die Offline-Kopie dieser Seite löschen?",
-  clearedAll: "Alles gelöscht",
-  deleted: "Gelöscht",
-  settingSaved: "Gespeichert",
-  imageAlt: (title) => `Bild zu „${title}“`,
-  near: "In der Nähe",
-  nearRadius: (km) => `${km} km`,
-  nearRadiusLong: (km) => `Bis ${km} km entfernt`,
-  nearSort: "Nach Entfernung",
-  nearSortLong: "Nach Entfernung sortiert",
-  nearPrivacy: "Dein Standort bleibt auf diesem Gerät: Die Entfernung rechnet der Browser aus, nichts wird gesendet oder gespeichert.",
-  nearLocating: "Standort wird bestimmt …",
-  nearDenied: "Der Zugriff auf deinen Standort ist nicht erlaubt. Du kannst ihn in den Einstellungen des Browsers für diese Seite freigeben.",
-  nearUnavailable: "Dein Standort konnte gerade nicht bestimmt werden. Bitte später erneut versuchen.",
-  nearTimeout: "Die Standortbestimmung hat zu lange gedauert. Bitte erneut versuchen.",
-  nearInsecure: "Der Standort ist nur über eine sichere Verbindung (https) verfügbar.",
-  nearUnsupported: "Dieser Browser kann den Standort nicht bestimmen.",
-  nearHidden: (n) => `${n === 1 ? "1 Termin" : `${n} Termine`} ohne Ortsangabe ausgeblendet`,
-  nearOff: "Entfernung aus",
-  distance: "Entfernung",
-  distanceAway: (d) => `${d} entfernt`
-};
-
-const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
-const WEEKDAYS_SHORT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
-const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-const MONTHS_SHORT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
-
-// ---- Icons (Tabler Icons, MIT, outline, 24x24; see THIRD-PARTY-NOTICES.txt) ----
-const ICON = {
-  fallback: ["M6.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3"],
-  free: ["M3 9a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1l0 -2", "M12 8l0 13", "M19 12v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-7", "M7.5 8a2.5 2.5 0 0 1 0 -5a4.8 8 0 0 1 4.5 5a4.8 8 0 0 1 4.5 -5a2.5 2.5 0 0 1 0 5"],
-  ticket: ["M15 5l0 2", "M15 11l0 2", "M15 17l0 2", "M5 5h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-3a2 2 0 0 0 0 -4v-3a2 2 0 0 1 2 -2"],
-  registration: ["M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0", "M6 21v-2a4 4 0 0 1 4 -4h4", "M15 19l2 2l4 -4"],
-  family: ["M6 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M16 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M2 5h2.5l1.632 4.897a6 6 0 0 0 5.693 4.103h2.675a5.5 5.5 0 0 0 0 -11h-.5v6", "M6 9h14", "M9 17l1 -3", "M16 14l1 3"],
-  pin: ["M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0", "M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"],
-  calendar: ["M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12", "M16 3v4", "M8 3v4", "M4 11h16"],
-  calendarToday: ["M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12", "M16 3v4", "M8 3v4", "M4 11h16", "M11 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"],
-  calendarPlus: ["M12.5 21h-6.5a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v5", "M16 3v4", "M8 3v4", "M4 11h16", "M16 19h6", "M19 16v6"],
-  clock: ["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 7v5l3 3"],
-  users: ["M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", "M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2", "M16 3.13a4 4 0 0 1 0 7.75", "M21 21v-2a4 4 0 0 0 -3 -3.85"],
-  coin: ["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0", "M14.8 9a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1", "M12 7v10"],
-  share: ["M6 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M18 6m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M18 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M8.7 10.7l6.6 -3.4", "M8.7 13.3l6.6 3.4"],
-  external: ["M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6", "M11 13l9 -9", "M15 4h5v5"],
-  star: ["M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"],
-  back: ["M15 6l-6 6l6 6"],
-  forward: ["M9 6l6 6l-6 6"],
-  filter: ["M4 4h16v2.172a2 2 0 0 1 -.586 1.414l-4.414 4.414v7l-6 2v-8.5l-4.48 -4.928a2 2 0 0 1 -.52 -1.345v-2.227z"],
-  clear: ["M18 6l-12 12", "M6 6l12 12"],
-  near: ["M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0", "M12 2l0 2", "M12 20l0 2", "M20 12l2 0", "M2 12l2 0"],
-  sort: ["M3 9l4 -4l4 4m-4 -4v14", "M21 15l-4 4l-4 -4m4 4v-14"]
-};
-
-function svg(paths, cls) {
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ` +
-    `stroke-linejoin="round" aria-hidden="true"${cls ? ` class="${cls}"` : ""}>${paths.map((d) => `<path d="${escapeHtml(d)}"/>`).join("")}</svg>`;
-}
-
 const ATTRS = [
-  { key: "free", label: STR.free, icon: ICON.free },
-  { key: "family", label: STR.family, icon: ICON.family },
-  { key: "ticket", label: STR.ticket, icon: ICON.ticket },
-  { key: "registration", label: STR.registration, icon: ICON.registration }
+  { key: "free", label: t("attribute.free"), icon: ICON.free },
+  { key: "family", label: t("attribute.family"), icon: ICON.family },
+  { key: "ticket", label: t("attribute.ticket"), icon: ICON.ticket },
+  { key: "registration", label: t("attribute.registration"), icon: ICON.registration }
 ];
 // Zeiträume der Datumsleiste: die Pfeile blättern um genau diese Einheit.
 // Eigene Symbole aus einer Familie (Tabler-Stil): derselbe Kalender, die
 // Markierung zeigt den Zeitraum - ein Punkt = Tag, zwei Punkte rechts =
 // die letzten beiden Wochentage, Doppelpfeil = 7 Tage ab Datum.
-const CAL = ["M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12", "M16 3v4", "M8 3v4", "M4 11h16"];
 const PERIODS = [
-  { key: "tag", label: STR.periodDay, icon: CAL.concat(["M10.5 14.5h3v2.5h-3z"]) },
-  { key: "wochenende", label: STR.periodWeekend, icon: CAL.concat(["M12 14.5h2v2.5h-2z", "M15.5 14.5h2v2.5h-2z"]) },
-  { key: "woche", label: STR.periodWeek, icon: CAL.concat(["M7 15.5h10", "M9 13.5l-2 2l2 2", "M15 13.5l2 2l-2 2"]) }
+  { key: "tag", label: t("period.day"), icon: ICON.periodDay },
+  { key: "wochenende", label: t("period.weekend"), icon: ICON.periodWeekend },
+  { key: "woche", label: t("period.week"), icon: ICON.periodWeek }
 ];
 
 // ---- State ----
@@ -337,8 +142,8 @@ function todayISO() { return iso(instanceNow()); }
 function currentRange() { return periodRange(state.period, state.anchor, todayISO()); }
 
 function longStripHtml(evs) {
-  return `<ul class="long-strip" aria-label="${STR.longRunning}">` + evs.map((ev) => {
-    const time = !ev.startTime ? STR.allDay
+  return `<ul class="long-strip" aria-label="${t("list.longRunning")}">` + evs.map((ev) => {
+    const time = !ev.startTime ? t("time.allDay")
       : ev.endTime ? `${escapeHtml(ev.startTime)}–${escapeHtml(ev.endTime)}` : escapeHtml(ev.startTime);
     const href = `#${encodeURIComponent(ev.id)}`;
     return `<li hidden data-card="${href}"><a class="long-strip__item" href="${href}">` +
@@ -364,49 +169,9 @@ function updateLongStrip() {
   });
 }
 
-function dayHeading(dateStr, now = instanceNow()) {
-  const d = parseDate(dateStr);
-  const base = `${WEEKDAYS_SHORT[d.getDay()]} ${d.getDate()}. ${MONTHS_SHORT[d.getMonth()]}`;
-  if (dateStr === iso(now)) return `${STR.today} · ${base}`;
-  if (dateStr === iso(addDays(now, 1))) return `${STR.tomorrow} · ${base}`;
-  return base;
-}
-function longDate(dateStr) {
-  const d = parseDate(dateStr);
-  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-}
 // ---- Zeitraum (Datumsleiste) ----
-function shortDate(dateStr, withWeekday) {
-  const d = parseDate(dateStr);
-  // Immer tt.mm. (zweistellig), damit die Beschriftung nicht springt.
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${withWeekday ? WEEKDAYS_SHORT[d.getDay()] + " " : ""}${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`;
-}
 function rangeLabel() {
-  if (state.search) return STR.allDates;
-  const { start, from, to } = currentRange();
-  if (state.period === "tag") {
-    // Immer Wochentag + Datum (kein "Heute"/"Morgen"), damit die
-    // Beschriftung beim Blättern nicht die Breite wechselt.
-    const d = parseDate(start);
-    return `${WEEKDAYS_SHORT[d.getDay()]}, ${shortDate(start)}`;
-  }
-  if (from === to) return shortDate(to);
-  // Immer tt.mm.–tt.mm.: gleich lang, egal ob der Zeitraum über einen
-  // Monatswechsel geht; dass es ein Wochenende ist, zeigt der aktive
-  // Zeitraum-Knopf.
-  return `${shortDate(from)}–${shortDate(to)}`;
-}
-function timeText(ev) {
-  if (!ev.startTime) return STR.allDay;
-  return ev.endTime ? `${ev.startTime} – ${ev.endTime} Uhr` : `${ev.startTime} Uhr`;
-}
-function relativeTime(date) {
-  const mins = Math.round((Date.now() - date.getTime()) / 60000);
-  if (mins < 60) return `vor ${Math.max(mins, 1)} Min.`;
-  const h = Math.round(mins / 60);
-  if (h < 48) return `vor ${h} Std.`;
-  return `am ${date.getDate()}. ${MONTHS_SHORT[date.getMonth()]}`;
+  return state.search ? t("period.allDates") : rangeText(state.period, currentRange());
 }
 
 // ---- Suche ----
@@ -419,9 +184,6 @@ const searchRedraw = debounce(() => {
   syncDateNav();
   renderList();
 }, SEARCH_DELAY_MS);
-
-// ---- Preis ----
-function eventPriceText(ev) { return priceText(ev.price, STR.free); }
 
 // ---- Laden ----
 function getJSON(path) {
@@ -462,7 +224,7 @@ Promise.allSettled([
       state.groupMembers.get(c.group).push(c);
     }
   } else {
-    console.warn("categories.json fehlt, Kategorie-Menü bleibt leer", cats.reason);
+    console.warn("categories.json is missing, the category menu stays empty", cats.reason);
   }
 
   if (events.status !== "fulfilled") {
@@ -497,7 +259,7 @@ Promise.allSettled([
   const subscribeBtn = $("subscribeBtn");
   if (subscribeBtn) {
     subscribeBtn.closest(".fp-group").hidden = !feeds();
-    subscribeBtn.addEventListener("click", () => openSubscribe(subscribeOptions(feeds(), state.categoriesOn, STR.subscribeAll)));
+    subscribeBtn.addEventListener("click", () => openSubscribe(subscribeOptions(feeds(), state.categoriesOn, t("subscribe.all"))));
   }
   bindEvents();
   route();
@@ -510,7 +272,7 @@ Promise.allSettled([
 
 function showLoadError() {
   el.empty.hidden = false;
-  el.empty.innerHTML = `<strong>${escapeHtml(STR.loadError)}</strong>`;
+  el.empty.innerHTML = `<strong>${escapeHtml(t("common.loadError"))}</strong>`;
 }
 
 // ---- Aufbau ----
@@ -549,7 +311,7 @@ function buildCategoryMenu() {
         subs.map((m) => filterChip("category", m.name, m.name, m.icon).replace('class="chip"', 'class="chip chip--sub"')).join("") +
         `</span>`;
     }).join("");
-  $("catClearSlot").innerHTML = resetLink("categories", STR.reset);
+  $("catClearSlot").innerHTML = resetLink("categories", t("common.reset"));
   el.categoryMenu.closest(".fp-group").hidden = state.categories.length === 0;
 }
 
@@ -559,8 +321,8 @@ function toggleCategoryFilter(name) {
 
 function buildQuickFilters() {
   el.quickFilters.innerHTML = ATTRS.map((a) => filterChip("attr", a.key, a.label, a.icon)).join("");
-  $("attrClearSlot").innerHTML = resetLink("quick", STR.reset);
-  el.searchBar.insertAdjacentHTML("beforeend", clearButton("search", STR.clearSearch, "icon-btn search-clear"));
+  $("attrClearSlot").innerHTML = resetLink("quick", t("common.reset"));
+  el.searchBar.insertAdjacentHTML("beforeend", clearButton("search", t("search.clear"), "icon-btn search-clear"));
   el.searchClear = el.searchBar.querySelector("[data-clear]");
   el.searchClear.addEventListener("click", () => {
     clearRow("search");
@@ -592,18 +354,14 @@ function distanceTo(ev) {
   }
   return distanceCache.get(ev.id);
 }
-function distanceText(ev) {
-  const d = distanceTo(ev);
-  return d === null ? "" : formatDistance(d);
-}
 
 function buildNearMenu() {
   const group = $("fpNear");
   if (!group) return;
   if (!geolocationAllowed()) { group.hidden = true; return; }
-  $("nearMenu").innerHTML = RADII_KM.map((km) => filterChip("near", String(km), STR.nearRadius(km), ICON.near)).join("") +
-    filterChip("near", "sort", STR.nearSort, ICON.sort);
-  $("nearClearSlot").innerHTML = resetLink("near", STR.reset);
+  $("nearMenu").innerHTML = RADII_KM.map((km) => filterChip("near", String(km), t("near.radius", { km }), ICON.near)).join("") +
+    filterChip("near", "sort", t("near.sort"), ICON.sort);
+  $("nearClearSlot").innerHTML = resetLink("near", t("common.reset"));
   group.hidden = false;
 }
 function syncNearMenu() {
@@ -619,7 +377,7 @@ function syncNearMenu() {
   const clear = $("nearClearSlot").querySelector("[data-clear]");
   if (clear) clear.hidden = !(n.radius || n.sort || n.origin);
   const hint = $("nearHint");
-  hint.textContent = n.locating ? STR.nearLocating : n.message || STR.nearPrivacy;
+  hint.textContent = n.locating ? t("near.locating") : n.message || t("near.privacy");
   hint.classList.toggle("is-error", Boolean(n.message) && !n.locating);
 }
 // Zurücksetzen vergisst auch den Standort; beim nächsten Antippen wird
@@ -644,8 +402,8 @@ function toggleNear(value) {
 function locate(done) {
   const n = state.near;
   n.message = "";
-  if (!window.isSecureContext) { n.message = STR.nearInsecure; syncNearMenu(); return; }
-  if (!navigator.geolocation) { n.message = STR.nearUnsupported; syncNearMenu(); return; }
+  if (!window.isSecureContext) { n.message = t("near.insecure"); syncNearMenu(); return; }
+  if (!navigator.geolocation) { n.message = t("near.unsupported"); syncNearMenu(); return; }
   const seq = ++locateSeq;
   n.locating = true;
   syncNearMenu();
@@ -653,14 +411,14 @@ function locate(done) {
     if (seq !== locateSeq) return;
     n.locating = false;
     const origin = validCoords(pos.coords.latitude, pos.coords.longitude);
-    if (!origin) { n.message = STR.nearUnavailable; syncNearMenu(); return; }
+    if (!origin) { n.message = t("near.unavailable"); syncNearMenu(); return; }
     n.origin = origin;
     distanceCache = new Map();
     done();
   }, (err) => {
     if (seq !== locateSeq) return;
     n.locating = false;
-    n.message = err && err.code === 1 ? STR.nearDenied : err && err.code === 3 ? STR.nearTimeout : STR.nearUnavailable;
+    n.message = err && err.code === 1 ? t("near.denied") : err && err.code === 3 ? t("near.timeout") : t("near.unavailable");
     syncNearMenu();
   }, GEO_OPTIONS);
 }
@@ -670,14 +428,14 @@ function locate(done) {
 function buildDateNav() {
   $("periodMenu").innerHTML = PERIODS.map((p) => filterChip("period", p.key, p.label, p.icon)).join("");
   el.dateNav.innerHTML =
-    `<button type="button" class="date-step" data-step="-1" aria-label="${STR.earlier}" title="${STR.earlier}">${svg(ICON.back)}</button>` +
-    `<button type="button" class="date-step" data-today aria-label="${STR.backToToday}" title="${STR.backToToday}">${svg(ICON.calendarToday)}</button>` +
-    `<label class="date-label" title="${STR.pickDate}"><span class="date-label__text" id="dateText"></span>${svg(ICON.calendar)}` +
-    `<input type="date" class="date-input" id="dateInput" aria-label="${STR.pickDate}"></label>` +
-    `<button type="button" class="date-step" data-step="1" aria-label="${STR.later}" title="${STR.later}">${svg(ICON.forward)}</button>` +
-    `<span class="active-filters" id="activeFilters" aria-label="${STR.activeFilters}"></span>` +
+    `<button type="button" class="date-step" data-step="-1" aria-label="${t("period.earlier")}" title="${t("period.earlier")}">${svg(ICON.back)}</button>` +
+    `<button type="button" class="date-step" data-today aria-label="${t("period.backToToday")}" title="${t("period.backToToday")}">${svg(ICON.calendarToday)}</button>` +
+    `<label class="date-label" title="${t("period.pickDate")}"><span class="date-label__text" id="dateText"></span>${svg(ICON.calendar)}` +
+    `<input type="date" class="date-input" id="dateInput" aria-label="${t("period.pickDate")}"></label>` +
+    `<button type="button" class="date-step" data-step="1" aria-label="${t("period.later")}" title="${t("period.later")}">${svg(ICON.forward)}</button>` +
+    `<span class="active-filters" id="activeFilters" aria-label="${t("filter.active")}"></span>` +
     `<button type="button" class="filter-toggle" id="filterToggle" aria-expanded="false" aria-controls="filterPanel" ` +
-    `aria-label="${STR.filters}" title="${STR.filters}">${svg(ICON.filter)}<span class="badge" id="filterCount" hidden></span></button>`;
+    `aria-label="${t("filter.label")}" title="${t("filter.label")}">${svg(ICON.filter)}<span class="badge" id="filterCount" hidden></span></button>`;
   el.dateText = $("dateText");
   el.dateInput = $("dateInput");
   el.activeFilters = $("activeFilters");
@@ -707,20 +465,20 @@ function syncActiveFilters() {
   state.categoriesOn.forEach((name) => {
     const icon = state.categoryIcons.get(name) || ICON.fallback;
     items.push(`<button type="button" class="active-filter" data-remove-category="${escapeHtml(name)}" ` +
-      `title="${escapeHtml(name)} – ${STR.remove}" aria-label="${escapeHtml(name)} – ${STR.remove}">${svg(icon)}</button>`);
+      `title="${escapeHtml(name)} – ${t("common.remove")}" aria-label="${escapeHtml(name)} – ${t("common.remove")}">${svg(icon)}</button>`);
   });
   if (state.near.radius) {
-    const label = STR.nearRadiusLong(state.near.radius);
+    const label = t("near.radiusLong", { km: state.near.radius });
     items.push(`<button type="button" class="active-filter" data-remove-near ` +
-      `title="${escapeHtml(label)} – ${STR.remove}" aria-label="${escapeHtml(label)} – ${STR.remove}">${svg(ICON.near)}</button>`);
+      `title="${escapeHtml(label)} – ${t("common.remove")}" aria-label="${escapeHtml(label)} – ${t("common.remove")}">${svg(ICON.near)}</button>`);
   }
   if (state.near.sort) {
     items.push(`<button type="button" class="active-filter" data-remove-near-sort ` +
-      `title="${STR.nearSortLong} – ${STR.remove}" aria-label="${STR.nearSortLong} – ${STR.remove}">${svg(ICON.sort)}</button>`);
+      `title="${t("near.sortLong")} – ${t("common.remove")}" aria-label="${t("near.sortLong")} – ${t("common.remove")}">${svg(ICON.sort)}</button>`);
   }
   ATTRS.filter((a) => state.attrsOn.has(a.key)).forEach((a) => {
     items.push(`<button type="button" class="active-filter" data-remove-attr="${a.key}" ` +
-      `title="${escapeHtml(a.label)} – ${STR.remove}" aria-label="${escapeHtml(a.label)} – ${STR.remove}">${svg(a.icon)}</button>`);
+      `title="${escapeHtml(a.label)} – ${t("common.remove")}" aria-label="${escapeHtml(a.label)} – ${t("common.remove")}">${svg(a.icon)}</button>`);
   });
   el.activeFilters.innerHTML = items.join("");
   const n = items.length;
@@ -791,10 +549,10 @@ function setPressed(btn, on) {
 function renderFooter() {
   const s = state.site;
   const links = [];
-  if (s.imprintUrl) links.push(siteLink(s.imprintUrl, STR.imprint));
-  if (s.privacyUrl) links.push(siteLink(s.privacyUrl, STR.privacy));
-  links.push(`<a href="#ueber">${STR.about}</a>`);
-  links.push(`<a href="#einstellungen">${STR.settings}</a>`);
+  if (s.imprintUrl) links.push(siteLink(s.imprintUrl, t("about.imprint")));
+  if (s.privacyUrl) links.push(siteLink(s.privacyUrl, t("about.privacy")));
+  links.push(`<a href="#ueber">${t("about.label")}</a>`);
+  links.push(`<a href="#einstellungen">${t("settings.label")}</a>`);
   if (s.version) links.push(`<span class="site-footer__version">openLitfass ${escapeHtml(s.version)}</span>`);
   el.footer.innerHTML = links.join("");
 }
@@ -815,7 +573,7 @@ function syncThemeToggle() {
   const dark = isDark();
   btn.classList.toggle("is-dark", dark);
   btn.setAttribute("aria-pressed", String(dark));
-  btn.title = dark ? STR.themeLight : STR.themeDark;
+  btn.title = dark ? t("theme.toLight") : t("theme.toDark");
 }
 function toggleTheme() {
   const next = isDark() ? "light" : "dark";
@@ -832,9 +590,9 @@ function toggleTheme() {
 // Ort/Name übernehmen den Text in die Suche, ein Typ setzt den
 // Kategorie-Filter. Bedienung als Combobox: Pfeile, Enter, Escape.
 const SUGGEST = [
-  { key: "place", label: STR.suggestPlace, icon: ICON.pin, max: 4 },
-  { key: "type", label: STR.suggestType, icon: ICON.fallback, max: 2 },
-  { key: "name", label: STR.suggestName, icon: ICON.calendar, max: 4 }
+  { key: "place", label: t("search.place"), icon: ICON.pin, max: 4 },
+  { key: "type", label: t("search.type"), icon: ICON.fallback, max: 2 },
+  { key: "name", label: t("search.name"), icon: ICON.calendar, max: 4 }
 ];
 let suggestItems = [];
 let suggestActive = -1;
@@ -866,7 +624,7 @@ function renderSuggestions() {
     svg(typeOf[s.type].icon) +
     `<span class="sg-label">${highlight(s.label, el.searchInput.value)}</span>` +
     `<span class="sg-type">${typeOf[s.type].label}</span>` +
-    `<span class="sg-count" aria-label="${s.count} ${s.count === 1 ? STR.suggestEventOne : STR.suggestEventMany}">${s.count}</span></li>`
+    `<span class="sg-count" aria-label="${t("list.eventCount", { count: s.count })}">${s.count}</span></li>`
   ).join("");
   if (suggestActive >= 0) el.searchInput.setAttribute("aria-activedescendant", `sg-${suggestActive}`);
   else el.searchInput.removeAttribute("aria-activedescendant");
@@ -1054,8 +812,8 @@ function bindEvents() {
       star.classList.toggle("is-active", on);
       star.setAttribute("aria-pressed", String(on));
       const ev = state.byId.get(id);
-      star.setAttribute("aria-label", `${on ? STR.unsave : STR.save}${ev ? ": " + ev.title : ""}`);
-      star.title = on ? STR.unsave : STR.save;
+      star.setAttribute("aria-label", `${on ? t("event.unsave") : t("event.save")}${ev ? ": " + ev.title : ""}`);
+      star.title = on ? t("event.unsave") : t("event.save");
       return;
     }
     if (e.target.closest(".event-card")) state.cameFromList = true;
@@ -1074,8 +832,8 @@ function bindEvents() {
   });
 
   window.addEventListener("hashchange", route);
-  let t = null;
-  window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { updateColumns(); measureSticky(); updateLongStrip(); }, 120); });
+  let resizeTimer = null;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { updateColumns(); measureSticky(); updateLongStrip(); }, 120); });
   let stripFrame = 0;
   window.addEventListener("scroll", () => {
     if (stripFrame) return;
@@ -1282,9 +1040,11 @@ function renderList() {
   const savedView = state.view === "saved";
 
   const cancelledCount = results.filter((ev) => ev.cancelled).length;
-  el.resultCount.textContent = (savedView ? `${STR.savedHeading} · ` : "") +
-    (results.length === 1 ? STR.resultOne : STR.resultMany(results.length)) +
-    (cancelledCount ? STR.resultCancelled(cancelledCount) : "");
+  el.resultCount.textContent = [
+    savedView ? t("list.savedHeading") : "",
+    t("list.eventCount", { count: results.length }),
+    cancelledCount ? t("list.cancelledCount", { count: cancelledCount }) : ""
+  ].filter(Boolean).join(" · ");
   el.resultCount.hidden = results.length === 0;
 
   const groups = new Map();
@@ -1309,41 +1069,46 @@ function renderList() {
   if (!savedView && !state.search && currentRange().from > todayISO()) {
     el.resultCount.hidden = false;
     el.resultCount.insertAdjacentHTML("beforeend",
-      ` · <button type="button" class="link-btn" id="backToToday">${STR.backToToday}</button>`);
+      ` · <button type="button" class="link-btn" id="backToToday">${t("period.backToToday")}</button>`);
     $("backToToday").addEventListener("click", () => setRange(state.period, todayISO()));
   }
   if (noCoords) {
     if (el.resultCount.hidden) el.resultCount.textContent = "";
     el.resultCount.hidden = false;
-    el.resultCount.insertAdjacentHTML("beforeend", (el.resultCount.textContent ? " · " : "") + escapeHtml(STR.nearHidden(noCoords)) +
-      ` · <button type="button" class="link-btn" id="nearOff">${STR.nearOff}</button>`);
+    el.resultCount.insertAdjacentHTML("beforeend", (el.resultCount.textContent ? " · " : "") + escapeHtml(t("near.hidden", { count: noCoords })) +
+      ` · <button type="button" class="link-btn" id="nearOff">${t("near.off")}</button>`);
     $("nearOff").addEventListener("click", () => { clearNear(); afterFilterChange(); });
   }
 
   el.empty.hidden = results.length > 0;
   if (results.length === 0) {
-    let msg = STR.emptyNoData;
+    let title = t("list.emptyNoData");
+    let hint = t("list.emptyNoDataHint");
     let action = "";
     let next = null;
     if (savedView) {
-      msg = STR.emptySaved;
+      title = t("list.emptySaved");
+      hint = t("list.emptySavedHint");
     } else if (!state.search) {
       // Leerer Zeitraum: zum nächsten Tag mit passenden Terminen springen.
       const { to } = currentRange();
       next = matchingEvents().find((ev) => ev.date > to);
       if (next) {
-        msg = STR.emptyRange;
-        action = `<br><button type="button" class="btn" id="emptyNext">${STR.nextEvent} ${escapeHtml(dayHeading(next.date))}</button>`;
+        title = t("list.emptyRange");
+        hint = "";
+        action = `<br><button type="button" class="btn" id="emptyNext">${escapeHtml(t("list.nextEvent", { day: dayHeading(next.date, instanceNow()) }))}</button>`;
       } else if (hasActiveFilters()) {
-        msg = STR.emptyFiltered;
+        title = t("list.emptyFiltered");
+        hint = "";
       }
     } else {
-      msg = STR.emptyFiltered;
+      title = t("list.emptyFiltered");
+      hint = "";
     }
     if (!action && !savedView && hasActiveFilters()) {
-      action = `<br><button type="button" class="btn" id="emptyReset">${STR.resetFilters}</button>`;
+      action = `<br><button type="button" class="btn" id="emptyReset">${t("filter.reset")}</button>`;
     }
-    el.empty.innerHTML = `<strong>${escapeHtml(msg[0])}</strong>${msg[1] ? `<span>${escapeHtml(msg[1])}</span>` : ""}` + action;
+    el.empty.innerHTML = `<strong>${escapeHtml(title)}</strong>${hint ? `<span>${escapeHtml(hint)}</span>` : ""}` + action;
     const reset = $("emptyReset");
     if (reset) reset.addEventListener("click", resetFilters);
     if (next) $("emptyNext").addEventListener("click", () => setRange(state.period, next.date));
@@ -1359,12 +1124,12 @@ function categoryLabelHtml(cat) {
 function cardHtml(ev, now, today) {
   const time = ev.startTime
     ? `${escapeHtml(ev.startTime)}${ev.endTime ? `<small>– ${escapeHtml(ev.endTime)}</small>` : ""}`
-    : `<small>${STR.allDay}</small>`;
+    : `<small>${t("time.allDay")}</small>`;
   const meta = [];
   if (ev.location?.name) meta.push(`<span>${svg(ICON.pin)} ${escapeHtml(ev.location.name)}</span>`);
-  const dist = distanceText(ev);
-  if (dist) meta.push(`<span class="event-distance"><span class="sr-only">${STR.distance}: </span>${escapeHtml(dist)}</span>`);
-  const price = eventPriceText(ev);
+  const dist = distanceText(distanceTo(ev));
+  if (dist) meta.push(`<span class="event-distance"><span class="sr-only">${t("distance.label")}: </span>${escapeHtml(dist)}</span>`);
+  const price = priceText(ev.price);
   if (price) meta.push(`<span>${escapeHtml(price)}</span>`);
   const attrIcons = ATTRS.filter((a) => a.key !== "free" && ATTRIBUTES[a.key](ev))
     .map((a) => `<span title="${escapeHtml(a.label)}" aria-label="${escapeHtml(a.label)}">${svg(a.icon)}</span>`).join("");
@@ -1376,13 +1141,13 @@ function cardHtml(ev, now, today) {
   // Ausverkauft nur, solange der Termin stattfindet.
   const cancelled = ev.cancelled
     ? `<span class="cancelled-badge">${cancelLabel(ev)}</span>`
-    : ev.soldOut ? `<span class="soldout-badge">${STR.soldOut}</span>` : "";
+    : ev.soldOut ? `<span class="soldout-badge">${t("event.soldOut")}</span>` : "";
   // Abgesagt schlägt den Zeitstatus: keine "Läuft"-/"Beendet"-Färbung und
   // kein Etikett.
   const ts = ev.cancelled ? "" : timeState(ev, now);
   const tsBadge = ts === "running"
-    ? `<span class="running-badge">${STR.running}</span>`
-    : ts === "ended" ? `<span class="sr-only">${STR.ended}: </span>` : "";
+    ? `<span class="running-badge">${t("event.running")}</span>`
+    : ts === "ended" ? `<span class="sr-only">${t("event.ended")}: </span>` : "";
   const isSaved = saved.has(ev.id);
   const start = ev.date === today ? ` data-start="${minutes(ev.startTime) ?? -1}"` : "";
   return `<li class="event-item"><a class="event-card${ev.cancelled ? " event-card--cancelled" : ""}${ts ? ` event-card--${ts}` : ""}"${start} href="#${encodeURIComponent(ev.id)}">` +
@@ -1393,8 +1158,8 @@ function cardHtml(ev, now, today) {
     `</a>` +
     // Merken direkt aus der Liste: eigener Knopf neben (nicht im) Link.
     `<button type="button" class="card-star${isSaved ? " is-active" : ""}" data-star="${escapeHtml(ev.id)}" ` +
-    `aria-pressed="${isSaved}" aria-label="${isSaved ? STR.unsave : STR.save}: ${escapeHtml(ev.title)}" ` +
-    `title="${isSaved ? STR.unsave : STR.save}">${svg(ICON.star)}</button></li>`;
+    `aria-pressed="${isSaved}" aria-label="${isSaved ? t("event.unsave") : t("event.save")}: ${escapeHtml(ev.title)}" ` +
+    `title="${isSaved ? t("event.unsave") : t("event.save")}">${svg(ICON.star)}</button></li>`;
 }
 
 // ---- Detail ----
@@ -1425,35 +1190,35 @@ function mountExternal(root) {
 // Bild von der Quelle (js/ui/image.js lädt es je nach Einstellung).
 function imageHtml(ev) {
   if (!ev.image || !/^https:\/\//i.test(ev.image)) return "";
-  return `<figure class="event-image" data-src="${escapeHtml(ev.image)}" data-alt="${escapeHtml(STR.imageAlt(ev.title))}" hidden></figure>`;
+  return `<figure class="event-image" data-src="${escapeHtml(ev.image)}" data-alt="${escapeHtml(t("image.alt", { title: ev.title }))}" hidden></figure>`;
 }
 function placeTypeLabel(type) {
   return `<span class="category-label">${svg(state.placeTypeIcons.get(type) || ICON.pin)}${escapeHtml(type)}</span>`;
 }
 
 function renderPlaces() {
-  const types = state.placeTypes.filter((t) => state.places.some((p) => p.type === t.name));
-  if (state.placeType && !types.some((t) => t.name === state.placeType)) state.placeType = "";
-  const chips = [`<button type="button" class="chip" data-place-type="" aria-pressed="${!state.placeType}">${svg(ICON.pin)}<span>${STR.allPlaces}</span></button>`]
-    .concat(types.map((t) => `<button type="button" class="chip" data-place-type="${escapeHtml(t.name)}" aria-pressed="${state.placeType === t.name}">` +
-      `${svg(t.icon)}<span>${escapeHtml(t.name)}</span></button>`));
-  const shown = types.filter((t) => !state.placeType || t.name === state.placeType);
-  const groups = shown.map((t) => {
-    const list = state.places.filter((p) => p.type === t.name);
-    return `<section class="place-group"><h2 class="day-heading">${escapeHtml(t.name)}</h2><ul class="place-list">` +
+  const types = state.placeTypes.filter((type) => state.places.some((p) => p.type === type.name));
+  if (state.placeType && !types.some((type) => type.name === state.placeType)) state.placeType = "";
+  const chips = [`<button type="button" class="chip" data-place-type="" aria-pressed="${!state.placeType}">${svg(ICON.pin)}<span>${t("place.all")}</span></button>`]
+    .concat(types.map((type) => `<button type="button" class="chip" data-place-type="${escapeHtml(type.name)}" aria-pressed="${state.placeType === type.name}">` +
+      `${svg(type.icon)}<span>${escapeHtml(type.name)}</span></button>`));
+  const shown = types.filter((type) => !state.placeType || type.name === state.placeType);
+  const groups = shown.map((type) => {
+    const list = state.places.filter((p) => p.type === type.name);
+    return `<section class="place-group"><h2 class="day-heading">${escapeHtml(type.name)}</h2><ul class="place-list">` +
       list.map((p) => {
         const n = upcomingAt(p).length;
         return `<li><a class="event-card place-card" href="#ort/${encodeURIComponent(p.id)}">` +
           `<div class="event-card__body">${placeTypeLabel(p.type)}` +
           `<h3 class="event-card__title">${escapeHtml(p.name)}</h3>` +
           `<p class="event-card__meta">${p.address ? `<span>${svg(ICON.pin)} ${escapeHtml(p.address)}</span>` : ""}` +
-          `${n ? `<span class="place-count">${n} ${n === 1 ? STR.suggestEventOne : STR.suggestEventMany}</span>` : ""}</p>` +
+          `${n ? `<span class="place-count">${t("list.eventCount", { count: n })}</span>` : ""}</p>` +
           `</div></a></li>`;
       }).join("") + `</ul></section>`;
   }).join("");
   el.viewPlaces.innerHTML =
-    `<h1 class="sr-only" id="placesHeading">${STR.placesHeading}</h1>` +
-    `<div class="fp-chips place-types" role="group" aria-label="${STR.placesHeading}">${chips.join("")}</div>` +
+    `<h1 class="sr-only" id="placesHeading">${t("place.heading")}</h1>` +
+    `<div class="fp-chips place-types" role="group" aria-label="${t("place.heading")}">${chips.join("")}</div>` +
     groups;
   el.viewPlaces.querySelectorAll(".place-card").forEach((a) => { a.addEventListener("click", () => { state.cameFromPlaces = true; }); });
   el.viewPlaces.querySelectorAll("[data-place-type]").forEach((b) => {
@@ -1462,33 +1227,20 @@ function renderPlaces() {
   });
 }
 
-function clockText(m) { return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; }
-
-function hoursText({ isOpen, change }, now) {
-  const label = isOpen ? STR.openNow : STR.closedNow;
-  if (!change) return label;
-  const time = clockText(change.minute);
-  if (isOpen) return `${label} · ${STR.openUntil(change.day === 0 ? time : `${dayLabel(change.day, now)} ${time}`)}`;
-  return `${label} · ${STR.opensAt(dayLabel(change.day, now), time)}`;
-}
-function dayLabel(n, now) {
-  return n === 0 ? STR.todayInline : n === 1 ? STR.tomorrowInline : WEEKDAYS[addDays(now, n).getDay()];
-}
-
 function hoursHtml(p) {
   const now = instanceNow();
   const st = p.hoursRules?.length ? hoursStatus(p.hoursRules, now, state.holidays) : null;
   const holiday = state.holidays.has(iso(now));
   const status = st
-    ? `<span class="hours-status hours-status--${st.isOpen ? "open" : "closed"}">${escapeHtml(hoursText(st, now))}${holiday ? ` (${STR.holidayToday})` : ""}</span>`
+    ? `<span class="hours-status hours-status--${st.isOpen ? "open" : "closed"}">${escapeHtml(hoursText(st, now))}${holiday ? ` (${t("hours.holidayToday")})` : ""}</span>`
     : "";
   const periods = p.hoursView.map((h) => {
     const current = p.hoursView.length > 1 && h.dates && h.dates.length && hoursRuleOn({ dates: h.dates }, now, false);
-    const caption = h.title ? `<caption>${escapeHtml(h.title)}${current ? ` (${STR.currentPeriod})` : ""}</caption>` : "";
+    const caption = h.title ? `<caption>${escapeHtml(h.title)}${current ? ` (${t("hours.currentPeriod")})` : ""}</caption>` : "";
     const rows = h.rows.map((r) => `<tr><th scope="row">${escapeHtml(r.days || "")}</th><td>${escapeHtml(r.times)}</td></tr>`).join("");
     return `<table class="hours${current ? " is-current" : ""}">${caption}${rows}</table>`;
   }).join("");
-  return `${STR.openingHours}${status}${periods}`;
+  return `${t("hours.label")}${status}${periods}`;
 }
 
 // Quelle einer Ortsangabe (places.json "origin", geprüft in places/origin.go).
@@ -1496,42 +1248,42 @@ function originHtml(p, key, label) {
   const o = p.origin?.[key];
   if (!o?.name) return "";
   const name = o.url ? extLink(o.url, escapeHtml(o.name)) : escapeHtml(o.name);
-  const checked = /^\d{4}-\d{2}-\d{2}$/.test(o.checked || "") ? STR.originChecked(o.checked.split("-").reverse().join(".")) : "";
+  const checked = /^\d{4}-\d{2}-\d{2}$/.test(o.checked || "") ? `, ${t("place.originChecked", { date: dateText(o.checked) })}` : "";
   return `<small class="place-origin">${label ? `${label} – ` : ""}` +
-    `${o.unconfirmed ? `<span class="origin-unconfirmed">${STR.originUnconfirmed}</span> · ` : ""}` +
-    `${STR.originSource} ${name}${checked}</small>`;
+    `${o.unconfirmed ? `<span class="origin-unconfirmed">${t("place.originUnconfirmed")}</span> · ` : ""}` +
+    `${t("place.origin")} ${name}${checked}</small>`;
 }
 
 function renderPlace(p) {
   const facts = [];
-  if (p.address) facts.push(fact(ICON.pin, `${escapeHtml(p.address)}<small>${extLink(placeMapUrl(p), STR.openMap)}</small>${originHtml(p, "address")}`));
-  else facts.push(fact(ICON.pin, extLink(placeMapUrl(p), STR.openMap)));
+  if (p.address) facts.push(fact(ICON.pin, `${escapeHtml(p.address)}<small>${extLink(placeMapUrl(p), t("place.openMap"))}</small>${originHtml(p, "address")}`));
+  else facts.push(fact(ICON.pin, extLink(placeMapUrl(p), t("place.openMap"))));
   if (p.hoursView?.length) facts.push(fact(ICON.clock, hoursHtml(p) + originHtml(p, "hours")));
-  if (p.openingHours) facts.push(fact(ICON.clock, `${STR.openingHours}: ${escapeHtml(p.openingHours)}${originHtml(p, "openingHours")}`));
-  if (p.season) facts.push(fact(ICON.calendar, `${STR.season}: ${escapeHtml(p.season)}${originHtml(p, "season")}`));
-  const otherOrigins = (p.description ? originHtml(p, "description", STR.description) : "") + (p.url ? originHtml(p, "url", STR.website) : "");
+  if (p.openingHours) facts.push(fact(ICON.clock, `${t("hours.label")}: ${escapeHtml(p.openingHours)}${originHtml(p, "openingHours")}`));
+  if (p.season) facts.push(fact(ICON.calendar, `${t("place.season")}: ${escapeHtml(p.season)}${originHtml(p, "season")}`));
+  const otherOrigins = (p.description ? originHtml(p, "description", t("place.description")) : "") + (p.url ? originHtml(p, "url", t("place.website")) : "");
   const events = upcomingAt(p);
   const shown = events.slice(0, 30);
   const now = instanceNow();
   const today = iso(now);
   el.viewPlace.innerHTML =
-    `<div class="detail__bar"><button type="button" class="detail__back" id="placeBack">${svg(ICON.back)} ${STR.allPlaces}</button></div>` +
+    `<div class="detail__bar"><button type="button" class="detail__back" id="placeBack">${svg(ICON.back)} ${t("place.all")}</button></div>` +
     placeTypeLabel(p.type) +
     `<h1 class="detail__title">${escapeHtml(p.name)}</h1>` +
     `<ul class="facts">${facts.join("")}</ul>` +
     mapSnippetHtml(Number(p.lat), Number(p.lon), p.name) +
     (p.description ? `<p class="detail__desc">${linkify(p.description, textLink)}</p>` : "") +
     `<div class="btn-row">` +
-    `<button type="button" class="btn" id="placeShare">${svg(ICON.share)} ${STR.share}</button>` +
-    (placeFeedPath(feeds(), p.id) ? `<button type="button" class="btn" id="placeSubscribe">${svg(ICON.calendarPlus)} ${STR.subscribe}</button>` : "") +
-    (p.url ? extLink(p.url, STR.website, "btn btn--primary") : "") +
+    `<button type="button" class="btn" id="placeShare">${svg(ICON.share)} ${t("event.share")}</button>` +
+    (placeFeedPath(feeds(), p.id) ? `<button type="button" class="btn" id="placeSubscribe">${svg(ICON.calendarPlus)} ${t("subscribe.button")}</button>` : "") +
+    (p.url ? extLink(p.url, t("place.website"), "btn btn--primary") : "") +
     `</div>` +
     (otherOrigins ? `<p class="place-origins">${otherOrigins}</p>` : "") +
-    `<h2 class="place-events-heading">${STR.upcomingHere}${events.length ? ` (${events.length})` : ""}</h2>` +
+    `<h2 class="place-events-heading">${t("place.upcoming")}${events.length ? ` (${events.length})` : ""}</h2>` +
     (shown.length
       ? `<ul class="event-list place-events">${shown.map((ev) => cardHtml(ev, now, today)).join("")}</ul>` +
-        (events.length > shown.length ? `<p class="static-more">${STR.moreEvents(events.length - shown.length)}</p>` : "")
-      : `<p class="place-none">${STR.noUpcomingHere}</p>`);
+        (events.length > shown.length ? `<p class="static-more">${t("place.moreEvents", { count: events.length - shown.length })}</p>` : "")
+      : `<p class="place-none">${t("place.noUpcoming")}</p>`);
   $("placeBack").addEventListener("click", () => {
     if (history.length > 1 && state.cameFromPlaces) history.back();
     else location.hash = "orte";
@@ -1558,40 +1310,40 @@ function renderDetail(ev) {
     const q = ev.location.address || ev.location.name;
     const mapUrl = `https://www.openstreetmap.org/search?query=${encodeURIComponent(q)}`;
     const place = placeForEvent(ev);
-    const dist = distanceText(ev);
+    const dist = distanceText(distanceTo(ev));
     facts.push(fact(ICON.pin, `${escapeHtml(ev.location.name || ev.location.address)}` +
       `<small>${ev.location.name && ev.location.address ? escapeHtml(ev.location.address) + " · " : ""}` +
-      `${dist ? `<span class="event-distance">${escapeHtml(STR.distanceAway(dist))}</span> · ` : ""}` +
-      `${extLink(mapUrl, STR.openMap)}` +
-      `${place ? ` · <a href="#ort/${encodeURIComponent(place.id)}">${STR.aboutPlace}</a>` : ""}</small>`));
+      `${dist ? `<span class="event-distance">${escapeHtml(t("distance.away", { distance: dist }))}</span> · ` : ""}` +
+      `${extLink(mapUrl, t("place.openMap"))}` +
+      `${place ? ` · <a href="#ort/${encodeURIComponent(place.id)}">${t("place.about")}</a>` : ""}</small>`));
     // Koordinaten aus der Quelle, sonst die des erkannten Orts.
     const label = ev.location.name || ev.location.address;
     if (ev.location.lat != null && ev.location.lng != null) map = mapSnippetHtml(Number(ev.location.lat), Number(ev.location.lng), label);
     else if (place) map = mapSnippetHtml(Number(place.lat), Number(place.lon), label);
   }
-  const priceBits = [eventPriceText(ev)];
-  if (ev.ticketRequired) priceBits.push(STR.ticket);
-  priceBits.push(ev.registrationRequired ? STR.registration : STR.noRegistration);
+  const priceBits = [priceText(ev.price)];
+  if (ev.ticketRequired) priceBits.push(t("attribute.ticket"));
+  priceBits.push(ev.registrationRequired ? t("attribute.registration") : t("attribute.noRegistration"));
   facts.push(fact(ICON.coin, escapeHtml(priceBits.filter(Boolean).join(" · "))));
-  if (ev.familyFriendly) facts.push(fact(ICON.family, escapeHtml(STR.family)));
+  if (ev.familyFriendly) facts.push(fact(ICON.family, escapeHtml(t("attribute.family"))));
   if (ev.organizer) facts.push(fact(ICON.users, escapeHtml(ev.organizer)));
 
   const external = ev.url && !isSelfLink(ev.url)
-    ? extLink(ev.url, STR.toEvent, "btn btn--primary")
+    ? extLink(ev.url, t("event.toOrganiser"), "btn btn--primary")
     : "";
 
   // Derselbe Termin kann aus mehreren Quellen stammen (vom Backend
   // zusammengeführt, siehe writer.MergeAcrossSources): alle nennen,
   // die angezeigte Version zuerst.
   const sourceLabel = (name) => {
-    if (name === "inbox") return STR.inbox;
+    if (name === "inbox") return t("event.enteredByHand");
     const src = state.sources.get(name);
     return src ? src.label : name;
   };
   const srcNames = (ev.sources?.length ? ev.sources : [ev.source]).filter(Boolean);
   const srcLabel = [...new Set(srcNames.map(sourceLabel))].join(", ");
-  const sourceLine = [srcLabel ? `${srcNames.length > 1 ? STR.sources : STR.source}: ${escapeHtml(srcLabel)}` : "",
-    state.generatedAt ? `${STR.updated} ${relativeTime(state.generatedAt)}` : ""].filter(Boolean).join(" · ");
+  const sourceLine = [srcLabel ? `${srcNames.length > 1 ? t("event.sources") : t("event.source")}: ${escapeHtml(srcLabel)}` : "",
+    state.generatedAt ? t("event.updated", { when: relativeTime(state.generatedAt) }) : ""].filter(Boolean).join(" · ");
 
   const isSaved = saved.has(ev.id);
   state.detailId = ev.id;
@@ -1601,17 +1353,17 @@ function renderDetail(ev) {
     `aria-label="${escapeHtml(target ? `${label}: ${target.title}` : label)}" title="${label}">${svg(icon)}</button>`;
   el.viewDetail.innerHTML =
     `<div class="detail__bar">` +
-    `<button type="button" class="detail__back" id="detailBack">${svg(ICON.back)} ${STR.back}</button>` +
+    `<button type="button" class="detail__back" id="detailBack">${svg(ICON.back)} ${t("event.back")}</button>` +
     `<div class="detail__actions">` +
-    navBtn("detailPrev", ICON.back, STR.prevEventNav, prev) +
-    navBtn("detailNext", ICON.forward, STR.nextEventNav, next) +
+    navBtn("detailPrev", ICON.back, t("event.previous"), prev) +
+    navBtn("detailNext", ICON.forward, t("event.next"), next) +
     `<button type="button" class="icon-btn star-btn${isSaved ? " is-active" : ""}" id="detailStar" aria-pressed="${isSaved}" ` +
-    `aria-label="${isSaved ? STR.unsave : STR.save}" title="${isSaved ? STR.unsave : STR.save}">${svg(ICON.star)}</button>` +
+    `aria-label="${isSaved ? t("event.unsave") : t("event.save")}" title="${isSaved ? t("event.unsave") : t("event.save")}">${svg(ICON.star)}</button>` +
     `</div></div>` +
     (ev.cancelled
-      ? `<div class="cancelled-notice" role="status"><strong>${cancelLabel(ev)}</strong> ${ev.postponed ? STR.postponedNotice : STR.cancelledNotice}</div>`
+      ? `<div class="cancelled-notice" role="status"><strong>${cancelLabel(ev)}</strong> ${ev.postponed ? t("event.postponedNotice") : t("event.cancelledNotice")}</div>`
       : ev.soldOut
-        ? `<p class="soldout-notice" role="status"><span class="soldout-badge">${STR.soldOut}</span> ${STR.soldOutNotice}</p>`
+        ? `<p class="soldout-notice" role="status"><span class="soldout-badge">${t("event.soldOut")}</span> ${t("event.soldOutNotice")}</p>`
         : "") +
     categoryLabelHtml(ev.category) +
     `<h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}">${escapeHtml(ev.title)}</h1>` +
@@ -1621,9 +1373,9 @@ function renderDetail(ev) {
     (ev.description ?`<p class="detail__desc">${linkify(ev.description, textLink)}</p>` : "") +
     `<div class="btn-row">` +
     (eventIcsPath(feeds(), ev.id)
-      ? `<a class="btn" id="detailIcs" href="${escapeHtml(eventIcsPath(feeds(), ev.id))}" download="${escapeHtml(ev.id)}.ics">${svg(ICON.calendarPlus)} ${STR.addToCalendar}</a>`
+      ? `<a class="btn" id="detailIcs" href="${escapeHtml(eventIcsPath(feeds(), ev.id))}" download="${escapeHtml(ev.id)}.ics">${svg(ICON.calendarPlus)} ${t("event.addToCalendar")}</a>`
       : "") +
-    `<button type="button" class="btn" id="detailShare">${svg(ICON.share)} ${STR.share}</button>` +
+    `<button type="button" class="btn" id="detailShare">${svg(ICON.share)} ${t("event.share")}</button>` +
     `</div>` +
     (external ? `<div class="btn-row" style="margin-top:var(--space-2)">${external}</div>` : "") +
     (sourceLine ? `<p class="detail__source">${sourceLine}</p>` : "");
@@ -1822,11 +1574,11 @@ function eventLink(ev) {
 // Verschoben ist eine Absage für diesen Tag (postponed kommt immer mit
 // cancelled), nur anders benannt.
 function cancelLabel(ev) {
-  return ev.postponed ? STR.postponed : STR.cancelled;
+  return ev.postponed ? t("event.postponed") : t("event.cancelled");
 }
 
 function shareEvent(ev) {
-  const text = `${ev.cancelled ? cancelLabel(ev) + ": " : ev.soldOut ? STR.soldOut + ": " : ""}${ev.title} · ${dayHeading(ev.date)}${ev.startTime ? ", " + ev.startTime : ""}`;
+  const text = `${ev.cancelled ? cancelLabel(ev) + ": " : ev.soldOut ? t("event.soldOut") + ": " : ""}${ev.title} · ${dayHeading(ev.date, instanceNow())}${ev.startTime ? ", " + ev.startTime : ""}`;
   shareLink(ev.title, text, eventLink(ev));
 }
 function sharePlace(p) {
@@ -1840,7 +1592,7 @@ function shareLink(title, text, url) {
     return;
   }
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(url).then(() => toast(STR.linkCopied), () => toast(url));
+    navigator.clipboard.writeText(url).then(() => toast(t("common.linkCopied")), () => toast(url));
   } else {
     toast(url);
   }
@@ -1865,7 +1617,7 @@ function openSubscribe(options) {
       if (!copy) return;
       const url = copy.dataset.copy;
       if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(url).then(() => toast(STR.linkCopied), () => toast(url));
+        navigator.clipboard.writeText(url).then(() => toast(t("common.linkCopied")), () => toast(url));
       } else {
         toast(url);
       }
@@ -1873,18 +1625,18 @@ function openSubscribe(options) {
   }
   const base = location.href.split("#")[0];
   dlg.innerHTML =
-    `<h2 id="subscribeHead">${STR.subscribeTitle}</h2>` +
-    `<p class="subscribe-dialog__intro">${STR.subscribeIntro}</p>` +
+    `<h2 id="subscribeHead">${t("subscribe.title")}</h2>` +
+    `<p class="subscribe-dialog__intro">${t("subscribe.intro")}</p>` +
     options.map((o) => {
       const url = new URL(o.path, base).href;
       const webcal = url.replace(/^https?:/i, "webcal:");
       return `<section class="subscribe-feed"><h3>${escapeHtml(o.label)}</h3><div class="btn-row">` +
-        `<a class="btn btn--primary" href="${escapeHtml(webcal)}">${svg(ICON.calendarPlus)} ${STR.subscribeOpen}</a>` +
-        `<button type="button" class="btn" data-copy="${escapeHtml(url)}">${svg(ICON.share)} ${STR.subscribeCopy}</button>` +
+        `<a class="btn btn--primary" href="${escapeHtml(webcal)}">${svg(ICON.calendarPlus)} ${t("subscribe.open")}</a>` +
+        `<button type="button" class="btn" data-copy="${escapeHtml(url)}">${svg(ICON.share)} ${t("subscribe.copy")}</button>` +
         `</div></section>`;
     }).join("") +
-    `<p class="subscribe-dialog__hint">${STR.subscribeCopyHint}</p>` +
-    `<form method="dialog"><button class="btn">${STR.close}</button></form>`;
+    `<p class="subscribe-dialog__hint">${t("subscribe.copyHint")}</p>` +
+    `<form method="dialog"><button class="btn">${t("common.close")}</button></form>`;
   if (typeof dlg.showModal === "function") dlg.showModal();
   else dlg.setAttribute("open", "");
 }
@@ -1896,22 +1648,22 @@ function renderAbout() {
     .map((p) => `<p>${escapeHtml(p)}</p>`).join("");
 
   const sources = [...state.sources.values()].map((src) => {
-    const name = src.name === "inbox" ? STR.inbox : src.label;
+    const name = src.name === "inbox" ? t("event.enteredByHand") : src.label;
     const label = src.homepage
       ? extLink(src.homepage, escapeHtml(name))
       : escapeHtml(name);
-    const when = src.lastSuccess ? `<small>${STR.updated} ${relativeTime(new Date(src.lastSuccess))}</small>` : "";
+    const when = src.lastSuccess ? `<small>${t("event.updated", { when: relativeTime(new Date(src.lastSuccess)) })}</small>` : "";
     return `<li><span>${label}</span>${when}</li>`;
   }).join("");
 
   el.viewAbout.innerHTML =
     `<h1>${escapeHtml(s.name || document.title)}</h1>` + paras +
-    (s.submitUrl ? `<h2>${STR.aboutSubmit}</h2><p>${siteLink(s.submitUrl, STR.aboutSubmitBtn, "btn")}</p>` : "") +
-    (sources ? `<h2>${STR.aboutSources}</h2><ul class="source-list">${sources}</ul>` : "") +
-    `<h2>${STR.aboutFeedback}</h2>` +
-    (s.issuesUrl ? feedbackBlock(STR.aboutFeedbackSite, s.issuesUrl) : "") +
-    feedbackBlock(STR.aboutFeedbackCore, CORE_ISSUES_URL) +
-    `<p style="margin-top:var(--space-5)"><small>${extLink(CORE_HOMEPAGE, STR.poweredBy)}</small></p>`;
+    (s.submitUrl ? `<h2>${t("about.submit")}</h2><p>${siteLink(s.submitUrl, t("about.submitButton"), "btn")}</p>` : "") +
+    (sources ? `<h2>${t("about.sources")}</h2><ul class="source-list">${sources}</ul>` : "") +
+    `<h2>${t("about.feedback")}</h2>` +
+    (s.issuesUrl ? feedbackBlock(t("about.feedbackSite"), s.issuesUrl) : "") +
+    feedbackBlock(t("about.feedbackCore"), CORE_ISSUES_URL) +
+    `<p style="margin-top:var(--space-5)"><small>${extLink(CORE_HOMEPAGE, t("about.poweredBy"))}</small></p>`;
 }
 
 // Ein Issue-Tracker als Linkzeile. Bei GitHub (".../issues") führen
@@ -1921,11 +1673,11 @@ function feedbackBlock(title, url) {
   const base = String(url).trim().replace(/\/+$/, "");
   const links = /^https:\/\/github\.com\/[^/]+\/[^/]+\/issues$/i.test(base)
     ? [
-        extLink(`${base}/new?template=bug.yml`, STR.feedbackBug),
-        extLink(`${base}/new?template=feature.yml`, STR.feedbackFeature),
-        extLink(base, STR.feedbackAll)
+        extLink(`${base}/new?template=bug.yml`, t("about.feedbackBug")),
+        extLink(`${base}/new?template=feature.yml`, t("about.feedbackFeature")),
+        extLink(base, t("about.feedbackAll"))
       ]
-    : [extLink(base, STR.feedbackAll)];
+    : [extLink(base, t("about.feedbackAll"))];
   return `<div class="feedback"><h3>${escapeHtml(title)}</h3><p>${links.join("")}</p></div>`;
 }
 
@@ -1933,58 +1685,54 @@ function feedbackBlock(title, url) {
 // Alles nur auf diesem Gerät (device-settings.js). Jede Wahl wird sofort
 // gespeichert; die Liste unten zeigt, was openLitfass abgelegt hat.
 const SETTING_CHOICES = {
-  theme: [["system", "themeSystem"], ["light", "themeLightShort"], ["dark", "themeDarkShort"]],
-  maps: [["click", "externalClick"], ["auto", "externalAuto"], ["off", "externalOff"]],
-  images: [["click", "externalClick"], ["auto", "externalAuto"], ["off", "externalOff"]]
+  theme: [["system", t("settings.themeSystem")], ["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]],
+  maps: [["click", t("settings.externalClick")], ["auto", t("settings.externalAuto")], ["off", t("settings.externalOff")]],
+  images: [["click", t("settings.externalClick")], ["auto", t("settings.externalAuto")], ["off", t("settings.externalOff")]]
 };
 
 function settingGroup(name, label, hint) {
   const current = settings.get(name);
   const disabled = settings.readOnly ? " disabled" : "";
-  const chips = SETTING_CHOICES[name].map(([value, key]) =>
+  const chips = SETTING_CHOICES[name].map(([value, text]) =>
     `<label class="chip${value === current ? " is-active" : ""}">` +
     `<input type="radio" class="sr-only" name="setting-${name}" value="${value}"${value === current ? " checked" : ""}${disabled}>` +
-    `${STR[key]}</label>`).join("");
+    `${text}</label>`).join("");
   return `<fieldset class="setting" data-setting="${name}"><legend>${label}</legend>` +
     (hint ? `<p class="setting__hint">${hint}</p>` : "") +
     `<div class="fp-chips">${chips}</div></fieldset>`;
 }
 
 function localEntryLabel(key, value) {
-  if (key === "openlitfass:settings") return STR.localSettings;
-  if (key === "openlitfass:theme") return STR.localLegacyTheme;
+  if (key === "openlitfass:settings") return t("storage.settings");
+  if (key === "openlitfass:theme") return t("storage.legacyTheme");
   if (key.startsWith("openlitfass:saved:")) {
     let n = 0;
     try { const v = JSON.parse(value); if (Array.isArray(v)) n = v.length; } catch (_) { /* leer */ }
-    return STR.localSaved(n);
+    return t("storage.savedEvents", { count: n });
   }
-  return STR.localOther;
-}
-
-function formatBytes(n) {
-  return n < 1024 ? `${n} Byte` : `${(n / 1024).toFixed(1).replace(".", ",")} KB`;
+  return t("storage.otherEntry");
 }
 
 function renderSettings() {
   const entries = settings.entries();
   const rows = entries.map((e) => {
     const size = new Blob([e.key + e.value]).size;
-    return `<li><span>${escapeHtml(localEntryLabel(e.key, e.value))}<br><small><code>${escapeHtml(e.key)}</code> · ${formatBytes(size)}</small></span>` +
-      `<button type="button" class="btn btn--small" data-remove="${escapeHtml(e.key)}">${STR.localDelete}</button></li>`;
+    return `<li><span>${escapeHtml(localEntryLabel(e.key, e.value))}<br><small><code>${escapeHtml(e.key)}</code> · ${sizeText(size)}</small></span>` +
+      `<button type="button" class="btn btn--small" data-remove="${escapeHtml(e.key)}">${t("storage.delete")}</button></li>`;
   }).join("");
 
   el.viewSettings.innerHTML =
-    `<h1>${STR.settings}</h1><p>${STR.settingsIntro}</p>` +
-    (settings.readOnly ? `<p class="setting__warn" role="status">${STR.settingsReadOnly}</p>` : "") +
-    `<h2>${STR.settingsAppearance}</h2>` +
-    settingGroup("theme", STR.settingsTheme) +
-    `<h2>${STR.settingsExternal}</h2><p>${STR.settingsExternalIntro}</p>` +
-    settingGroup("maps", STR.settingsMaps, STR.settingsMapsHost) +
-    settingGroup("images", STR.settingsImages, STR.settingsImagesHost) +
-    `<h2>${STR.settingsLocal}</h2>` +
-    (rows ? `<ul class="source-list local-data">${rows}</ul>` : `<p>${STR.settingsLocalNone}</p>`) +
-    `<p><small>${STR.settingsLocalOffline}</small></p>` +
-    `<p><button type="button" class="btn" id="clearAllData">${STR.clearAll}</button></p>`;
+    `<h1>${t("settings.label")}</h1><p>${t("settings.intro")}</p>` +
+    (settings.readOnly ? `<p class="setting__warn" role="status">${t("settings.readOnly")}</p>` : "") +
+    `<h2>${t("settings.appearance")}</h2>` +
+    settingGroup("theme", t("settings.theme")) +
+    `<h2>${t("settings.external")}</h2><p>${t("settings.externalIntro")}</p>` +
+    settingGroup("maps", t("settings.maps"), t("settings.mapsHint")) +
+    settingGroup("images", t("settings.images"), t("settings.imagesHint")) +
+    `<h2>${t("storage.heading")}</h2>` +
+    (rows ? `<ul class="source-list local-data">${rows}</ul>` : `<p>${t("storage.none")}</p>`) +
+    `<p><small>${t("storage.offlineCopy")}</small></p>` +
+    `<p><button type="button" class="btn" id="clearAllData">${t("storage.clear")}</button></p>`;
 }
 
 function bindSettings() {
@@ -1995,7 +1743,7 @@ function bindSettings() {
     settings.set(group.dataset.setting, input.value);
     syncThemeToggle();
     renderSettings();
-    toast(STR.settingSaved);
+    toast(t("settings.saved"));
   });
   el.viewSettings.addEventListener("click", (e) => {
     const remove = e.target.closest("[data-remove]");
@@ -2008,17 +1756,17 @@ function bindSettings() {
       }
       syncThemeToggle();
       renderSettings();
-      toast(STR.deleted);
+      toast(t("storage.deleted"));
       return;
     }
     if (e.target.closest("#clearAllData")) {
-      if (!window.confirm(STR.clearAllConfirm)) return;
+      if (!window.confirm(t("storage.clearConfirm"))) return;
       settings.clearAll().then(() => {
         saved.clear();
         updateSavedCount();
         syncThemeToggle();
         renderSettings();
-        toast(STR.clearedAll);
+        toast(t("storage.cleared"));
       });
     }
   });
@@ -2038,7 +1786,7 @@ function toast(text) {
 // Seite verlässt. html ist bereits escapter Linktext.
 function extLink(url, html, cls) {
   return `<a${cls ? ` class="${cls}"` : ""} href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noopener">` +
-    `${html}<span class="ext-icon">${svg(ICON.external)}</span><span class="sr-only"> ${STR.newTab}</span></a>`;
+    `${html}<span class="ext-icon">${svg(ICON.external)}</span><span class="sr-only"> ${t("common.newTab")}</span></a>`;
 }
 // Links aus der Konfiguration (Impressum, Termin melden …): extern
 // gekennzeichnet, wenn sie die Seite verlassen.

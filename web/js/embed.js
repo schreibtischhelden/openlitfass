@@ -82,7 +82,7 @@ function subscribeLink() {
   const link = document.getElementById("embedSubscribe");
   if (!link) return;
   const path = feedPath(link);
-  if (path) link.textContent = "Diese Termine abonnieren";
+  if (path) link.textContent = link.dataset.filteredLabel;
   link.href = new URL(path || link.getAttribute("href"), location.href).href.replace(/^https?:/i, "webcal:");
 }
 

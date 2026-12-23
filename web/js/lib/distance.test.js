@@ -184,27 +184,6 @@ test("sortByDistance does not change the input", () => {
   assert.deepEqual(events.map((ev) => ev.id), ["x", "y"]);
 });
 
-test("formatDistance rounds for display", () => {
-  // Arrange
-  const cases = [
-    [0, "< 100 m"], [0.05, "< 100 m"], [0.1, "100 m"], [0.37, "350 m"], [0.96, "950 m"],
-    [0.98, "1,0 km"], [1, "1,0 km"], [2.44, "2,4 km"], [9.94, "9,9 km"], [9.96, "10 km"],
-    [12.4, "12 km"], [123.6, "124 km"]
-  ];
-
-  // Act + Assert
-  for (const [km, want] of cases) {
-    assert.equal(D.formatDistance(km), want, `formatDistance(${km})`);
-  }
-});
-
-test("formatDistance returns nothing for invalid values", () => {
-  // Act + Assert
-  assert.equal(D.formatDistance(-1), "");
-  assert.equal(D.formatDistance(NaN), "");
-  assert.equal(D.formatDistance(Infinity), "");
-});
-
 test("the radius chips are 1, 3 and 10 km", () => {
   // Act + Assert
   assert.deepEqual(D.RADII_KM, [1, 3, 10]);
