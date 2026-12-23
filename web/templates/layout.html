@@ -32,9 +32,10 @@
 <link rel="stylesheet" href="{{.Root}}css/detail.css">
 {{/* device-settings.js moves old entries and applies the theme; the event and place
      pages also need the map, the image and the share button. */}}
-{{if or .Event .Place}}<link rel="modulepreload" href="{{.Root}}js/ui/image.js">
+{{if or .Event .Place}}<link rel="modulepreload" href="{{.Root}}js/device-settings.js">
+<link rel="modulepreload" href="{{.Root}}js/lib/html.js">
+<link rel="modulepreload" href="{{.Root}}js/ui/image.js">
 <link rel="modulepreload" href="{{.Root}}js/ui/map.js">
-<link rel="modulepreload" href="{{.Root}}js/device-settings.js">
 <link rel="modulepreload" href="{{.Root}}js/ui/share-button.js">
 <script type="module" src="{{.Root}}js/static-page.js"></script>
 {{else}}<script type="module" src="{{.Root}}js/device-settings.js"></script>{{end}}
