@@ -25,6 +25,12 @@ const compressMinSize = 1024
 // than once per request. A file it cannot compress is simply served as it
 // is.
 func precompress(dir string) error {
+	// One compressor for the whole build, reset for each file: a new one
+	// allocates about 1 MB.
+	zw, err := gzip.NewWriterLevel(io.Discard, gzip.DefaultCompression)
+	if err != nil {
+		return err
+	}
 	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !compressibleExt[filepath.Ext(p)] {
 			return err
@@ -33,12 +39,12 @@ func precompress(dir string) error {
 		if err != nil || info.Size() < compressMinSize {
 			return err
 		}
-		return gzipFile(p, info)
+		return gzipFile(zw, p, info)
 	})
 }
 
-func gzipFile(p string, info fs.FileInfo) error {
-	tmp, size, err := gzipToTemp(p)
+func gzipFile(zw *gzip.Writer, p string, info fs.FileInfo) error {
+	tmp, size, err := gzipToTemp(zw, p)
 	if err != nil {
 		return err
 	}
@@ -67,8 +73,8 @@ func gzipFile(p string, info fs.FileInfo) error {
 }
 
 // gzipToTemp compresses p into a temporary file next to it and returns
-// its name and size; on error, nothing is left behind.
-func gzipToTemp(p string) (string, int64, error) {
+// its name and size; on error, nothing is left behind. It resets zw first.
+func gzipToTemp(zw *gzip.Writer, p string) (string, int64, error) {
 	src, err := os.Open(p)
 	if err != nil {
 		return "", 0, err
@@ -84,10 +90,7 @@ func gzipToTemp(p string) (string, int64, error) {
 		_ = os.Remove(tmp.Name())
 		return "", 0, err
 	}
-	zw, err := gzip.NewWriterLevel(tmp, gzip.DefaultCompression)
-	if err != nil {
-		return fail(err)
-	}
+	zw.Reset(tmp)
 	if _, err := io.Copy(zw, src); err != nil {
 		return fail(err)
 	}

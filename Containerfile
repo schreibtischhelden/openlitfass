@@ -1,4 +1,4 @@
-# openLitfass runtime image: the compiled tools (fetch, build-site, serve)
+# openLitfass runtime image: one compiled binary (fetch, build-site, serve)
 # plus the core frontend, nothing else. An instance's workflow runs this
 # image against its own checked-out instance directory - see
 # https://docs.openlitfass.org/?page=setup.
@@ -27,7 +27,7 @@ COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/cmd/ cmd/
 COPY backend/internal/ internal/
-# CGO_ENABLED=0: fully static binaries, no libc dependency.
+# CGO_ENABLED=0: fully static binary, no libc dependency.
 # -trimpath -ldflags="-s -w": drop local build paths and debug symbols.
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags="-s -w \
@@ -35,7 +35,9 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
       -X openlitfass/backend/internal/settings.Commit=$COMMIT \
       -X openlitfass/backend/internal/settings.CommitTime=$COMMIT_TIME \
       -X openlitfass/backend/internal/settings.BuildTime=$BUILD_TIME" \
-      -o /out/ ./cmd/fetch ./cmd/build-site ./cmd/serve
+      -o /out/openlitfass ./cmd/openlitfass
+# One binary for all commands: it runs the one it is called as.
+RUN cd /out && for cmd in fetch build-site serve; do ln -s openlitfass "$cmd"; done
 
 # Runtime stage. Deliberately alpine, not scratch: `docker run … sh -c`
 # and the HEALTHCHECK need busybox (sh, wget). Nothing else: no git and no
@@ -52,7 +54,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 # arrive with the next alpine release.
 FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
-COPY --from=build /out/fetch /out/build-site /out/serve /usr/local/bin/
+# The directory, not its files: that keeps the symlinks.
+COPY --from=build /out/ /usr/local/bin/
 COPY web/ /opt/openlitfass/web/
 LABEL org.opencontainers.image.title="openLitfass" \
       org.opencontainers.image.licenses="MIT" \

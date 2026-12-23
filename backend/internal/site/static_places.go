@@ -116,6 +116,8 @@ func buildPlacePages(inst instance.Instance, webDir, out string, logo template.H
 		all = append(all, sp)
 	}
 
+	var r pageRenderer
+
 	// List page, grouped by type in the order of types[].
 	var groups []staticPlaceGroup
 	for _, t := range pl.Types {
@@ -134,7 +136,7 @@ func buildPlacePages(inst instance.Instance, webDir, out string, logo template.H
 	lp.MetaDesc = "Sehenswürdigkeiten, Parks, Spielstätten und Treffpunkte – " + base.Name
 	lp.Canonical = abs(PlacesDir + "/")
 	lp.PlaceGroups = groups
-	if err := renderTo(tmpl, "places.html", lp, filepath.Join(dir, "index.html")); err != nil {
+	if err := r.render(tmpl, "places.html", lp, filepath.Join(dir, "index.html")); err != nil {
 		return fmt.Errorf("orte/index.html: %w", err)
 	}
 
@@ -146,7 +148,7 @@ func buildPlacePages(inst instance.Instance, webDir, out string, logo template.H
 		pp.MetaDesc = truncate(firstNonEmpty(p.Description, p.Type+" in "+base.Name), 160)
 		pp.Canonical = abs(PlacesDir + "/" + p.Page)
 		pp.JSONLD = placeJSONLD(*p, pp.Canonical)
-		if err := renderTo(tmpl, "place.html", pp, filepath.Join(dir, p.Page)); err != nil {
+		if err := r.render(tmpl, "place.html", pp, filepath.Join(dir, p.Page)); err != nil {
 			return fmt.Errorf("%s: %w", p.Page, err)
 		}
 	}

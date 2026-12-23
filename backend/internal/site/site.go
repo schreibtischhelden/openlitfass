@@ -4,6 +4,9 @@
 package site
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +16,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -66,7 +71,7 @@ func skipWebFile(rel string) bool {
 //     and robots.txt (see static.go), embed.html for iframes on other
 //     websites (see embed.go)
 //  6. calendar feeds and per-event .ics files (kalender/, see feeds.go)
-//  7. data/site.json, manifest.webmanifest, sw.js with a build id
+//  7. data/site.json, manifest.webmanifest, sw.js with an id over the app shell
 //
 // out is wiped first, but only if Build created it (BuildMarker) or it
 // is empty/missing. now is the clock of the build (time.Now in production);
@@ -166,7 +171,7 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	if err := writeJSON(filepath.Join(out, "manifest.webmanifest"), manifest(inst.Config, out)); err != nil {
 		return fmt.Errorf("write manifest: %w", err)
 	}
-	if err := stampServiceWorker(filepath.Join(out, "sw.js"), clk.Now()); err != nil {
+	if err := stampServiceWorker(out); err != nil {
 		return fmt.Errorf("service worker: %w", err)
 	}
 	l.Info("site built", slog.String("instance", inst.Config.Name), slog.String("dir", out))
@@ -362,10 +367,24 @@ func manifest(c instance.Config, out string) map[string]any {
 	return m
 }
 
-// stampServiceWorker replaces the __BUILD_ID__ placeholder in sw.js with a
-// per-build value, so every deploy gets a new cache name and old caches are
-// dropped (see web/sw.js). The id is the build time now.
-func stampServiceWorker(path string, now time.Time) error {
+// swShellList and swShellEntry find the paths in the SHELL list of sw.js.
+var (
+	swShellList  = regexp.MustCompile(`const SHELL = \[([^\]]*)\]`)
+	swShellEntry = regexp.MustCompile(`"([^"]+)"`)
+)
+
+// The pre-rendered start day in index.html is between these two tags.
+const (
+	startDayOpen  = `<div id="eventGroups">`
+	startDayClose = `<div class="empty-state" id="emptyState"`
+)
+
+// stampServiceWorker replaces the __BUILD_ID__ placeholder in out/sw.js with
+// a hash over the files the worker precaches (see web/sw.js): sw.js stays
+// byte-identical while the app shell is unchanged, and any change to it gives
+// visitors a new cache. It has to run after every shell file is written.
+func stampServiceWorker(out string) error {
+	path := filepath.Join(out, "sw.js")
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -373,8 +392,68 @@ func stampServiceWorker(path string, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	id := now.UTC().Format("20060102T150405")
-	return os.WriteFile(path, []byte(strings.ReplaceAll(string(data), "__BUILD_ID__", id)), 0o644) //nolint:gosec // path is sw.js inside the build directory created by Build
+	id, err := shellID(out, data)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, bytes.ReplaceAll(data, []byte("__BUILD_ID__"), []byte(id)), 0o644) //nolint:gosec // path is sw.js inside the build directory created by Build
+}
+
+// shellID hashes sw.js and every file in its SHELL list as built in out. A
+// listed file that does not exist is an error: the browser could not install
+// the worker.
+func shellID(out string, sw []byte) (string, error) {
+	h := sha256.New()
+	add := func(name string, content []byte) {
+		fmt.Fprintf(h, "%s %d\n", name, len(content)) // the length keeps file boundaries distinct
+		h.Write(content)
+	}
+	add("sw.js", sw)
+	for _, name := range shellFiles(sw) {
+		content, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(name)))
+		if err != nil {
+			return "", fmt.Errorf("precached file: %w", err)
+		}
+		if name == "index.html" {
+			content = withoutStartDay(content)
+		}
+		add(name, content)
+	}
+	return hex.EncodeToString(h.Sum(nil)[:8]), nil
+}
+
+// shellFiles returns the SHELL list of sw.js as file names; "./" is
+// index.html.
+func shellFiles(sw []byte) []string {
+	list := swShellList.FindSubmatch(sw)
+	if list == nil {
+		return nil
+	}
+	var files []string
+	for _, m := range swShellEntry.FindAllSubmatch(list[1], -1) {
+		name := string(m[1])
+		if name == "./" {
+			name = "index.html"
+		}
+		files = append(files, name)
+	}
+	return files
+}
+
+// withoutStartDay cuts the pre-rendered start day out of index.html: it
+// changes daily, and the worker refreshes the page on every visit. Without
+// the two tags the page stays whole, so the id changes too often rather than
+// too rarely.
+func withoutStartDay(page []byte) []byte {
+	before, rest, ok := bytes.Cut(page, []byte(startDayOpen))
+	if !ok {
+		return page
+	}
+	_, after, ok := bytes.Cut(rest, []byte(startDayClose))
+	if !ok {
+		return page
+	}
+	return slices.Concat(before, after)
 }
 
 func fileExists(path string) bool {

@@ -1,7 +1,7 @@
 name: Image
 
-# Builds the openLitfass runtime image (Containerfile: compiled fetch +
-# build-site binaries and the core frontend) and pushes it to the GitHub
+# Builds the openLitfass runtime image (Containerfile: the compiled
+# openlitfass binary and the core frontend) and pushes it to the GitHub
 # Container Registry as ghcr.io/<owner>/<repo>. Instances never compile
 # anything - their workflow just runs this image (see https://docs.openlitfass.org/?page=setup).
 #

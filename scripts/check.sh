@@ -13,7 +13,8 @@
 #                               total (no threshold)
 #   scripts/check.sh js         front-end unit tests (web/js/*.test.js,
 #                               node --test, no npm packages)
-#   scripts/check.sh smoke      build-site against example-instance/
+#   scripts/check.sh smoke      build-site against example-instance/, and every
+#                               command on its own and in the one binary
 #   scripts/check.sh vuln       govulncheck
 #
 #   scripts/check.sh workflows  actionlint and zizmor on the workflows
@@ -137,10 +138,14 @@ check_js() {
 }
 
 check_smoke() {
-	go_run sh -c 'go run ./cmd/build-site -web ../web -out /tmp/site ../example-instance && test -f /tmp/site/index.html
+	go_run sh -c 'go run ./cmd/build-site -web ../web -out /tmp/site ../example-instance && test -f /tmp/site/index.html || exit 1
+		go build -buildvcs=false -o /tmp/bin/ ./cmd/... && mkdir /tmp/links || exit 1
 		for cmd in fetch build-site serve; do
-			go run ./cmd/$cmd -version | grep -q "^openLitfass " || exit 1
-			go run ./cmd/$cmd -h | grep -q "^Usage:" || exit 1
+			ln -s /tmp/bin/openlitfass "/tmp/links/$cmd"
+			for run in "/tmp/bin/$cmd" "/tmp/links/$cmd" "/tmp/bin/openlitfass $cmd"; do
+				$run -version | grep -q "^openLitfass " || { echo "$run -version failed"; exit 1; }
+				$run -h | grep -q "^  $cmd " || { echo "$run -h failed"; exit 1; }
+			done
 		done'
 }
 
@@ -186,6 +191,12 @@ trivy() {
 
 check_image() {
 	docker build -q -t "$CHECK_IMAGE" -f "$host_repo/Containerfile" "$host_repo" >/dev/null
+	for cmd in fetch build-site serve; do
+		docker run --rm "$CHECK_IMAGE" "$cmd" -h | grep -q "^  $cmd " || {
+			echo "the image does not run $cmd" >&2
+			return 1
+		}
+	done
 	if [ -n "${CHECK_SARIF_DIR:-}" ]; then
 		trivy image --scanners vuln --ignore-unfixed --format sarif --output /out/trivy-image.sarif "$CHECK_IMAGE"
 	fi
