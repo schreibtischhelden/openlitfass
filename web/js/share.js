@@ -10,9 +10,13 @@
   b.hidden = false;
   b.addEventListener("click", function () {
     if (navigator.share) {
+      // Rejects when the visitor closes the share sheet; nothing to report.
       navigator.share({ title: document.title, url: url }).catch(function () {});
     } else {
-      navigator.clipboard.writeText(url).then(function () { b.textContent = "Link kopiert"; });
+      navigator.clipboard.writeText(url).then(
+        function () { b.textContent = "Link kopiert"; },
+        function () { b.textContent = "Kopieren nicht möglich"; }
+      );
     }
   });
 })();

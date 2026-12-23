@@ -103,8 +103,8 @@
     closedNow: "Geschlossen",
     openUntil: (t) => `bis ${t} Uhr`,
     opensAt: (day, t) => `öffnet ${day} um ${t} Uhr`,
-    today: "heute",
-    tomorrow: "morgen",
+    todayInline: "heute",
+    tomorrowInline: "morgen",
     holidayToday: "heute Feiertag",
     currentPeriod: "aktuell",
     website: "Website",
@@ -630,6 +630,9 @@
     route();
     setInterval(refreshTimeStates, 60 * 1000);
     document.addEventListener("visibilitychange", refreshTimeStates);
+  }).catch((err) => {
+    console.error(err);
+    showLoadError();
   });
 
   function showLoadError() {
@@ -1686,7 +1689,7 @@
       if (last && x[0] <= last[1]) last[1] = Math.max(last[1], x[1]);
       else merged.push(x.slice());
     }
-    const dayLabel = (n) => (n === 0 ? STR.today : n === 1 ? STR.tomorrow : WEEKDAYS[addDays(base, n).getDay()]);
+    const dayLabel = (n) => (n === 0 ? STR.todayInline : n === 1 ? STR.tomorrowInline : WEEKDAYS[addDays(base, n).getDay()]);
     const cur = merged.find((x) => x[0] <= m && m < x[1]);
     if (cur) {
       const end = cur[1];
@@ -2063,6 +2066,7 @@
   }
   function shareLink(title, text, url) {
     if (navigator.share) {
+      // Rejects when the visitor closes the share sheet; nothing to report.
       navigator.share({ title, text, url }).catch(() => {});
       return;
     }
