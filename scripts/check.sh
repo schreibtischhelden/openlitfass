@@ -139,7 +139,7 @@ check_js() {
 
 check_smoke() {
 	go_run sh -c 'go run ./cmd/build-site -web ../web -out /tmp/site ../example-instance && test -f /tmp/site/index.html || exit 1
-		go build -o /tmp/bin/ ./cmd/... && mkdir /tmp/links || exit 1
+		go build -buildvcs=false -o /tmp/bin/ ./cmd/... && mkdir /tmp/links || exit 1
 		for cmd in fetch build-site serve; do
 			ln -s /tmp/bin/openlitfass "/tmp/links/$cmd"
 			for run in "/tmp/bin/$cmd" "/tmp/links/$cmd" "/tmp/bin/openlitfass $cmd"; do
