@@ -157,7 +157,9 @@
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
-.toolbar .date-nav { border-bottom: 0; }
+/* One row of 36 px buttons: keeps its height while js/ui/toolbar.js has not
+   filled it yet, or the page would jump. */
+.toolbar .date-nav { border-bottom: 0; min-height: calc(36px + 2 * var(--space-2)); }
 
 /* Active filters: small icons between period and filter button, aligned
    to the right; what does not fit is cut off (the filter button shows the

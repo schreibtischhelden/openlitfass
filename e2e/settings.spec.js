@@ -20,12 +20,16 @@ test('a setting can be changed with the keyboard and survives a reload', async (
   await expect(radio(page, 'Dunkel')).toBeChecked();
 });
 
-// Known bug https://github.com/schreibtischhelden/openlitfass/issues/313: the
-// view is rebuilt after a change, and the focus is lost. When the fix lands,
-// this test "unexpectedly passes": then remove the test.fail line.
 test('the focus stays on the chosen setting', async ({ page }) => {
   await chooseDarkByKeyboard(page);
-  // After the steps above, so that a failure there is reported as one.
-  test.fail(true, 'focus is lost after a change, issue #313');
-  await expect(radio(page, 'Dunkel')).toBeFocused({ timeout: 2000 });
+  await expect(radio(page, 'Dunkel')).toBeFocused();
+});
+
+test('after deleting an entry the focus goes on to the next control', async ({ page }) => {
+  await chooseDarkByKeyboard(page);
+  await page.getByRole('button', { name: 'Löschen', exact: true }).press('Enter');
+
+  await expect(page.getByText('Zurzeit ist nichts gespeichert.')).toBeVisible();
+  await expect(radio(page, 'Wie das Gerät')).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Alle Daten auf diesem Gerät löschen' })).toBeFocused();
 });
