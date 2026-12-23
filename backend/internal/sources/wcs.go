@@ -144,7 +144,9 @@ func parseWCS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([
 		date, startTime := clk.LocalParts(start)
 		endTime := ""
 		if end, err := parseWCSLocal(e.End, clk.Loc); err == nil {
-			_, endTime = clk.LocalParts(end)
+			var endDate string
+			endDate, endTime = clk.LocalParts(end)
+			endTime = model.EndClock(date, startTime, endDate, endTime)
 		}
 
 		category := ""

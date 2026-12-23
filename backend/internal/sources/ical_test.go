@@ -206,6 +206,10 @@ func TestICalShortEventsStaySingle(t *testing.T) {
 	// Assert
 	if len(evs) != 2 || evs[0].Source.SourceID != "party" || evs[1].Source.SourceID != "day" {
 		t.Errorf("want two single events with plain ids, got %+v", evs)
+		return
+	}
+	if evs[0].Date != "2026-12-04" || evs[0].StartTime != "22:00" || evs[0].EndTime != "03:00" {
+		t.Errorf("party past midnight keeps its end, got %s %s-%s", evs[0].Date, evs[0].StartTime, evs[0].EndTime)
 	}
 }
 
