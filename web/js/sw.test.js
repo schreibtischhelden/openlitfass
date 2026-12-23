@@ -73,6 +73,57 @@ test("a redirected response is never served for a navigation", async () => {
   assert.deepEqual(fetched, [base, base]); // the answer and the renewal
 });
 
+// Runs the install step with `respond` answering the data requests and
+// returns the data files that end up in the data cache.
+async function install(respond) {
+  const stored = [];
+  const listeners = {};
+  vm.runInNewContext(source, {
+    URL,
+    Request: class { constructor(url) { this.url = url; } },
+    self: {
+      location: new URL("sw.js", base),
+      addEventListener: (name, fn) => { listeners[name] = fn; },
+      skipWaiting: async () => {},
+    },
+    caches: {
+      open: async (name) => ({
+        addAll: async () => {},
+        put: async (url) => { if (name === "openlitfass-data") stored.push(url); },
+      }),
+    },
+    fetch: async (url) => respond(url),
+  });
+  let done;
+  listeners.install({ waitUntil: (p) => { done = p; } });
+  await done;
+  return stored.sort();
+}
+
+// The data files js/app.js requests.
+const appData = [...fs.readFileSync(path.join(__dirname, "app.js"), "utf8")
+  .matchAll(/getJSON\("(data\/[^"]+)"\)/g)].map((m) => m[1]).sort();
+
+test("install caches every data file the app loads", async () => {
+  // Act
+  const stored = await install(() => ({ ok: true }));
+
+  // Assert
+  assert.ok(appData.length > 0);
+  assert.deepEqual(stored, appData);
+});
+
+test("install succeeds and keeps old data when a data request fails", async () => {
+  // Act
+  const stored = await install((url) => {
+    if (url === "data/events.json") throw new TypeError("offline");
+    return { ok: url !== "data/places.json" };
+  });
+
+  // Assert
+  assert.deepEqual(stored, appData.filter((p) => !["data/events.json", "data/places.json"].includes(p)));
+});
+
 test("the start page is precached once, as ./", () => {
   const list = source.split("const SHELL = [")[1].split("];")[0];
   assert.match(list, /"\.\/"/);
