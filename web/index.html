@@ -23,9 +23,6 @@
 {{if .Feeds}}<link rel="alternate" type="text/calendar" title="{{.Name}} (iCalendar)" href="kalender/alle.ics">{{end}}
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 {{if .TouchIcon}}<link rel="apple-touch-icon" href="icon-192.png">{{end}}
-<!-- Gewähltes Farbschema vor dem ersten Zeichnen setzen (kein Aufblitzen),
-     daher ohne defer. -->
-<script src="js/theme-init.js"></script>
 <link rel="stylesheet" href="css/tokens.css">
 <!-- Instanz-Theme: überschreibt Tokens aus tokens.css. Der Kern liefert
      eine leere Datei, die Instanz ersetzt sie über site/css/theme.css. -->
@@ -35,6 +32,11 @@
 <link rel="stylesheet" href="css/list.css">
 <link rel="stylesheet" href="css/views.css">
 <link rel="stylesheet" href="css/detail.css">
+<!-- Applies the chosen colour scheme before the first paint, hence without
+     defer: later the page would flash in the other scheme. After the
+     stylesheets, because it stops the parser and would hold up their
+     requests; the page waits for them anyway. -->
+<script src="js/theme-init.js"></script>
 <!-- Instanz-Skript (z. B. Statistik): nur wenn site/custom-script.js existiert. -->
 {{if .CustomScript}}<script src="custom-script.js" defer></script>{{end}}
 </head>
@@ -142,7 +144,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg>
       <span>Termine</span>
     </a>
-    <a class="bottom-nav__item" href="#orte" data-view="places" id="navPlaces" hidden>
+    <a class="bottom-nav__item" href="#orte" data-view="places" id="navPlaces"{{if not .Places}} hidden{{end}}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg>
       <span>Orte</span>
     </a>
@@ -159,6 +161,8 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
+<!-- Requests the data at once, see js/data.js. -->
+<script type="module" src="js/data.js"></script>
 <!-- The import chain of main.js, so the browser fetches it in one go
      (modules.test.js keeps the list complete). -->
 <link rel="modulepreload" href="js/device-settings.js">

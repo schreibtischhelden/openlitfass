@@ -45,11 +45,30 @@ for (const page of pages) {
     const entries = entriesOf(html);
 
     // Act
-    const chain = importChain(entries);
+    // data.js has its own script element before the preloads.
+    const chain = importChain(entries).filter((file) => file !== "js/data.js");
 
     // Assert
     assert.ok(entries.length > 0, "no module entry found");
     assert.deepEqual(preloadsOf(html), chain);
+  });
+}
+
+test("the data is requested before the app and without waiting for a module", () => {
+  // The first module entry runs first; an import would hold it up.
+  const first = /<script type="module" src="([^"]+)">/.exec(read("index.html"))[1];
+
+  assert.equal(first, "js/data.js");
+  assert.deepEqual(importsOf(first), []);
+});
+
+for (const page of ["index.html", "templates/layout.html"]) {
+  test(`${page} loads theme-init.js after the stylesheets, blocking`, () => {
+    const html = read(page);
+    const script = html.search(/<script src="(?:\{\{\.Root\}\})?js\/theme-init\.js"><\/script>/);
+
+    assert.ok(script > html.lastIndexOf('<link rel="stylesheet"'));
+    assert.ok(script < html.indexOf("</head>"));
   });
 }
 
