@@ -9,7 +9,7 @@ import { measureSticky, scrollToNow } from "./ui/layout.js";
 import { Near } from "./ui/near.js";
 import { Suggest } from "./ui/suggest.js";
 import { syncToolbar } from "./ui/toolbar.js";
-import { renderList } from "./views/list.js";
+import { refreshList, renderList } from "./views/list.js";
 
 // With many results drawing the list takes far longer than a keystroke, so
 // it waits for a pause. 300 ms is more than the usual time between two keys
@@ -29,6 +29,11 @@ export function showList() {
     syncToolbar();
   }
   if (isListView()) renderList();
+}
+
+/** Brings the time status of the list up to date, if it is the current view. */
+export function refreshShownList() {
+  if (isListView() && !searchRedraw.pending()) refreshList();
 }
 
 function applyFilters({ scroll = true } = {}) {

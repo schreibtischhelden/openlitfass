@@ -15,7 +15,7 @@
 #viewList, .view.detail { touch-action: pan-y pinch-zoom; }
 .is-zoomed #viewList, .is-zoomed .view.detail { touch-action: auto; }
 .content:has(> .is-sliding) { overflow-x: clip; }
-.detail__actions { display: flex; align-items: center; gap: var(--space-1); }
+.detail__actions, .detail__paging { display: flex; align-items: center; gap: var(--space-1); }
 .detail__nav { color: var(--color-primary-text); }
 .detail__nav:disabled { color: var(--color-text-muted); opacity: 0.4; cursor: default; background: transparent; }
 .detail__back { display: inline-flex; align-items: center; gap: 4px; padding: 6px 8px 6px 0; border: none; background: none; color: var(--color-primary-text); font-weight: 600; cursor: pointer; }

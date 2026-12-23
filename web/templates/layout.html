@@ -46,13 +46,14 @@
 {{if .CustomScript}}<script src="{{.Root}}custom-script.js" defer></script>{{end}}
 </head>
 <body>
+<a class="skip-link" href="#main">Zum Inhalt springen</a>
 <div class="app static-page">
   <header class="app-header">
     <div class="app-header__inner">
       <a class="logo" href="{{.Root}}">{{.Logo}}<span>{{.Name}}</span></a>
     </div>
   </header>
-  <main class="content" id="main">
+  <main class="content" id="main" tabindex="-1">
 {{end}}
 
 {{define "bottom"}}

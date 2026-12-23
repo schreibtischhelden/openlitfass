@@ -39,6 +39,7 @@ export const state = {
   placeId: "",                // last place opened
   detailId: "",               // event in the detail view
   detailFrom: "list",         // view the detail view was opened from
+  openedId: "",               // event the detail view was opened with, before paging
   cameFromList: false,        // "back" may use the history
   cameFromPlaces: false
 };
@@ -62,7 +63,7 @@ export const el = {};
 export function bindElements() {
   for (const id of ["searchToggle", "searchBar", "searchInput", "toolbar", "categoryMenu", "dateNav", "quickFilters",
     "filterPanel", "main", "viewList", "viewDetail", "viewAbout", "viewSettings", "viewPlaces", "viewPlace",
-    "navPlaces", "resultCount", "savedCount"]) {
+    "navPlaces", "listHeading", "resultCount", "savedCount"]) {
     el[id] = $(id);
   }
   el.header = document.querySelector(".app-header");
@@ -71,6 +72,18 @@ export function bindElements() {
   el.footer = $("siteFooter");
   el.navItems = document.querySelectorAll(".bottom-nav__item");
 }
+
+// The title of index.html, before router.js sets the one of a view.
+const startTitle = globalThis.document?.title ?? "";
+
+/**
+ * @param {string} [label] Name of the view; without it the title of the site.
+ * @returns {string} Title of the page.
+ */
+export function pageTitle(label) { return label ? `${label} – ${siteName()}` : startTitle; }
+
+/** @returns {string} */
+export function siteName() { return state.site.name || startTitle; }
 
 const DEFAULT_TIME_ZONE = "Europe/Berlin";
 

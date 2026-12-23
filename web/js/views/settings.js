@@ -5,7 +5,7 @@ import { settings } from "../device-settings.js";
 import { t } from "../i18n.js";
 import { sizeText } from "../lib/format.js";
 import { escapeHtml } from "../lib/html.js";
-import { el, saved } from "../state.js";
+import { $, el, saved } from "../state.js";
 import { syncSavedCount } from "../ui/cards.js";
 import { syncThemeToggle } from "../ui/theme.js";
 import { toast } from "../ui/toast.js";
@@ -17,12 +17,10 @@ const CHOICES = {
   images: EXTERNAL
 };
 
+// syncChoices shows which one is chosen.
 function settingHtml(name, label, hint) {
-  const current = settings.get(name);
   const chips = CHOICES[name].map(([value, text]) =>
-    `<label class="chip${value === current ? " is-active" : ""}">` +
-    `<input type="radio" class="sr-only" name="setting-${name}" value="${value}"${value === current ? " checked" : ""}${settings.readOnly ? " disabled" : ""}>` +
-    `${text}</label>`);
+    `<label class="chip"><input type="radio" class="sr-only" name="setting-${name}" value="${value}">${text}</label>`);
   return `<fieldset class="setting" data-setting="${name}"><legend>${label}</legend>` +
     (hint ? `<p class="setting__hint">${hint}</p>` : "") +
     `<div class="fp-chips">${chips.join("")}</div></fieldset>`;
@@ -49,26 +47,55 @@ function entryHtml({ key, value }) {
     `<button type="button" class="btn btn--small" data-remove="${escapeHtml(key)}">${t("storage.delete")}</button></li>`;
 }
 
+function storageHtml() {
+  const entries = settings.entries().map(entryHtml).join("");
+  return entries ? `<ul class="source-list local-data">${entries}</ul>` : `<p>${t("storage.none")}</p>`;
+}
+
+function syncChoices() {
+  $("settingsReadOnly").hidden = !settings.readOnly;
+  for (const input of el.viewSettings.querySelectorAll("[data-setting] input")) {
+    const isChosen = input.value === settings.get(input.closest("[data-setting]").dataset.setting);
+    input.checked = isChosen;
+    input.disabled = settings.readOnly;
+    input.closest(".chip").classList.toggle("is-active", isChosen);
+  }
+}
+
 /** Draws the page. */
 export function renderSettings() {
-  const entries = settings.entries().map(entryHtml).join("");
   el.viewSettings.innerHTML =
     `<h1>${t("settings.label")}</h1><p>${t("settings.intro")}</p>` +
-    (settings.readOnly ? `<p class="setting__warn" role="status">${t("settings.readOnly")}</p>` : "") +
+    `<p class="setting__warn" id="settingsReadOnly" role="status">${t("settings.readOnly")}</p>` +
     `<h2>${t("settings.appearance")}</h2>${settingHtml("theme", t("settings.theme"))}` +
     `<h2>${t("settings.external")}</h2><p>${t("settings.externalIntro")}</p>` +
     settingHtml("maps", t("settings.maps"), t("settings.mapsHint")) +
     settingHtml("images", t("settings.images"), t("settings.imagesHint")) +
     `<h2>${t("storage.heading")}</h2>` +
-    (entries ? `<ul class="source-list local-data">${entries}</ul>` : `<p>${t("storage.none")}</p>`) +
+    `<div id="storedEntries">${storageHtml()}</div>` +
     `<p><small>${t("storage.offlineCopy")}</small></p>` +
     `<p><button type="button" class="btn" id="clearAllData">${t("storage.clear")}</button></p>`;
+  syncChoices();
 }
 
+// Changes only what depends on the settings: the radio button or the button
+// just used keeps the keyboard focus.
 function showChange(message) {
   syncThemeToggle();
-  renderSettings();
+  syncChoices();
+  $("storedEntries").innerHTML = storageHtml();
   toast(message);
+}
+
+function removeEntry(button) {
+  const removeButtons = () => [...el.viewSettings.querySelectorAll("[data-remove]")];
+  const position = removeButtons().indexOf(button);
+  const key = button.dataset.remove;
+  settings.remove(key);
+  if (key === saved.key) forgetSaved();
+  showChange(t("storage.deleted"));
+  // Its button is gone: go on with the entry that took its place.
+  (removeButtons()[position] ?? removeButtons().at(-1) ?? $("clearAllData")).focus();
 }
 
 function forgetSaved() {
@@ -86,11 +113,8 @@ export function bindSettings() {
   });
   el.viewSettings.addEventListener("click", (e) => {
     const remove = e.target.closest("[data-remove]");
-    if (remove) {
-      settings.remove(remove.dataset.remove);
-      if (remove.dataset.remove === saved.key) forgetSaved();
-      showChange(t("storage.deleted"));
-    } else if (e.target.closest("#clearAllData") && window.confirm(t("storage.clearConfirm"))) {
+    if (remove) removeEntry(remove);
+    else if (e.target.closest("#clearAllData") && window.confirm(t("storage.clearConfirm"))) {
       settings.clearAll().then(() => {
         forgetSaved();
         showChange(t("storage.cleared"));

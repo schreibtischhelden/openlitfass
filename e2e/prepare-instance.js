@@ -31,6 +31,17 @@ for (const event of data.events) event.date = move(event.date);
 data.generatedAt = `${date}T05:00:00Z`;
 writeFileSync(file, JSON.stringify(data, null, 2));
 
+// The example instance has no places; the tests need two types, with events.
+const square = ['M4 4h16v16h-16z'];
+const places = {
+  types: [{ name: 'Platz', icon: square }, { name: 'Garten', icon: square }],
+  places: [
+    { id: 'marktplatz', name: 'Marktplatz', type: 'Platz', address: 'Am Marktplatz, 10115 Berlin' },
+    { id: 'gemeinschaftsgarten', name: 'Gemeinschaftsgarten', type: 'Garten', address: 'Gartenweg 3, 10115 Berlin' },
+  ],
+};
+writeFileSync(join(out, 'places.json'), JSON.stringify(places, null, 2));
+
 // Guards the tests against an example data set that no longer fits them.
 if (!data.events.some((event) => event.date === date)) {
   console.error(`no example event on ${FIRST_DAY}: adjust FIRST_DAY and the specs`);
