@@ -78,6 +78,10 @@ type Options struct {
 	// FuzzyMerge (instance.json "fuzzyMerge") also merges events whose
 	// titles are worded differently (see merge.Fuzzy).
 	FuzzyMerge bool
+	// Categories is the instance's category registry: after the merges, events
+	// still without a category get its fallback (see
+	// categories.Config.AssignFallback). The zero value assigns nothing.
+	Categories categories.Config
 	// Previous are the events of the last run (LoadPrevious). Their ids
 	// stay valid as aliases of the events that continue them (see
 	// merge.KeepPreviousIDs).
@@ -124,11 +128,8 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 		return nil, fmt.Errorf("refusing to write %s: zero valid events (would overwrite existing data)", path)
 	}
 
-	events = merge.Dedupe(events)                  // same source, same item
-	events = merge.AcrossSources(events, priority) // same event, several sources
-	if opts.FuzzyMerge {
-		events = merge.Fuzzy(events, priority) // same event, worded differently
-	}
+	events = mergeAll(events, priority, opts.FuzzyMerge)
+	opts.Categories.AssignFallback(events)
 	SortEvents(events)
 
 	// Public ids from the source-independent match key (see merge.EventID);
@@ -177,6 +178,17 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	return events, nil
+}
+
+// mergeAll joins the repeats within a source and the same event from several
+// sources, with fuzzy also if it is worded differently.
+func mergeAll(events []model.Event, priority map[string]int, fuzzy bool) []model.Event {
+	events = merge.Dedupe(events)                  // same source, same item
+	events = merge.AcrossSources(events, priority) // same event, several sources
+	if fuzzy {
+		events = merge.Fuzzy(events, priority) // same event, worded differently
+	}
+	return events
 }
 
 // WriteCategories writes the category->pictogram translation for events to
