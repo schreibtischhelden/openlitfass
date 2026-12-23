@@ -1,7 +1,8 @@
 /* openLitfass – Textsuche über die Termine
    Reine Funktionen ohne DOM, damit sie auch außerhalb des Browsers getestet
    werden können. Der durchsuchte Text eines Termins wird nur einmal
-   aufbereitet, die Suchanfrage nur einmal je Filterlauf. */
+   aufbereitet, die Suchanfrage nur einmal je Filterlauf. Dazu die Verzögerung, mit der die
+   Liste beim Tippen neu aufgebaut wird. */
 ((root, factory) => {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -32,5 +33,30 @@
     return (ev) => searchText(ev).includes(q);
   }
 
-  return { fold, matcher };
+  // Ruft fn erst auf, wenn delay ms lang kein neues schedule() kam. cancel()
+  // verwirft den wartenden Aufruf, flush() holt ihn sofort nach.
+  function debounce(fn, delay) {
+    let timer = null;
+    function cancel() {
+      clearTimeout(timer);
+      timer = null;
+    }
+    function run() {
+      cancel();
+      fn();
+    }
+    return {
+      schedule() {
+        cancel();
+        timer = setTimeout(run, delay);
+      },
+      flush() {
+        if (timer !== null) run();
+      },
+      pending: () => timer !== null,
+      cancel
+    };
+  }
+
+  return { fold, matcher, debounce };
 });

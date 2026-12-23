@@ -531,7 +531,16 @@
 
   // ---- Suche ----
   // js/search.js: Vergleichsform und Prüfung je Termin.
-  const { fold, matcher } = window.openLitfassSearch;
+  const { fold, matcher, debounce } = window.openLitfassSearch;
+
+  // Der Aufbau der Liste kostet bei vielen Treffern weit mehr als ein
+  // Tastendruck dauert, deshalb erst in einer Tipppause. 300 ms liegen über
+  // dem mittleren Tastenabstand am Schreibtisch (rund 240 ms).
+  const SEARCH_DELAY_MS = 300;
+  const searchRedraw = debounce(() => {
+    syncDateNav();
+    renderList();
+  }, SEARCH_DELAY_MS);
 
   // ---- Preis ----
   // js/price.js; fehlt das Skript (alte Kopie im Cache), lieber kein Preis
@@ -1091,6 +1100,7 @@
         const act = $(`sg-${suggestActive}`);
         if (act) act.scrollIntoView({ block: "nearest" });
       } else if (e.key === "Enter") {
+        searchRedraw.flush();
         if (suggestActive >= 0 && suggestItems[suggestActive]) {
           e.preventDefault();
           applySuggestion(suggestItems[suggestActive]);
@@ -1131,8 +1141,9 @@
     el.searchInput.addEventListener("input", (e) => {
       state.search = e.target.value.trim().toLowerCase();
       if (el.searchClear) el.searchClear.hidden = !state.search;
-      syncDateNav();
-      renderList();
+      // Leeren wirkt sofort, Tippen erst in der Pause.
+      searchRedraw.schedule();
+      if (!state.search) searchRedraw.flush();
       updateSuggestions();
     });
     bindSuggestions();
@@ -1450,6 +1461,12 @@
   }
 
   function renderList() {
+    // Jeder andere Aufbau zeigt bereits die aktuelle Suche: der noch wartende
+    // ist damit erledigt.
+    if (searchRedraw.pending()) {
+      searchRedraw.cancel();
+      syncDateNav();
+    }
     if (state.view !== "list" && state.view !== "saved") return;
     const { events: results, noCoords } = filterEvents();
     const savedView = state.view === "saved";
