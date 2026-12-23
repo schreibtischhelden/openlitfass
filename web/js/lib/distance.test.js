@@ -1,11 +1,9 @@
 // Unit tests for js/distance.js. Run with Node's built-in test runner
 // (no npm packages): `node --test "web/js/*.test.js"` or `scripts/check.sh js`.
 // build-site leaves *.test.js out of the published site.
-"use strict";
-
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const D = require("./distance.js");
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as D from "./distance.js";
 
 const ALEX = { lat: 52.5219, lng: 13.4132 };   // Alexanderplatz, Berlin
 const MUNICH = { lat: 48.1374, lng: 11.5755 };  // Marienplatz, München

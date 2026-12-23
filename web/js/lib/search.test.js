@@ -1,10 +1,8 @@
 // Unit tests for js/search.js. Run with Node's built-in test runner
 // (no npm packages): `node --test "web/js/*.test.js"` or `scripts/check.sh js`.
-"use strict";
-
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const S = require("./search.js");
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as S from "./search.js";
 
 test("fold ignores case and accents and treats ß as ss", () => {
   assert.equal(S.fold("Weißensee"), "weissensee");

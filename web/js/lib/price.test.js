@@ -1,10 +1,8 @@
 // Unit tests for js/price.js. Run with Node's built-in test runner
 // (no npm packages): `node --test "web/js/*.test.js"` or `scripts/check.sh js`.
-"use strict";
-
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const P = require("./price.js");
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as P from "./price.js";
 
 // Intl separates amount and € with a no-break space.
 const nbsp = (s) => s.replace(/ €/g, " €");

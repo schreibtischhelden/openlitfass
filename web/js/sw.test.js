@@ -1,14 +1,12 @@
 // Unit tests for the routing in ../sw.js, run against stubs of the worker
 // globals. Run with `node --test "web/js/*.test.js"` or `scripts/check.sh js`.
-"use strict";
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
 
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-
-const source = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
+const source = fs.readFileSync(path.join(import.meta.dirname, "..", "sw.js"), "utf8");
 const base = "https://example.org/kiez/";
 
 // Dispatches a GET to the worker whose cache holds `entries` (URL → response)
@@ -100,8 +98,8 @@ async function install(respond) {
   return stored.sort();
 }
 
-// The data files js/app.js requests.
-const appData = [...fs.readFileSync(path.join(__dirname, "app.js"), "utf8")
+// The data files js/main.js requests.
+const appData = [...fs.readFileSync(path.join(import.meta.dirname, "main.js"), "utf8")
   .matchAll(/getJSON\("(data\/[^"]+)"\)/g)].map((m) => m[1]).sort();
 
 test("install caches every data file the app loads", async () => {

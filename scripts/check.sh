@@ -13,7 +13,7 @@
 #                               total (no threshold)
 #   scripts/check.sh lint-js    Biome linter on web/js and web/sw.js
 #                               (biome.json; warnings fail, no npm)
-#   scripts/check.sh js         front-end unit tests (web/js/*.test.js,
+#   scripts/check.sh js         front-end unit tests (web/js/**/*.test.js,
 #                               node --test, no npm packages)
 #   scripts/check.sh smoke      build-site against example-instance/, and every
 #                               command on its own and in the one binary
@@ -143,7 +143,7 @@ check_lint_js() {
 
 check_js() {
 	docker run --rm -v "$host_repo:/src:ro" -w /src "$node_image" \
-		node --test --test-forbid-only "web/js/*.test.js"
+		node --test --test-forbid-only "web/js/**/*.test.js"
 }
 
 check_smoke() {
