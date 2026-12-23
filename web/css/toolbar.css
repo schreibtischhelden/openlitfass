@@ -55,7 +55,7 @@
 
 /* ---------- Clear buttons per filter row ----------
    Only visible while something is set in that row
-   (see syncFilterButtons in main.js). */
+   (see syncFilters in js/ui/filter-panel.js). */
 .search-bar { position: relative; }
 .search-bar input { padding-right: 48px; }
 .search-bar input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }

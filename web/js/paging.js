@@ -1,0 +1,61 @@
+/* openLitfass – paging through periods and events
+   By swiping, with the arrow keys, and with the buttons of the detail view. */
+import { canStepRange, stepRange } from "./filters.js";
+import { route } from "./router.js";
+import { el, state } from "./state.js";
+import { Swipe, bindZoomState, inHorizontalScroller, isSliding, slide, snapBack } from "./ui/swipe.js";
+import { neighbours } from "./views/detail.js";
+
+function neighbour(dir) {
+  const ev = state.byId.get(state.detailId);
+  if (!ev) return null;
+  const { previous, next } = neighbours(ev);
+  return dir > 0 ? next : previous;
+}
+
+// Replaces the address, so that "back" still leads to the list.
+function showNeighbour(dir) {
+  if (isSliding()) return;
+  const target = neighbour(dir);
+  if (!target) { snapBack(el.viewDetail); return; }
+  slide(el.viewDetail, dir, () => {
+    history.replaceState(null, "", `#${encodeURIComponent(target.id)}`);
+    route();
+  });
+}
+
+function slideRange(dir) {
+  if (isSliding() || !canStepRange(dir)) { snapBack(el.viewList); return; }
+  slide(el.viewList, dir, () => stepRange(dir));
+}
+
+function onKey(e) {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.target instanceof Element &&
+      (e.target.closest("input, textarea, select, [contenteditable]") || inHorizontalScroller(e.target, document.body))) return;
+  const dir = e.key === "ArrowRight" ? 1 : -1;
+  if (state.view === "detail") {
+    e.preventDefault();
+    showNeighbour(dir);
+  } else if (state.view === "list" && canStepRange(dir)) {
+    e.preventDefault();
+    slideRange(dir);
+  }
+}
+
+/** Binds touch, keys and buttons. */
+export function bindPaging() {
+  new Swipe(el.viewDetail, {
+    active: () => state.view === "detail" && state.byId.has(state.detailId),
+    canGo: (dir) => neighbour(dir) !== null,
+    go: showNeighbour
+  });
+  new Swipe(el.viewList, { active: () => state.view === "list", canGo: canStepRange, go: slideRange });
+  bindZoomState();
+  document.addEventListener("keydown", onKey);
+  el.viewDetail.addEventListener("click", (e) => {
+    if (e.target.closest("#detailPrev")) showNeighbour(-1);
+    if (e.target.closest("#detailNext")) showNeighbour(1);
+  });
+}

@@ -20,7 +20,7 @@
 .feedback h3 { font-size: 0.92rem; font-weight: 600; margin: var(--space-3) 0 var(--space-1); }
 .feedback p { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: 0.92rem; }
 
-/* ---------- Settings (main.js renderSettings) ---------- */
+/* ---------- Settings (js/views/settings.js) ---------- */
 .settings h1 { font-size: 1.45rem; margin: 0 0 var(--space-3); }
 .settings h2 { font-size: 1rem; margin: var(--space-5) 0 var(--space-2); }
 .settings p { margin: 0 0 var(--space-3); }
@@ -90,7 +90,7 @@
 .noscript { padding: var(--space-4); text-align: center; }
 
 /* ---------- Columns: several days side by side ----------
-   main.js (updateColumns) sets --cols and .is-columns/.is-wide according to
+   js/ui/layout.js (updateColumns) sets --cols and .is-columns/.is-wide according to
    the width (at least 260 px per column). The page then gets wider; detail
    and about page stay readably narrow. */
 .is-wide .content { max-width: 1960px; }

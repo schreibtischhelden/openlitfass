@@ -62,7 +62,7 @@
     <div class="search-bar" id="searchBar" hidden>
       <input type="search" id="searchInput" placeholder="Ort, Art oder Name …" aria-label="Events durchsuchen" autocomplete="off"
              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSuggest">
-      <!-- Suchvorschläge (Ort, Typ, Name), gefüllt von main.js -->
+      <!-- Suchvorschläge (Ort, Typ, Name), gefüllt von js/ui/suggest.js -->
       <ul class="search-suggest" id="searchSuggest" role="listbox" aria-label="Suchvorschläge" hidden></ul>
     </div>
   </header>
@@ -131,7 +131,7 @@
 
     <section id="viewAbout" class="view about" hidden></section>
 
-    <!-- Einstellungen auf dem Gerät (js/device-settings.js), gefüllt von main.js. -->
+    <!-- Einstellungen auf dem Gerät (js/device-settings.js), gefüllt von js/views/settings.js. -->
     <section id="viewSettings" class="view settings" hidden></section>
 
     <footer class="site-footer" id="siteFooter"></footer>
@@ -162,6 +162,7 @@
 <!-- The import chain of main.js, so the browser fetches it in one go
      (modules.test.js keeps the list complete). -->
 <link rel="modulepreload" href="js/device-settings.js">
+<link rel="modulepreload" href="js/filters.js">
 <link rel="modulepreload" href="js/i18n.js">
 <link rel="modulepreload" href="js/icons.js">
 <link rel="modulepreload" href="js/lib/dates.js">
@@ -171,8 +172,11 @@
 <link rel="modulepreload" href="js/lib/format.js">
 <link rel="modulepreload" href="js/lib/hours.js">
 <link rel="modulepreload" href="js/lib/html.js">
+<link rel="modulepreload" href="js/lib/route.js">
 <link rel="modulepreload" href="js/lib/saved-list.js">
 <link rel="modulepreload" href="js/lib/search.js">
+<link rel="modulepreload" href="js/paging.js">
+<link rel="modulepreload" href="js/router.js">
 <link rel="modulepreload" href="js/state.js">
 <link rel="modulepreload" href="js/strings.de.js">
 <link rel="modulepreload" href="js/ui/cards.js">
@@ -188,6 +192,12 @@
 <link rel="modulepreload" href="js/ui/theme.js">
 <link rel="modulepreload" href="js/ui/toast.js">
 <link rel="modulepreload" href="js/ui/toolbar.js">
+<link rel="modulepreload" href="js/views/about.js">
+<link rel="modulepreload" href="js/views/detail.js">
+<link rel="modulepreload" href="js/views/list.js">
+<link rel="modulepreload" href="js/views/place.js">
+<link rel="modulepreload" href="js/views/places.js">
+<link rel="modulepreload" href="js/views/settings.js">
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

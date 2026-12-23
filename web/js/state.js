@@ -1,5 +1,5 @@
 /* openLitfass – shared state: data, chosen filters, elements of the page
-   Views and controls read it; actions.js, router.js and main.js change it. */
+   Views and controls read it; filters.js, router.js and main.js change it. */
 import { iso, periodRange, zonedNow } from "./lib/dates.js";
 import { distanceKm, eventCoords } from "./lib/distance.js";
 import { filterEvents, filterNear } from "./lib/filter.js";
