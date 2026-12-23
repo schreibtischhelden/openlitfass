@@ -70,7 +70,7 @@ test("a redirected response is never served for a navigation", async () => {
 
   // Assert
   assert.equal(response.ok, true);
-  assert.ok(fetched.includes(base));
+  assert.deepEqual(fetched, [base, base]); // the answer and the renewal
 });
 
 test("the start page is precached once, as ./", () => {
