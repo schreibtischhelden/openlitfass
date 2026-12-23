@@ -48,7 +48,10 @@ export class SavedList {
     for (const former of formerKeys) this.#adopt(former);
   }
 
-  /** @returns {string[] | null} null without a readable list. */
+  /**
+   * @param {string} key
+   * @returns {string[] | null} null without a readable list.
+   */
   #read(key) {
     try {
       const ids = JSON.parse(this.#storage().getItem(key) ?? "null");
@@ -70,6 +73,7 @@ export class SavedList {
 
   // The former entry is removed, or a deleted or unstarred event would come
   // back with the next load. It stays when its ids could not be written.
+  /** @param {string} former */
   #adopt(former) {
     const ids = this.#read(former);
     if (!ids) return;
@@ -102,7 +106,7 @@ export class SavedList {
     if (!former.length) return;
     for (const id of former) {
       this.#ids.delete(id);
-      this.#ids.add(aliasOf.get(id));
+      this.#ids.add(/** @type {string} */ (aliasOf.get(id)));
     }
     this.#write();
   }
