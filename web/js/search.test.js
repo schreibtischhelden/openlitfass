@@ -52,3 +52,33 @@ test("matcher prepares an event's text once and leaves the event unchanged", () 
   assert.equal(S.matcher("floh")(ev), true);
   assert.deepEqual(Object.keys(ev), ["title"]);
 });
+
+test("debounce runs once, after the pause following the last call", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const fn = t.mock.fn();
+  const d = S.debounce(fn, 300);
+  d.schedule();
+  t.mock.timers.tick(299);
+  d.schedule();
+  t.mock.timers.tick(299);
+  assert.equal(fn.mock.callCount(), 0);
+  assert.equal(d.pending(), true);
+  t.mock.timers.tick(1);
+  assert.equal(fn.mock.callCount(), 1);
+  assert.equal(d.pending(), false);
+});
+
+test("debounce cancel drops and flush runs the waiting call once", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const fn = t.mock.fn();
+  const d = S.debounce(fn, 300);
+  d.flush();
+  d.schedule();
+  d.cancel();
+  t.mock.timers.tick(300);
+  assert.equal(fn.mock.callCount(), 0);
+  d.schedule();
+  d.flush();
+  t.mock.timers.tick(300);
+  assert.equal(fn.mock.callCount(), 1);
+});
