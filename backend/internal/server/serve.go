@@ -160,6 +160,12 @@ func (s *Server) Rebuild() error {
 		s.mu.Unlock()
 		return fmt.Errorf("build site: %w", err)
 	}
+	if old := s.current.Load(); old != nil {
+		if err := keepModTimes(*old, dir); err != nil {
+			// The other files have the time of this build: sent again, not stale.
+			s.log().Warn("modification times not all kept", slog.String("dir", dir), logging.Err(err))
+		}
+	}
 	if err := precompress(dir); err != nil {
 		// The files without a .gz version are served as they are.
 		s.log().Warn("build not fully compressed", slog.String("dir", dir), logging.Err(err))
