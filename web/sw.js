@@ -26,6 +26,7 @@ const SHELL = [
   "js/image.js",
   "js/distance.js",
   "js/price.js",
+  "js/search.js",
   "js/app.js",
   "favicon.svg",
   "manifest.webmanifest"
