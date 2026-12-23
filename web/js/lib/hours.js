@@ -62,7 +62,7 @@ export function hoursOn(rules, d, holidays) {
 
 function mergeSpans(spans) {
   const merged = [];
-  for (const span of spans.toSorted((a, b) => a.start - b.start)) {
+  for (const span of [...spans].sort((a, b) => a.start - b.start)) {
     const last = merged.at(-1);
     if (last && span.start <= last.end) last.end = Math.max(last.end, span.end);
     else merged.push({ ...span });
