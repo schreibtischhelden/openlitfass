@@ -129,6 +129,12 @@ func TestServeSettingsRejectInvalidValues(t *testing.T) {
 		{"file header bytes", nil, instance.Config{MaxHeaderBytes: ptr(5)}, Flags{}, `instance.json maxHeaderBytes: invalid value "5"`},
 		{"file log client ip", nil, instance.Config{LogClientIP: "all"}, Flags{}, `instance.json logClientIp: invalid value "all"`},
 		{"flag log client ip", nil, instance.Config{}, Flags{LogClientIP: ptr("none")}, `-log-client-ip: invalid value "none"`},
+		{"shutdown delay negative", map[string]string{EnvShutdownDelay: "-1s"}, instance.Config{}, Flags{}, `OL_SHUTDOWN_DELAY: invalid value "-1s"`},
+		{"shutdown delay too long", map[string]string{EnvShutdownDelay: "61s"}, instance.Config{}, Flags{}, `OL_SHUTDOWN_DELAY: invalid value "61s"`},
+		{"shutdown delay without a unit", map[string]string{EnvShutdownDelay: "10"}, instance.Config{}, Flags{}, `OL_SHUTDOWN_DELAY: invalid value "10"`},
+		{"file shutdown delay negative", nil, instance.Config{ShutdownDelaySeconds: ptr(-1)}, Flags{}, `instance.json shutdownDelaySeconds: invalid value "-1"`},
+		{"file shutdown delay too long", nil, instance.Config{ShutdownDelaySeconds: ptr(61)}, Flags{}, `instance.json shutdownDelaySeconds: invalid value "61"`},
+		{"flag shutdown delay", nil, instance.Config{}, Flags{ShutdownDelay: ptr(2 * time.Minute)}, `-shutdown-delay: invalid value "2m0s"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -166,5 +172,39 @@ func TestServeSettingsAcceptTheBounds(t *testing.T) {
 	}
 	if s.HeaderTimeout.Value != time.Second || s.IdleTimeout.Value != maxServeTimeout || s.MinRate.Value != maxMinRate || s.MaxHeaderBytes.Value != minMaxHeaderBytes {
 		t.Errorf("Serve() = %+v", s.Serve())
+	}
+}
+
+func TestShutdownDelayResolvesFromEveryLayer(t *testing.T) {
+	tests := []struct {
+		name       string
+		flag       *time.Duration
+		env        string
+		file       *int
+		want       time.Duration
+		wantSource string
+	}{
+		{"off by default", nil, "", nil, 0, "default"},
+		{"file", nil, "", ptr(5), 5 * time.Second, "instance.json shutdownDelaySeconds"},
+		{"file upper bound", nil, "", ptr(60), time.Minute, "instance.json shutdownDelaySeconds"},
+		{"env beats file", nil, "10s", ptr(5), 10 * time.Second, EnvShutdownDelay},
+		{"env switches it off", nil, "0", ptr(5), 0, EnvShutdownDelay},
+		{"flag beats env", ptr(time.Second), "10s", ptr(5), time.Second, "-shutdown-delay"},
+		{"flag upper bound", ptr(time.Minute), "", nil, time.Minute, "-shutdown-delay"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			clearSettingsEnv(t)
+			t.Setenv(EnvShutdownDelay, tt.env)
+
+			// Act
+			s := mustResolve(t, instance.Config{ShutdownDelaySeconds: tt.file}, Flags{ShutdownDelay: tt.flag})
+
+			// Assert
+			if s.ShutdownDelay.Value != tt.want || s.ShutdownDelay.Source != tt.wantSource {
+				t.Errorf("ShutdownDelay = %+v, want %s from %q", s.ShutdownDelay, tt.want, tt.wantSource)
+			}
+		})
 	}
 }
