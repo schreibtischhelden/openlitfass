@@ -2,12 +2,12 @@
    Period, "In der Nähe" (near.js), categories and attributes as chips. Each
    group has its own "zurücksetzen". */
 import { t } from "../i18n.js";
-import { ICON } from "../icons.js";
+import { ICON, svg } from "../icons.js";
 import { appendHtml, html, setHtml } from "../lib/html.js";
 import { $, el, state } from "../state.js";
 import { ATTRS } from "./cards.js";
 import { measureSticky } from "./layout.js";
-import { filterChip, icon, resetLink, setPressed } from "./markup.js";
+import { filterChip, resetLink, setPressed } from "./markup.js";
 import { syncNearMenu } from "./near.js";
 import { syncActiveFilters, syncToolbar } from "./toolbar.js";
 
@@ -30,7 +30,7 @@ function categoryHtml(category) {
 
 function searchClearButton() {
   const label = t("search.clear");
-  return html`<button type="button" class="icon-btn search-clear" data-clear="search" hidden aria-label="${label}" title="${label}">${icon(ICON.clear)}</button>`;
+  return html`<button type="button" class="icon-btn search-clear" data-clear="search" hidden aria-label="${label}" title="${label}">${svg(ICON.clear)}</button>`;
 }
 
 /** Builds the panel and the button that empties the search. */

@@ -18,7 +18,15 @@ function fakeCard(className) {
 }
 
 test("the icon of an attribute has a role that may carry its name", () => {
-  assert.match(cardHtml(ev, at(12), ev.date), /<span role="img" title="Ticket nötig" aria-label="Ticket nötig">/);
+  assert.match(String(cardHtml(ev, at(12), ev.date)), /<span role="img" title="Ticket nötig" aria-label="Ticket nötig">/);
+});
+
+test("cardHtml escapes what comes from a feed", () => {
+  const text = `"><img src=x onerror=alert(1)>`;
+  const hostile = { ...ev, id: text, title: text, category: text, startTime: text, endTime: text, location: { name: text } };
+  const markup = String(cardHtml(hostile, at(12), ev.date));
+  assert.doesNotMatch(markup, /<img/);
+  assert.equal(markup.match(/&quot;&gt;&lt;img/g).length, 7);
 });
 
 test("updateCardStatus follows the time of the event", () => {

@@ -1,22 +1,13 @@
 /* openLitfass – small pieces of markup used in several places
-   Parameters called "content" are inserted as they are; everything else is
-   escaped here. */
+   Parameters called "content" take markup or text; text is escaped. */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
-import { html, isExternal, safeUrl, trustedHtml } from "../lib/html.js";
+import { html, isExternal, safeUrl } from "../lib/html.js";
 import { mountImages } from "./image.js";
 import { mountMaps } from "./map.js";
 
 const classAttr = (className) => (className ? html` class="${className}"` : "");
 
-// Views not moved to the html tag yet still pass strings of markup (#315).
-const markup = (content) => trustedHtml(String(content));
-
-/**
- * @param {string[]} paths
- * @returns {import("../lib/html.js").Html}
- */
-export const icon = (paths) => trustedHtml(svg(paths));
 
 /**
  * Link to another site: opens a new tab and says so, visibly and for screen
@@ -29,7 +20,7 @@ export const icon = (paths) => trustedHtml(svg(paths));
  */
 export function extLink(url, content, className) {
   return html`<a${classAttr(className)} href="${safeUrl(url)}" target="_blank" rel="noopener">${
-    markup(content)}<span class="ext-icon">${icon(ICON.external)}</span><span class="sr-only"> ${t("common.newTab")}</span></a>`;
+    content}<span class="ext-icon">${svg(ICON.external)}</span><span class="sr-only"> ${t("common.newTab")}</span></a>`;
 }
 
 /**
@@ -38,7 +29,7 @@ export function extLink(url, content, className) {
  * @param {string} url
  * @returns {import("../lib/html.js").Html}
  */
-export function textLink(url) { return extLink(url, html`${url}`); }
+export function textLink(url) { return extLink(url, url); }
 
 /**
  * Link from the configuration: marked as external when it leaves the site.
@@ -50,7 +41,7 @@ export function textLink(url) { return extLink(url, html`${url}`); }
  */
 export function siteLink(url, content, className) {
   if (isExternal(url, location.href)) return extLink(url, content, className);
-  return html`<a${classAttr(className)} href="${safeUrl(url)}">${markup(content)}</a>`;
+  return html`<a${classAttr(className)} href="${safeUrl(url)}">${content}</a>`;
 }
 
 /**
@@ -60,7 +51,7 @@ export function siteLink(url, content, className) {
  * @param {import("../lib/html.js").Html | string} content
  * @returns {import("../lib/html.js").Html}
  */
-export function fact(paths, content) { return html`<li>${icon(paths)}<div>${markup(content)}</div></li>`; }
+export function fact(paths, content) { return html`<li>${svg(paths)}<div>${content}</div></li>`; }
 
 /**
  * @param {string} kind The value goes into data-<kind>.
@@ -72,7 +63,7 @@ export function fact(paths, content) { return html`<li>${icon(paths)}<div>${mark
  */
 export function filterChip(kind, value, label, paths, className = "chip") {
   return html`<button type="button" class="${className}" data-${kind}="${value}" aria-pressed="false">${
-    icon(paths)}<span>${label}</span></button>`;
+    svg(paths)}<span>${label}</span></button>`;
 }
 
 /**

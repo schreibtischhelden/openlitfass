@@ -4,7 +4,7 @@
 import { t } from "../i18n.js";
 import { iso, longRunning } from "../lib/dates.js";
 import { dayHeading, longDate } from "../lib/format.js";
-import { escapeHtml } from "../lib/html.js";
+import { html, joinHtml, replaceHtml, setHtml } from "../lib/html.js";
 import { currentRange, el, hasActiveFilters, instanceNow, nextEventAfterRange, shownEvents, state, todayISO } from "../state.js";
 import { cardHtml, longStripHtml, updateCardStatus, updateLongStrip } from "../ui/cards.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
@@ -15,7 +15,7 @@ const drawn = { today: "", events: [], head: "", count: "" };
 
 const isSavedView = () => state.view === "saved";
 
-function linkButton(id, label) { return `<button type="button" class="link-btn" id="${id}">${label}</button>`; }
+function linkButton(id, label) { return html`<button type="button" class="link-btn" id="${id}">${label}</button>`; }
 
 function countText(events) {
   const cancelled = events.filter((ev) => ev.cancelled).length;
@@ -30,28 +30,28 @@ function renderResultCount(events, noCoords) {
   const isLater = !isSavedView() && !state.search && currentRange().from > todayISO();
   const hasCount = events.length > 0 || isLater;
   const parts = [];
-  if (hasCount || !noCoords) parts.push(escapeHtml(countText(events)));
+  if (hasCount || !noCoords) parts.push(countText(events));
   if (isLater) parts.push(linkButton("backToToday", t("period.backToToday")));
-  if (noCoords) parts.push(escapeHtml(t("near.hidden", { count: noCoords })), linkButton("nearOff", t("near.off")));
+  if (noCoords) parts.push(t("near.hidden", { count: noCoords }), linkButton("nearOff", t("near.off")));
   // Screen readers read the count again whenever it is written.
-  const html = parts.join(" · ");
-  if (html !== drawn.count) el.resultCount.innerHTML = html;
-  drawn.count = html;
+  const line = joinHtml(parts, " · ");
+  if (String(line) !== drawn.count) setHtml(el.resultCount, line);
+  drawn.count = String(line);
   el.resultCount.hidden = !hasCount && !noCoords;
 }
 
 // Heading of a day, for today with the strip of the long events.
 function headHtml(day, events, now) {
-  const heading = `<h2 class="day-heading">${escapeHtml(dayHeading(day, now))}</h2>`;
+  const heading = html`<h2 class="day-heading">${dayHeading(day, now)}</h2>`;
   const long = day === iso(now) ? longRunning(events, now) : [];
-  return long.length ? `<div class="day-sticky">${heading}${longStripHtml(long)}</div>` : heading;
+  return long.length ? html`<div class="day-sticky">${heading}${longStripHtml(long)}</div>` : heading;
 }
 
 function dayHtml(day, events, now) {
   const today = iso(now);
-  return `<section class="day-group"${day === today ? " data-today" : ""} aria-label="${escapeHtml(longDate(day))}">` +
-    headHtml(day, events, now) +
-    `<ul class="event-list">${events.map((ev) => cardHtml(ev, now, today)).join("")}</ul></section>`;
+  return html`<section class="day-group"${day === today ? " data-today" : ""} aria-label="${longDate(day)}">
+    ${headHtml(day, events, now)}
+    <ul class="event-list">${events.map((ev) => cardHtml(ev, now, today))}</ul></section>`;
 }
 
 function emptyMessage() {
@@ -69,9 +69,8 @@ function renderEmpty(isEmpty) {
   el.empty.hidden = !isEmpty;
   if (!isEmpty) return;
   const { title, hint, button } = emptyMessage();
-  el.empty.innerHTML = `<strong>${escapeHtml(title)}</strong>` +
-    (hint ? `<span>${escapeHtml(hint)}</span>` : "") +
-    (button ? `<br><button type="button" class="btn" id="${button.id}">${escapeHtml(button.label)}</button>` : "");
+  setHtml(el.empty, html`<strong>${title}</strong>${hint ? html`<span>${hint}</span>` : ""}${
+    button ? html`<br><button type="button" class="btn" id="${button.id}">${button.label}</button>` : ""}`);
 }
 
 /** Draws the list for the current filters, grouped by day. */
@@ -85,10 +84,10 @@ export function renderList() {
   const now = instanceNow();
   drawn.today = iso(now);
   drawn.events = days.get(drawn.today) || [];
-  drawn.head = headHtml(drawn.today, drawn.events, now);
+  drawn.head = String(headHtml(drawn.today, drawn.events, now));
   el.listHeading.textContent = isSavedView() ? t("list.savedHeading") : t("list.heading");
   renderResultCount(events, noCoords);
-  el.groups.innerHTML = [...days].map(([day, ofDay]) => dayHtml(day, ofDay, now)).join("");
+  setHtml(el.groups, html`${[...days].map(([day, ofDay]) => dayHtml(day, ofDay, now))}`);
   updateColumns(days.size || 1);
   updateLongStrip();
   renderEmpty(events.length === 0);
@@ -113,10 +112,10 @@ export function refreshList() {
   if (!group) return;
   group.querySelectorAll(".event-card").forEach((card, i) => { updateCardStatus(card, drawn.events[i], now); });
   const head = headHtml(drawn.today, drawn.events, now);
-  if (head === drawn.head) return;
-  drawn.head = head;
+  if (String(head) === drawn.head) return;
+  drawn.head = String(head);
   keepFocus(() => {
-    group.firstElementChild.outerHTML = head;
+    replaceHtml(group.firstElementChild, head);
     updateLongStrip();
   });
 }
