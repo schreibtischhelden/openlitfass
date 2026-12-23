@@ -1,11 +1,70 @@
 // Unit tests for lib/html.js. Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { escapeHtml, highlight, isExternal, linkify, safeUrl } from "./html.js";
+import { appendHtml, escapeHtml, fillHtml, highlight, html, isExternal, linkify, safeUrl, setHtml, trustedHtml } from "./html.js";
 
 test("escapeHtml escapes markup and both quotes", () => {
   assert.equal(escapeHtml(`<a href="x" title='y'>&</a>`), "&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;");
   assert.equal(escapeHtml(5), "5");
+});
+
+for (const [name, markup, want] of [
+  ["escapes text", html`<p>${"<img src=x onerror=alert(1)>"} & more</p>`, "<p>&lt;img src=x onerror=alert(1)&gt; & more</p>"],
+  ["keeps a double-quoted attribute closed", html`<a title="${`" onclick="alert(1)`}">x</a>`, `<a title="&quot; onclick=&quot;alert(1)">x</a>`],
+  ["keeps a single-quoted attribute closed", html`<a title='${"' onclick='alert(1)"}'>x</a>`, "<a title='&#39; onclick=&#39;alert(1)'>x</a>"],
+  ["escapes a value that is already escaped once more", html`${"&lt;"}`, "&amp;lt;"],
+  ["inserts nested results as they are", html`<ul>${html`<li>${"<b>"}</li>`}</ul>`, "<ul><li>&lt;b&gt;</li></ul>"],
+  ["joins arrays item by item", html`${[html`<i>1</i>`, "<b>", 2]}`, "<i>1</i>&lt;b&gt;2"],
+  ["joins nested arrays", html`${[["<"], [[html`<br>`]]]}`, "&lt;<br>"],
+  ["renders an empty array as nothing", html`<p>${[]}</p>`, "<p></p>"],
+  ["renders null and undefined as nothing", html`<p>${null}${undefined}${[null]}</p>`, "<p></p>"],
+  ["renders numbers and booleans as text", html`${0} ${-1.5} ${false} ${true}`, "0 -1.5 false true"],
+  ["escapes the text of objects", html`${{ toString: () => "<b>" }}`, "&lt;b&gt;"],
+  ["inserts replacement patterns in values unchanged", html`${"$1$`"}`, "$1$`"],
+  ["inserts trusted markup as it is", html`<p>${trustedHtml("<br>")}</p>`, "<p><br></p>"]
+]) {
+  test(`html ${name}`, () => assert.equal(String(markup), want));
+}
+
+test("html rejects an attribute without quotes", () => {
+  assert.throws(() => html`<a href=${"x onclick=alert(1)"}>x</a>`, TypeError);
+});
+
+test("JSON data cannot pass as markup", () => {
+  const real = html`<b>`;
+  const forged = [
+    JSON.parse(JSON.stringify(real)),
+    JSON.parse('{"text":"<b>","#text":"<b>","html":"<b>"}'),
+    JSON.parse('{"__proto__":{"text":"<b>"},"constructor":{"name":"Markup"}}')
+  ];
+  for (const value of forged) {
+    assert.doesNotMatch(String(html`${value}`), /</);
+    assert.throws(() => setHtml({}, value), TypeError);
+  }
+});
+
+test("fillHtml puts markup into a text and escapes the rest", () => {
+  const link = html`<a href="#x">x</a>`;
+  assert.equal(String(fillHtml("<© {link} & {name}", { link, name: "<b>" })), `&lt;© <a href="#x">x</a> &amp; &lt;b&gt;`);
+  assert.equal(String(fillHtml("{unknown} {toString}", {})), "{unknown} {toString}");
+});
+
+test("setHtml and appendHtml take only markup", () => {
+  // Arrange
+  const added = [];
+  const element = { innerHTML: "old", insertAdjacentHTML: (...args) => added.push(args) };
+
+  // Act
+  setHtml(element, html`<p>${"<"}</p>`);
+  appendHtml(element, html`<br>`);
+
+  // Assert
+  assert.equal(element.innerHTML, "<p>&lt;</p>");
+  assert.deepEqual(added, [["beforeend", "<br>"]]);
+  for (const value of ["<p>", undefined, [html`<p>`]]) {
+    assert.throws(() => setHtml(element, value), TypeError);
+    assert.throws(() => appendHtml(element, value), TypeError);
+  }
 });
 
 for (const url of [
@@ -37,15 +96,16 @@ test("isExternal compares origins", () => {
   assert.equal(isExternal("https://", base), false);
 });
 
-const link = (url) => `[${url}]`;
-for (const [name, text, want] of [
-  ["escapes the text around a link", "<b> https://a.example/x </b>", "&lt;b&gt; [https://a.example/x] &lt;/b&gt;"],
-  ["keeps punctuation at the end out", "Siehe https://a.example/x?y=1.), ok", "Siehe [https://a.example/x?y=1].), ok"],
-  ["keeps punctuation inside", "https://a.example/a,b.html", "[https://a.example/a,b.html]"],
-  ["handles several links", "https://a.example https://b.example", "[https://a.example] [https://b.example]"],
+const link = (url) => html`<a href="${url}">`;
+for (const [name, text, want, toLink = link] of [
+  ["escapes the text around a link", "<b> https://a.example/x </b>", "&lt;b&gt; <a href=\"https://a.example/x\"> &lt;/b&gt;"],
+  ["keeps punctuation at the end out", "Siehe https://a.example/x?y=1.), ok", "Siehe <a href=\"https://a.example/x?y=1\">.), ok"],
+  ["keeps punctuation inside", "https://a.example/a,b.html", "<a href=\"https://a.example/a,b.html\">"],
+  ["handles several links", "https://a.example https://b.example", "<a href=\"https://a.example\"> <a href=\"https://b.example\">"],
+  ["escapes a link given as a string", "https://a.example", "&lt;a&gt;", () => "<a>"],
   ["leaves other schemes alone", "javascript:alert(1)", "javascript:alert(1)"]
 ]) {
-  test(`linkify ${name}`, () => assert.equal(linkify(text, link), want));
+  test(`linkify ${name}`, () => assert.equal(String(linkify(text, toLink)), want));
 }
 
 test("linkify takes linear time for long runs of punctuation", () => {
@@ -56,7 +116,7 @@ test("linkify takes linear time for long runs of punctuation", () => {
 });
 
 test("highlight marks the first hit and escapes every part", () => {
-  assert.equal(highlight("<Kino> Toni", " kino "), "&lt;<mark>Kino</mark>&gt; Toni");
-  assert.equal(highlight("A & B", "x"), "A &amp; B");
-  assert.equal(highlight("A & B", " "), "A &amp; B");
+  assert.equal(String(highlight("<Kino> Toni", " kino ")), "&lt;<mark>Kino</mark>&gt; Toni");
+  assert.equal(String(highlight("A & B", "x")), "A &amp; B");
+  assert.equal(String(highlight("A & B", " ")), "A &amp; B");
 });

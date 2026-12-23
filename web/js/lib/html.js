@@ -1,11 +1,13 @@
 /* openLitfass – HTML and URL helpers
-   Pure functions without DOM. Texts and URLs come from feeds of other sites:
-   everything that goes into markup passes through here. */
+   Pure functions without a DOM of their own. Texts and URLs come from feeds
+   of other sites: all markup is written with the html tag, which escapes
+   every value, and reaches the page through setHtml or appendHtml. */
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
 /**
- * Escapes text for element content and quoted attributes.
+ * Escapes text for element content and quoted attributes. The html tag does
+ * this by itself.
  *
  * @param {unknown} text
  * @returns {string}
@@ -13,6 +15,89 @@ const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "
 export function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => ENTITIES[c]);
 }
+
+// Finished markup. The class is not exported, and html recognises it by its
+// prototype, which JSON data cannot have: no value from a feed passes as markup.
+class Markup {
+  #text;
+
+  /** @param {string} text */
+  constructor(text) { this.#text = text; }
+
+  toString() { return this.#text; }
+}
+
+/** @typedef {Markup} Html Result of the html tag. */
+
+function valueHtml(value) {
+  if (value === null || value === undefined) return "";
+  if (value instanceof Markup) return value.toString();
+  return Array.isArray(value) ? value.map(valueHtml).join("") : escapeHtml(value);
+}
+
+/**
+ * Template tag for markup. Values are escaped; results of the tag go in as
+ * they are, arrays item by item without a separator, null and undefined as
+ * nothing. Everything else becomes text, also false ("aria-pressed").
+ *
+ * Escaping protects element content and quoted attribute values only. An
+ * unquoted attribute throws; tag names, attribute names, <script> and
+ * <style> must not contain data. A link from data also needs safeUrl.
+ *
+ * @param {TemplateStringsArray} strings
+ * @param {...unknown} values
+ * @returns {Html}
+ */
+export function html(strings, ...values) {
+  let text = strings[0];
+  values.forEach((value, i) => {
+    if (strings[i].endsWith("=")) throw new TypeError(`Attribute without quotes: ${strings[i].slice(-40)}`);
+    text += valueHtml(value) + strings[i + 1];
+  });
+  return new Markup(text);
+}
+
+/**
+ * Declares a string to be markup, without escaping. Only for markup this
+ * code has built itself, never for data.
+ *
+ * @param {string} text
+ * @returns {Html}
+ */
+export function trustedHtml(text) { return new Markup(text); }
+
+/**
+ * Puts markup into the {placeholders} of a text; the text is escaped.
+ *
+ * @param {string} text
+ * @param {Record<string, unknown>} values Treated like values of the html tag.
+ * @returns {Html}
+ */
+export function fillHtml(text, values) {
+  const parts = text.split(/\{(\w+)\}/g);
+  return html`${parts.map((part, i) => (i % 2 === 0 ? part : Object.hasOwn(values, part) ? values[part] : `{${part}}`))}`;
+}
+
+function markupOnly(markup) {
+  if (!(markup instanceof Markup)) throw new TypeError("Not a result of the html tag");
+  return markup.toString();
+}
+
+/**
+ * Replaces the content of an element.
+ *
+ * @param {Element} element
+ * @param {Html} markup Anything else throws.
+ */
+export function setHtml(element, markup) { element.innerHTML = markupOnly(markup); }
+
+/**
+ * Adds markup at the end of an element.
+ *
+ * @param {Element} element
+ * @param {Html} markup Anything else throws.
+ */
+export function appendHtml(element, markup) { element.insertAdjacentHTML("beforeend", markupOnly(markup)); }
 
 const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 // Only to resolve relative links; the result is never used.
@@ -54,33 +139,34 @@ export function isExternal(url, base) {
 const TRAILING_PUNCTUATION = ".,;:!?)]";
 
 /**
- * Escapes text and turns the http(s) addresses in it into links. Punctuation
- * at the end does not belong to the address.
+ * Turns the http(s) addresses in a text into links. Punctuation at the end
+ * does not belong to the address.
  *
  * @param {unknown} text
- * @param {(url: string) => string} link Returns the markup for an address.
- * @returns {string}
+ * @param {(url: string) => Html} link Returns the markup for an address.
+ * @returns {Html}
  */
 export function linkify(text, link) {
-  return String(text).split(/(https?:\/\/[^\s<>"]+)/g).map((part, i) => {
-    if (i % 2 === 0) return escapeHtml(part);
+  const parts = String(text).split(/(https?:\/\/[^\s<>"]+)/g);
+  return html`${parts.map((part, i) => {
+    if (i % 2 === 0) return part;
     let end = part.length;
     while (TRAILING_PUNCTUATION.includes(part[end - 1])) end--;
-    return link(part.slice(0, end)) + escapeHtml(part.slice(end));
-  }).join("");
+    return [link(part.slice(0, end)), part.slice(end)];
+  })}`;
 }
 
 /**
- * Escapes a label and marks the first occurrence of the query.
+ * Marks the first occurrence of the query in a label.
  *
  * @param {string} label
  * @param {string} query
- * @returns {string}
+ * @returns {Html}
  */
 export function highlight(label, query) {
   const wanted = query.trim().toLowerCase();
   const start = wanted ? label.toLowerCase().indexOf(wanted) : -1;
-  if (start < 0) return escapeHtml(label);
+  if (start < 0) return html`${label}`;
   const end = start + wanted.length;
-  return `${escapeHtml(label.slice(0, start))}<mark>${escapeHtml(label.slice(start, end))}</mark>${escapeHtml(label.slice(end))}`;
+  return html`${label.slice(0, start)}<mark>${label.slice(start, end)}</mark>${label.slice(end)}`;
 }
