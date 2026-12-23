@@ -69,7 +69,7 @@ export function filterChip(kind, value, label, icon, className = "chip") {
 /**
  * "zurücksetzen" of a filter group, hidden until something is chosen.
  *
- * @param {string} group See clearGroup in main.js.
+ * @param {string} group See clearGroup in filters.js.
  * @returns {string}
  */
 export function resetLink(group) {

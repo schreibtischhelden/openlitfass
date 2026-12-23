@@ -9,7 +9,7 @@
   margin: calc(-1 * var(--space-2)) 0 var(--space-3);
 }
 /* Horizontal swiping pages: through the events in the detail view, through
-   the periods in the list (main.js bindSwipe). Zooming stays possible; when
+   the periods in the list (js/ui/swipe.js). Zooming stays possible; when
    zoomed in (.is-zoomed), swiping pans the visible area again. The view
    shifted while swiping produces no horizontal scrollbar. */
 #viewList, .view.detail { touch-action: pan-y pinch-zoom; }

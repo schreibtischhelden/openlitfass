@@ -7,7 +7,7 @@ Tabler Icons
 ------------
 
 The category and filter icons, the attribute and navigation icons in
-js/main.js and js/ui/map.js, and the icons in index.html and the page templates
+js/icons.js and js/ui/map.js, and the icons in index.html and the page templates
 use path data from Tabler Icons, https://github.com/tabler/tabler-icons.
 The calendar icons of the date bar are derived from its "calendar" icon.
 
