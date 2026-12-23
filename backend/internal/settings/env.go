@@ -117,6 +117,8 @@ type Flags struct {
 	FetchInterval *time.Duration
 	// LogClientIP is -log-client-ip: full, truncated or off.
 	LogClientIP *string
+	// ShutdownDelay is -shutdown-delay.
+	ShutdownDelay *time.Duration
 	// LogFormat is -log-format: text or json.
 	LogFormat *string
 	// LogLevel is -log-level: debug, info, warn or error.
@@ -192,7 +194,7 @@ func Resolve(c instance.Config, f Flags) (Settings, error) {
 	resolveSite(&r, c, f, file, &s)
 	resolveFetch(&r, c, file, &s)
 	resolveMonitoring(&r, c, file, &s)
-	s.serveSettings = resolveServe(&r, c, f.LogClientIP)
+	s.serveSettings = resolveServe(&r, c, f)
 	s.LogFormat, s.LogLevel = resolveLog(&r, c, f)
 	if raw := os.Getenv(EnvUpdateCheck); raw != "" {
 		if _, err := parseBool(raw); err != nil {

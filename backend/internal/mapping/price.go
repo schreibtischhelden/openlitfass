@@ -16,7 +16,9 @@ type PriceRule struct {
 	// unless FreePath overrides that.
 	AmountPath string `json:"amountPath,omitempty"`
 	// FreePath, if set, resolves an explicit boolean and takes precedence
-	// over the amount-based inference.
+	// over the amounts, unlabelled or labelled: true is free; any other value
+	// means not free, so without a price it is unknown. Where the path
+	// doesn't resolve, the rule works as without it.
 	FreePath string `json:"freePath,omitempty"`
 	// UnknownIfMissing: when AmountPath doesn't resolve at all, the price
 	// is unknown ({free: false, amount: null}, nothing shown in the
@@ -54,9 +56,23 @@ func (r PriceRule) Labelled() bool { return r.AdvancePath != "" || r.DoorPath !=
 func (r PriceRule) MixesKinds() bool { return r.Labelled() && r.AmountPath != "" }
 
 func (r PriceRule) resolve(item interface{}) model.Price {
-	if r.Labelled() {
-		return r.resolveLabelled(item)
+	if r.FreePath != "" && Bool(item, r.FreePath) {
+		return model.Price{Free: true}
 	}
+	var p model.Price
+	if r.Labelled() {
+		p = r.resolveLabelled(item)
+	} else {
+		p = r.resolveAmount(item)
+	}
+	if p.Free && r.FreePath != "" && hasValue(item, r.FreePath) { // the source says it isn't free, without a price
+		return model.Price{}
+	}
+	return p
+}
+
+// resolveAmount infers the price without a kind from the amount.
+func (r PriceRule) resolveAmount(item interface{}) model.Price {
 	if r.amountRe != nil && r.AmountPath != "" {
 		v := RegexValue(r.amountRe, String(item, r.AmountPath))
 		if v == "" {
@@ -74,13 +90,6 @@ func (r PriceRule) resolve(item interface{}) model.Price {
 	if r.UnknownIfMissing && r.AmountPath != "" && String(item, r.AmountPath) == "" {
 		return model.Price{Free: false, Amount: nil}
 	}
-	if r.FreePath != "" {
-		if Bool(item, r.FreePath) {
-			return model.Price{Free: true, Amount: nil}
-		}
-		amount := Float(item, r.AmountPath)
-		return model.Price{Free: false, Amount: &amount}
-	}
 	if r.AmountPath == "" {
 		return model.Price{Free: true, Amount: nil}
 	}
@@ -92,9 +101,6 @@ func (r PriceRule) resolve(item interface{}) model.Price {
 }
 
 func (r PriceRule) resolveLabelled(item interface{}) model.Price {
-	if r.FreePath != "" && Bool(item, r.FreePath) {
-		return model.Price{Free: true}
-	}
 	adv, advFound := labelledAmount(item, r.AdvancePath, r.advanceRe)
 	door, doorFound := labelledAmount(item, r.DoorPath, r.doorRe)
 	var p model.Price
@@ -107,8 +113,6 @@ func (r PriceRule) resolveLabelled(item interface{}) model.Price {
 	switch {
 	case p.Labelled():
 		return p
-	case r.FreePath != "" && hasValue(item, r.FreePath): // the source says it isn't free, without a price
-		return model.Price{}
 	case (advFound && adv == 0) || (doorFound && door == 0):
 		return model.Price{Free: true}
 	case r.UnknownIfMissing:

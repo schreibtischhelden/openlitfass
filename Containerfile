@@ -96,6 +96,10 @@ EXPOSE 8080
 # per second) and OL_MAX_HEADER_BYTES=65536 (each overrides the matching
 # instance.json field, see the docs). OL_LOG_CLIENT_IP=full|truncated|off
 # says how client addresses appear in the log (default truncated).
+# Optional: OL_SHUTDOWN_DELAY=10s (at most 1m, default 0) keeps the site
+# serving after a stop signal while /healthz answers 503, for a load balancer
+# (overrides instance.json "shutdownDelaySeconds"). The delay plus up to 8 s
+# for open requests must fit into the stop timeout (docker stop: 10 s).
 # Optional: OL_LOG_FORMAT=text|json and OL_LOG_LEVEL=debug|info|warn|error
 # set the format and the lowest level of the log (default text, info).
 # Optional: OL_HTTP_CACHE=false switches off the HTTP cache in

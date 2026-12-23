@@ -151,6 +151,11 @@ type Config struct {
 	// "truncated" (IPv4 to /24, IPv6 to /48) or "off". Defaults to
 	// "truncated"; OL_LOG_CLIENT_IP and -log-client-ip override it.
 	LogClientIP string `json:"logClientIp,omitempty"`
+	// ShutdownDelaySeconds is how long serve keeps serving the site after
+	// SIGTERM or SIGINT while /healthz already answers 503, so a load
+	// balancer can take the instance out first (0 to 60, default 0);
+	// OL_SHUTDOWN_DELAY and -shutdown-delay override it.
+	ShutdownDelaySeconds *int `json:"shutdownDelaySeconds,omitempty"`
 	// LogFormat is the format of the log of every command: "text"
 	// (key=value lines, the default) or "json" (one object per line);
 	// OL_LOG_FORMAT and -log-format override it.
