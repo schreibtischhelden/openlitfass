@@ -2,7 +2,7 @@
 import { t } from "../i18n.js";
 import { relativeTime } from "../lib/format.js";
 import { escapeHtml } from "../lib/html.js";
-import { el, state } from "../state.js";
+import { el, siteName, state } from "../state.js";
 import { extLink, siteLink } from "../ui/markup.js";
 
 // The software itself, whatever the instance.
@@ -34,7 +34,7 @@ export function renderAbout() {
   const paragraphs = String(site.about || site.description || "").split(/\n\s*\n/).filter(Boolean);
   const sources = [...state.sources.values()].map(sourceHtml).join("");
   el.viewAbout.innerHTML =
-    `<h1>${escapeHtml(site.name || document.title)}</h1>` +
+    `<h1>${escapeHtml(siteName())}</h1>` +
     paragraphs.map((text) => `<p>${escapeHtml(text)}</p>`).join("") +
     (site.submitUrl ? `<h2>${t("about.submit")}</h2><p>${siteLink(site.submitUrl, t("about.submitButton"), "btn")}</p>` : "") +
     (sources ? `<h2>${t("about.sources")}</h2><ul class="source-list">${sources}</ul>` : "") +
