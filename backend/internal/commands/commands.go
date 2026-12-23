@@ -1,0 +1,105 @@
+// Package commands holds the commands fetch, build-site and serve. Each one
+// takes its arguments without the program name and returns the exit code, so
+// that the binaries in cmd/ only pass on os.Args. Main selects the command
+// for the multi-call binary cmd/openlitfass.
+package commands
+
+import (
+	"fmt"
+	"io"
+	"log/slog"
+	"path/filepath"
+	"strings"
+	_ "time/tzdata" // the IANA zone database, for minimal images without tzdata
+
+	"openlitfass/backend/internal/cli"
+	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/logging"
+	"openlitfass/backend/internal/settings"
+)
+
+const usage = `Runs one of the openLitfass commands.
+
+Usage:
+  openlitfass COMMAND [OPTIONS] [INSTANCE_DIR]
+
+Commands:
+  fetch       run every source of an instance and write its data/ directory
+  build-site  assemble the static site of an instance
+  serve       serve an instance and refresh it on an interval
+
+openlitfass COMMAND -h lists the options of a command. Called as fetch,
+build-site or serve (for example through a symlink), it runs that command.
+`
+
+// Main runs the command that argv selects (see selectCommand) and returns
+// its exit code. argv includes the program name, like os.Args.
+func Main(argv []string, stdout, stderr io.Writer) int {
+	name, args := selectCommand(argv)
+	switch name {
+	case "fetch":
+		return Fetch(args, stdout, stderr)
+	case "build-site":
+		return BuildSite(args, stdout, stderr)
+	case "serve":
+		return Serve(args, stdout, stderr)
+	case "-h", "-help", "--help":
+		fmt.Fprint(stdout, usage)
+		return cli.ExitOK
+	case "-version", "--version":
+		fmt.Fprintln(stdout, settings.VersionString())
+		return cli.ExitOK
+	case "":
+		fmt.Fprintf(stderr, "no command given\n\n%s", usage)
+	default:
+		fmt.Fprintf(stderr, "unknown command: %s\n\n%s", name, usage)
+	}
+	return cli.ExitUsage
+}
+
+// selectCommand returns the command to run and its arguments: the name the
+// program was called by if that is a command, else the first argument
+// ("" if there is none).
+func selectCommand(argv []string) (name string, args []string) {
+	if len(argv) == 0 {
+		return "", nil
+	}
+	switch called := strings.TrimSuffix(filepath.Base(argv[0]), ".exe"); called {
+	case "fetch", "build-site", "serve":
+		return called, argv[1:]
+	}
+	if len(argv) == 1 {
+		return "", nil
+	}
+	return argv[1], argv[2:]
+}
+
+// loaded is an instance with its resolved settings and the logger they
+// configure.
+type loaded struct {
+	inst     instance.Instance
+	settings settings.Settings
+	logger   *slog.Logger
+}
+
+// load reads the instance named by args and resolves its settings. If that
+// fails, it reports the error on stderr and returns ok false and the exit
+// code.
+func load(args []string, flags settings.Flags, stderr io.Writer) (l loaded, code int, ok bool) {
+	inst, err := instance.Load(instance.Dir(args))
+	if err != nil {
+		settings.EarlyLogger(stderr, flags).Error("instance not loaded", logging.Err(err))
+		return loaded{}, cli.InstanceExitCode(err), false
+	}
+	resolved, err := settings.Resolve(inst.Config, flags)
+	if err != nil {
+		return loaded{}, invalidSettings(stderr, err), false
+	}
+	return loaded{inst: inst, settings: resolved, logger: cli.StartLogging(resolved, stderr)}, cli.ExitOK, true
+}
+
+// invalidSettings reports err on stderr and returns the exit code for it.
+func invalidSettings(stderr io.Writer, err error) int {
+	fmt.Fprintf(stderr, "invalid settings:\n%v\n", err)
+	return cli.ExitUsage
+}

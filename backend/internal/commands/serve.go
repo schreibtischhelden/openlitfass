@@ -1,0 +1,102 @@
+package commands
+
+import (
+	"context"
+	"flag"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"openlitfass/backend/internal/cli"
+	"openlitfass/backend/internal/logging"
+	"openlitfass/backend/internal/server"
+	"openlitfass/backend/internal/settings"
+)
+
+// Serve is the command serve (see cmd/serve).
+func Serve(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	o := addServeFlags(fs)
+	setSiteFlags := siteFlags(fs)
+	setLogFlags := cli.LogFlags(fs)
+	if done, code := cli.Parse(fs, "Serves an openLitfass instance and refreshes it on an interval.", "serve [-addr :8080] [-interval 6h] [-metrics-addr ADDR] [-health-addr ADDR] [-web DIR] [-public DIR] [-static-pages] [-sitemap] [-embed] [-log-client-ip MODE] [-log-format FORMAT] [-log-level LEVEL] [INSTANCE_DIR]", args, stdout, stderr); done {
+		return code
+	}
+	var flags settings.Flags
+	healthAddrSet := o.set(fs, &flags)
+	setSiteFlags(&flags)
+	setLogFlags(&flags)
+
+	webDir, err := settings.ResolveWebDir(*o.webDir)
+	if err != nil {
+		return invalidSettings(stderr, err)
+	}
+	healthAddr := settings.ResolveHealthAddr(*o.healthAddr, healthAddrSet)
+	l, code, ok := load(fs.Args(), flags, stderr)
+	if !ok {
+		return code
+	}
+	inst, resolved, logger := l.inst, l.settings, l.logger
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	// Once the first signal arrived, signal handling goes back to the
+	// default, so a second one ends the process at once.
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
+
+	s := &server.Server{
+		Instance: inst, WebDir: webDir, PublicDir: *o.publicDir, MetricsAddr: *o.metricsAddr, HealthAddr: healthAddr,
+		Interval: resolved.FetchInterval.Value, Options: resolved.SiteOptions(), FetchSettings: resolved.Fetch(),
+		MaxConnections: resolved.MaxConnections.Value, MaxConnectionsPerClient: resolved.MaxConnectionsPerClient.Value,
+		Limits: resolved.Serve(), LogClientIP: resolved.LogClientIP.Value,
+		Disable: resolved.Disabled(),
+		Log:     logger,
+	}
+	logger.Info("starting", slog.String("version", settings.VersionString()), slog.String("instance", inst.Config.Name), slog.String("dir", inst.Dir))
+	cli.LogSettings(logger, resolved)
+	if err := s.Run(ctx, *o.addr); err != nil {
+		logger.Error("serve stopped", logging.Err(err))
+		return 1
+	}
+	return cli.ExitOK
+}
+
+// serveFlags are the values of the flags that only serve has.
+type serveFlags struct {
+	addr, webDir, publicDir, metricsAddr, healthAddr, logClientIP *string
+	interval                                                      *time.Duration
+}
+
+func addServeFlags(fs *flag.FlagSet) serveFlags {
+	return serveFlags{
+		addr:        fs.String("addr", settings.EnvOr(settings.EnvListenAddr, ":8080"), "listen address"),
+		interval:    fs.Duration("interval", 0, "fetch interval, 0 = never fetch (default: $OL_FETCH_INTERVAL, else instance.json fetchIntervalMinutes, else 6h)"),
+		webDir:      fs.String("web", "", "core frontend directory (default: $OL_WEB_DIR, else /opt/openlitfass/web if it exists)"),
+		publicDir:   fs.String("public", os.Getenv(settings.EnvPublicDir), "build directory (default <instance>/.openlitfass-serve)"),
+		metricsAddr: fs.String("metrics-addr", os.Getenv(settings.EnvMetricsAddr), "listen address for /metrics and the detailed /healthz, e.g. :9090 (default: neither is served)"),
+		healthAddr:  fs.String("health-addr", "", "listen address for a /healthz outside the connection cap (default: $OL_HEALTH_ADDR if set, else 127.0.0.1:8081; empty: only the site's own /healthz)"),
+		logClientIP: fs.String("log-client-ip", "", "how client addresses appear in the log: full, truncated (IPv4 /24, IPv6 /48) or off (default: $OL_LOG_CLIENT_IP, else instance.json logClientIp, else truncated)"),
+	}
+}
+
+// set copies the flags given on the command line that override a setting
+// into f and reports whether -health-addr was given.
+func (o serveFlags) set(fs *flag.FlagSet, f *settings.Flags) (healthAddrSet bool) {
+	fs.Visit(func(fl *flag.Flag) {
+		switch fl.Name {
+		case "health-addr":
+			healthAddrSet = true
+		case "interval":
+			f.FetchInterval = o.interval
+		case "log-client-ip":
+			f.LogClientIP = o.logClientIP
+		}
+	})
+	return healthAddrSet
+}

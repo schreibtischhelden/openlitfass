@@ -31,99 +31,11 @@
 package main
 
 import (
-	"context"
-	"flag"
-	"fmt"
-	"log/slog"
 	"os"
-	"os/signal"
-	"syscall"
-	_ "time/tzdata" // the IANA zone database, for minimal images without tzdata
 
-	"openlitfass/backend/internal/cli"
-	"openlitfass/backend/internal/instance"
-	"openlitfass/backend/internal/logging"
-	"openlitfass/backend/internal/server"
-	"openlitfass/backend/internal/settings"
+	"openlitfass/backend/internal/commands"
 )
 
-//nolint:funlen // existing code over the size and complexity limits, reduced on its next change (#238)
 func main() {
-	addr := flag.String("addr", settings.EnvOr(settings.EnvListenAddr, ":8080"), "listen address")
-	interval := flag.Duration("interval", 0, "fetch interval, 0 = never fetch (default: $OL_FETCH_INTERVAL, else instance.json fetchIntervalMinutes, else 6h)")
-	webDir := flag.String("web", "", "core frontend directory (default: $OL_WEB_DIR, else /opt/openlitfass/web if it exists)")
-	publicDir := flag.String("public", os.Getenv(settings.EnvPublicDir), "build directory (default <instance>/.openlitfass-serve)")
-	metricsAddr := flag.String("metrics-addr", os.Getenv(settings.EnvMetricsAddr), "listen address for /metrics and the detailed /healthz, e.g. :9090 (default: neither is served)")
-	healthAddr := flag.String("health-addr", "", "listen address for a /healthz outside the connection cap (default: $OL_HEALTH_ADDR if set, else 127.0.0.1:8081; empty: only the site's own /healthz)")
-	staticPages := flag.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
-	sitemap := flag.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
-	embed := flag.Bool("embed", false, "embed.html for iframes on other websites (default: $OL_EMBED, else instance.json embed)")
-	logClientIP := flag.String("log-client-ip", "", "how client addresses appear in the log: full, truncated (IPv4 /24, IPv6 /48) or off (default: $OL_LOG_CLIENT_IP, else instance.json logClientIp, else truncated)")
-	setLogFlags := cli.LogFlags(flag.CommandLine)
-	if done, code := cli.Parse(flag.CommandLine, "Serves an openLitfass instance and refreshes it on an interval.", "serve [-addr :8080] [-interval 6h] [-metrics-addr ADDR] [-health-addr ADDR] [-web DIR] [-public DIR] [-static-pages] [-sitemap] [-embed] [-log-client-ip MODE] [-log-format FORMAT] [-log-level LEVEL] [INSTANCE_DIR]", os.Args[1:], os.Stdout, os.Stderr); done {
-		os.Exit(code)
-	}
-
-	var flags settings.Flags
-	healthAddrSet := false
-	flag.Visit(func(f *flag.Flag) {
-		switch f.Name {
-		case "health-addr":
-			healthAddrSet = true
-		case "interval":
-			flags.FetchInterval = interval
-		case "static-pages":
-			flags.StaticPages = staticPages
-		case "sitemap":
-			flags.Sitemap = sitemap
-		case "embed":
-			flags.Embed = embed
-		case "log-client-ip":
-			flags.LogClientIP = logClientIP
-		}
-	})
-	setLogFlags(&flags)
-
-	webDirResolved, err := settings.ResolveWebDir(*webDir)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
-		os.Exit(cli.ExitUsage)
-	}
-	healthAddrResolved := settings.ResolveHealthAddr(*healthAddr, healthAddrSet)
-
-	inst, err := instance.Load(instance.Dir(flag.Args()))
-	if err != nil {
-		cli.FatalInstance(settings.EarlyLogger(os.Stderr, flags), err)
-	}
-	resolved, err := settings.Resolve(inst.Config, flags)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "invalid settings:\n%v\n", err)
-		os.Exit(cli.ExitUsage)
-	}
-	logger := cli.StartLogging(resolved, os.Stderr)
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	// Once the first signal arrived, signal handling goes back to the
-	// default, so a second one ends the process at once.
-	go func() {
-		<-ctx.Done()
-		stop()
-	}()
-
-	s := &server.Server{
-		Instance: inst, WebDir: webDirResolved, PublicDir: *publicDir, MetricsAddr: *metricsAddr, HealthAddr: healthAddrResolved,
-		Interval: resolved.FetchInterval.Value, Options: resolved.SiteOptions(), FetchSettings: resolved.Fetch(),
-		MaxConnections: resolved.MaxConnections.Value, MaxConnectionsPerClient: resolved.MaxConnectionsPerClient.Value,
-		Limits: resolved.Serve(), LogClientIP: resolved.LogClientIP.Value,
-		Disable: resolved.Disabled(),
-		Log:     logger,
-	}
-	logger.Info("starting", slog.String("version", settings.VersionString()), slog.String("instance", inst.Config.Name), slog.String("dir", inst.Dir))
-	cli.LogSettings(logger, resolved)
-	err = s.Run(ctx, *addr)
-	stop()
-	if err != nil {
-		logger.Error("serve stopped", logging.Err(err))
-		os.Exit(1)
-	}
+	os.Exit(commands.Serve(os.Args[1:], os.Stdout, os.Stderr))
 }
