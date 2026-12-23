@@ -6,7 +6,7 @@ import { longDate } from "./lib/format.js";
 import { decodeHash, parseRoute } from "./lib/route.js";
 import { el, pageTitle, state } from "./state.js";
 import { toggleFilterPanel } from "./ui/filter-panel.js";
-import { focusText } from "./ui/focus.js";
+import { focusShown, focusText } from "./ui/focus.js";
 import { measureSticky, scrollToNow } from "./ui/layout.js";
 import { syncToolbar } from "./ui/toolbar.js";
 import { renderAbout } from "./views/about.js";
@@ -106,9 +106,7 @@ function moveFocus(view, from) {
   if (view === "list" && document.activeElement === el.searchInput) return;
   const link = openerLink(view, from);
   if (!link) { focusText(/** @type {HTMLElement} */ (el[VIEWS[view].element].querySelector("h1"))); return; }
-  link.focus({ preventScroll: true });
-  const { top, bottom } = link.getBoundingClientRect();
-  if (bottom < 0 || top > window.innerHeight) link.scrollIntoView({ block: "center" });
+  focusShown(link);
 }
 
 let shown = ""; // view with its event or place, "" before the first one
