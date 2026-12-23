@@ -105,22 +105,3 @@ export function sortByDistance(events, distanceOf, groupOf) {
   keyed.sort((a, b) => a.g - b.g || a.d - b.d || a.i - b.i);
   return keyed.map((k) => k.ev);
 }
-
-/**
- * "350 m", "2,4 km", "12 km": coarse enough that nobody can tell the exact
- * position from it, fine enough for the way.
- *
- * @param {number} km
- * @returns {string} "" for an invalid distance.
- */
-export function formatDistance(km) {
-  if (!Number.isFinite(km) || km < 0) return "";
-  if (km < 0.1) return "< 100 m";
-  const m = Math.round((km * 1000) / 50) * 50;
-  if (m < 1000) return `${m} m`;
-  if (km < 10) {
-    const r = Math.round(km * 10) / 10;
-    return r >= 10 ? "10 km" : `${r.toFixed(1).replace(".", ",")} km`;
-  }
-  return `${Math.round(km)} km`;
-}

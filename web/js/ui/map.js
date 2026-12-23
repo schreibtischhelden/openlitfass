@@ -6,9 +6,12 @@
    app and the static pages. The setting "maps" (device-settings.js) can also load
    the map at once or leave it out. */
 import { settings } from "../device-settings.js";
+import { t } from "../i18n.js";
+import { ICON, svg } from "../icons.js";
 import { escapeHtml } from "../lib/html.js";
 
 const TILE = "https://tile.openstreetmap.org/";
+const COPYRIGHT = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const ZOOM = 17;
 const SIZE = 256;
 // 5 x 3 tiles around the point are enough for up to 1024 x 512 px.
@@ -55,10 +58,9 @@ function show(box) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
   const label = box.getAttribute("data-label") || "";
   box.innerHTML =
-    `<div class="map-snippet__map" role="img" aria-label="Kartenausschnitt${label ? `: ${escapeHtml(label)}` : ""}">` +
+    `<div class="map-snippet__map" role="img" aria-label="${escapeHtml(t("map.label") + (label ? `: ${label}` : ""))}">` +
     `<div class="map-snippet__tiles">${tilesHtml(lat, lon)}</div>${PIN}</div>` +
-    '<p class="map-snippet__credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">' +
-    "OpenStreetMap</a>-Mitwirkende</p>";
+    `<p class="map-snippet__credit">${t("map.credit", { link: COPYRIGHT })}</p>`;
   box.classList.add("is-loaded");
 }
 
@@ -75,11 +77,8 @@ function mount(box) {
     return;
   }
   box.innerHTML =
-    '<button type="button" class="btn map-snippet__load">' +
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13"/><path d="M9 4v13"/><path d="M15 7v13"/></svg> Karte anzeigen</button>' +
-    '<p class="map-snippet__note">Lädt Kartenbilder von openstreetmap.org – erst nach dem Klick, ohne Cookies. ' +
-    "Dabei sieht OpenStreetMap deine IP-Adresse.</p>";
+    `<button type="button" class="btn map-snippet__load">${svg(ICON.map)} ${escapeHtml(t("map.load"))}</button>` +
+    `<p class="map-snippet__note">${escapeHtml(t("map.note"))}</p>`;
   box.querySelector("button").addEventListener("click", () => show(box));
 }
 

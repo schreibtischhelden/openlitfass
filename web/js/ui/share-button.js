@@ -2,6 +2,7 @@
    (templates/event.html, place.html): Web Share API, otherwise copy the link.
    Without JavaScript the button stays hidden. Shares the address of the
    page itself. */
+import { t } from "../i18n.js";
 
 /** Shows and binds the share button, if the page has one. */
 export function mountShareButton() {
@@ -17,8 +18,8 @@ export function mountShareButton() {
       return;
     }
     navigator.clipboard.writeText(url).then(
-      () => { button.textContent = "Link kopiert"; },
-      () => { button.textContent = "Kopieren nicht möglich"; }
+      () => { button.textContent = t("common.linkCopied"); },
+      () => { button.textContent = t("common.copyFailed"); }
     );
   });
 }
