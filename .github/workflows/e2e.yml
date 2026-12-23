@@ -2,24 +2,12 @@ name: E2E
 
 # Browser tests of the front end on Chromium, Firefox and WebKit (e2e/,
 # Playwright). The one step calls scripts/check.sh e2e, which runs the same
-# way locally. Not a required check: it only runs when the front end or the
-# tests change.
+# way locally. It runs on every pull request, without a path filter, so that
+# it can be a required check: a skipped workflow never reports a result.
 on:
   push:
     branches: [main]
-    paths:
-      - web/**
-      - e2e/**
-      - scripts/check.sh
-      - scripts/check-tools/Dockerfile
-      - .github/workflows/e2e.yml
   pull_request:
-    paths:
-      - web/**
-      - e2e/**
-      - scripts/check.sh
-      - scripts/check-tools/Dockerfile
-      - .github/workflows/e2e.yml
 
 permissions:
   contents: read
