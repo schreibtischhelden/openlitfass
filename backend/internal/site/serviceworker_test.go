@@ -169,3 +169,31 @@ func TestWithoutStartDayKeepsUnknownPageWhole(t *testing.T) {
 		}
 	}
 }
+
+// The worker must precache every stylesheet the app or a static page links,
+// or the page would be unstyled offline.
+func TestEveryLinkedStylesheetIsPrecached(t *testing.T) {
+	// Arrange
+	web := filepath.Join("..", "..", "..", "web")
+	sw, err := os.ReadFile(filepath.Join(web, "sw.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shell := shellFiles(sw)
+	link := regexp.MustCompile(`href="(?:\{\{\.Root\}\})?(css/[^"]+\.css)"`)
+
+	for _, page := range []string{"index.html", filepath.Join("templates", "layout.html")} {
+		// Act
+		found := link.FindAllStringSubmatch(readFile(t, filepath.Join(web, page)), -1)
+
+		// Assert
+		if len(found) == 0 {
+			t.Errorf("%s links no stylesheet", page)
+		}
+		for _, m := range found {
+			if !slices.Contains(shell, m[1]) {
+				t.Errorf("SHELL lacks %s, linked in %s", m[1], page)
+			}
+		}
+	}
+}

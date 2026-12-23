@@ -1,0 +1,144 @@
+/* openLitfass – app and static pages: event and place details, external
+   links, image and map snippet. */
+
+/* ---------- Detail view ---------- */
+.detail__bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+/* Horizontal swiping pages: through the events in the detail view, through
+   the periods in the list (app.js bindSwipe). Zooming stays possible; when
+   zoomed in (.is-zoomed), swiping pans the visible area again. The view
+   shifted while swiping produces no horizontal scrollbar. */
+#viewList, .view.detail { touch-action: pan-y pinch-zoom; }
+.is-zoomed #viewList, .is-zoomed .view.detail { touch-action: auto; }
+.content:has(> .is-sliding) { overflow-x: clip; }
+.detail__actions { display: flex; align-items: center; gap: var(--space-1); }
+.detail__nav { color: var(--color-primary-text); }
+.detail__nav:disabled { color: var(--color-text-muted); opacity: 0.4; cursor: default; background: transparent; }
+.detail__back { display: inline-flex; align-items: center; gap: 4px; padding: 6px 8px 6px 0; border: none; background: none; color: var(--color-primary-text); font-weight: 600; cursor: pointer; }
+.detail__back svg { width: 20px; height: 20px; }
+.star-btn { color: var(--color-text-muted); border: 1px solid var(--color-border); background: var(--color-surface); }
+.star-btn.is-active { color: var(--color-accent); border-color: var(--color-accent); }
+.star-btn.is-active svg { fill: currentColor; }
+.detail__title { margin: var(--space-1) 0 var(--space-3); font-size: 1.45rem; line-height: 1.25; }
+.facts { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); }
+.facts li { display: flex; gap: var(--space-2); align-items: flex-start; }
+.facts svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--color-primary-text); margin-top: 1px; }
+.facts small { display: block; color: var(--color-text-muted); }
+.place-origins { margin: 0 0 var(--space-4); }
+.place-origin { display: block; color: var(--color-text-muted); font-size: 0.85em; }
+.origin-unconfirmed { font-weight: 600; color: var(--color-text); }
+/* Opening hours (places.json "hours"): status as text, not only colour. */
+.hours-status { display: block; font-weight: 700; }
+.hours-status--open { color: var(--color-primary-text); }
+.hours-status--closed { color: var(--color-text-muted); }
+.hours { border-collapse: collapse; margin-top: var(--space-1, 4px); }
+.hours caption { text-align: left; font-weight: 600; caption-side: top; }
+.hours:not(.is-current) caption { color: var(--color-text-muted); }
+.hours th { text-align: left; font-weight: 400; padding: 0 var(--space-3, 12px) 0 0; white-space: nowrap; vertical-align: top; }
+.hours td { padding: 0; }
+.detail__desc { white-space: pre-line; margin: 0 0 var(--space-4); }
+.detail__source { margin-top: var(--space-4); font-size: 0.8rem; color: var(--color-text-muted); text-align: center; }
+
+.cancelled-notice {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-s);
+  border-left: 4px solid var(--color-fehler-500, #C1392B);
+  background: var(--color-fehler-100, #F5DFDD);
+  color: #5a1a13;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cancelled-notice { background: #3a1d1a; color: #f5dfdd; }
+}
+[data-theme="dark"] .cancelled-notice { background: #3a1d1a; color: #f5dfdd; }
+
+.soldout-notice { margin: 0 0 var(--space-3); }
+
+/* External links: icon after the text (as on "Zur Veranstaltung") */
+.ext-icon { display: inline-block; margin-left: 0.2em; white-space: nowrap; }
+.ext-icon svg { width: 0.9em; height: 0.9em; vertical-align: -0.1em; }
+.btn .ext-icon svg { width: 18px; height: 18px; vertical-align: -3px; }
+.detail__desc a { overflow-wrap: anywhere; }
+/* Static event and place pages: one fact per line. */
+.static-facts li { display: block; }
+/* ---------- Places (data/places.json) ----------
+   List by type, cards in a grid (narrow: one column, wide: several, at
+   least 260 px like the day columns). Place page like the event details. */
+.place-types { margin: 0 0 var(--space-3); }
+.place-types .chip.is-active,
+.place-types .chip[aria-pressed="true"] {
+  background: var(--accent-primary, var(--color-primary));
+  border-color: var(--accent-primary, var(--color-primary));
+  color: var(--accent-primary-text, #fff);
+}
+.place-group + .place-group { margin-top: var(--space-4); }
+.place-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.place-card { height: 100%; }
+.place-count {
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  font-variant-numeric: tabular-nums;
+}
+.place-events-heading {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-primary-text);
+}
+.place-none { color: var(--color-text-muted); }
+.is-wide .view.places { max-width: 1960px; }
+.is-wide #viewPlace { max-width: 760px; margin-left: auto; margin-right: auto; }
+
+/* ---------- Event image (js/image.js) ----------
+   A button first (setting "images"), then the image from the source. */
+.event-image { margin: 0 0 var(--space-4); max-width: 720px; }
+.event-image img {
+  display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain;
+  border: 1px solid var(--color-border); border-radius: var(--radius-s); background: var(--color-surface);
+}
+.event-image__load svg { width: 18px; height: 18px; }
+.event-image__note { margin: var(--space-1) 0 0; font-size: 0.8rem; color: var(--color-text-muted); }
+.event-image__credit { margin: 2px 0 0; font-size: 0.75rem; color: var(--color-text-muted); text-align: right; }
+
+/* ---------- Map snippet (js/map.js) ----------
+   A button first; after the click 5 x 3 OSM tiles with the point in the
+   middle; the frame crops them. */
+.map-snippet { margin: 0 0 var(--space-4); max-width: 720px; }
+.map-snippet__note { margin: var(--space-1) 0 0; font-size: 0.8rem; color: var(--color-text-muted); }
+.map-snippet__map {
+  position: relative;
+  height: 220px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+}
+.map-snippet__tiles { position: absolute; left: 50%; top: 50%; }
+.map-snippet__tiles img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; }
+.map-snippet__pin {
+  position: absolute; left: 50%; top: 50%;
+  width: 34px; height: 34px;
+  transform: translate(-50%, -92%);
+  fill: var(--accent-primary, var(--color-primary)); stroke: #fff; stroke-width: 1.5;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+}
+.map-snippet__pin circle { fill: #fff; stroke: none; }
+.map-snippet__credit { margin: 2px 0 0; font-size: 0.75rem; color: var(--color-text-muted); text-align: right; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .map-snippet__tiles img { filter: brightness(0.85) contrast(0.95); }
+}
+[data-theme="dark"] .map-snippet__tiles img { filter: brightness(0.85) contrast(0.95); }

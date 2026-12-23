@@ -1,0 +1,322 @@
+/* openLitfass – app only: header controls, search, chips, date bar, filters. */
+
+.icon-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  padding: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.icon-btn:hover { background: rgba(127,127,127,0.15); }
+.icon-btn svg { width: 22px; height: 22px; }
+.header-actions { display: flex; align-items: center; gap: 2px; }
+/* Colour scheme switch: moon = switch to dark, sun = switch to light */
+#themeToggle .theme-icon--sun { display: none; }
+#themeToggle.is-dark .theme-icon--sun { display: block; }
+#themeToggle.is-dark .theme-icon--moon { display: none; }
+
+.search-bar { padding: 0 var(--space-4) var(--space-3); max-width: 960px; margin: 0 auto; }
+.search-bar input {
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: var(--space-3) var(--space-4);
+  font-size: 1rem;
+  background: rgba(255,255,255,0.94);
+  color: #1c1c1b;
+}
+
+.chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.chip:hover { border-color: var(--color-primary-text); }
+.chip.is-active {
+  background: var(--accent-primary, var(--color-primary));
+  border-color: var(--accent-primary, var(--color-primary));
+  color: var(--accent-primary-text, #fff);
+}
+
+/* ---------- Clear buttons per filter row ----------
+   Only visible while something is set in that row
+   (see syncFilterButtons in app.js). */
+.search-bar { position: relative; }
+.search-bar input { padding-right: 48px; }
+.search-bar input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.search-clear {
+  position: absolute;
+  top: 3px;
+  right: calc(var(--space-4) + 4px);
+  color: #1c1c1b;
+}
+.search-clear:hover { background: rgba(0,0,0,0.08); }
+.search-bar .search-clear svg { width: 20px; height: 20px; }
+
+/* ---------- Date bar: [‹] [date 📅] [›] [day|weekend|week] ----------
+   Stays at the top while scrolling (below the category menu). One line
+   down to 320 px: arrows and period switch have fixed widths, the date
+   takes the rest and is cut off with "…" if necessary. */
+.date-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.date-step,
+.date-label {
+  height: 36px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-primary-text);
+  border-radius: var(--radius-s);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.date-step { flex: 0 0 36px; padding: 0; }
+.date-step:disabled { opacity: 0.35; cursor: default; }
+.date-step svg { width: 20px; height: 20px; }
+.date-label {
+  position: relative;
+  flex: 0 0 auto; /* never shorten: the active filters give way first */
+  min-width: 0;
+  gap: 5px;
+  padding: 0 6px;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+/* Fixed width for the longest label ("dd.mm.–dd.mm."), so that arrows and
+   buttons stay in place while paging and switching. */
+.date-label__text {
+  width: 6.6em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.date-label svg { width: 16px; height: 16px; flex: 0 0 auto; }
+/* Very narrow phones: drop the calendar icon in the date, otherwise the
+   width is not enough for the fixed label. */
+@media (max-width: 359px) {
+  .date-label svg { display: none; }
+}
+/* Invisible native date field over the label: browsers without
+   showPicker() open the picker by a direct click on it. */
+.date-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.date-nav.is-searching .date-label { color: var(--color-text-muted); cursor: default; }
+.date-nav.is-searching .date-input { pointer-events: none; }
+.date-step:not(:disabled):hover, .date-label:hover { border-color: var(--color-primary-text); }
+
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--color-primary-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Toolbar + filter panel ----------
+   Header and toolbar stay at the top while scrolling; the panel opens
+   below them and belongs to the fixed block, so that the filters stay
+   within reach while scrolling. */
+.toolbar {
+  position: sticky;
+  top: var(--hdr, calc(var(--header-h) + var(--safe-top)));
+  z-index: 19;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.toolbar .date-nav { border-bottom: 0; }
+
+/* Active filters: small icons between period and filter button, aligned
+   to the right; what does not fit is cut off (the filter button shows the
+   number). */
+.active-filters {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12px);
+  mask-image: linear-gradient(to right, transparent, #000 12px);
+  padding-left: 12px;
+}
+.active-filter {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  /* Like an active chip in the panel: the same colour pair, which contrasts
+   in light and dark (in dark mode primary-light and -text are both a light
+   petrol, so the icon was invisible). */
+  background: var(--accent-primary, var(--color-primary));
+  color: var(--accent-primary-text, #fff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.active-filter svg { width: 16px; height: 16px; }
+.active-filter:hover { background: var(--color-accent); color: #fff; }
+
+.filter-toggle {
+  position: relative;
+  flex: 0 0 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-primary-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.filter-toggle svg { width: 20px; height: 20px; }
+.filter-toggle.has-filters { border-color: var(--color-accent); color: var(--color-accent); }
+.filter-toggle.is-active {
+  background: var(--accent-primary, var(--color-primary));
+  border-color: var(--accent-primary, var(--color-primary));
+  color: var(--accent-primary-text, #fff);
+}
+.filter-toggle .badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+}
+
+.filter-panel {
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-4) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  max-width: 960px;
+  margin: 0 auto;
+}
+.fp-group + .fp-group { margin-top: var(--space-3); }
+.fp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: var(--space-2) 0 var(--space-2);
+}
+.fp-head h2 {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.fp-head .link-btn { font-size: 0.82rem; }
+.fp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fp-hint { margin: var(--space-2) 0 0; font-size: 0.78rem; color: var(--color-text-muted); }
+.fp-hint.is-error { color: var(--color-text); font-weight: 600; }
+.chip:disabled { cursor: progress; opacity: 0.6; }
+
+/* Header, search, toolbar and filter panel have one fixed width per screen
+   size, independent of the view: full width below 900 px, above that up to
+   1960 px (as wide as the column view). Otherwise the header jumps between
+   960 and 1960 px when switching day ↔ week. */
+@media (min-width: 900px) {
+  .search-bar,
+  .filter-panel,
+  .toolbar .date-nav { max-width: 1960px; margin: 0 auto; }
+}
+
+/* ---------- Search suggestions (combobox below the search field) ---------- */
+.search-suggest {
+  position: absolute;
+  top: calc(100% - var(--space-2));
+  left: var(--space-4);
+  right: var(--space-4);
+  z-index: 40;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-m);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.sg-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+.sg-item svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--color-text-muted); }
+.sg-item:hover, .sg-item.is-active { background: color-mix(in srgb, var(--color-primary-text) 10%, var(--color-surface)); }
+.sg-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-label mark { background: none; color: inherit; font-weight: 700; }
+.sg-type { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted); }
+.sg-count {
+  min-width: 1.8em;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  font-size: 0.75rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Category groups in the filter panel ----------
+   Parent category and its subcategories in a shared frame. If the group is
+   selected, the subcategories appear as "included" (muted fill). */
+.chip-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px dashed color-mix(in srgb, var(--color-text-muted) 60%, transparent);
+  border-radius: calc(var(--radius-pill) + 4px);
+}
+.chip--sub { min-height: 30px; padding: 2px 10px; font-size: 0.8rem; }
+.chip--sub svg { width: 16px; height: 16px; }
+.chip.is-implied {
+  background: color-mix(in srgb, var(--accent-primary, var(--color-primary)) 35%, var(--color-surface));
+  border-color: var(--accent-primary, var(--color-primary));
+  border-style: dashed;
+  color: var(--color-text);
+}
