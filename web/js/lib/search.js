@@ -6,6 +6,7 @@
 
 /** @typedef {{ key: string, label: string, count: number }} SuggestionEntry */
 /** @typedef {{ place: SuggestionEntry[], type: SuggestionEntry[], name: SuggestionEntry[] }} SuggestionIndex */
+/** @typedef {{ type: keyof SuggestionIndex, label: string, count: number }} Suggestion */
 
 /**
  * Form for comparisons: lower case, no accents, ß = ss ("Weißensee" ~
@@ -20,6 +21,7 @@ export function fold(s) {
 
 // Next to the events rather than on them: the events stay unchanged.
 const texts = new WeakMap();
+/** @param {CalendarEvent} ev */
 function searchText(ev) {
   let text = texts.get(ev);
   if (text === undefined) {
@@ -34,7 +36,7 @@ function searchText(ev) {
  * Returns the check for a query: does it occur in the event?
  *
  * @param {string} query
- * @returns {(ev: object) => boolean}
+ * @returns {(ev: CalendarEvent) => boolean}
  */
 export function matcher(query) {
   const q = fold(query);
@@ -42,6 +44,7 @@ export function matcher(query) {
 }
 
 // "KINO" -> "Kino": makes capitals from place names readable.
+/** @param {string} w */
 function niceWord(w) {
   return w.length > 3 && w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w;
 }
@@ -50,13 +53,14 @@ function niceWord(w) {
  * All names the search can suggest, with the number of events from today on:
  * places (and their single words), types and titles.
  *
- * @param {object[]} events
+ * @param {CalendarEvent[]} events
  * @param {string} today YYYY-MM-DD
  * @returns {SuggestionIndex}
  */
 export function suggestionIndex(events, today) {
+  /** @type {Record<"place" | "type" | "name", Map<string, SuggestionEntry>>} */
   const pools = { place: new Map(), type: new Map(), name: new Map() };
-  const add = (pool, label) => {
+  const add = (/** @type {Map<string, SuggestionEntry>} */ pool, /** @type {string | undefined} */ label) => {
     if (!label) return;
     const key = fold(label);
     const hit = pool.get(key);
@@ -85,12 +89,12 @@ export function suggestionIndex(events, today) {
  * @param {string} query
  * @param {{ key: "place" | "type" | "name", max: number }[]} types Order and
  *   highest number per kind.
- * @returns {{ type: string, label: string, count: number }[]}
+ * @returns {Suggestion[]}
  */
 export function suggest(index, query, types) {
   const q = fold(query.trim());
   if (q.length < 2) return [];
-  const rank = (e) => (e.key.startsWith(q) ? 0 : e.key.includes(` ${q}`) ? 1 : 2);
+  const rank = (/** @type {SuggestionEntry} */ e) => (e.key.startsWith(q) ? 0 : e.key.includes(` ${q}`) ? 1 : 2);
   return types.flatMap((t) => index[t.key]
     .filter((e) => e.key.includes(q))
     .sort((a, b) => rank(a) - rank(b) || b.count - a.count || a.label.localeCompare(b.label, "de"))
@@ -107,9 +111,9 @@ export function suggest(index, query, types) {
  *   cancel() drops the waiting call, flush() runs it at once.
  */
 export function debounce(fn, delay) {
-  let timer = null;
+  let timer = /** @type {ReturnType<typeof setTimeout> | null} */ (null);
   function cancel() {
-    clearTimeout(timer);
+    clearTimeout(timer ?? undefined);
     timer = null;
   }
   function run() {

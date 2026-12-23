@@ -20,6 +20,7 @@ const PERIODS = [
 
 // Members of a group (categories.json "group") share a frame with it. The
 // group chooses all of them, a member narrows the group down.
+/** @param {Category} category */
 function categoryHtml(category) {
   const chip = filterChip("category", category.name, category.name, category.icon);
   const members = state.groupMembers.get(category.name);
@@ -39,25 +40,27 @@ export function buildFilterPanel() {
   const topLevel = state.categories.filter((c) => !c.group || !state.categoryIcons.has(c.group));
   setHtml(el.categoryMenu, html`${topLevel.map(categoryHtml)}`);
   setHtml($("catClearSlot"), resetLink("categories"));
-  el.categoryMenu.closest(".fp-group").hidden = state.categories.length === 0;
+  /** @type {HTMLElement} */ (el.categoryMenu.closest(".fp-group")).hidden = state.categories.length === 0;
   setHtml(el.quickFilters, html`${ATTRS.map((a) => filterChip("attr", a.key, a.label, a.icon))}`);
   setHtml($("attrClearSlot"), resetLink("quick"));
   appendHtml(el.searchBar, searchClearButton());
-  el.searchClear = el.searchBar.querySelector("[data-clear]");
+  el.searchClear = /** @type {HTMLElement} */ (el.searchBar.querySelector("[data-clear]"));
 }
 
 /** Shows the chosen filters on the chips and in the toolbar. */
 export function syncFilters() {
-  for (const chip of el.categoryMenu.querySelectorAll("[data-category]")) {
-    const name = chip.dataset.category;
+  for (const chip of /** @type {NodeListOf<HTMLElement>} */ (el.categoryMenu.querySelectorAll("[data-category]"))) {
+    const name = /** @type {string} */ (chip.dataset.category);
     const isOn = state.categoriesOn.has(name);
-    const isImplied = !isOn && state.categoriesOn.has(state.categoryGroup.get(name));
+    const isImplied = !isOn && state.categoriesOn.has(/** @type {string} */ (state.categoryGroup.get(name)));
     setPressed(chip, isOn || isImplied);
     chip.classList.toggle("is-implied", isImplied);
   }
-  for (const chip of el.quickFilters.querySelectorAll("[data-attr]")) setPressed(chip, state.attrsOn.has(chip.dataset.attr));
-  $("catClearSlot").querySelector("[data-clear]").hidden = state.categoriesOn.size === 0;
-  $("attrClearSlot").querySelector("[data-clear]").hidden = state.attrsOn.size === 0;
+  for (const chip of /** @type {NodeListOf<HTMLElement>} */ (el.quickFilters.querySelectorAll("[data-attr]"))) {
+    setPressed(chip, state.attrsOn.has(/** @type {import("../lib/filter.js").Attribute} */ (chip.dataset.attr)));
+  }
+  /** @type {HTMLElement} */ ($("catClearSlot").querySelector("[data-clear]")).hidden = state.categoriesOn.size === 0;
+  /** @type {HTMLElement} */ ($("attrClearSlot").querySelector("[data-clear]")).hidden = state.attrsOn.size === 0;
   el.searchClear.hidden = !state.search;
   syncNearMenu();
   syncActiveFilters();
@@ -65,7 +68,7 @@ export function syncFilters() {
 }
 
 /** @param {boolean} [open] Without it the panel switches. */
-export function toggleFilterPanel(open = el.filterPanel.hidden) {
+export function toggleFilterPanel(open = /** @type {boolean} */ (el.filterPanel.hidden)) {
   el.filterPanel.hidden = !open;
   el.filterToggle.setAttribute("aria-expanded", String(open));
   el.filterToggle.classList.toggle("is-active", open);

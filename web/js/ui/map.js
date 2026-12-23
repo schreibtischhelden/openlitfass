@@ -22,6 +22,10 @@ const PIN = html`<svg class="map-snippet__pin" viewBox="0 0 24 24" aria-hidden="
   <circle cx="12" cy="9" r="2.6"/></svg>`;
 
 // Position on the tile grid of the zoom level (Web Mercator).
+/**
+ * @param {number} lat
+ * @param {number} lon
+ */
 function tilePoint(lat, lon) {
   const n = 2 ** ZOOM;
   const r = lat * Math.PI / 180;
@@ -32,6 +36,10 @@ function tilePoint(lat, lon) {
 }
 
 // The tiles around the point, with their place relative to it in px.
+/**
+ * @param {number} lat
+ * @param {number} lon
+ */
 function tilesAround(lat, lon) {
   const p = tilePoint(lat, lon);
   const ix = Math.floor(p.x);
@@ -51,12 +59,13 @@ function tilesAround(lat, lon) {
   return tiles;
 }
 
-const tileHtml = ({ src }) => html`<img src="${src}" alt="" width="256" height="256"
+const tileHtml = (/** @type {{ src: string }} */ { src }) => html`<img src="${src}" alt="" width="256" height="256"
   crossorigin="anonymous" referrerpolicy="strict-origin-when-cross-origin">`;
 
+/** @param {Element} box */
 function show(box) {
-  const lat = parseFloat(box.getAttribute("data-lat"));
-  const lon = parseFloat(box.getAttribute("data-lon"));
+  const lat = parseFloat(box.getAttribute("data-lat") ?? "");
+  const lon = parseFloat(box.getAttribute("data-lon") ?? "");
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
   const label = box.getAttribute("data-label") || "";
   const tiles = tilesAround(lat, lon);
@@ -65,7 +74,7 @@ function show(box) {
       <div class="map-snippet__tiles">${tiles.map(tileHtml)}</div>${PIN}</div>
     <p class="map-snippet__credit">${fillHtml(t("map.credit"), { link: COPYRIGHT })}</p>`);
   // Not as style attributes: the Content-Security-Policy blocks those.
-  box.querySelectorAll(".map-snippet__tiles img").forEach((img, i) => {
+  /** @type {NodeListOf<HTMLImageElement>} */ (box.querySelectorAll(".map-snippet__tiles img")).forEach((img, i) => {
     img.style.left = `${tiles[i].left}px`;
     img.style.top = `${tiles[i].top}px`;
   });
@@ -74,6 +83,7 @@ function show(box) {
 
 // Setting "maps": "click" shows the button first, "auto" loads at once,
 // "off" shows nothing.
+/** @param {HTMLElement} box */
 function mount(box) {
   if (box.getAttribute("data-mounted")) return;
   const mode = settings.get("maps");
@@ -87,7 +97,7 @@ function mount(box) {
   setHtml(box, html`
     <button type="button" class="btn map-snippet__load">${svg(ICON.map)} ${t("map.load")}</button>
     <p class="map-snippet__note">${t("map.note")}</p>`);
-  box.querySelector("button").addEventListener("click", () => show(box));
+  /** @type {HTMLButtonElement} */ (box.querySelector("button")).addEventListener("click", () => show(box));
 }
 
 /**
@@ -96,5 +106,5 @@ function mount(box) {
  * @param {ParentNode} root
  */
 export function mountMaps(root) {
-  for (const box of root.querySelectorAll(".map-snippet[data-lat]")) mount(box);
+  for (const box of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(".map-snippet[data-lat]"))) mount(box);
 }

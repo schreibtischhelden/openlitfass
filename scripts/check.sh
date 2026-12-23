@@ -13,6 +13,10 @@
 #                               total (no threshold)
 #   scripts/check.sh lint-js    Biome linter on web/js and web/sw.js
 #                               (biome.json; warnings fail, no npm)
+#   scripts/check.sh types      type check of web/js and web/sw.js from JSDoc
+#                               (TypeScript as a checker only, tsconfig*.json;
+#                               installed from e2e/package-lock.json, npm
+#                               runs in the container only)
 #   scripts/check.sh js         front-end unit tests (web/js/**/*.test.js,
 #                               node --test, no npm packages)
 #   scripts/check.sh smoke      build-site against example-instance/, and every
@@ -146,6 +150,17 @@ check_test() {
 check_lint_js() {
 	docker run --rm -v "$host_repo:/src:ro" -w /src "$biome_image" \
 		lint --error-on-warnings
+}
+
+# The modules get a volume of their own, so a run does not empty the one a
+# running e2e check uses. Both projects run, also after a finding.
+check_types() {
+	docker run --rm -v "$host_repo:/src" -v ol-types-modules:/src/e2e/node_modules -w /src/e2e \
+		"$node_image" \
+		sh -c 'npm ci --ignore-scripts && npm audit signatures || exit 1
+			status=0
+			for project in web sw; do npx --no-install tsc -p "../tsconfig.$project.json" || status=1; done
+			exit "$status"'
 }
 
 check_js() {
@@ -333,14 +348,14 @@ run() {
 }
 
 if [ $# -eq 0 ]; then
-	set -- fmt vet lint tidy verify test lint-js js smoke vuln
+	set -- fmt vet lint tidy verify test lint-js types js smoke vuln
 fi
 
 for step in "$@"; do
 	case $step in
-	fmt | vet | lint | tidy | verify | test | lint-js | js | smoke | vuln | workflows | image | pushed | bench | fuzz | e2e) run "$step" ;;
+	fmt | vet | lint | tidy | verify | test | lint-js | types | js | smoke | vuln | workflows | image | pushed | bench | fuzz | e2e) run "$step" ;;
 	*)
-		echo "unknown check: $step (fmt, vet, lint, tidy, verify, test, lint-js, js, smoke, vuln, workflows, image, pushed, bench, fuzz, e2e)" >&2
+		echo "unknown check: $step (fmt, vet, lint, tidy, verify, test, lint-js, types, js, smoke, vuln, workflows, image, pushed, bench, fuzz, e2e)" >&2
 		exit 2
 		;;
 	esac

@@ -4,9 +4,10 @@
    every value, and reaches the page through setHtml, appendHtml or
    replaceHtml. There is deliberately no way to declare a string as markup. */
 
+/** @type {Record<string, string>} */
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ENTITIES[c]);
+const escapeHtml = (/** @type {unknown} */ text) => String(text).replace(/[&<>"']/g, (c) => ENTITIES[c]);
 
 // Finished markup. The class is not exported, and html recognises it by its
 // prototype, which JSON data cannot have: no value from a feed passes as markup.
@@ -21,6 +22,10 @@ class Markup {
 
 /** @typedef {Markup} Html Result of the html tag. */
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 function valueHtml(value) {
   if (value === null || value === undefined) return "";
   if (value instanceof Markup) return value.toString();
@@ -73,6 +78,7 @@ export function joinHtml(parts, separator) {
   return html`${parts.map((part, i) => (i ? [separator, part] : part))}`;
 }
 
+/** @param {unknown} markup */
 function markupOnly(markup) {
   if (!(markup instanceof Markup)) throw new TypeError("Not a result of the html tag");
   return markup.toString();
@@ -107,6 +113,10 @@ const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 const ANY_BASE = "https://base.invalid/";
 
 // Not URL.canParse: Safari has it since version 17 only.
+/**
+ * @param {string} text
+ * @param {string} [base]
+ */
 function parseUrl(text, base) {
   try { return new URL(text, base); } catch { return null; }
 }

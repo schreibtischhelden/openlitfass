@@ -1,0 +1,9 @@
+// The scripts of the pages.
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["es2022", "dom", "dom.iterable"] },
+  "include": ["web/js/**/*.js", "types/**/*.d.ts"],
+  // Unit tests run in Node and are checked by running them; typing their
+  // fakes would need @types/node and casts in every test.
+  "exclude": ["web/js/**/*.test.js"]
+}

@@ -3,7 +3,13 @@
 import { filterByRadius, sortByDistance } from "./distance.js";
 import { matcher } from "./search.js";
 
-/** Tests behind the attribute filters, in the order of the panel. */
+/** @typedef {"free" | "family" | "ticket" | "registration"} Attribute */
+
+/**
+ * Tests behind the attribute filters, in the order of the panel.
+ *
+ * @type {Record<Attribute, (ev: CalendarEvent) => boolean>}
+ */
 export const ATTRIBUTES = {
   free: (ev) => Boolean(ev.price?.free),
   family: (ev) => Boolean(ev.familyFriendly),
@@ -17,7 +23,7 @@ const LAST_DAY = "9999-12-31";
  * Upcoming events that match the filters. The search looks through all days,
  * not only the period.
  *
- * @param {object[]} events Sorted by date and time.
+ * @param {CalendarEvent[]} events Sorted by date and time.
  * @param {object} filters
  * @param {string} filters.today
  * @param {{ from: string, to: string } | null} [filters.range] null: all days.
@@ -25,8 +31,8 @@ const LAST_DAY = "9999-12-31";
  * @param {Set<string>} [filters.categories] An event also matches by the group
  *   of its category.
  * @param {Map<string, string>} [filters.categoryGroup] Category to group.
- * @param {Set<string>} [filters.attributes] Keys of ATTRIBUTES.
- * @returns {object[]}
+ * @param {Set<Attribute>} [filters.attributes] Keys of ATTRIBUTES.
+ * @returns {CalendarEvent[]}
  */
 export function filterEvents(events, { today, range = null, search = "", categories = new Set(), categoryGroup = new Map(), attributes = new Set() }) {
   const { from, to } = range && !search ? range : { from: today, to: LAST_DAY };
@@ -34,7 +40,7 @@ export function filterEvents(events, { today, range = null, search = "", categor
   const tests = [...attributes].map((key) => ATTRIBUTES[key]);
   return events.filter((ev) =>
     ev.date >= today && ev.date >= from && ev.date <= to &&
-    (!categories.size || categories.has(ev.category) || categories.has(categoryGroup.get(ev.category))) &&
+    (!categories.size || categories.has(ev.category) || categories.has(/** @type {string} */ (categoryGroup.get(ev.category)))) &&
     tests.every((test) => test(ev)) &&
     matches(ev));
 }
@@ -42,14 +48,14 @@ export function filterEvents(events, { today, range = null, search = "", categor
 /**
  * Applies the filter "In der Nähe".
  *
- * @param {object[]} events
+ * @param {CalendarEvent[]} events
  * @param {object} near
  * @param {import("./distance.js").Coords | null} near.origin null: no filter.
  * @param {number} near.radius In km, 0 = any distance.
  * @param {boolean} near.sort Sort each day by distance.
- * @param {(ev: object) => import("./distance.js").Coords | null} coordsOf
- * @param {(ev: object) => number | null} distanceOf
- * @returns {{ events: object[], noCoords: number }} noCoords: events left out
+ * @param {(ev: CalendarEvent) => import("./distance.js").Coords | null} coordsOf
+ * @param {(ev: CalendarEvent) => number | null} distanceOf
+ * @returns {{ events: CalendarEvent[], noCoords: number }} noCoords: events left out
  *   because they have no coordinates.
  */
 export function filterNear(events, near, coordsOf, distanceOf) {

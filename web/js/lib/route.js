@@ -5,7 +5,7 @@
 /** @typedef {"list" | "saved" | "about" | "settings" | "places" | "place" | "detail"} View */
 
 const PERIOD = /^(tag|wochenende|woche)\/(\d{4}-\d{2}-\d{2})$/;
-const NAMED = new Map([["", "list"], ["gemerkt", "saved"], ["ueber", "about"], ["einstellungen", "settings"], ["orte", "places"]]);
+const NAMED = /** @type {Map<string, View>} */ (new Map([["", "list"], ["gemerkt", "saved"], ["ueber", "about"], ["einstellungen", "settings"], ["orte", "places"]]));
 
 /**
  * @param {string} hash As in location.hash, with or without "#".
@@ -27,8 +27,8 @@ export function decodeHash(hash) {
  */
 export function parseRoute(hash) {
   const range = PERIOD.exec(hash);
-  if (range) return { view: "list", period: range[1], day: range[2] };
-  if (NAMED.has(hash)) return { view: NAMED.get(hash) };
+  if (range) return { view: "list", period: /** @type {import("./dates.js").Period} */ (range[1]), day: range[2] };
+  if (NAMED.has(hash)) return { view: /** @type {View} */ (NAMED.get(hash)) };
   if (hash.startsWith("ort/")) return { view: "place", id: hash.slice("ort/".length) };
   return { view: "detail", id: hash };
 }

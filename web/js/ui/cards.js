@@ -9,7 +9,11 @@ import { requestPersistence } from "../lib/saved-list.js";
 import { distanceTo, el, saved, state } from "../state.js";
 import { setPressed } from "./markup.js";
 
-/** Attributes of an event, in the order of the filter panel. */
+/**
+ * Attributes of an event, in the order of the filter panel.
+ *
+ * @type {{ key: import("../lib/filter.js").Attribute, label: string, icon: string[] }[]}
+ */
 export const ATTRS = [
   { key: "free", label: t("attribute.free"), icon: ICON.free },
   { key: "family", label: t("attribute.family"), icon: ICON.family },
@@ -43,6 +47,7 @@ export function placeTypeLabel(type) {
  */
 export function cancelLabel(ev) { return ev.postponed ? t("event.postponed") : t("event.cancelled"); }
 
+/** @param {CalendarEvent} ev */
 function metaHtml(ev) {
   const meta = [];
   if (ev.location?.name) meta.push(html`<span>${svg(ICON.pin)} ${ev.location.name}</span>`);
@@ -59,6 +64,10 @@ function metaHtml(ev) {
 // Cancelled events stay in the list, so that people who meant to go learn of
 // it. The badge is text, not only a colour. Cancelled wins over the time
 // status, sold out only counts while the event takes place.
+/**
+ * @param {CalendarEvent} ev
+ * @param {ReturnType<typeof timeState>} status
+ */
 function badgesHtml(ev, status) {
   const badge = ev.cancelled ? html`<span class="cancelled-badge">${cancelLabel(ev)}</span>`
     : ev.soldOut ? html`<span class="soldout-badge">${t("event.soldOut")}</span>` : "";
@@ -67,12 +76,17 @@ function badgesHtml(ev, status) {
   return html`${badge}`;
 }
 
-const cardStatus = (ev, now) => (ev.cancelled ? "" : timeState(ev, now));
+const cardStatus = (/** @type {CalendarEvent} */ ev, /** @type {Date} */ now) => (ev.cancelled ? "" : timeState(ev, now));
 
+/**
+ * @param {CalendarEvent} ev
+ * @param {ReturnType<typeof timeState>} status
+ */
 function cardClass(ev, status) {
   return `event-card${ev.cancelled ? " event-card--cancelled" : ""}${status ? ` event-card--${status}` : ""}`;
 }
 
+/** @param {CalendarEvent} ev */
 function timeHtml(ev) {
   if (!ev.startTime) return html`<small>${t("time.allDay")}</small>`;
   return html`${ev.startTime}${ev.endTime ? html`<small>– ${ev.endTime}</small>` : ""}`;
@@ -81,7 +95,7 @@ function timeHtml(ev) {
 /**
  * Card of an event with its star next to (not inside) the link.
  *
- * @param {object} ev
+ * @param {CalendarEvent} ev
  * @param {Date} now Read once for all cards: instanceNow is slow.
  * @param {string} today
  * @returns {import("../lib/html.js").Html}
@@ -106,7 +120,7 @@ export function cardHtml(ev, now, today) {
  * the status changed.
  *
  * @param {HTMLElement} card The link, see cardHtml.
- * @param {object} ev
+ * @param {CalendarEvent} ev
  * @param {Date} now
  */
 export function updateCardStatus(card, ev, now) {
@@ -114,7 +128,7 @@ export function updateCardStatus(card, ev, now) {
   const className = cardClass(ev, status);
   if (card.className === className) return;
   card.className = className;
-  setHtml(card.querySelector("[data-badges]"), badgesHtml(ev, status));
+  setHtml(/** @type {Element} */ (card.querySelector("[data-badges]")), badgesHtml(ev, status));
 }
 
 /** Shows how many events are saved. */
@@ -132,7 +146,7 @@ export function syncSavedCount() {
  * @param {HTMLElement} star Button with data-star, on a card or in the detail view.
  */
 export function toggleStar(star) {
-  const id = star.dataset.star;
+  const id = /** @type {string} */ (star.dataset.star);
   if (saved.toggle(id)) requestPersistence();
   syncSavedCount();
   const isSaved = saved.has(id);
@@ -147,7 +161,7 @@ export function toggleStar(star) {
 /**
  * Strip with the events that run longer than the next one, see longRunning.
  *
- * @param {object[]} events
+ * @param {CalendarEvent[]} events
  * @returns {import("../lib/html.js").Html}
  */
 export function longStripHtml(events) {
@@ -161,14 +175,17 @@ export function longStripHtml(events) {
   return html`<ul class="long-strip" aria-label="${t("list.longRunning")}">${items}</ul>`;
 }
 
+/** @typedef {{ li: HTMLElement, card: Element | null, slot: number }} StripEntry */
+
 // Per strip its entries with their cards and places; a redraw makes new strips.
-const strips = new WeakMap();
+const strips = /** @type {WeakMap<Element, StripEntry[]>} */ (new WeakMap());
 
 // Cards and entries have the same order, so the visible entries are always
 // the first ones; that is why the places are measured with the whole strip
 // open. They are relative to the strip, so scrolling does not change them.
+/** @param {Element} strip */
 function measureStrip(strip) {
-  const group = strip.closest(".day-group");
+  const group = /** @type {Element} */ (strip.closest(".day-group"));
   const items = [...strip.querySelectorAll("li")];
   for (const li of items) li.hidden = false;
   const { top } = strip.getBoundingClientRect();
@@ -189,7 +206,7 @@ function measureStrip(strip) {
 export function updateLongStrip({ remeasure = false } = {}) {
   for (const strip of el.groups.querySelectorAll(".day-sticky .long-strip")) {
     if (remeasure || !strips.has(strip)) strips.set(strip, measureStrip(strip));
-    const entries = strips.get(strip);
+    const entries = /** @type {StripEntry[]} */ (strips.get(strip));
     const { top } = strip.getBoundingClientRect();
     const hidden = entries.map(({ card, slot }) => !card || card.getBoundingClientRect().bottom > top + slot);
     entries.forEach(({ li }, i) => { if (li.hidden !== hidden[i]) li.hidden = hidden[i]; });

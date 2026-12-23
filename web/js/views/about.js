@@ -9,6 +9,7 @@ import { extLink, siteLink } from "../ui/markup.js";
 const CORE_HOMEPAGE = "https://openlitfass.org";
 const CORE_ISSUES_URL = "https://github.com/schreibtischhelden/openlitfass/issues";
 
+/** @param {SourceInfo} source */
 function sourceHtml({ name, label, homepage, lastSuccess }) {
   const text = name === "inbox" ? t("event.enteredByHand") : label;
   const when = lastSuccess ? html`<small>${t("event.updated", { when: relativeTime(new Date(lastSuccess)) })}</small>` : "";
@@ -16,6 +17,10 @@ function sourceHtml({ name, label, homepage, lastSuccess }) {
 }
 
 // GitHub offers a form each for bugs and ideas, other trackers get one link.
+/**
+ * @param {string} title
+ * @param {string} url
+ */
 function feedbackHtml(title, url) {
   const base = String(url).trim().replace(/\/+$/, "");
   const links = [extLink(base, t("about.feedbackAll"))];

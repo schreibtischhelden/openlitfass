@@ -15,7 +15,10 @@ const TIMEOUT = 3;
 
 // A page that embeds this one may block the position.
 function isAllowed() {
-  const policy = document.permissionsPolicy || document.featurePolicy;
+  // Not in TypeScript's DOM types: Chromium only, under either name.
+  const { permissionsPolicy, featurePolicy } = /** @type {Document & Record<"permissionsPolicy" | "featurePolicy",
+    { allowsFeature?: (feature: string) => boolean } | undefined>} */ (document);
+  const policy = permissionsPolicy || featurePolicy;
   return !policy?.allowsFeature || policy.allowsFeature("geolocation");
 }
 
@@ -33,18 +36,19 @@ export function syncNearMenu() {
   const menu = $("nearMenu");
   if (!menu.firstChild) return;
   const { near } = state;
-  for (const chip of menu.querySelectorAll("[data-near]")) {
+  for (const chip of /** @type {NodeListOf<HTMLButtonElement>} */ (menu.querySelectorAll("[data-near]"))) {
     const value = chip.dataset.near;
     setPressed(chip, value === "sort" ? near.sort : Number(value) === near.radius);
     chip.disabled = near.locating;
   }
   menu.setAttribute("aria-busy", String(near.locating));
-  $("nearClearSlot").querySelector("[data-clear]").hidden = !(near.radius || near.sort || near.origin);
+  /** @type {HTMLElement} */ ($("nearClearSlot").querySelector("[data-clear]")).hidden = !(near.radius || near.sort || near.origin);
   const hint = $("nearHint");
   hint.textContent = near.locating ? t("near.locating") : near.message || t("near.privacy");
   hint.classList.toggle("is-error", Boolean(near.message) && !near.locating);
 }
 
+/** @param {GeolocationPositionError | undefined} error */
 function errorText(error) {
   if (error?.code === PERMISSION_DENIED) return t("near.denied");
   return error?.code === TIMEOUT ? t("near.timeout") : t("near.unavailable");
@@ -78,11 +82,13 @@ export class Near {
     Object.assign(state.near, { radius: 0, sort: false, origin: null, locating: false, message: "" });
   }
 
+  /** @param {string} message */
   #fail(message) {
     state.near.message = message;
     syncNearMenu();
   }
 
+  /** @param {() => void} done */
   #locate(done) {
     const { near } = state;
     near.message = "";

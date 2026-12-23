@@ -6,12 +6,18 @@ import { $, el, state, upcomingAt } from "../state.js";
 import { placeTypeLabel } from "../ui/cards.js";
 import { setPressed } from "../ui/markup.js";
 
+/**
+ * @param {string} type
+ * @param {string} label
+ * @param {string[]} icon
+ */
 function typeChip(type, label, icon) {
   const isOn = state.placeType === type;
   return html`<button type="button" class="chip${isOn ? " is-active" : ""}" data-place-type="${type}" aria-pressed="${isOn}">${
     svg(icon)}<span>${label}</span></button>`;
 }
 
+/** @param {Place} place */
 function placeCard(place) {
   const count = upcomingAt(place).length;
   return html`<li><a class="event-card place-card" href="#ort/${encodeURIComponent(place.id)}">
@@ -21,6 +27,7 @@ function placeCard(place) {
         count ? html`<span class="place-count">${t("list.eventCount", { count })}</span>` : ""}</p></div></a></li>`;
 }
 
+/** @param {string} type */
 function groupHtml(type) {
   const places = state.places.filter((place) => place.type === type);
   return html`<section class="place-group"><h2 class="day-heading">${type}</h2>
@@ -29,6 +36,7 @@ function groupHtml(type) {
 
 const usedTypes = () => state.placeTypes.filter((type) => state.places.some((place) => place.type === type.name));
 
+/** @param {PlaceType[]} types */
 function groupsHtml(types) {
   return html`${types.filter((type) => !state.placeType || type.name === state.placeType).map((type) => groupHtml(type.name))}`;
 }
@@ -45,17 +53,21 @@ export function renderPlaces() {
 }
 
 // Leaves the chips where they are: the chosen one has the keyboard focus.
+/** @param {string} name */
 function choosePlaceType(name) {
   state.placeType = name;
-  for (const chip of el.viewPlaces.querySelectorAll("[data-place-type]")) setPressed(chip, chip.dataset.placeType === name);
+  for (const chip of /** @type {NodeListOf<HTMLElement>} */ (el.viewPlaces.querySelectorAll("[data-place-type]"))) {
+    setPressed(chip, chip.dataset.placeType === name);
+  }
   setHtml($("placeGroups"), groupsHtml(usedTypes()));
 }
 
 /** Binds the type filter and the cards. */
 export function bindPlaces() {
   el.viewPlaces.addEventListener("click", (e) => {
-    if (e.target.closest(".place-card")) state.cameFromPlaces = true;
-    const chip = e.target.closest("[data-place-type]");
-    if (chip) choosePlaceType(chip.dataset.placeType);
+    const target = /** @type {Element} */ (e.target);
+    if (target.closest(".place-card")) state.cameFromPlaces = true;
+    const chip = /** @type {HTMLElement | null} */ (target.closest("[data-place-type]"));
+    if (chip) choosePlaceType(/** @type {string} */ (chip.dataset.placeType));
   });
 }

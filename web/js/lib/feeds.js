@@ -6,6 +6,10 @@
 
 const FEED_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$/;
 
+/**
+ * @param {string | undefined} dir
+ * @param {string | undefined} id
+ */
 function icsPath(dir, id) {
   return dir && FEED_ID.test(id || "") ? `${dir}${id}.ics` : "";
 }

@@ -36,7 +36,7 @@ updates:
       prefix: chore
       include: scope
 
-  # Browser tests. @playwright/test and the Playwright image in
+  # Browser tests and type check (typescript). @playwright/test and the Playwright image in
   # scripts/check-tools/Dockerfile must have the same version: merge both
   # updates together (scripts/check.sh e2e fails on a mismatch).
   - package-ecosystem: npm

@@ -8,6 +8,10 @@ const DAY = 24 * 60;
 
 /** @typedef {{ start: number, end: number }} Span Minutes since midnight; end > 1440: past midnight. */
 
+/**
+ * @param {DateRange} range
+ * @param {Date} d
+ */
 function inDateRange(range, d) {
   const md = (d.getMonth() + 1) * 100 + d.getDate();
   const y = d.getFullYear();
@@ -39,14 +43,14 @@ export function hoursRuleOn(rule, d, isHoliday) {
  * Opening spans of one day. The last matching rule wins; an "additional" one
  * adds to it.
  *
- * @param {object[]} rules
+ * @param {HoursRule[]} rules
  * @param {Date} d
  * @param {Set<string>} holidays Days as YYYY-MM-DD.
  * @returns {{ spans: Span[], off: boolean, unknown: boolean }}
  */
 export function hoursOn(rules, d, holidays) {
   const isHoliday = holidays.has(iso(d));
-  let result = null;
+  let result = /** @type {{ spans: Span[], off: boolean, unknown: boolean } | null} */ (null);
   for (const r of rules) {
     if (!hoursRuleOn(r, d, isHoliday)) continue;
     const isClosed = Boolean(r.off || r.unknown);
@@ -60,8 +64,9 @@ export function hoursOn(rules, d, holidays) {
   return result || { spans: [], off: true, unknown: false };
 }
 
+/** @param {Span[]} spans */
 function mergeSpans(spans) {
-  const merged = [];
+  const merged = /** @type {Span[]} */ ([]);
   for (const span of [...spans].sort((a, b) => a.start - b.start)) {
     const last = merged.at(-1);
     if (last && span.start <= last.end) last.end = Math.max(last.end, span.end);
@@ -73,7 +78,7 @@ function mergeSpans(spans) {
 /**
  * Status for now.
  *
- * @param {object[]} rules
+ * @param {HoursRule[]} rules
  * @param {Date} now
  * @param {Set<string>} holidays
  * @returns {{ isOpen: boolean, change: { day: number, minute: number } | null } | null}
@@ -98,6 +103,7 @@ export function hoursStatus(rules, now, holidays) {
 }
 
 // Until noon of the next day a closing time belongs to the night of today.
+/** @param {number} end */
 function closingTime(end) {
   if (end <= DAY) return { day: 0, minute: end };
   if (end < DAY + 12 * 60) return { day: 0, minute: end - DAY };

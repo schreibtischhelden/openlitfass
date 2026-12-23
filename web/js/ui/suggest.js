@@ -8,6 +8,7 @@ import { highlight, html, setHtml } from "../lib/html.js";
 import { nextIndex, suggest, suggestionIndex } from "../lib/search.js";
 import { state, todayISO } from "../state.js";
 
+/** @type {{ key: Suggestion["type"], label: string, icon: string[], max: number }[]} */
 const TYPES = [
   { key: "place", label: t("search.place"), icon: ICON.pin, max: 4 },
   { key: "type", label: t("search.type"), icon: ICON.fallback, max: 2 },
@@ -17,16 +18,17 @@ const typeByKey = new Map(TYPES.map((type) => [type.key, type]));
 // Time for a click to arrive after the input has lost the focus.
 const CLOSE_DELAY_MS = 100;
 
-/** @typedef {{ type: "place" | "type" | "name", label: string, count: number }} Suggestion */
+/** @typedef {import("../lib/search.js").Suggestion} Suggestion */
+/** @typedef {{ events: CalendarEvent[], today: string, names: import("../lib/search.js").SuggestionIndex }} Cache */
 
 export class Suggest {
   #input;
   #list;
   #onPick;
   #onSubmit;
-  #items = [];
+  #items = /** @type {Suggestion[]} */ ([]);
   #active = -1;
-  #index = null;
+  #index = /** @type {Cache | null} */ (null);
 
   /**
    * @param {HTMLInputElement} input
@@ -44,7 +46,7 @@ export class Suggest {
     list.addEventListener("mousedown", (e) => e.preventDefault());
     // click, not mousedown: moving away before letting go picks nothing.
     list.addEventListener("click", (e) => {
-      const item = e.target.closest("[data-i]");
+      const item = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest("[data-i]"));
       if (item) this.#onPick(this.#items[Number(item.dataset.i)]);
     });
     input.addEventListener("keydown", (e) => this.#onKey(e));
@@ -72,9 +74,10 @@ export class Suggest {
     if (this.#index?.events !== state.events || this.#index.today !== today) {
       this.#index = { events: state.events, today, names: suggestionIndex(state.events, today) };
     }
-    return this.#index.names;
+    return /** @type {Cache} */ (this.#index).names;
   }
 
+  /** @param {KeyboardEvent} e */
   #onKey(e) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!this.#items.length) { this.update(); return; }
@@ -92,6 +95,7 @@ export class Suggest {
     }
   }
 
+  /** @param {1 | -1} step */
   #move(step) {
     this.#active = nextIndex(this.#active, step, this.#items.length);
     this.#render();
@@ -107,8 +111,12 @@ export class Suggest {
     else this.#input.removeAttribute("aria-activedescendant");
   }
 
+  /**
+   * @param {Suggestion} item
+   * @param {number} i
+   */
   #itemHtml(item, i) {
-    const { icon, label } = typeByKey.get(item.type);
+    const { icon, label } = /** @type {typeof TYPES[number]} */ (typeByKey.get(item.type));
     const isActive = i === this.#active;
     return html`<li class="sg-item${isActive ? " is-active" : ""}" id="sg-${i}" role="option" data-i="${i}" aria-selected="${isActive}">
       ${svg(icon)}<span class="sg-label">${highlight(item.label, this.#input.value)}</span>

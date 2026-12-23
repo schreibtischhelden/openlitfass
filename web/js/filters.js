@@ -11,6 +11,8 @@ import { Suggest } from "./ui/suggest.js";
 import { syncToolbar } from "./ui/toolbar.js";
 import { refreshList, renderList } from "./views/list.js";
 
+/** @typedef {import("./lib/filter.js").Attribute} Attribute */
+
 // With many results drawing the list takes far longer than a keystroke, so
 // it waits for a pause. 300 ms is more than the usual time between two keys
 // (about 240 ms).
@@ -77,12 +79,14 @@ export function canStepRange(dir) {
 /** @param {1 | -1} dir */
 export function stepRange(dir) { setRange(state.period, stepDay(state.period, currentRange(), dir)); }
 
+/** @param {string} text */
 function setSearch(text) {
   el.searchInput.value = text;
   state.search = text.toLowerCase();
   el.searchClear.hidden = !text;
 }
 
+/** @param {string | undefined} group data-clear of the button. */
 function clearGroup(group) {
   if (group === "categories") state.categoriesOn.clear();
   if (group === "quick") state.attrsOn.clear();
@@ -142,16 +146,17 @@ function bindSearch() {
   });
 }
 
+/** @param {Event} e */
 function onToolbarClick(e) {
-  const button = e.target.closest("button");
+  const button = /** @type {Element} */ (e.target).closest("button");
   if (!button || button.disabled) return;
   const { removeCategory, removeAttr, removeNear, removeNearSort, today, step } = button.dataset;
   if (button === el.filterToggle) toggleFilterPanel();
   else if (today !== undefined) setRange(state.period, todayISO());
-  else if (step !== undefined) stepRange(Number(step));
+  else if (step !== undefined) stepRange(/** @type {1 | -1} */ (Number(step)));
   else {
     if (removeCategory !== undefined) state.categoriesOn.delete(removeCategory);
-    if (removeAttr !== undefined) state.attrsOn.delete(removeAttr);
+    if (removeAttr !== undefined) state.attrsOn.delete(/** @type {Attribute} */ (removeAttr));
     if (removeNear !== undefined) state.near.radius = 0;
     if (removeNearSort !== undefined) state.near.sort = false;
     applyFilters();
@@ -161,7 +166,7 @@ function onToolbarClick(e) {
 function bindToolbar() {
   el.dateNav.addEventListener("click", onToolbarClick);
   // Without showPicker the click reaches the invisible date input on top.
-  el.dateNav.querySelector(".date-label").addEventListener("click", (e) => {
+  /** @type {HTMLElement} */ (el.dateNav.querySelector(".date-label")).addEventListener("click", (e) => {
     if (state.search) { e.preventDefault(); return; }
     if (!el.dateInput.showPicker) return;
     e.preventDefault();
@@ -172,17 +177,19 @@ function bindToolbar() {
   });
 }
 
+/** @param {Event} e */
 function onPanelClick(e) {
-  const clear = e.target.closest("[data-clear]");
+  const target = /** @type {Element} */ (e.target);
+  const clear = /** @type {HTMLElement | null} */ (target.closest("[data-clear]"));
   if (clear) { clearGroup(clear.dataset.clear); return; }
-  const { period, near: distance, category, attr } = e.target.closest(".chip")?.dataset ?? {};
-  if (period) setRange(period, currentRange().from);
+  const { period, near: distance, category, attr } = /** @type {HTMLElement | null} */ (target.closest(".chip"))?.dataset ?? {};
+  if (period) setRange(/** @type {import("./lib/dates.js").Period} */ (period), currentRange().from);
   else if (distance) near.toggle(distance);
   else if (category || attr) {
     if (category) {
       const members = (state.groupMembers.get(category) || []).map((c) => c.name);
       toggleCategory(state.categoriesOn, category, state.categoryGroup, members);
-    } else if (!state.attrsOn.delete(attr)) state.attrsOn.add(attr);
+    } else if (!state.attrsOn.delete(/** @type {Attribute} */ (attr))) state.attrsOn.add(/** @type {Attribute} */ (attr));
     applyFilters({ scroll: false });
   }
 }
@@ -204,8 +211,8 @@ export function bindFilters() {
   bindToolbar();
   el.filterPanel.addEventListener("click", onPanelClick);
   el.viewList.addEventListener("click", (e) => {
-    const { id } = e.target.closest("button") ?? {};
-    if (id && Object.hasOwn(LIST_BUTTONS, id)) LIST_BUTTONS[id]();
+    const { id } = /** @type {Element} */ (e.target).closest("button") ?? {};
+    if (id && Object.hasOwn(LIST_BUTTONS, id)) LIST_BUTTONS[/** @type {keyof typeof LIST_BUTTONS} */ (id)]();
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !el.filterPanel.hidden) toggleFilterPanel(false);

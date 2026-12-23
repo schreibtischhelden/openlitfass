@@ -108,22 +108,26 @@ function loadData() {
    version for days. Open pages keep working, because they load all their
    modules at the start and nothing from the shell later. Whoever adds a
    dynamic import() has to reconsider this. */
-self.addEventListener("install", (event) => {
-  event.waitUntil(Promise.all([loadShell(), loadData()]).then(() => self.skipWaiting()));
+// The worker's own type of self; TypeScript only knows the shared one.
+const worker = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
+
+worker.addEventListener("install", (event) => {
+  event.waitUntil(Promise.all([loadShell(), loadData()]).then(() => worker.skipWaiting()));
 });
 
-self.addEventListener("activate", (event) => {
+worker.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys
         .filter((k) => k.startsWith("openlitfass-") && k !== CACHE && k !== DATA_CACHE)
         .map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+      .then(() => worker.clients.claim())
   );
 });
 
 /* Renews the start page in the background, so that the next visit does not
    begin with a first day from days ago. Offline the old copy stays. */
+/** @param {Request | string} req */
 function refreshPage(req) {
   return fetch(req)
     .then((res) => {
@@ -134,6 +138,7 @@ function refreshPage(req) {
 
 /* Resolves only when the whole body is here: a connection can also hang after
    the headers. */
+/** @param {Request} req */
 async function loadFresh(req) {
   const res = await fetch(req, { signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS) });
   await res.clone().arrayBuffer();
@@ -142,6 +147,10 @@ async function loadFresh(req) {
 
 /* Keeps a 404 (e.g. places.json removed) but no server error, which would
    overwrite the last known data. */
+/**
+ * @param {Request} req
+ * @param {Response} res
+ */
 async function keepData(req, res) {
   if (!res.ok && res.status !== 404) return;
   const copy = res.clone();
@@ -150,6 +159,7 @@ async function keepData(req, res) {
 
 /* New data, or the older copy when the network fails or takes too long. The
    request goes on in that case, so the next visit has the new data. */
+/** @param {FetchEvent} event */
 function answerData(event) {
   const req = event.request;
   const fresh = loadFresh(req);
@@ -170,12 +180,13 @@ function answerData(event) {
    with a campaign parameter, the start address of an installed app). Only
    "./" is in the cache: serve redirects "index.html" there, and the browser
    refuses a redirected response for a navigation. */
+/** @param {URL} url */
 function isStartPage(url) {
-  const start = new URL("./", self.location);
+  const start = new URL("./", /** @type {string} */ (/** @type {unknown} */ (self.location)));
   return url.pathname === start.pathname || url.pathname === `${start.pathname}index.html`;
 }
 
-self.addEventListener("fetch", (event) => {
+worker.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
@@ -187,7 +198,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   const navigation = req.mode === "navigate";
-  const page = navigation && isStartPage(url) ? new URL("./", self.location).href : req;
+  const page = navigation && isStartPage(url) ? new URL("./", /** @type {string} */ (/** @type {unknown} */ (self.location))).href : req;
 
   const cached = caches.match(page);
   event.respondWith(cached.then((hit) =>

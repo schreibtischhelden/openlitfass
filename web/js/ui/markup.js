@@ -6,7 +6,7 @@ import { html, isExternal, safeUrl } from "../lib/html.js";
 import { mountImages } from "./image.js";
 import { mountMaps } from "./map.js";
 
-const classAttr = (className) => (className ? html` class="${className}"` : "");
+const classAttr = (/** @type {string | undefined} */ className) => (className ? html` class="${className}"` : "");
 
 
 /**
@@ -48,7 +48,7 @@ export function siteLink(url, content, className) {
  * One line of the facts of an event or a place.
  *
  * @param {string[]} paths Icon.
- * @param {import("../lib/html.js").Html | string} content
+ * @param {import("../lib/html.js").Html | string | (import("../lib/html.js").Html | string)[]} content
  * @returns {import("../lib/html.js").Html}
  */
 export function fact(paths, content) { return html`<li>${svg(paths)}<div>${content}</div></li>`; }
@@ -90,7 +90,7 @@ export function setPressed(button, on) {
  *
  * @param {number} lat
  * @param {number} lon
- * @param {string} label
+ * @param {string | undefined} label
  * @returns {import("../lib/html.js").Html | ""} "" without coordinates (0/0 counts as none).
  */
 export function mapSnippet(lat, lon, label) {

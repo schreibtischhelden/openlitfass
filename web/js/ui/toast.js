@@ -10,7 +10,7 @@ let timer = 0;
  */
 export function toast(text) {
   // An open dialog blocks the rest of the page, so it has a box of its own.
-  const box = document.querySelector("dialog[open] .toast") ?? document.getElementById("toast");
+  const box = /** @type {Element} */ (document.querySelector("dialog[open] .toast") ?? document.getElementById("toast"));
   box.textContent = text;
   clearTimeout(timer);
   timer = setTimeout(() => {

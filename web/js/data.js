@@ -9,6 +9,7 @@
 // copy sw.js answers much earlier.
 const TIMEOUT_MS = 30 * 1000;
 
+/** @param {string} path */
 async function getJSON(path) {
   const res = await fetch(path, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new Error(`${path}: ${res.status}`);

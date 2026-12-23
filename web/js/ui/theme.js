@@ -7,7 +7,7 @@ import { settings } from "../device-settings.js";
 import { t } from "../i18n.js";
 
 const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
-const button = () => document.getElementById("themeToggle");
+const button = () => /** @type {HTMLElement} */ (document.getElementById("themeToggle"));
 
 function isDark() {
   const theme = document.documentElement.getAttribute("data-theme");

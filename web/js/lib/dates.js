@@ -57,6 +57,7 @@ export function minutesOfDay(d) {
 }
 
 const zoneFormats = new Map();
+/** @param {string} timeZone */
 function zoneFormat(timeZone) {
   if (!zoneFormats.has(timeZone)) {
     let format = null;
@@ -83,13 +84,14 @@ function zoneFormat(timeZone) {
 export function zonedNow(timeZone, now = new Date()) {
   const format = zoneFormat(timeZone);
   if (!format) return now;
-  const p = {};
+  const p = /** @type {Record<string, number>} */ ({});
   for (const part of format.formatToParts(now)) p[part.type] = Number(part.value);
   return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
 }
 
 // End of an event in minutes; an end before the start means "past midnight"
 // and counts until the end of the day, as does an all-day event.
+/** @param {{ startTime?: string, endTime?: string }} ev */
 function endMinutes(ev) {
   const start = minutes(ev.startTime);
   const end = minutes(ev.endTime);
@@ -119,18 +121,18 @@ export function timeState(ev, now) {
  * starts after them. When the list scrolls to the current time they would be
  * above it although they still run, so they float along with the day heading.
  *
- * @param {object[]} events Events of one day.
+ * @param {CalendarEvent[]} events Events of one day.
  * @param {Date} now
- * @returns {object[]}
+ * @returns {CalendarEvent[]}
  */
 export function longRunning(events, now) {
-  const startOf = (ev) => minutes(ev.startTime) ?? -1;
+  const startOf = (/** @type {CalendarEvent} */ ev) => minutes(ev.startTime) ?? -1;
   const held = events.filter((ev) => !ev.cancelled);
   return held.filter((ev) => {
     if (timeState(ev, now) !== "running") return false;
     const next = held
       .filter((n) => startOf(n) > startOf(ev))
-      .reduce((a, n) => (!a || startOf(n) < startOf(a) ? n : a), null);
+      .reduce((a, n) => (!a || startOf(n) < startOf(a) ? n : a), /** @type {CalendarEvent | null} */ (null));
     return next !== null && endMinutes(ev) > endMinutes(next);
   });
 }
@@ -151,6 +153,7 @@ export function periodStart(period, day) {
   return iso(addDays(d, weekday === 0 ? -1 : 6 - weekday));
 }
 
+/** @param {Period} period */
 function periodLength(period) {
   return period === "woche" ? 7 : period === "wochenende" ? 2 : 1;
 }

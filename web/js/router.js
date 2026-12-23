@@ -15,11 +15,16 @@ import { renderPlace } from "./views/place.js";
 import { renderPlaces } from "./views/places.js";
 import { renderSettings } from "./views/settings.js";
 
-const shownEvent = () => state.byId.get(state.detailId);
-const shownPlace = () => state.placeById.get(state.placeId);
+/** @typedef {import("./lib/route.js").View} View */
+/** @typedef {"viewList" | "viewDetail" | "viewPlaces" | "viewPlace" | "viewAbout" | "viewSettings"} ViewElement */
+
+// Only for their views, so exists() has found the event or place.
+const shownEvent = () => /** @type {CalendarEvent} */ (state.byId.get(state.detailId));
+const shownPlace = () => /** @type {Place} */ (state.placeById.get(state.placeId));
 
 // Per view: its element, the entry of the bottom navigation, how to draw it,
 // its name in the title of the page.
+/** @type {Record<View, { element: ViewElement, nav: string, render: () => void, label: () => string }>} */
 const VIEWS = {
   list: { element: "viewList", nav: "list", render: showList, label: () => "" },
   saved: { element: "viewList", nav: "saved", render: showList, label: () => t("list.savedHeading") },
@@ -34,7 +39,8 @@ const VIEWS = {
 };
 
 // Links to events and places that are gone lead to the list.
-function exists({ view, id }) {
+/** @param {ReturnType<typeof parseRoute>} target */
+function exists({ view, id = "" }) {
   if (view === "detail") return state.byId.has(id);
   if (view === "place") return state.placeById.has(id);
   return view !== "places" || state.places.length > 0;
@@ -49,6 +55,10 @@ function currentHash() {
   return id;
 }
 
+/**
+ * @param {View} view
+ * @param {View} from
+ */
 function scrollFor(view, from) {
   if (view === "list" || view === "saved") {
     if (from !== "detail") scrollToNow();
@@ -58,6 +68,10 @@ function scrollFor(view, from) {
 }
 
 // "page" for the entry of the view itself, "true" when it only leads there.
+/**
+ * @param {View} view
+ * @param {string} nav
+ */
 function markNavigation(view, nav) {
   for (const item of el.navItems) {
     const isActive = item.dataset.view === nav;
@@ -68,22 +82,30 @@ function markNavigation(view, nav) {
 }
 
 // Link that opened the view the visitor comes back from.
+/**
+ * @param {View} view
+ * @param {View} from
+ */
 function openerLink(view, from) {
   let hash = "";
   if (from === "detail" && (view === "list" || view === "saved")) hash = state.openedId;
   if (from === "place" && view === "places") hash = `ort/${state.placeId}`;
   if (!hash) return undefined;
-  const cards = el[VIEWS[view].element].querySelectorAll(".event-card");
+  const cards = /** @type {NodeListOf<HTMLAnchorElement>} */ (el[VIEWS[view].element].querySelectorAll(".event-card"));
   return [...cards].find((card) => decodeHash(card.hash) === hash);
 }
 
 // A keyboard or a screen reader goes on at the new content: at the heading, or
 // after "back" at the link the visitor left from.
+/**
+ * @param {View} view
+ * @param {View} from
+ */
 function moveFocus(view, from) {
   // Opening the search from another view leads to the list.
   if (view === "list" && document.activeElement === el.searchInput) return;
   const link = openerLink(view, from);
-  if (!link) { focusText(el[VIEWS[view].element].querySelector("h1")); return; }
+  if (!link) { focusText(/** @type {HTMLElement} */ (el[VIEWS[view].element].querySelector("h1"))); return; }
   link.focus({ preventScroll: true });
   const { top, bottom } = link.getBoundingClientRect();
   if (bottom < 0 || top > window.innerHeight) link.scrollIntoView({ block: "center" });
@@ -99,15 +121,15 @@ export function route() {
   // Without a period in the address the last one stays.
   if (target.period) {
     state.period = target.period;
-    state.anchor = periodStart(target.period, target.day);
+    state.anchor = periodStart(target.period, /** @type {string} */ (target.day));
   }
   state.view = view;
-  if (view === "place") state.placeId = target.id;
+  if (view === "place") state.placeId = /** @type {string} */ (target.id);
   if (view === "detail") {
-    state.detailId = target.id;
+    state.detailId = /** @type {string} */ (target.id);
     if (from !== "detail") {
       state.detailFrom = from;
-      state.openedId = target.id;
+      state.openedId = state.detailId;
     }
   }
 

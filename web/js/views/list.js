@@ -11,12 +11,17 @@ import { focusKey, restoreFocus } from "../ui/focus.js";
 import { updateColumns } from "../ui/layout.js";
 
 // What the list shows since the last renderList, for refreshList.
-const drawn = { today: "", events: [], head: "", count: "" };
+const drawn = { today: "", events: /** @type {CalendarEvent[]} */ ([]), head: "", count: "" };
 
 const isSavedView = () => state.view === "saved";
 
+/**
+ * @param {string} id
+ * @param {string} label
+ */
 function linkButton(id, label) { return html`<button type="button" class="link-btn" id="${id}">${label}</button>`; }
 
+/** @param {CalendarEvent[]} events */
 function countText(events) {
   const cancelled = events.filter((ev) => ev.cancelled).length;
   return [
@@ -26,6 +31,10 @@ function countText(events) {
   ].filter(Boolean).join(" · ");
 }
 
+/**
+ * @param {CalendarEvent[]} events
+ * @param {number} noCoords
+ */
 function renderResultCount(events, noCoords) {
   const isLater = !isSavedView() && !state.search && currentRange().from > todayISO();
   const hasCount = events.length > 0 || isLater;
@@ -41,12 +50,22 @@ function renderResultCount(events, noCoords) {
 }
 
 // Heading of a day, for today with the strip of the long events.
+/**
+ * @param {string} day
+ * @param {CalendarEvent[]} events
+ * @param {Date} now
+ */
 function headHtml(day, events, now) {
   const heading = html`<h2 class="day-heading">${dayHeading(day, now)}</h2>`;
   const long = day === iso(now) ? longRunning(events, now) : [];
   return long.length ? html`<div class="day-sticky">${heading}${longStripHtml(long)}</div>` : heading;
 }
 
+/**
+ * @param {string} day
+ * @param {CalendarEvent[]} events
+ * @param {Date} now
+ */
 function dayHtml(day, events, now) {
   const today = iso(now);
   return html`<section class="day-group"${day === today ? " data-today" : ""} aria-label="${longDate(day)}">
@@ -65,6 +84,7 @@ function emptyMessage() {
   return { title: t("list.emptyNoData"), hint: t("list.emptyNoDataHint") };
 }
 
+/** @param {boolean} isEmpty */
 function renderEmpty(isEmpty) {
   el.empty.hidden = !isEmpty;
   if (!isEmpty) return;
@@ -95,6 +115,7 @@ export function renderList() {
 
 // Runs a change of the list; the focused control keeps the focus and its
 // place on the screen, if it is still there afterwards.
+/** @param {() => void} change */
 function keepFocus(change) {
   const key = focusKey(el.groups);
   change();
@@ -110,12 +131,12 @@ export function refreshList() {
   if (iso(now) !== drawn.today) { keepFocus(renderList); return; }
   const group = el.groups.querySelector("[data-today]");
   if (!group) return;
-  group.querySelectorAll(".event-card").forEach((card, i) => { updateCardStatus(card, drawn.events[i], now); });
+  /** @type {NodeListOf<HTMLElement>} */ (group.querySelectorAll(".event-card")).forEach((card, i) => { updateCardStatus(card, drawn.events[i], now); });
   const head = headHtml(drawn.today, drawn.events, now);
   if (String(head) === drawn.head) return;
   drawn.head = String(head);
   keepFocus(() => {
-    replaceHtml(group.firstElementChild, head);
+    replaceHtml(/** @type {Element} */ (group.firstElementChild), head);
     updateLongStrip();
   });
 }

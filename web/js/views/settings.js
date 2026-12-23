@@ -10,7 +10,10 @@ import { syncSavedCount } from "../ui/cards.js";
 import { syncThemeToggle } from "../ui/theme.js";
 import { toast } from "../ui/toast.js";
 
+/** @typedef {import("../device-settings.js").Setting} Setting */
+
 const EXTERNAL = [["click", t("settings.externalClick")], ["auto", t("settings.externalAuto")], ["off", t("settings.externalOff")]];
+/** @type {Record<Setting, string[][]>} */
 const CHOICES = {
   theme: [["system", t("settings.themeSystem")], ["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]],
   maps: EXTERNAL,
@@ -18,6 +21,11 @@ const CHOICES = {
 };
 
 // syncChoices shows which one is chosen.
+/**
+ * @param {Setting} name
+ * @param {string} label
+ * @param {string} [hint]
+ */
 function settingHtml(name, label, hint) {
   const chips = CHOICES[name].map(([value, text]) =>
     html`<label class="chip"><input type="radio" class="sr-only" name="setting-${name}" value="${value}">${text}</label>`);
@@ -26,6 +34,7 @@ function settingHtml(name, label, hint) {
     <div class="fp-chips">${chips}</div></fieldset>`;
 }
 
+/** @param {string} value */
 function savedEventsLabel(value) {
   let count = 0;
   try {
@@ -35,12 +44,17 @@ function savedEventsLabel(value) {
   return t("storage.savedEvents", { count });
 }
 
+/**
+ * @param {string} key
+ * @param {string} value
+ */
 function entryLabel(key, value) {
   if (key === "openlitfass:settings") return t("storage.settings");
   if (key === "openlitfass:theme") return t("storage.legacyTheme");
   return key.startsWith("openlitfass:saved:") ? savedEventsLabel(value) : t("storage.otherEntry");
 }
 
+/** @param {{ key: string, value: string }} entry */
 function entryHtml({ key, value }) {
   const size = new Blob([key + value]).size;
   return html`<li><span>${entryLabel(key, value)}<br><small><code>${key}</code> · ${sizeText(size)}</small></span>
@@ -54,11 +68,12 @@ function storageHtml() {
 
 function syncChoices() {
   $("settingsReadOnly").hidden = !settings.readOnly;
-  for (const input of el.viewSettings.querySelectorAll("[data-setting] input")) {
-    const isChosen = input.value === settings.get(input.closest("[data-setting]").dataset.setting);
+  for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (el.viewSettings.querySelectorAll("[data-setting] input"))) {
+    const group = /** @type {HTMLElement} */ (input.closest("[data-setting]"));
+    const isChosen = input.value === settings.get(/** @type {Setting} */ (group.dataset.setting));
     input.checked = isChosen;
     input.disabled = settings.readOnly;
-    input.closest(".chip").classList.toggle("is-active", isChosen);
+    /** @type {Element} */ (input.closest(".chip")).classList.toggle("is-active", isChosen);
   }
 }
 
@@ -80,6 +95,7 @@ export function renderSettings() {
 
 // Changes only what depends on the settings: the radio button or the button
 // just used keeps the keyboard focus.
+/** @param {string} message */
 function showChange(message) {
   syncThemeToggle();
   syncChoices();
@@ -87,10 +103,11 @@ function showChange(message) {
   toast(message);
 }
 
+/** @param {HTMLElement} button */
 function removeEntry(button) {
-  const removeButtons = () => [...el.viewSettings.querySelectorAll("[data-remove]")];
+  const removeButtons = () => [.../** @type {NodeListOf<HTMLElement>} */ (el.viewSettings.querySelectorAll("[data-remove]"))];
   const position = removeButtons().indexOf(button);
-  const key = button.dataset.remove;
+  const key = /** @type {string} */ (button.dataset.remove);
   settings.remove(key);
   if (key === saved.key) forgetSaved();
   showChange(t("storage.deleted"));
@@ -106,15 +123,17 @@ function forgetSaved() {
 /** Binds the choices and the delete buttons. */
 export function bindSettings() {
   el.viewSettings.addEventListener("change", (e) => {
-    const group = e.target.closest("input[type=radio]")?.closest("[data-setting]");
-    if (!group) return;
-    settings.set(group.dataset.setting, e.target.value);
+    const radio = /** @type {HTMLInputElement | null} */ (/** @type {Element} */ (e.target).closest("input[type=radio]"));
+    const group = /** @type {HTMLElement | null | undefined} */ (radio?.closest("[data-setting]"));
+    if (!radio || !group) return;
+    settings.set(/** @type {Setting} */ (group.dataset.setting), radio.value);
     showChange(t("settings.saved"));
   });
   el.viewSettings.addEventListener("click", (e) => {
-    const remove = e.target.closest("[data-remove]");
+    const target = /** @type {Element} */ (e.target);
+    const remove = /** @type {HTMLElement | null} */ (target.closest("[data-remove]"));
     if (remove) removeEntry(remove);
-    else if (e.target.closest("#clearAllData") && window.confirm(t("storage.clearConfirm"))) {
+    else if (target.closest("#clearAllData") && window.confirm(t("storage.clearConfirm"))) {
       settings.clearAll().then(() => {
         forgetSaved();
         showChange(t("storage.cleared"));

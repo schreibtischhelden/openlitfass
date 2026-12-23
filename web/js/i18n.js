@@ -52,4 +52,5 @@ export const locale = page.locale;
  * @type {(key: string, params?: Record<string, string | number>) => string}
  *   A numeric "count" chooses between key.one and key.other.
  */
-export const t = createTranslator(page.locale, CATALOGUES[page.language], DE);
+export const t = createTranslator(page.locale,
+  /** @type {Record<string, Record<string, string>>} */ (CATALOGUES)[page.language], DE);

@@ -17,10 +17,11 @@ export function focusKey(root) {
   const name = NAMES.find((attribute) => active.hasAttribute(attribute));
   if (!name) return null;
   // The strip of long events links to the same addresses as the cards.
+  const value = CSS.escape(/** @type {string} */ (active.getAttribute(name)));
   const type = active.classList[0] ? `.${CSS.escape(active.classList[0])}` : "";
   return {
-    selector: `${type}[${name}="${CSS.escape(active.getAttribute(name))}"]`,
-    fallback: `[${name}="${CSS.escape(active.getAttribute(name))}"]`,
+    selector: `${type}[${name}="${value}"]`,
+    fallback: `[${name}="${value}"]`,
     top: active.getBoundingClientRect().top
   };
 }
@@ -34,7 +35,7 @@ export function focusKey(root) {
  * @param {FocusKey} key
  */
 export function restoreFocus(root, { selector, fallback, top }) {
-  const visible = (query) => [...root.querySelectorAll(query)].find((e) => e.getClientRects().length > 0);
+  const visible = (/** @type {string} */ query) => [.../** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(query))].find((e) => e.getClientRects().length > 0);
   const same = visible(selector);
   const target = same ?? visible(fallback);
   if (!target || target === document.activeElement) return;

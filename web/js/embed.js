@@ -24,22 +24,28 @@ function applyDesign() {
   if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(accent)) root.style.setProperty("--color-accent-500", accent);
 }
 
+/** @param {string} name */
 function positive(name) {
-  const n = parseInt(params.get(name), 10);
+  const n = parseInt(params.get(name) ?? "", 10);
   return n > 0 ? n : 0;
 }
 
+/** @param {Date} d */
 function isoDate(d) {
-  const pad = (n) => String(n).padStart(2, "0");
+  const pad = (/** @type {number} */ n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 const cats = params.getAll("kategorie").map((c) => c.trim().toLowerCase()).filter(Boolean);
 const place = (params.get("ort") || "").trim().toLowerCase();
 
+// build-site sets data-kategorie, data-ort and data-ortname on every entry
+// (templates/embed.html).
+/** @param {HTMLElement} li */
 function matches(li) {
-  return (!cats.length || li.dataset.kategorie.toLowerCase().split("|").some((c) => cats.includes(c))) &&
-    (!place || li.dataset.ort.toLowerCase() === place || li.dataset.ortname.toLowerCase().includes(place));
+  const { kategorie = "", ort = "", ortname = "" } = li.dataset;
+  return (!cats.length || kategorie.toLowerCase().split("|").some((c) => cats.includes(c))) &&
+    (!place || ort.toLowerCase() === place || ortname.toLowerCase().includes(place));
 }
 
 function filter() {
@@ -49,41 +55,43 @@ function filter() {
   const today = isoDate(now);
   const until = days ? isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days)) : "";
   let shown = 0;
-  for (const day of document.querySelectorAll(".day-group")) {
-    const date = day.dataset.date;
+  for (const day of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".day-group"))) {
+    const date = day.dataset.date ?? "";
     const inRange = date >= today && (!until || date < until);
     let inDay = 0;
-    for (const li of day.querySelectorAll("li")) {
+    for (const li of /** @type {NodeListOf<HTMLElement>} */ (day.querySelectorAll("li"))) {
       const ok = inRange && shown < limit && matches(li);
       li.hidden = !ok;
       if (ok) { shown++; inDay++; }
     }
     day.hidden = inDay === 0;
   }
-  document.getElementById("embedEmpty").hidden = shown > 0;
+  /** @type {HTMLElement} */ (document.getElementById("embedEmpty")).hidden = shown > 0;
 }
 
 // Path of the feed for exactly one category or one place, or "".
+/** @param {HTMLElement} link */
 function feedPath(link) {
   if (cats.length === 1 && !place) {
-    let byName = {};
+    let byName = /** @type {Record<string, string>} */ ({});
     try { byName = JSON.parse(link.dataset.kategorien || "{}"); } catch { /* no feeds per category */ }
     return Object.hasOwn(byName, cats[0]) ? byName[cats[0]] : "";
   }
   if (place && !cats.length && link.dataset.orte) {
     // Only a place id has a feed, a part of the name does not.
-    const li = [...document.querySelectorAll("li[data-ort]")].find((item) => item.dataset.ort.toLowerCase() === place);
-    if (li && /^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$/.test(li.dataset.ort)) return `${link.dataset.orte}${li.dataset.ort}.ics`;
+    const items = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("li[data-ort]"))];
+    const id = items.find((item) => item.dataset.ort?.toLowerCase() === place)?.dataset.ort;
+    if (id && /^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$/.test(id)) return `${link.dataset.orte}${id}.ics`;
   }
   return "";
 }
 
 function subscribeLink() {
-  const link = document.getElementById("embedSubscribe");
+  const link = /** @type {HTMLAnchorElement | null} */ (document.getElementById("embedSubscribe"));
   if (!link) return;
   const path = feedPath(link);
-  if (path) link.textContent = link.dataset.filteredLabel;
-  link.href = new URL(path || link.getAttribute("href"), location.href).href.replace(/^https?:/i, "webcal:");
+  if (path) link.textContent = link.dataset.filteredLabel ?? "";
+  link.href = new URL(path || /** @type {string} */ (link.getAttribute("href")), location.href).href.replace(/^https?:/i, "webcal:");
 }
 
 // Measures the content (body), not the document: scrollHeight is never
@@ -104,4 +112,4 @@ filter();
 subscribeLink();
 reportHeight();
 if ("ResizeObserver" in window) new ResizeObserver(reportHeight).observe(document.body);
-else window.addEventListener("resize", reportHeight);
+else /** @type {Window} */ (window).addEventListener("resize", reportHeight);
