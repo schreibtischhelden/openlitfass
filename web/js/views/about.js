@@ -41,7 +41,7 @@ export function renderAbout() {
     <h2>${t("about.feedback")}</h2>
     ${site.issuesUrl ? feedbackHtml(t("about.feedbackSite"), site.issuesUrl) : ""}
     ${feedbackHtml(t("about.feedbackCore"), CORE_ISSUES_URL)}
-    <p style="margin-top:var(--space-5)"><small>${extLink(CORE_HOMEPAGE, t("about.poweredBy"))}</small></p>`);
+    <p class="about__core"><small>${extLink(CORE_HOMEPAGE, t("about.poweredBy"))}</small></p>`);
 }
 
 /** Fills the footer of the page. */

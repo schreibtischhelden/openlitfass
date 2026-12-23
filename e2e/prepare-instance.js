@@ -42,6 +42,10 @@ const places = {
 };
 writeFileSync(join(out, 'places.json'), JSON.stringify(places, null, 2));
 
+// A page of the instance itself, as existing instances have them.
+writeFileSync(join(out, 'site', 'hinweis.html'),
+  '<!DOCTYPE html><html lang="de"><title>Hinweis</title><p style="color:rgb(1, 2, 3)">Hinweis</p></html>\n');
+
 // Guards the tests against an example data set that no longer fits them.
 if (!data.events.some((event) => event.date === date)) {
   console.error(`no example event on ${FIRST_DAY}: adjust FIRST_DAY and the specs`);

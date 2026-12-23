@@ -103,6 +103,9 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	if err != nil {
 		return err
 	}
+	if hasInlineStyle(logo) {
+		l.Warn("site/logo.svg has inline styles, so the pages allow them (Content-Security-Policy); presentation attributes such as fill=\"…\" avoid that")
+	}
 	fav, err := makeFavicon(logo, inst.Config.ThemeColor)
 	if err != nil {
 		return fmt.Errorf("favicon: %w", err)

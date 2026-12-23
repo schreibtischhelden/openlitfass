@@ -86,9 +86,9 @@ type Server struct {
 	// limits override Limits in tests.
 	limits serverLimits
 
-	current atomic.Pointer[string] // live build directory
-	policy  atomic.Pointer[string] // ContentPolicy of the live build
-	conns   atomic.Pointer[connLimiter]
+	current  atomic.Pointer[string]        // live build directory
+	policies atomic.Pointer[site.Policies] // policies of the live build
+	conns    atomic.Pointer[connLimiter]
 	// draining is set when shutdown starts: /healthz then answers 503 so a
 	// load balancer stops sending visitors while open requests finish.
 	draining atomic.Bool
@@ -170,12 +170,11 @@ func (s *Server) Rebuild() error {
 		// The files without a .gz version are served as they are.
 		s.log().Warn("build not fully compressed", slog.String("dir", dir), logging.Err(err))
 	}
-	_, statErr := os.Stat(filepath.Join(dir, site.CustomScriptFile))
-	policy := site.ContentPolicy()
-	if statErr == nil {
-		policy = site.ContentPolicyWithCustomScript()
+	policies, err := site.PoliciesOf(s.Instance, s.WebDir, dir)
+	if err != nil {
+		return fmt.Errorf("content security policy: %w", err)
 	}
-	s.policy.Store(&policy)
+	s.policies.Store(&policies)
 	old := s.current.Swap(&dir)
 	ev := s.loadEventStats()
 	s.mu.Lock()
@@ -573,12 +572,11 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		setCacheHeaders(w, r.URL.Path)
-		policy := s.policy.Load()
-		if policy == nil {
-			strict := site.ContentPolicy()
-			policy = &strict
+		policies := s.policies.Load()
+		if policies == nil {
+			policies = &site.Policies{}
 		}
-		securityHeaders(w, r.URL.Path, *policy)
+		securityHeaders(w, r.URL.Path, policies.For(r.URL.Path))
 		serveFile(w, r, noListing{http.Dir(*dir)})
 	})
 	return s.countRequests(checkRequest(mux))

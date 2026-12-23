@@ -257,6 +257,7 @@ button { font: inherit; }
 .btn--primary:hover { filter: brightness(1.1); }
 .btn-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .btn-row .btn { flex: 1 1 140px; }
+.btn-row + .btn-row { margin-top: var(--space-2); }
 
 /* ---------- Footer ---------- */
 .site-footer {

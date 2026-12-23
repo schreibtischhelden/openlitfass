@@ -121,7 +121,7 @@ function buttonsHtml(ev) {
     ${ics ? html`<a class="btn" id="detailIcs" href="${safeUrl(ics)}" download="${ev.id}.ics">${svg(ICON.calendarPlus)} ${t("event.addToCalendar")}</a>` : ""}
     <button type="button" class="btn" id="detailShare">${svg(ICON.share)} ${t("event.share")}</button></div>
     ${ev.url && !isSelfLink(ev.url)
-      ? html`<div class="btn-row" style="margin-top:var(--space-2)">${extLink(ev.url, t("event.toOrganiser"), "btn btn--primary")}</div>`
+      ? html`<div class="btn-row">${extLink(ev.url, t("event.toOrganiser"), "btn btn--primary")}</div>`
       : ""}`;
 }
 
