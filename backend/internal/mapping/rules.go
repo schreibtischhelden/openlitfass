@@ -338,8 +338,8 @@ func BuildEvent(item interface{}, m *Rules, sourceName string, clk model.Clock) 
 		if hasClock { // a date-only layout matched: all-day event
 			ev.StartTime = startTime
 			if end, endClock, ok := m.End.resolveTimeClock(item, clk); ok && endClock && end.After(start) {
-				_, endTime := clk.LocalParts(end)
-				ev.EndTime = endTime
+				endDate, endTime := clk.LocalParts(end)
+				ev.EndTime = model.EndClock(date, startTime, endDate, endTime)
 			}
 		}
 	} else {

@@ -79,14 +79,77 @@ func TestRender_AllDayEventHasNoTimezone(t *testing.T) {
 	}
 }
 
-func TestRender_EndBeforeStartIsDropped(t *testing.T) {
-	e := model.Event{ID: "party-1", Title: "Party", Date: "2026-12-20", StartTime: "22:00", EndTime: "02:00"}
-
-	lines := unfold(Render(cal(false, e)))
-
-	if count(lines, "DTEND") != 0 {
-		t.Errorf("DTEND for an end past midnight: %v", lines)
+func TestRender_EndAfterMidnightIsOnTheFollowingDay(t *testing.T) {
+	cases := []struct {
+		name, date, start, end, wantStart, wantEnd string
+	}{
+		{"midnight", "2026-12-20", "22:00", "02:00", "20261220T220000", "20261221T020000"},
+		{"ends at midnight", "2026-12-20", "20:00", "00:00", "20261220T200000", "20261221T000000"},
+		{"end of month", "2027-04-30", "22:00", "02:00", "20270430T220000", "20270501T020000"},
+		{"end of February in a leap year", "2028-02-28", "22:00", "02:00", "20280228T220000", "20280229T020000"},
+		{"end of year", "2026-12-31", "22:00", "02:00", "20261231T220000", "20270101T020000"},
 	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := model.Event{ID: "party-1", Title: "Party", Date: tc.date, StartTime: tc.start, EndTime: tc.end}
+
+			lines := unfold(Render(cal(false, e)))
+
+			has(t, lines, "DTSTART;TZID=Europe/Berlin:"+tc.wantStart)
+			has(t, lines, "DTEND;TZID=Europe/Berlin:"+tc.wantEnd)
+		})
+	}
+}
+
+// A calendar app reads a local time that occurs twice as the first one and
+// one that does not exist with the offset before the gap (RFC 5545 3.3.5),
+// so 22:00–02:00 lasts four hours on both clock-change nights.
+func TestRender_OvernightEventOnClockChangeNights(t *testing.T) {
+	cases := []struct {
+		name, date, onset, wantEnd string
+	}{
+		{"spring", "2027-03-27", "DTSTART:20270328T020000", "20270328T020000"},
+		{"autumn", "2027-10-30", "DTSTART:20271031T030000", "20271031T020000"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := model.Event{ID: "party-1", Title: "Party", Date: tc.date, StartTime: "22:00", EndTime: "02:00"}
+
+			lines := unfold(Render(cal(false, e)))
+
+			has(t, lines, "DTEND;TZID=Europe/Berlin:"+tc.wantEnd)
+			has(t, lines, tc.onset) // the change is in the VTIMEZONE
+		})
+	}
+}
+
+// DTEND must be later than DTSTART (RFC 5545 3.8.2.2); a timed event
+// without one ends when it starts.
+func TestRender_WithoutLaterEndThereIsNoDTEND(t *testing.T) {
+	for name, end := range map[string]string{"end equals start": "22:00", "no end": "", "invalid end": "26:00"} {
+		t.Run(name, func(t *testing.T) {
+			e := model.Event{ID: "party-1", Title: "Party", Date: "2026-12-20", StartTime: "22:00", EndTime: end}
+
+			lines := unfold(Render(cal(false, e)))
+
+			if count(lines, "DTEND") != 0 {
+				t.Errorf("unexpected DTEND: %v", lines)
+			}
+		})
+	}
+}
+
+func TestCollapse_OvernightSeriesEndsOnTheFollowingDay(t *testing.T) {
+	ev := daily("Nachtschicht", "22:00", "2026-12-30", "2026-12-31", "2027-01-01")
+	for i := range ev {
+		ev[i].EndTime = "02:00"
+	}
+
+	lines := unfold(Render(cal(true, ev...)))
+
+	has(t, lines, "DTSTART;TZID=Europe/Berlin:20261230T220000")
+	has(t, lines, "DTEND;TZID=Europe/Berlin:20261231T020000")
+	has(t, lines, "RRULE:FREQ=DAILY;COUNT=3")
 }
 
 func TestRender_Cancelled(t *testing.T) {
