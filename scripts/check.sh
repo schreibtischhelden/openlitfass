@@ -62,7 +62,8 @@
 #   docker ps -a --filter label=openlitfass.checkout
 # npm modules go into anonymous volumes that are removed with their
 # container. Only the caches are shared, all safe for parallel use:
-# ol-gocache, ol-gomod, ol-lintcache and ol-trivycache (volumes).
+# ol-gocache, ol-gomod, ol-lintcache and ol-trivycache (volumes; Trivy runs
+# wait for each other through a lock in it).
 #
 # Works from any directory, in Git Bash on Windows as well. Set GH_TOKEN to
 # let zizmor run its online audits too. With CHECK_SARIF_DIR set (CI),
@@ -225,21 +226,22 @@ check_workflows() {
 		--min-severity low .github example-instance/.github
 }
 
+# All checkouts share one database volume. flock lets one Trivy use it at a
+# time: a second one updating the database crashes the first.
 trivy() {
 	if [ -n "${CHECK_SARIF_DIR:-}" ]; then
-		set -- -v "$CHECK_SARIF_DIR:/out" "$trivy_image" "$@"
+		set -- -v "$CHECK_SARIF_DIR:/out" "$trivy_image" /root/.cache/trivy/openlitfass.lock trivy "$@"
 	else
-		set -- "$trivy_image" "$@"
+		set -- "$trivy_image" /root/.cache/trivy/openlitfass.lock trivy "$@"
 	fi
 	docker run --rm \
 		-v /var/run/docker.sock:/var/run/docker.sock \
 		-v "$host_repo:/src:ro" \
 		-v ol-trivycache:/root/.cache/trivy \
+		--entrypoint flock \
 		"$@"
 }
 
-# --cache-backend memory: Trivy locks its scan cache on disk, so a second
-# run sharing ol-trivycache would fail or wait; the databases stay cached.
 check_image() {
 	docker build -q -t "$CHECK_IMAGE" --label "$checkout_label" -f "$host_repo/Containerfile" "$host_repo" >/dev/null
 	for cmd in fetch build-site serve; do
@@ -249,10 +251,10 @@ check_image() {
 		}
 	done
 	if [ -n "${CHECK_SARIF_DIR:-}" ]; then
-		trivy image --cache-backend memory --scanners vuln --ignore-unfixed --format sarif --output /out/trivy-image.sarif "$CHECK_IMAGE"
+		trivy image --scanners vuln --ignore-unfixed --format sarif --output /out/trivy-image.sarif "$CHECK_IMAGE"
 	fi
 	# Only what can be fixed by an update; unfixed CVEs would block forever.
-	trivy image --cache-backend memory --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$CHECK_IMAGE"
+	trivy image --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$CHECK_IMAGE"
 	trivy config --severity CRITICAL,HIGH --exit-code 1 /src/Containerfile
 }
 
@@ -261,7 +263,7 @@ check_pushed() {
 	failed=""
 	for platform in ${CHECK_PLATFORMS:-linux/amd64 linux/arm64}; do
 		echo "--- $platform"
-		trivy image --cache-backend memory --image-src remote --platform "$platform" \
+		trivy image --image-src remote --platform "$platform" \
 			--scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$CHECK_IMAGE" ||
 			failed="$failed $platform"
 	done
