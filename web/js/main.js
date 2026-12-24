@@ -22,6 +22,7 @@ import { $, bindElements, el, feeds, saved, state, todayISO } from "./state.js";
 import { syncSavedCount, syncStars, toggleStar } from "./ui/cards.js";
 import { buildFilterPanel, syncFilters } from "./ui/filter-panel.js";
 import { focusText } from "./ui/focus.js";
+import "./ui/language-menu.js";
 import { measureSticky, scrollToNow, updateColumns } from "./ui/layout.js";
 import { bindNavigation } from "./ui/navigation.js";
 import { buildNearMenu } from "./ui/near.js";

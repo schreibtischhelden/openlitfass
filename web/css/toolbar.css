@@ -28,6 +28,8 @@
   .search-bar { display: block; order: 0; flex: 1 1 0; min-width: 16rem; max-width: 40rem; padding-bottom: 0; }
   #searchToggle { display: none; }
   #themeToggle { margin-left: auto; }
+  /* The language menu, where there is one, takes the free space instead. */
+  .lang-menu + #themeToggle { margin-left: 0; }
 }
 .search-bar input {
   width: 100%;

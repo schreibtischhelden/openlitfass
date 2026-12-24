@@ -212,7 +212,7 @@
   "backend.path.events": "events",
   "backend.path.places": "places",
   "backend.languageName": "English",
-  "backend.languages.label": "Languages",
+  "backend.language.label": "Language",
   "backend.ogLocale": "en_GB",
 
   "backend.skipLink": "Skip to content",

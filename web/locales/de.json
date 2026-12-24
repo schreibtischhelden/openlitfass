@@ -212,7 +212,7 @@
   "backend.path.events": "termine",
   "backend.path.places": "orte",
   "backend.languageName": "Deutsch",
-  "backend.languages.label": "Sprachen",
+  "backend.language.label": "Sprache",
   "backend.ogLocale": "de_DE",
 
   "backend.skipLink": "Zum Inhalt springen",
