@@ -114,6 +114,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.date-label:focus-within { outline: 2px solid var(--focus-ring, var(--color-accent)); outline-offset: 2px; }
 .date-label svg { width: 16px; height: 16px; flex: 0 0 auto; }
 /* Very narrow phones: drop the calendar icon in the date, otherwise the
    width is not enough for the fixed label. */
