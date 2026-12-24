@@ -5,10 +5,12 @@ name: Image
 # Container Registry as ghcr.io/<owner>/<repo>. Instances never compile
 # anything - their workflow just runs this image (see https://docs.openlitfass.org/?page=setup).
 #
-# Tags: v1.2.3, 1.2 and latest for git tags like v1.2.3 (latest only for a
-# release that is not a pre-release); main, edge (same digest, the newest
-# unreleased build) and sha-<short> for every main build. Pin a version or a
-# digest; latest is the newest release, not main.
+# Tags: v1.2.3, 1.2 and latest for git tags like v1.2.3 (latest only for
+# the highest release version, never a pre-release); main, edge (same digest,
+# the newest unreleased build) and sha-<short> for every main build. Pin a
+# version or a digest; latest is the newest release, not main. A published
+# version is never replaced: the run stops before building
+# (scripts/release-guard.sh).
 #
 # Every push carries an SBOM and BuildKit provenance in the image index and
 # a signed build-provenance attestation (Sigstore, stored with the
@@ -25,13 +27,60 @@ on:
       - 'web/**'
       - 'Containerfile'
       - '.github/workflows/image.yml'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      dry_run_tag:
+        description: "Only check the release guards as if this tag (v1.2.3) pointed here; publishes nothing"
+        type: string
+        required: false
 
 permissions:
   contents: read
 
+# One run per ref at a time, so that two runs cannot both find the version
+# tag of a release absent. A running push is never cancelled.
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  # For a tag: nothing is built unless the commit is on main with green
+  # checks and the version is not published yet (scripts/release-guard.sh).
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      checks: read # results of the required checks
+      packages: read # is the version published already?
+    outputs:
+      latest: ${{ steps.check.outputs.latest }}
+    env:
+      TAG: ${{ inputs.dry_run_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.TAG != ''
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: env.TAG != ''
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: check
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/release-guard.sh check "$TAG" "ghcr.io/$GH_REPO"
+
   image:
+    needs: guard
+    if: ${{ !inputs.dry_run_tag }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -72,8 +121,10 @@ jobs:
             type=sha
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-          # latest: added by the action for release tags only (flavor default).
-          flavor: latest=auto
+            type=raw,value=latest,enable=${{ needs.guard.outputs.latest == 'true' }}
+          # latest: set above, only for the highest release version; the
+          # default (auto) would move it back for an older tag.
+          flavor: latest=false
 
       # Commit, commit time and build time for -version (UTC, RFC 3339).
       - id: buildinfo

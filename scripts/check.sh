@@ -23,7 +23,8 @@
 #                               command on its own and in the one binary
 #   scripts/check.sh vuln       govulncheck
 #
-#   scripts/check.sh workflows  actionlint and zizmor on the workflows
+#   scripts/check.sh workflows  actionlint and zizmor on the workflows, tests
+#                               of scripts/release-guard.sh
 #   scripts/check.sh image      build the image, scan it and the
 #                               Containerfile with Trivy
 #   scripts/check.sh pushed     scan a pushed image with Trivy, every
@@ -208,6 +209,7 @@ workflow_files() {
 }
 
 check_workflows() {
+	sh "$repo/scripts/release-guard.test.sh"
 	# shellcheck disable=SC2046 # word splitting of the file list is wanted
 	docker run --rm -v "$host_repo:/src" -w /src \
 		"$actionlint_image" -color $(cd "$repo" && workflow_files)

@@ -4,13 +4,19 @@ name: Security
 # and runs govulncheck once a week: new vulnerabilities appear in images
 # and Go releases without any change here. image.yml repeats the Trivy scan
 # as a gate before every push to the registry and scans the pushed image
-# afterwards. The weekly run also fuzzes the parsers of untrusted input.
+# afterwards. The weekly run also fuzzes the parsers of untrusted input and
+# scans the published latest image, which a fix on main does not change.
+#
+# Runs on main too: a release needs the workflows and image checks on the
+# tagged commit (scripts/release-guard.sh).
 #
 # Locally: scripts/check.sh workflows image vuln fuzz
 #
 # No paths filter on pull_request: workflows and image are required checks
 # on main, and a filtered-out workflow never reports, which blocks the merge.
 on:
+  push:
+    branches: [main]
   pull_request:
   schedule:
     - cron: '17 5 * * 1' # Mondays, 05:17 UTC
@@ -66,9 +72,25 @@ jobs:
           sarif_file: ${{ runner.temp }}/trivy-image.sarif
           category: trivy-image
 
+  published:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Trivy scan of the published image
+        env:
+          CHECK_IMAGE: ghcr.io/${{ github.repository }}:latest
+        run: scripts/check.sh pushed
+
   govulncheck:
     # ci.yml runs it on every push and pull request.
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,7 +104,7 @@ jobs:
     # Every go test in ci.yml already replays the seed corpora and
     # testdata/fuzz/; this job searches for new inputs, two minutes per target
     # (about 40 minutes), weekly only to keep CI time low.
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
