@@ -28,6 +28,10 @@ cpSync(join(import.meta.dirname, '..', 'example-instance'), out, { recursive: tr
 const file = join(out, 'data', 'events.json');
 const data = JSON.parse(readFileSync(file, 'utf8'));
 for (const event of data.events) event.date = move(event.date);
+// Beyond the days that embed.html contains.
+const festival = { ...data.events[0], id: 'sommerfest-e2e', title: 'Sommerfest im Park',
+  date: new Date(Date.parse(date) + 100 * DAY_MS).toISOString().slice(0, 10) };
+data.events.push(festival);
 data.generatedAt = `${date}T05:00:00Z`;
 writeFileSync(file, JSON.stringify(data, null, 2));
 

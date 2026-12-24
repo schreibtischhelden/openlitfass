@@ -1,4 +1,4 @@
-// The embeddable list (OL_EMBED) with its "kategorie" parameter.
+// The embeddable list (OL_EMBED) with its parameters.
 import { cardHeading, EVENTS, expect, test, t } from './fixtures.js';
 
 test('shows every event without a parameter', async ({ page }) => {
@@ -14,6 +14,35 @@ test('"kategorie" filters the list and the subscribe link', async ({ page }) => 
   await expect(cardHeading(page, EVENTS.sport)).toBeHidden();
   await expect(cardHeading(page, EVENTS.tomorrow)).toBeHidden();
   await expect(page.getByRole('link', { name: t('backend.embed.subscribeFiltered') })).toHaveAttribute('href', /^webcal:.*\.ics$/);
+});
+
+// 100 days after E2E_DATE, beyond the days of embed.html (prepare-instance.js).
+const day = (offset) => new Date(Date.parse(process.env.E2E_DATE) + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+test('"beginn" and "tage" show a fixed span', async ({ page }) => {
+  await page.goto(`/embed.html?beginn=${day(1)}&tage=1`);
+  await expect(cardHeading(page, EVENTS.tomorrow)).toBeVisible();
+  await expect(cardHeading(page, EVENTS.market)).toBeHidden();
+  await expect(cardHeading(page, EVENTS.festival)).toHaveCount(0);
+});
+
+test('a span that has begun keeps its end', async ({ page }) => {
+  await page.goto(`/embed.html?beginn=${day(-1)}&tage=2`);
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
+  await expect(cardHeading(page, EVENTS.tomorrow)).toBeHidden();
+});
+
+test('a span beyond the days of the page loads the later ones', async ({ page }) => {
+  await page.goto(`/embed.html?beginn=${day(99)}&tage=3`);
+  await expect(cardHeading(page, EVENTS.festival)).toBeVisible();
+  await expect(page.locator('.event-card:visible')).toHaveCount(1);
+  await expect(page.getByText(t('backend.embed.empty'))).toBeHidden();
+});
+
+test('without the later days the embed says so', async ({ page }) => {
+  await page.route('**/embed-later.html', (route) => route.abort());
+  await page.goto(`/embed.html?beginn=${day(99)}&tage=3`);
+  await expect(page.getByText(t('common.loadError'))).toBeVisible();
 });
 
 // Around midnight the device's day differs from the instance's (Berlin);
