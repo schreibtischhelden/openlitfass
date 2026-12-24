@@ -35,7 +35,7 @@ func TestRobotsTxtRules(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			rec := newUARecorder(t, tt.robots)
-			tr := newPoliteTransport(http.DefaultTransport)
+			tr := newPoliteTransport(ownTransport(t))
 
 			// Act
 			err := politeGet(t.Context(), tr, rec.URL+tt.path)
@@ -90,7 +90,7 @@ func TestUnreadRobotsTxtDoesNotBlock(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			tr := newPoliteTransport(http.DefaultTransport)
+			tr := newPoliteTransport(ownTransport(t))
 			logged := captureLog(tr)
 
 			// Act
@@ -176,7 +176,7 @@ func TestRobotsTxtTimeoutDoesNotBlock(t *testing.T) {
 	}))
 	defer srv.Close()
 	defer close(release)
-	tr := newPoliteTransport(http.DefaultTransport)
+	tr := newPoliteTransport(ownTransport(t))
 	tr.meta.Timeout = 50 * time.Millisecond
 	logged := captureLog(tr)
 
@@ -199,7 +199,7 @@ func TestRobotsTxtHostDownFailsWithoutBlock(t *testing.T) {
 	srv.Close()
 
 	// Act
-	err := politeGet(t.Context(), newPoliteTransport(http.DefaultTransport), url)
+	err := politeGet(t.Context(), newPoliteTransport(ownTransport(t)), url)
 
 	// Assert: the source fails (and keeps its previous events), it is not
 	// opted out.
@@ -226,7 +226,7 @@ func TestUnreadRobotsTxtIsLoggedOncePerRunAndRetriedSoon(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	tr := newPoliteTransport(http.DefaultTransport)
+	tr := newPoliteTransport(ownTransport(t))
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	tr.robots.now = func() time.Time { return now }
 	logged := captureLog(tr)
@@ -266,7 +266,7 @@ func TestRobotsTxtCancelledContextIsNoBlock(t *testing.T) {
 	cancel()
 
 	// Act
-	err := politeGet(ctx, newPoliteTransport(http.DefaultTransport), rec.URL+"/events")
+	err := politeGet(ctx, newPoliteTransport(ownTransport(t)), rec.URL+"/events")
 
 	// Assert: the source ran out of time, the site said nothing.
 	if err == nil || BlockReason(err) != "" {
@@ -288,7 +288,7 @@ func TestRobotsTxtIsCachedPerOrigin(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	tr := newPoliteTransport(http.DefaultTransport)
+	tr := newPoliteTransport(ownTransport(t))
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	tr.robots.now = func() time.Time { return now }
 
@@ -329,7 +329,7 @@ func TestRobotsTxtCheckedOnRedirectTarget(t *testing.T) {
 	defer srv.Close()
 
 	// Act
-	err := politeGet(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/old")
+	err := politeGet(t.Context(), newPoliteTransport(ownTransport(t)), srv.URL+"/old")
 
 	// Assert
 	if BlockReason(err) != BlockRobots || reached {
@@ -357,7 +357,7 @@ func FuzzRobotsTxt(f *testing.F) {
 		if err != nil {
 			return
 		}
-		delay, err := newRobotsCache().check(t.Context(), newMetaClient(http.DefaultTransport, productToken), u, nil)
+		delay, err := newRobotsCache().check(t.Context(), newMetaClient(ownTransport(t), productToken), u, nil)
 		if err != nil && BlockReason(err) != BlockRobots {
 			t.Errorf("unexpected error: %v", err)
 		}

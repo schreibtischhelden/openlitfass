@@ -22,7 +22,7 @@ func TestTDMRepIsCachedPerOrigin(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	tr := newPoliteTransport(http.DefaultTransport)
+	tr := newPoliteTransport(ownTransport(t))
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	tr.tdmrep.now = func() time.Time { return now }
 
@@ -57,7 +57,7 @@ func TestTDMRepServerErrorIsNoStatement(t *testing.T) {
 	defer srv.Close()
 
 	// Act
-	_, err := politeGetBody(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+	_, err := politeGetBody(t.Context(), newPoliteTransport(ownTransport(t)), srv.URL+"/events")
 
 	// Assert: unlike robots.txt, a broken tdmrep.json reserves nothing.
 	if err != nil {
@@ -85,7 +85,7 @@ func TestTDMRepCheckedOnRedirectTarget(t *testing.T) {
 	defer srv.Close()
 
 	// Act
-	_, err := politeGetBody(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/old")
+	_, err := politeGetBody(t.Context(), newPoliteTransport(ownTransport(t)), srv.URL+"/old")
 
 	// Assert: the target is requested (its header could still lift the
 	// reservation), but its content is not used.

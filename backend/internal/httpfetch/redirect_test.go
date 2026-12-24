@@ -197,7 +197,7 @@ func TestRobotsAndTDMRepRedirectsToAnotherHostAreNotFollowed(t *testing.T) {
 	defer srv.Close()
 
 	// Act
-	err := politeGet(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+	err := politeGet(t.Context(), newPoliteTransport(ownTransport(t)), srv.URL+"/events")
 
 	// Assert: a redirect that is not followed counts as "no file".
 	if err != nil || !reached.Load() || elsewhere.Load() {
@@ -223,7 +223,7 @@ func TestRobotsRedirectOnTheHostIsFollowed(t *testing.T) {
 	defer srv.Close()
 
 	// Act
-	err := politeGet(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+	err := politeGet(t.Context(), newPoliteTransport(ownTransport(t)), srv.URL+"/events")
 
 	// Assert
 	if BlockReason(err) != BlockRobots {

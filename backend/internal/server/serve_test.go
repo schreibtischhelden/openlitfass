@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -400,11 +401,12 @@ func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventsBefore, _ := os.ReadFile(inst.EventsOutput())
-	var fetchStarted, fetchEnded atomic.Bool
+	fetchStarted := make(chan struct{})
+	var fetchEnded atomic.Bool
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), Interval: time.Hour,
 		FetchSettings: settings.Fetch{AllowPrivateAddresses: true}}
 	s.fetch = func(ctx context.Context, i instance.Instance, c settings.Fetch, now func() time.Time) (app.FetchResult, error) {
-		fetchStarted.Store(true)
+		close(fetchStarted)
 		defer fetchEnded.Store(true)
 		return app.Fetch(ctx, httpfetch.New(), i, c, now, nil)
 	}
@@ -417,9 +419,10 @@ func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
 	defer cancel()
 	runDone := make(chan error, 1)
 	go func() { runDone <- s.Run(ctx, "127.0.0.1:0") }()
-	deadline := time.Now().Add(5 * time.Second)
-	for !fetchStarted.Load() && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
+	select {
+	case <-fetchStarted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the fetch did not start")
 	}
 
 	// Act
@@ -518,10 +521,22 @@ func TestLivezSwitchesOffWithThePublicHealthz(t *testing.T) {
 func TestRunMarksTheServerAsDrainingOnShutdown(t *testing.T) {
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+	listening := make(chan struct{})
+	s.listen = func(ctx context.Context, addr string) (net.Listener, error) {
+		ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
+		if err == nil {
+			close(listening)
+		}
+		return ln, err
+	}
 	ctx, cancel := context.WithCancel(t.Context())
 	runDone := make(chan error, 1)
 	go func() { runDone <- s.Run(ctx, "127.0.0.1:0") }()
-	time.Sleep(200 * time.Millisecond)
+	select {
+	case <-listening:
+	case err := <-runDone:
+		t.Fatalf("Run = %v, want it to listen", err)
+	}
 	if s.draining.Load() {
 		t.Fatal("draining before the shutdown")
 	}
