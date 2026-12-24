@@ -1,0 +1,70 @@
+// Unit tests for lib/embed.js. Run with `scripts/check.sh js`.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { dayRange, inRange, matches, parseOptions } from "./embed.js";
+
+// The device is far ahead of the instance: at the fixed time it is already
+// 2 January in Auckland, but still 31 December in New York.
+process.env.TZ = "Pacific/Auckland";
+const now = new Date("2027-01-01T03:00:00Z");
+
+const options = (query) => parseOptions(new URLSearchParams(query));
+
+test("parseOptions reads the parameters", () => {
+  assert.deepEqual(options("kategorie=%20Musik%20&kategorie=&kategorie=Kino&ort=%20Hof&tage=14&anzahl=10"),
+    { categories: ["musik", "kino"], place: "hof", days: 14, limit: 10 });
+});
+
+test("parseOptions ignores missing and unusable numbers", () => {
+  for (const query of ["", "tage=0&anzahl=0", "tage=-3&anzahl=-1", "tage=x&anzahl="]) {
+    assert.deepEqual(options(query), { categories: [], place: "", days: 0, limit: Infinity }, query);
+  }
+});
+
+test("matches takes the category or its group", () => {
+  const entry = { kategorie: "Kino|Kultur" };
+
+  assert.equal(matches(options(""), entry), true);
+  assert.equal(matches(options("kategorie=kino"), entry), true);
+  assert.equal(matches(options("kategorie=KULTUR"), entry), true);
+  assert.equal(matches(options("kategorie=Sport&kategorie=Kino"), entry), true);
+  assert.equal(matches(options("kategorie=Sport"), entry), false);
+  assert.equal(matches(options("kategorie=Kino"), {}), false);
+});
+
+test("matches takes the place id or a part of its name", () => {
+  const entry = { ort: "kino-hof", ortname: "Kino im Hof" };
+
+  assert.equal(matches(options("ort=Kino-Hof"), entry), true);
+  assert.equal(matches(options("ort=im%20hof"), entry), true);
+  assert.equal(matches(options("ort=kino-"), entry), false); // a part of the id is not enough
+  assert.equal(matches(options("ort=Garten"), entry), false);
+});
+
+test("matches needs both category and place", () => {
+  const entry = { kategorie: "Kino", ort: "hof" };
+
+  assert.equal(matches(options("kategorie=Kino&ort=hof"), entry), true);
+  assert.equal(matches(options("kategorie=Kino&ort=garten"), entry), false);
+});
+
+test("dayRange starts today in the instance time zone, not on the device", () => {
+  assert.equal(now.getDate(), 1, "device zone not in effect");
+  assert.deepEqual(dayRange(0, "America/New_York", now), { from: "2026-12-31", until: "" });
+  assert.deepEqual(dayRange(2, "America/New_York", now), { from: "2026-12-31", until: "2027-01-02" });
+  assert.deepEqual(dayRange(1, "Europe/Berlin", now), { from: "2027-01-01", until: "2027-01-02" });
+});
+
+test("dayRange falls back to the device time without a usable zone", () => {
+  for (const timeZone of ["", "Nowhere/City"]) {
+    assert.equal(dayRange(0, timeZone, now).from, "2027-01-01", timeZone);
+  }
+});
+
+test("inRange includes the first day and excludes until", () => {
+  const range = { from: "2026-12-31", until: "2027-01-02" };
+  const dates = ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"];
+
+  assert.deepEqual(dates.filter((d) => inRange(d, range)), ["2026-12-31", "2027-01-01"]);
+  assert.equal(inRange("2099-01-01", { from: "2026-12-31", until: "" }), true);
+});

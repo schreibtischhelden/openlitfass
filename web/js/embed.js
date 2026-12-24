@@ -10,7 +10,11 @@
    ({type: "openlitfass:height", height}), so that page can fit the iframe.
    With calendar feeds the footer shows a subscribe link: to the feed of the
    one filtered category or place, otherwise to all events.
-   Nothing is stored and nothing is loaded later. */
+   "Today" is the day in the time zone of the instance (data-timezone, written
+   by build-site), not on the device. Nothing is stored and no data is loaded
+   later. */
+
+import { dayRange, inRange, matches, parseOptions } from "./lib/embed.js";
 
 const params = new URLSearchParams(location.search);
 
@@ -24,43 +28,20 @@ function applyDesign() {
   if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(accent)) root.style.setProperty("--color-accent-500", accent);
 }
 
-/** @param {string} name */
-function positive(name) {
-  const n = parseInt(params.get(name) ?? "", 10);
-  return n > 0 ? n : 0;
-}
+const options = parseOptions(params);
+const { categories: cats, place } = options;
 
-/** @param {Date} d */
-function isoDate(d) {
-  const pad = (/** @type {number} */ n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-const cats = params.getAll("kategorie").map((c) => c.trim().toLowerCase()).filter(Boolean);
-const place = (params.get("ort") || "").trim().toLowerCase();
-
-// build-site sets data-kategorie, data-ort and data-ortname on every entry
-// (templates/embed.html).
-/** @param {HTMLElement} li */
-function matches(li) {
-  const { kategorie = "", ort = "", ortname = "" } = li.dataset;
-  return (!cats.length || kategorie.toLowerCase().split("|").some((c) => cats.includes(c))) &&
-    (!place || ort.toLowerCase() === place || ortname.toLowerCase().includes(place));
-}
-
+// build-site sets data-timezone on the list and data-kategorie, data-ort and
+// data-ortname on every entry (templates/embed.html).
 function filter() {
-  const days = positive("tage");
-  const limit = positive("anzahl") || Infinity;
-  const now = new Date();
-  const today = isoDate(now);
-  const until = days ? isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days)) : "";
+  const timeZone = document.querySelector("main")?.dataset.timezone ?? "";
+  const range = dayRange(options.days, timeZone);
   let shown = 0;
   for (const day of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".day-group"))) {
-    const date = day.dataset.date ?? "";
-    const inRange = date >= today && (!until || date < until);
+    const dayInRange = inRange(day.dataset.date ?? "", range);
     let inDay = 0;
     for (const li of /** @type {NodeListOf<HTMLElement>} */ (day.querySelectorAll("li"))) {
-      const ok = inRange && shown < limit && matches(li);
+      const ok = dayInRange && shown < options.limit && matches(options, li.dataset);
       li.hidden = !ok;
       if (ok) { shown++; inDay++; }
     }
