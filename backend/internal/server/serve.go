@@ -349,6 +349,20 @@ func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
 	return srv, limiter.listener(ln)
 }
 
+// rewrites are the addresses that serve answers with a redirect. Without a
+// catalogue, which every build needs too, there are none.
+func (s *Server) rewrites() []site.Rewrite {
+	language, further := s.Instance.Config.Language, s.Instance.Config.Languages
+	if s.Options.Language != "" {
+		language, further = s.Options.Language, s.Options.Languages
+	}
+	rewrites, err := site.Rewrites(s.WebDir, language, further)
+	if err != nil {
+		s.log().Warn("no redirects for the languages of the site", logging.Err(err))
+	}
+	return rewrites
+}
+
 // errorText is the text of a 503 in the language of the site, which
 // site.Build resolves in the same way. Without a
 // catalogue, which every build needs too, it is the general one.
@@ -463,6 +477,7 @@ func (s *Server) HealthHandler() http.Handler {
 // /healthz and /livez are ordinary paths of the site (404).
 func (s *Server) Handler() http.Handler {
 	building := s.errorText("backend.server.building")
+	rewrites := s.rewrites()
 	mux := http.NewServeMux()
 	if !s.Disable.PublicHealthz {
 		mux.HandleFunc("/healthz", s.publicHealth)
@@ -475,6 +490,9 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		setCacheHeaders(w, r.URL.Path)
+		if redirect(w, r, rewrites) {
+			return
+		}
 		policies := s.policies.Load()
 		if policies == nil {
 			policies = &site.Policies{}

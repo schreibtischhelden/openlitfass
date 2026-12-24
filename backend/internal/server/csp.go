@@ -1,10 +1,6 @@
 package server
 
-import (
-	"net/http"
-
-	"openlitfass/backend/internal/site"
-)
+import "net/http"
 
 // permissionsPolicy is sent with every file of the site except embed.html.
 const permissionsPolicy = "camera=(), microphone=(), geolocation=(self), payment=(), usb=()"
@@ -27,7 +23,7 @@ func securityHeaders(w http.ResponseWriter, p, policy string) {
 	h := w.Header()
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-	if p == "/"+site.EmbedFile {
+	if isEmbed(p) {
 		h.Set("Permissions-Policy", embedPermissionsPolicy)
 		h.Set("Content-Security-Policy", policy+"; frame-ancestors *")
 		return

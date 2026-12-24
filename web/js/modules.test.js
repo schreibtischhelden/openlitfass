@@ -29,14 +29,15 @@ function importChain(entries) {
 }
 
 const linked = (html, pattern) => [...html.matchAll(pattern)].map((m) => m[1]).sort();
-const entriesOf = (html) => linked(html, /<script type="module" src="(?:\{\{\.Root\}\})?(js\/[^"]+)">/g);
-const preloadsOf = (html) => linked(html, /<link rel="modulepreload" href="(?:\{\{\.Root\}\})?(js\/[^"]+)">/g);
+const entriesOf = (html) => linked(html, /<script type="module" src="(?:\{\{\.(?:Root|Assets)\}\})?(js\/[^"]+)">/g);
+const preloadsOf = (html) => linked(html, /<link rel="modulepreload" href="(?:\{\{\.(?:Root|Assets)\}\})?(js\/[^"]+)">/g);
 const shell = linked(read("sw.js").split("const SHELL = [")[1].split("];")[0], /"(js\/[^"]+)"/g);
 
 const pages = ["index.html", "templates/layout.html", "templates/embed.html"];
 
 // Classic scripts: they block rendering, or serve pages of the instances.
-const classic = ["js/settings.js", "js/theme-init.js"];
+// language.js is precached on a site with several languages only (build-site).
+const classic = ["js/language.js", "js/redirect.js", "js/settings.js", "js/theme-init.js"];
 
 for (const page of pages) {
   test(`${page} preloads exactly the import chain of its entries`, () => {
@@ -56,7 +57,7 @@ for (const page of pages) {
 
 test("the data is requested before the app and without waiting for a module", () => {
   // The first module entry runs first; an import would hold it up.
-  const first = /<script type="module" src="([^"]+)">/.exec(read("index.html"))[1];
+  const first = /<script type="module" src="(?:\{\{\.Assets\}\})?([^"]+)">/.exec(read("index.html"))[1];
 
   assert.equal(first, "js/data.js");
   assert.deepEqual(importsOf(first), []);
@@ -65,7 +66,7 @@ test("the data is requested before the app and without waiting for a module", ()
 for (const page of ["index.html", "templates/layout.html"]) {
   test(`${page} loads theme-init.js after the stylesheets, blocking`, () => {
     const html = read(page);
-    const script = html.search(/<script src="(?:\{\{\.Root\}\})?js\/theme-init\.js"><\/script>/);
+    const script = html.search(/<script src="(?:\{\{\.(?:Root|Assets)\}\})?js\/theme-init\.js"><\/script>/);
 
     assert.ok(script > html.lastIndexOf('<link rel="stylesheet"'));
     assert.ok(script < html.indexOf("</head>"));

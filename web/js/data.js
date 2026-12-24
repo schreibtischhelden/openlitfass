@@ -9,9 +9,12 @@
 // copy sw.js answers much earlier.
 const TIMEOUT_MS = 30 * 1000;
 
+// "" or "../" on a page below a language directory: the data is at the root.
+const ROOT = document.documentElement.dataset.root || "";
+
 /** @param {string} path */
 async function getJSON(path) {
-  const res = await fetch(path, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const res = await fetch(ROOT + path, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
   return res.json();
 }

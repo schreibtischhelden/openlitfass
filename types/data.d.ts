@@ -131,6 +131,8 @@ interface Place {
   origin?: Record<string, Origin>;
   hoursRules?: HoursRule[];
   hoursView?: HoursPeriod[];
+  /** hoursView in further interface languages, by language. */
+  hoursViews?: Record<string, HoursPeriod[]>;
 }
 
 /** places.Type */

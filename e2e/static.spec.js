@@ -1,14 +1,14 @@
 // The static pages (OL_STATIC_PAGES) work without JavaScript.
-import { EVENTS, expect, test, t } from './fixtures.js';
+import { EVENTS, EVENTS_PATH, expect, test, t } from './fixtures.js';
 
 test.use({ javaScriptEnabled: false });
 
 test('a static event page renders and its links work', async ({ page, request }) => {
-  await page.goto('/termine/');
+  await page.goto(EVENTS_PATH);
   await expect(page.getByRole('heading', { level: 1, name: t('backend.list.title') })).toBeVisible();
   await page.getByRole('link', { name: EVENTS.market }).click();
 
-  await expect(page).toHaveURL(/\/termine\/[^/]+\.html$/);
+  await expect(page).toHaveURL(new RegExp(`${EVENTS_PATH}[^/]+\\.html$`));
   await expect(page.getByRole('heading', { level: 1, name: EVENTS.market })).toBeVisible();
   await expect(page.getByRole('link', { name: new RegExp(t('event.toOrganiser')) })).toHaveAttribute('href', 'https://example.org/flohmarkt');
 
@@ -26,7 +26,7 @@ test.describe('with JavaScript', () => {
   test.use({ javaScriptEnabled: true });
 
   test('"Im Kalender ansehen" opens the event in the app', async ({ page }) => {
-    await page.goto('/termine/');
+    await page.goto(EVENTS_PATH);
     await page.getByRole('link', { name: EVENTS.market }).click();
     await page.getByRole('link', { name: t('backend.event.openInCalendar') }).click();
 

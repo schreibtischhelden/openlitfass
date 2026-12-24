@@ -36,8 +36,8 @@ func TestBuildWritesPagesForRepeatingInboxEvents(t *testing.T) {
 	}
 
 	// Assert
-	readFile(t, filepath.Join(out, StaticDir, id+".html"))
-	if alias := readFile(t, filepath.Join(out, StaticDir, "markt-1a2b3c4d.html")); !strings.Contains(alias, id+".html") {
+	readFile(t, filepath.Join(out, enEvents, id+".html"))
+	if alias := readFile(t, filepath.Join(out, enEvents, "markt-1a2b3c4d.html")); !strings.Contains(alias, id+".html") {
 		t.Errorf("alias page does not lead to %s.html:\n%s", id, alias)
 	}
 	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); !strings.Contains(sm, id+".html") {

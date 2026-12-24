@@ -5,9 +5,11 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"slices"
 	"strings"
 	"syscall"
 
+	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/site"
 )
 
@@ -45,12 +47,26 @@ func checkRequest(next http.Handler) http.Handler {
 // assets may be cached briefly. The service worker handles offline use.
 func setCacheHeaders(w http.ResponseWriter, p string) {
 	switch {
-	case p == "/" || strings.HasSuffix(p, ".html") || strings.HasPrefix(p, "/data/") ||
-		p == "/sw.js" || p == "/manifest.webmanifest":
+	case p == "/" || languageStart(p) || strings.HasSuffix(p, ".html") || strings.HasPrefix(p, "/data/") ||
+		p == "/sw.js" || strings.HasSuffix(p, "/manifest.webmanifest"):
 		w.Header().Set("Cache-Control", "no-cache")
 	default:
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 	}
+}
+
+// languageStart reports whether p is the start page of a further language
+// ("/en/").
+func languageStart(p string) bool {
+	return slices.ContainsFunc(instance.InterfaceLanguages(), func(l string) bool { return p == "/"+l+"/" })
+}
+
+// isEmbed reports whether p is the embed page of a language.
+func isEmbed(p string) bool {
+	if p == "/"+site.EmbedFile {
+		return true
+	}
+	return slices.ContainsFunc(instance.InterfaceLanguages(), func(l string) bool { return p == "/"+l+"/"+site.EmbedFile })
 }
 
 // noListing hides directory listings (e.g. /data/) and the build marker.

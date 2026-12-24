@@ -1,6 +1,6 @@
 {{template "top" .}}{{with .Event}}
     <article class="view detail">
-      <p class="static-back"><a href="../termine/">‹ {{t "backend.list.title"}}</a></p>
+      <p class="static-back"><a href="../{{$.Dirs.Events}}/">‹ {{t "backend.list.title"}}</a></p>
       {{if .Postponed}}<div class="cancelled-notice" role="status"><strong>{{t "event.postponed"}}</strong> {{t "backend.event.postponedNotice"}}</div>{{else if .Cancelled}}<div class="cancelled-notice" role="status"><strong>{{t "event.cancelled"}}</strong> {{t "backend.event.cancelledNotice"}}</div>{{else if .SoldOut}}<p class="soldout-notice" role="status"><span class="soldout-badge">{{t "event.soldOut"}}</span> {{t "event.soldOutNotice"}}</p>{{end}}
       {{if .Category}}<p class="category-label">{{.Category}}</p>{{end}}
       <h1 class="detail__title{{if .Cancelled}} is-cancelled{{end}}">{{.Title}}</h1>

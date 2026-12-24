@@ -26,18 +26,16 @@ import (
 //	termine/<id>.html        one page per event (with schema.org JSON-LD)
 //	sitemap.xml, robots.txt  only with baseUrl (sitemaps need absolute URLs)
 //
-// The templates live in <webDir>/templates/ and are not copied to the
-// output themselves.
-
-// StaticDir is the output subdirectory of the static event pages. The
-// frontend links shared events to StaticDir/<id>.html.
-const StaticDir = "termine"
+// The directory is named after the language (addresses.go): termine/ in
+// German, events/ in English. The app links a shared event to it. The
+// templates live in <webDir>/templates/ and are not copied to the output
+// themselves.
 
 const templatesDir = "templates"
 
 type staticEvent struct {
 	model.Event
-	Page      string // file name inside StaticDir
+	Page      string // file name inside the event directory
 	DateLong  string // "Samstag, 21. November 2026"
 	DateShort string // "Sa 21.11."
 	TimeText  string // "19:00 – 21:00 Uhr", "ganztägig"
@@ -56,9 +54,11 @@ type staticDay struct {
 
 type staticPage struct {
 	instance.Config
+	pageLinks
+	Dirs         Dirs
 	Logo         template.HTML
 	SiteURL      string // BaseURL without trailing slash, "" if unset
-	Root         string // relative path from the page to the site root
+	Root         string // relative path from the page to the start page of its language
 	CustomScript bool   // site/custom-script.js exists
 	Canonical    string // absolute URL of this page, "" without BaseURL
 	PageTitle    string
@@ -75,16 +75,19 @@ type staticPage struct {
 	Version      string // openLitfass version for the footer, "" unless showVersion
 }
 
-// staticPages writes the static pages of the events (termine/).
+// staticPages writes the static pages of the events.
 // Missing templates (an older or customised web dir) only skip the pages.
 func (b *builder) staticPages(events []staticEvent) error {
 	tmpl, err := b.template("event.html", "list.html", "layout.html")
 	if err != nil || tmpl == nil {
 		return err
 	}
-	base := b.staticPage()
+	eventsDir := b.lang.Dirs.Events
+	at := func(page string) staticPage {
+		return b.staticPage(linksOf(b.langs, b.lang, func(d Dirs) string { return d.Events + "/" + page }))
+	}
 
-	dir := filepath.Join(b.out, StaticDir)
+	dir := filepath.Join(b.dir(), eventsDir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
@@ -92,29 +95,29 @@ func (b *builder) staticPages(events []staticEvent) error {
 	var r pageRenderer
 
 	// List page.
-	lp := base
-	lp.PageTitle = b.texts.T("backend.list.title") + " – " + base.Name
-	lp.MetaDesc = base.Description
-	lp.Canonical = b.abs(StaticDir + "/")
+	lp := at("")
+	lp.PageTitle = b.texts.T("backend.list.title") + " – " + lp.Name
+	lp.MetaDesc = lp.Description
+	lp.Canonical = b.abs(eventsDir + "/")
 	lp.Days = groupDays(events)
 	lp.Count = len(events)
 	if err := r.render(tmpl, "list.html", lp, filepath.Join(dir, "index.html")); err != nil {
-		return fmt.Errorf("termine/index.html: %w", err)
+		return fmt.Errorf("%s/index.html: %w", eventsDir, err)
 	}
 
 	// Event pages.
 	for i := range events {
 		ev := &events[i]
-		p := base
+		p := at(ev.Page)
 		p.Event = ev
-		p.PageTitle = ev.Title + " – " + ev.DateLong + " – " + base.Name
+		p.PageTitle = ev.Title + " – " + ev.DateLong + " – " + p.Name
 		p.MetaDesc = ev.Summary
-		p.Canonical = b.abs(StaticDir + "/" + ev.Page)
+		p.Canonical = b.abs(eventsDir + "/" + ev.Page)
 		p.JSONLD = eventJSONLD(*ev, p.Canonical, b.clk.Loc, b.texts)
 		if err := r.render(tmpl, "event.html", p, filepath.Join(dir, ev.Page)); err != nil {
 			return fmt.Errorf("%s: %w", ev.Page, err)
 		}
-		if err := writeAliasPages(&r, dir, base.Language, *ev, p.Canonical); err != nil {
+		if err := writeAliasPages(&r, dir, p.Language, *ev, p.Canonical); err != nil {
 			return err
 		}
 	}
@@ -137,7 +140,7 @@ func (b *builder) loadStaticEvents() ([]staticEvent, error) {
 			continue
 		}
 		// Ids unusable as file name are skipped instead of escaped, so a
-		// page name can never leave StaticDir.
+		// page name can never leave the event directory.
 		if !model.UsableID(e.ID) {
 			b.l.Warn("static pages: event id not usable as file name, skipped", logging.Text("id", e.ID))
 			continue

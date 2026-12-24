@@ -68,7 +68,7 @@ func TestBuildUsesInstanceTimezoneAroundMidnight(t *testing.T) {
 				t.Errorf("alle.ics has the event of 21 December = %v, want %v", got, tt.lateKept)
 			}
 			if got := strings.Contains(readFile(t, filepath.Join(out, StaticDir, "index.html")), "Spätfilm"); got != tt.lateKept {
-				t.Errorf("termine/ lists the event of 21 December = %v, want %v", got, tt.lateKept)
+				t.Errorf("events/ lists the event of 21 December = %v, want %v", got, tt.lateKept)
 			}
 			index := readFile(t, filepath.Join(out, "index.html"))
 			if !strings.Contains(index, "Heute · ") || !strings.Contains(index, tt.startHeading) {

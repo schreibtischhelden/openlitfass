@@ -26,7 +26,7 @@ func TestBuildWithoutBaseURLHasNoSitemap(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(out, "sitemap.xml")); err == nil {
 		t.Error("sitemap.xml without baseUrl")
 	}
-	if _, err := os.Stat(filepath.Join(out, StaticDir, "index.html")); err != nil {
+	if _, err := os.Stat(filepath.Join(out, enEvents, "index.html")); err != nil {
 		t.Error("list page missing")
 	}
 }
@@ -45,7 +45,7 @@ func TestSitemapWithoutStaticPagesListsOnlyStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	sm := readFile(t, filepath.Join(out, "sitemap.xml"))
-	if !strings.Contains(sm, "<loc>https://example.org/</loc>") || strings.Contains(sm, StaticDir) {
+	if !strings.Contains(sm, "<loc>https://example.org/</loc>") || strings.Contains(sm, enEvents) {
 		t.Errorf("sitemap:\n%s", sm)
 	}
 }

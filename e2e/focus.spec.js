@@ -1,6 +1,6 @@
 // Keyboard focus, page title and status messages (WCAG 2.4.1, 2.4.2, 2.4.3,
 // 2.5.2, 4.1.3).
-import { card, cardHeading, EVENTS, expect, test, t } from './fixtures.js';
+import { card, cardHeading, EVENTS, expect, test, t, EVENTS_PATH } from './fixtures.js';
 
 const SITE = 'example.events';
 const navigation = (page) => page.getByRole('navigation', { name: t('backend.nav.label') });
@@ -66,7 +66,7 @@ test('the skip link leads to the content and keeps the view', async ({ page }) =
 });
 
 test('the skip link works on a static page', async ({ page }) => {
-  await page.goto('/termine/');
+  await page.goto(EVENTS_PATH);
   await page.getByRole('link', { name: t('backend.skipLink') }).press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
 });

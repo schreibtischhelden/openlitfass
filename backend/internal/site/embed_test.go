@@ -87,8 +87,8 @@ func TestBuildEmbed(t *testing.T) {
 			t.Errorf("%s missing: %v", f, err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(out, StaticDir)); err == nil {
-		t.Errorf("embed alone must not write %s/", StaticDir)
+	if _, err := os.Stat(filepath.Join(out, enEvents)); err == nil {
+		t.Errorf("embed alone must not write %s/", enEvents)
 	}
 }
 
@@ -119,7 +119,7 @@ func TestBuildEmbedWithSitemapListsNoEventPages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); strings.Contains(sm, StaticDir+"/") {
+	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); strings.Contains(sm, enEvents+"/") {
 		t.Errorf("sitemap lists static pages that were not built:\n%s", sm)
 	}
 }

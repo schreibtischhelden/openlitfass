@@ -10,7 +10,8 @@ import { syncSavedCount } from "../ui/cards.js";
 import { syncThemeToggle } from "../ui/theme.js";
 import { toast } from "../ui/toast.js";
 
-/** @typedef {import("../device-settings.js").Setting} Setting */
+// The language has no control here yet: the menu of the header will set it.
+/** @typedef {Exclude<import("../device-settings.js").Setting, "language">} Setting */
 
 const EXTERNAL = [["click", t("settings.externalClick")], ["auto", t("settings.externalAuto")], ["off", t("settings.externalOff")]];
 /** @type {Record<Setting, string[][]>} */

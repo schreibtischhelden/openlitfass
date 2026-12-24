@@ -15,6 +15,7 @@ import { bindFilters, refreshSavedView, refreshShownList } from "./filters.js";
 import { t } from "./i18n.js";
 import { subscribeOptions } from "./lib/feeds.js";
 import { html, setHtml } from "./lib/html.js";
+import { siteUnderRoot } from "./lib/site-path.js";
 import { bindPaging } from "./paging.js";
 import { route } from "./router.js";
 import { $, bindElements, el, feeds, saved, state, todayISO } from "./state.js";
@@ -33,6 +34,9 @@ import { bindSettings } from "./views/settings.js";
 
 const REFRESH_MS = 60 * 1000;
 const RESIZE_DELAY_MS = 120;
+
+// "" or "../" on a page below a language directory, see lib/site-path.js.
+const root = () => document.documentElement.dataset.root || "";
 
 /** @param {PlacesFile} file */
 function setPlaces({ places, types, holidayDates }) {
@@ -75,7 +79,7 @@ function setEvents({ events, generatedAt }) {
 async function loadData() {
   const [events, categories, sources, site, places] = await data;
   setPlaces(places.status === "fulfilled" ? places.value : {});
-  if (site.status === "fulfilled") state.site = site.value || {};
+  if (site.status === "fulfilled") state.site = siteUnderRoot(site.value || {}, root());
   if (sources.status === "fulfilled") state.sources = new Map((sources.value.sources || []).map((/** @type {SourceInfo} */ s) => [s.name, s]));
   if (categories.status === "fulfilled") setCategories(categories.value.categories || []);
   else console.warn("categories.json is missing, the category menu stays empty", categories.reason);
@@ -193,7 +197,7 @@ async function start() {
 function registerWorker() {
   if (!window.isSecureContext || !("serviceWorker" in navigator)) return;
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch((err) => console.warn("Service Worker:", err));
+    navigator.serviceWorker.register(`${root()}sw.js`).catch((err) => console.warn("Service Worker:", err));
   });
 }
 

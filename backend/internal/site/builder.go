@@ -21,10 +21,22 @@ type builder struct {
 	webDir string
 	out    string
 	clk    model.Clock     // "today" and the zone of the pages
-	texts  *i18n.Catalogue // in the language of the instance
+	texts  *i18n.Catalogue // in the language of lang
 	logo   template.HTML
 	l      *slog.Logger
+	langs  []siteLanguage // every language of the site, the default first
+	lang   siteLanguage   // the one this builder writes
 }
+
+// in returns a builder that writes the pages of another language.
+func (b *builder) in(lang siteLanguage) *builder {
+	c := *b
+	c.lang, c.texts, c.inst.Config.Language = lang, lang.texts, lang.Tag
+	return &c
+}
+
+// dir is where the pages of the language of b go.
+func (b *builder) dir() string { return filepath.Join(b.out, filepath.FromSlash(b.lang.Prefix)) }
 
 // template parses files of <webDir>/templates/ with the functions for the
 // texts; the first is the page. nil without an error when that one does not
@@ -56,25 +68,26 @@ func (b *builder) numericDate(day string) string {
 
 func (b *builder) siteURL() string { return strings.TrimRight(b.inst.Config.BaseURL, "/") }
 
-// abs is the absolute URL of a path of the site, "" without a baseUrl.
+// abs is the absolute URL of a path within the language of b, "" without a
+// baseUrl.
 func (b *builder) abs(rel string) string {
 	if b.siteURL() == "" {
 		return ""
 	}
-	return b.siteURL() + "/" + rel
+	return b.siteURL() + "/" + b.lang.Prefix + rel
 }
 
-// staticPage is the part that all static pages have in common.
-func (b *builder) staticPage() staticPage {
+// staticPage is the part that all static pages of the language have in common.
+func (b *builder) staticPage(links pageLinks) staticPage {
 	c := b.inst.Config
-	p := staticPage{Config: c, Logo: b.logo, SiteURL: b.siteURL(), Root: "../",
+	p := staticPage{Config: c, pageLinks: links, Logo: b.logo, SiteURL: b.siteURL(), Root: "../", Dirs: b.lang.Dirs,
 		CustomScript: fileExists(filepath.Join(b.out, CustomScriptFile)),
 		Generated:    b.texts.DateAndTime(b.clk.LocalNow())}
 	if p.Title == "" {
 		p.Title = p.Name
 	}
 	p.Version = footerVersion(c)
-	p.Imprint = relToRoot(p.Root, c.ImprintURL)
-	p.Privacy = relToRoot(p.Root, c.PrivacyURL)
+	p.Imprint = relToRoot(p.Assets, c.ImprintURL)
+	p.Privacy = relToRoot(p.Assets, c.PrivacyURL)
 	return p
 }

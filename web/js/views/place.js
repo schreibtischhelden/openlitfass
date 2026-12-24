@@ -35,7 +35,8 @@ function hoursStatusHtml(place, now) {
 /** @param {Place} place */
 function hoursHtml(place) {
   const now = instanceNow();
-  const periods = /** @type {HoursPeriod[]} */ (place.hoursView);
+  // Written for the content language; further interface languages have their own.
+  const periods = /** @type {HoursPeriod[]} */ (place.hoursViews?.[document.documentElement.lang] || place.hoursView);
   const seasons = periods.map(({ title, dates, rows }) => {
     const isCurrent = periods.length > 1 && dates?.length && hoursRuleOn({ dates }, now, false);
     const caption = title ? html`<caption>${title}${isCurrent ? ` (${t("hours.currentPeriod")})` : ""}</caption>` : "";

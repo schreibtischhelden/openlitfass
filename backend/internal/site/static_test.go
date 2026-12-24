@@ -10,6 +10,12 @@ import (
 	"openlitfass/backend/internal/settings"
 )
 
+// The page directories of the tests, which build in the default language.
+const (
+	enEvents = "events"
+	enPlaces = "places"
+)
+
 func writeFile(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -57,10 +63,10 @@ func TestBuildStaticPages(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page := readFile(t, filepath.Join(out, StaticDir, "lesung-abc123.html"))
+	page := readFile(t, filepath.Join(out, enEvents, "lesung-abc123.html"))
 	for _, want := range []string{
 		"Lesung &lt;im&gt; Hof",
-		`<link rel="canonical" href="https://example.org/termine/lesung-abc123.html">`,
+		`<link rel="canonical" href="https://example.org/events/lesung-abc123.html">`,
 		`"@type":"Event"`,
 		`EventCancelled`,
 		`"isAccessibleForFree":true`,
@@ -74,17 +80,17 @@ func TestBuildStaticPages(t *testing.T) {
 			t.Errorf("event page lacks %q", want)
 		}
 	}
-	plain := readFile(t, filepath.Join(out, StaticDir, "ohne-bild.html"))
+	plain := readFile(t, filepath.Join(out, enEvents, "ohne-bild.html"))
 	if strings.Contains(plain, "og:image") || !strings.Contains(plain, `<meta name="twitter:card" content="summary">`) {
 		t.Error("event page without image must stay at twitter:card summary without og:image")
 	}
 
-	list := readFile(t, filepath.Join(out, StaticDir, "index.html"))
+	list := readFile(t, filepath.Join(out, enEvents, "index.html"))
 	if !strings.Contains(list, `href="lesung-abc123.html"`) || strings.Contains(list, "Vorbei") || strings.Contains(list, "Böse") {
 		t.Errorf("list page has wrong events:\n%s", list)
 	}
 	for _, name := range []string{"alt-1.html", "boese.html"} {
-		if _, err := os.Stat(filepath.Join(out, StaticDir, name)); err == nil {
+		if _, err := os.Stat(filepath.Join(out, enEvents, name)); err == nil {
 			t.Errorf("%s should not exist", name)
 		}
 	}
@@ -101,7 +107,7 @@ func TestBuildStaticPages(t *testing.T) {
 	}
 
 	sm := readFile(t, filepath.Join(out, "sitemap.xml"))
-	if !strings.Contains(sm, "<loc>https://example.org/termine/lesung-abc123.html</loc>") || !strings.Contains(sm, "<loc>https://example.org/</loc>") {
+	if !strings.Contains(sm, "<loc>https://example.org/events/lesung-abc123.html</loc>") || !strings.Contains(sm, "<loc>https://example.org/</loc>") {
 		t.Errorf("sitemap:\n%s", sm)
 	}
 	// Plain sitemap: no stylesheet, so browsers show their XML tree view.
@@ -116,7 +122,7 @@ func TestBuildStaticPages(t *testing.T) {
 		t.Error("index.html lacks canonical link")
 	}
 	// No event today: the start page pre-renders the next day with events.
-	if !strings.Contains(idx, `href="termine/lesung-abc123.html"`) || !strings.Contains(idx, "Lesung &lt;im&gt; Hof") || strings.Contains(idx, "Heute ·") {
+	if !strings.Contains(idx, `href="events/lesung-abc123.html"`) || !strings.Contains(idx, "Lesung &lt;im&gt; Hof") || strings.Contains(idx, "Heute ·") {
 		t.Error("index.html lacks the pre-rendered next day")
 	}
 }
@@ -138,12 +144,12 @@ func TestBuildDefaultsWithoutExtras(t *testing.T) {
 	if err := Build(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{StaticDir, "sitemap.xml", "robots.txt"} {
+	for _, name := range []string{enEvents, "sitemap.xml", "robots.txt"} {
 		if _, err := os.Stat(filepath.Join(out, name)); err == nil {
 			t.Errorf("%s should not exist by default", name)
 		}
 	}
-	if idx := readFile(t, filepath.Join(out, "index.html")); strings.Contains(idx, "lesung-abc123") || strings.Contains(idx, StaticDir+"/") {
+	if idx := readFile(t, filepath.Join(out, "index.html")); strings.Contains(idx, "lesung-abc123") || strings.Contains(idx, enEvents+"/") {
 		t.Error("index.html should not pre-render or link static pages by default")
 	}
 	if idx := readFile(t, filepath.Join(out, "index.html")); strings.Contains(idx, CustomScriptFile) {
@@ -177,9 +183,9 @@ func TestBuildCustomScript(t *testing.T) {
 		t.Errorf("%s not copied: %q", CustomScriptFile, got)
 	}
 	for file, want := range map[string]string{
-		"index.html":                                   `<script src="custom-script.js" defer></script>`,
-		filepath.Join(StaticDir, "index.html"):         `<script src="../custom-script.js" defer></script>`,
-		filepath.Join(StaticDir, "lesung-abc123.html"): `<script src="../custom-script.js" defer></script>`,
+		"index.html":                                  `<script src="custom-script.js" defer></script>`,
+		filepath.Join(enEvents, "index.html"):         `<script src="../custom-script.js" defer></script>`,
+		filepath.Join(enEvents, "lesung-abc123.html"): `<script src="../custom-script.js" defer></script>`,
 	} {
 		if page := readFile(t, filepath.Join(out, file)); !strings.Contains(page, want) {
 			t.Errorf("%s: missing %s", file, want)
@@ -214,17 +220,17 @@ func TestBuildWritesAliasPages(t *testing.T) {
 	}
 
 	// Assert
-	page := readFile(t, filepath.Join(out, StaticDir, "sweeney-todd-kaisersaal-spezial-5e6f7a8b.html"))
+	page := readFile(t, filepath.Join(out, enEvents, "sweeney-todd-kaisersaal-spezial-5e6f7a8b.html"))
 	for _, want := range []string{
 		`<meta http-equiv="refresh" content="0; url=sweeney-todd-1a2b3c4d.html">`,
-		`<link rel="canonical" href="https://example.org/termine/sweeney-todd-1a2b3c4d.html">`,
+		`<link rel="canonical" href="https://example.org/events/sweeney-todd-1a2b3c4d.html">`,
 		`<meta name="robots" content="noindex">`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("alias page lacks %q:\n%s", want, page)
 		}
 	}
-	if list := readFile(t, filepath.Join(out, StaticDir, "index.html")); strings.Contains(list, "refresh") {
+	if list := readFile(t, filepath.Join(out, enEvents, "index.html")); strings.Contains(list, "refresh") {
 		t.Error("an alias must not overwrite the list page")
 	}
 	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); strings.Contains(sm, "kaisersaal") {

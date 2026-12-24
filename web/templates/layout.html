@@ -22,30 +22,31 @@
 {{if and .Event .Event.Image}}<meta property="og:image" content="{{.Event.Image}}">
 <meta name="twitter:image" content="{{.Event.Image}}">
 <meta name="twitter:card" content="summary_large_image">
-{{else}}<meta name="twitter:card" content="summary">{{end}}
-<link rel="icon" href="{{.Root}}favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{{.Root}}css/tokens.css">
-<link rel="stylesheet" href="{{.Root}}css/theme.css">
-<link rel="stylesheet" href="{{.Root}}css/style.css">
-<link rel="stylesheet" href="{{.Root}}css/detail.css">
+{{else}}<meta name="twitter:card" content="summary">{{end}}{{if .Detect}}
+<script src="{{.Assets}}js/language.js" data-language="{{.DetectLanguage}}" data-versions="{{.Detect}}"></script>{{end}}
+<link rel="icon" href="{{.Assets}}favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{.Assets}}css/tokens.css">
+<link rel="stylesheet" href="{{.Assets}}css/theme.css">
+<link rel="stylesheet" href="{{.Assets}}css/style.css">
+<link rel="stylesheet" href="{{.Assets}}css/detail.css">
 {{/* Colour scheme before the first paint, after the stylesheets (see index.html). */}}
-<script src="{{.Root}}js/theme-init.js"></script>
+<script src="{{.Assets}}js/theme-init.js"></script>
 {{/* device-settings.js moves old entries and applies the theme; the event and place
      pages also need the map, the image and the share button. */}}
-{{if or .Event .Place}}<link rel="modulepreload" href="{{.Root}}js/device-settings.js">
-<link rel="modulepreload" href="{{.Root}}js/i18n.js">
-<link rel="modulepreload" href="{{.Root}}js/icons.js">
-<link rel="modulepreload" href="{{.Root}}js/lib/html.js">
-<link rel="modulepreload" href="{{.Root}}js/ui/focus.js">
-<link rel="modulepreload" href="{{.Root}}js/ui/image.js">
-<link rel="modulepreload" href="{{.Root}}js/ui/map.js">
-<link rel="modulepreload" href="{{.Root}}js/ui/share-button.js">
+{{if or .Event .Place}}<link rel="modulepreload" href="{{.Assets}}js/device-settings.js">
+<link rel="modulepreload" href="{{.Assets}}js/i18n.js">
+<link rel="modulepreload" href="{{.Assets}}js/icons.js">
+<link rel="modulepreload" href="{{.Assets}}js/lib/html.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/focus.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/image.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/map.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/share-button.js">
 {{/* The texts these scripts use (i18n.test.js checks the list), see index.html. */}}
 <script type="application/json" id="texts" data-locale="{{textsLocale}}">{{texts "common." "image." "map."}}</script>
-<script type="module" src="{{.Root}}js/static-page.js"></script>
-{{else}}<script type="module" src="{{.Root}}js/device-settings.js"></script>{{end}}
+<script type="module" src="{{.Assets}}js/static-page.js"></script>
+{{else}}<script type="module" src="{{.Assets}}js/device-settings.js"></script>{{end}}
 {{if .JSONLD}}<script type="application/ld+json">{{.JSONLD}}</script>{{end}}
-{{if .CustomScript}}<script src="{{.Root}}custom-script.js" defer></script>{{end}}
+{{if .CustomScript}}<script src="{{.Assets}}custom-script.js" defer></script>{{end}}
 </head>
 <body>
 <a class="skip-link" href="#main">{{t "backend.skipLink"}}</a>
@@ -61,12 +62,13 @@
 {{define "bottom"}}
     <footer class="site-footer">
       <a href="{{.Root}}">{{t "backend.nav.calendar"}}</a>
-      <a href="{{.Root}}termine/">{{t "backend.list.title"}}</a>
+      <a href="{{.Root}}{{.Dirs.Events}}/">{{t "backend.list.title"}}</a>
       {{if .Imprint}}<a href="{{.Imprint}}">{{t "about.imprint"}}</a>{{end}}
       {{if .Privacy}}<a href="{{.Privacy}}">{{t "about.privacy"}}</a>{{end}}
       <a href="{{.Root}}#einstellungen">{{t "settings.label"}}</a>
       {{if .Version}}<span class="site-footer__version">openLitfass {{.Version}}</span>{{end}}
-    </footer>
+    </footer>{{if .Others}}
+    <noscript><p class="noscript">{{t "backend.languages.label"}}:{{range .Others}} <a href="{{.URL}}" hreflang="{{.Lang}}" lang="{{.Lang}}">{{.Name}}</a>{{end}}</p></noscript>{{end}}
   </main>
 </div>
 </body>

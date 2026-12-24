@@ -17,7 +17,7 @@ const KEY = "openlitfass:settings";
 const PREFIX = "openlitfass:";
 const SCHEMA = { v: "0.6.0", rev: 0 };
 
-/** @typedef {"theme" | "maps" | "images"} Setting */
+/** @typedef {"theme" | "maps" | "images" | "language"} Setting */
 /** @typedef {Record<string, unknown> & { v?: string, rev?: number }} Stored What the key holds, unknown fields included. */
 /** @typedef {ReturnType<typeof safeStore>} Store */
 
@@ -25,7 +25,10 @@ const SCHEMA = { v: "0.6.0", rev: 0 };
 const FIELDS = {
   theme: { values: ["system", "light", "dark"], fallback: "system" },
   maps: { values: ["click", "auto", "off"], fallback: "click" },
-  images: { values: ["click", "auto", "off"], fallback: "click" }
+  images: { values: ["click", "auto", "off"], fallback: "click" },
+  // The interface language the visitor chose; "" follows the browser
+  // (language.js reads it before any module).
+  language: { values: ["", "de", "en"], fallback: "" }
 };
 
 // Steps in ascending order. migrate(s, store) changes s and may read and
@@ -165,7 +168,7 @@ export class DeviceSettings {
   get readOnly() { return this.#readOnly; }
 
   /**
-   * @param {"theme" | "maps" | "images"} name
+   * @param {Setting} name
    * @returns {string} The stored value, or the default.
    */
   get(name) {
