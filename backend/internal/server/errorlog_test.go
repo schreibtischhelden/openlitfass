@@ -60,7 +60,7 @@ func TestServerErrorLogFollowsLogClientIP(t *testing.T) {
 			defer srv.Close()
 
 			// Act
-			if resp, err := http.Get(srv.URL); err == nil {
+			if resp, err := srv.Client().Get(srv.URL); err == nil {
 				_ = resp.Body.Close()
 			}
 			srv.Close()

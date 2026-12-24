@@ -115,7 +115,7 @@ func TestTDMReservation(t *testing.T) {
 			srv := tt.site.start(t)
 
 			// Act
-			_, err := politeGetBody(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+tt.path)
+			_, err := politeGetBody(t.Context(), newPoliteTransport(ownTransport(t)), srv.URL+tt.path)
 
 			// Assert
 			gotBlocked := BlockReason(err) == BlockTDM
@@ -157,7 +157,7 @@ func TestNoindex(t *testing.T) {
 			srv := tt.site.start(t)
 
 			// Act
-			_, err := politeGetBody(AsHTMLPage(t.Context()), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+			_, err := politeGetBody(AsHTMLPage(t.Context()), newPoliteTransport(ownTransport(t)), srv.URL+"/events")
 
 			// Assert
 			gotBlocked := BlockReason(err) == BlockNoindex
@@ -190,7 +190,7 @@ func TestNoindexOutsideScrapedPages(t *testing.T) {
 			srv := tt.site.start(t)
 
 			// Act
-			_, err := politeGetBody(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+			_, err := politeGetBody(t.Context(), newPoliteTransport(ownTransport(t)), srv.URL+"/events")
 
 			// Assert
 			gotBlocked := BlockReason(err) == BlockNoindex
@@ -208,7 +208,7 @@ func TestHeadScanKeepsTheWholePage(t *testing.T) {
 	srv := optOutSite{contentType: "text/html", body: page}.start(t)
 
 	// Act
-	got, err := politeGetBody(t.Context(), newPoliteTransport(http.DefaultTransport), srv.URL+"/events")
+	got, err := politeGetBody(t.Context(), newPoliteTransport(ownTransport(t)), srv.URL+"/events")
 
 	// Assert
 	if err != nil {
@@ -245,7 +245,7 @@ func TestOptOutOnNotModifiedBlocksTheCachedPage(t *testing.T) {
 	defer srv.Close()
 	dir := t.TempDir()
 	cache := useCache(t, dir)
-	if got := cachedGet(t, newCachingClient(cache), srv.URL+"/events"); got.err != nil {
+	if got := cachedGet(t, newCachingClient(t, cache), srv.URL+"/events"); got.err != nil {
 		t.Fatal(got.err)
 	}
 	mu.Lock()
@@ -253,7 +253,7 @@ func TestOptOutOnNotModifiedBlocksTheCachedPage(t *testing.T) {
 	mu.Unlock()
 
 	// Act
-	got := cachedGet(t, newCachingClient(cache), srv.URL+"/events")
+	got := cachedGet(t, newCachingClient(t, cache), srv.URL+"/events")
 
 	// Assert
 	if BlockReason(got.err) != BlockTDM {
@@ -272,7 +272,7 @@ func TestBlockedResponseIsNotCached(t *testing.T) {
 	cache := useCache(t, dir)
 
 	// Act
-	got := cachedGet(t, newCachingClient(cache), srv.URL+"/events")
+	got := cachedGet(t, newCachingClient(t, cache), srv.URL+"/events")
 
 	// Assert
 	if BlockReason(got.err) != BlockNoindex {

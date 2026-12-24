@@ -44,15 +44,18 @@ func releaseServer(t *testing.T, status int, body string) (*httptest.Server, *at
 	return srv, &ua
 }
 
-func testChecker(url, running string, rec *logRecorder) *updateChecker {
-	return &updateChecker{client: &http.Client{Timeout: 5 * time.Second}, latestURL: url, version: running, log: logging.New(rec, logging.FormatText, logging.LevelDebug)}
+func testChecker(t *testing.T, url, running string, rec *logRecorder) *updateChecker {
+	t.Helper()
+	tr := &http.Transport{} // not shared with parallel tests
+	t.Cleanup(tr.CloseIdleConnections)
+	return &updateChecker{client: &http.Client{Timeout: 5 * time.Second, Transport: tr}, latestURL: url, version: running, log: logging.New(rec, logging.FormatText, logging.LevelDebug)}
 }
 
 func TestUpdateCheckWarnsAboutNewerRelease(t *testing.T) {
 	// Arrange
 	srv, ua := releaseServer(t, http.StatusOK, `{"tag_name":"v0.11.0","name":"x"}`)
 	rec := &logRecorder{}
-	c := testChecker(srv.URL, "0.10.0", rec)
+	c := testChecker(t, srv.URL, "0.10.0", rec)
 
 	// Act
 	err := c.check(t.Context())
@@ -75,7 +78,7 @@ func TestUpdateCheckIsQuietWhenCurrent(t *testing.T) {
 		// Arrange
 		srv, _ := releaseServer(t, http.StatusOK, `{"tag_name":"`+tag+`"}`)
 		rec := &logRecorder{}
-		c := testChecker(srv.URL, "0.10.0", rec)
+		c := testChecker(t, srv.URL, "0.10.0", rec)
 
 		// Act
 		err := c.check(t.Context())
@@ -101,7 +104,7 @@ func TestUpdateCheckFailuresOnlyLog(t *testing.T) {
 		// Arrange
 		srv, _ := releaseServer(t, tc.status, tc.body)
 		rec := &logRecorder{}
-		c := testChecker(srv.URL, "0.10.0", rec)
+		c := testChecker(t, srv.URL, "0.10.0", rec)
 
 		// Act
 		c.run(t.Context())
@@ -120,7 +123,7 @@ func TestUpdateCheckSkipsDevBuilds(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
 	defer srv.Close()
 	rec := &logRecorder{}
-	c := testChecker(srv.URL, "dev", rec)
+	c := testChecker(t, srv.URL, "dev", rec)
 
 	// Act
 	err := c.check(t.Context())
@@ -142,7 +145,7 @@ func TestRunUpdateChecksRepeatsUntilCancelled(t *testing.T) {
 		_, _ = w.Write([]byte(`{"tag_name":"v0.10.0"}`))
 	}))
 	defer srv.Close()
-	c := testChecker(srv.URL, "0.10.0", &logRecorder{})
+	c := testChecker(t, srv.URL, "0.10.0", &logRecorder{})
 	done := make(chan struct{})
 
 	// Act
@@ -223,7 +226,7 @@ func TestVersionLess(t *testing.T) {
 func TestRunLogsStackOfPanickingClient(t *testing.T) {
 	// Arrange
 	rec := &logRecorder{}
-	c := testChecker("http://example.invalid", "0.10.0", rec)
+	c := testChecker(t, "http://example.invalid", "0.10.0", rec)
 	c.client = &http.Client{Transport: panicTransport{}}
 
 	// Act
