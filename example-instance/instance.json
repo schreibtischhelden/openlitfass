@@ -1,4 +1,5 @@
 {
+  "schemaVersion": "0.16.0",
   "name": "example.events",
   "shortName": "Kiez-Termine",
   "title": "example.events – Veranstaltungen im Kiez",

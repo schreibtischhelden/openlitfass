@@ -4,12 +4,37 @@ import { t } from "../i18n.js";
 import { svg } from "../icons.js";
 import { html, isExternal, safeUrl } from "../lib/html.js";
 import { mountImages } from "./image.js";
-import { extLink } from "./links.js";
+import { contentTag, extLink } from "./links.js";
 import { mountMaps } from "./map.js";
 
 export { extLink };
 
 const classAttr = (/** @type {string | undefined} */ className) => (className ? html` class="${className}"` : "");
+
+/**
+ * Marks an element whose text comes from the instance with its language, on a
+ * page in another interface language (WCAG 3.1.2).
+ *
+ * @returns {import("../lib/html.js").Html | ""} The attribute, "" when the
+ *   page is in the language of the content.
+ */
+export function contentLang() {
+  const lang = contentTag();
+  return lang ? html` lang="${lang}"` : "";
+}
+
+/**
+ * The same for text of the instance that shares its element with texts of the
+ * page.
+ *
+ * @template {string | import("../lib/html.js").Html | undefined} T
+ * @param {T} content
+ * @returns {T | import("../lib/html.js").Html}
+ */
+export function inContent(content) {
+  const lang = contentLang();
+  return lang && content ? html`<span${lang}>${content}</span>` : content;
+}
 
 /**
  * Link for an address in a text, see linkify.
@@ -64,7 +89,7 @@ export function labelledFact(paths, label, content) {
  */
 export function filterChip(kind, value, label, paths, className = "chip") {
   return html`<button type="button" class="${className}" data-${kind}="${value}" aria-pressed="false">${
-    svg(paths)}<span>${label}</span></button>`;
+    svg(paths)}<span${kind === "category" ? contentLang() : ""}>${label}</span></button>`;
 }
 
 /**

@@ -3,11 +3,11 @@ import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { eventIcsPath } from "../lib/feeds.js";
 import { addressWithoutName, distanceText, longDate, priceText, relativeTime, timeText } from "../lib/format.js";
-import { html, linkify, safeUrl, setHtml } from "../lib/html.js";
+import { html, joinHtml, linkify, safeUrl, setHtml } from "../lib/html.js";
 import { $, distanceTo, el, feeds, matchingEvents, saved, savedEvents, state, todayISO, upcomingAt } from "../state.js";
 import { cancelLabel, categoryLabel, toggleStar } from "../ui/cards.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
-import { eventImage, extLink, labelledFact, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
+import { contentLang, eventImage, extLink, inContent, labelledFact, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
 import { shareEvent } from "../ui/share.js";
 
 // Order as in the view the event was opened from: the list with its filters
@@ -92,8 +92,8 @@ function placeHtml(ev) {
   const address = addressWithoutName(ev.location?.address || place?.address || "", name);
   const distance = distanceText(distanceTo(ev));
   return [
-    name && place ? html`<a href="#ort/${encodeURIComponent(place.id)}">${name}</a>` : name,
-    address ? html`<span class="fact-line">${address}</span>` : "",
+    name && place ? html`<a href="#ort/${encodeURIComponent(place.id)}"${contentLang()}>${name}</a>` : inContent(name),
+    address ? html`<span class="fact-line"${contentLang()}>${address}</span>` : "",
     distance ? html`<small class="fact-line">${t("distance.away", { distance })}</small>` : ""
   ];
 }
@@ -129,7 +129,7 @@ export function factsHtml(ev) {
     price ? labelledFact(ICON.coin, t("fact.price"), price) : "",
     labelledFact(ICON.ticket, t("fact.registration"), registrationText(ev)),
     ev.familyFriendly ? labelledFact(ICON.family, t("fact.suitableFor"), t("attribute.family")) : "",
-    organiser ? labelledFact(ICON.users, t("fact.organiser"), organiser) : ""
+    organiser ? labelledFact(ICON.users, t("fact.organiser"), inContent(organiser)) : ""
   ]}</dl>`;
 }
 
@@ -167,11 +167,14 @@ function buttonsHtml(ev) {
 /** @param {CalendarEvent} ev */
 function sourceHtml(ev) {
   const names = /** @type {string[]} */ ((ev.sources?.length ? ev.sources : [ev.source]).filter(Boolean));
-  const labels = new Set(names.map((name) => (name === "inbox" ? t("event.enteredByHand") : state.sources.get(name)?.label ?? name)));
+  const labels = new Map(names.map((name) => {
+    const label = name === "inbox" ? t("event.enteredByHand") : state.sources.get(name)?.label ?? name;
+    return [label, name === "inbox" ? label : inContent(label)];
+  }));
   const parts = [];
-  if (labels.size) parts.push(`${names.length > 1 ? t("event.sources") : t("event.source")}: ${[...labels].join(", ")}`);
+  if (labels.size) parts.push(html`${names.length > 1 ? t("event.sources") : t("event.source")}: ${joinHtml([...labels.values()], ", ")}`);
   if (state.generatedAt) parts.push(t("event.updated", { when: relativeTime(state.generatedAt) }));
-  return parts.length ? html`<p class="detail__source">${parts.join(" · ")}</p>` : "";
+  return parts.length ? html`<p class="detail__source">${joinHtml(parts, " · ")}</p>` : "";
 }
 
 /**
@@ -192,9 +195,9 @@ export function renderDetail(ev) {
   // The focus moves to the heading, which is below the notice.
   const notice = noticeHtml(ev);
   setHtml(el.viewDetail, html`${barHtml(ev)}${notice}${categoryLabel(ev.category)}
-    <h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${notice ? html` aria-describedby="detailNotice"` : ""}>${ev.title}</h1>
+    <h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${contentLang()}${notice ? html` aria-describedby="detailNotice"` : ""}>${ev.title}</h1>
     ${eventImage(ev)}${factsHtml(ev)}${mapHtml(ev)}
-    ${ev.description ? html`<p class="detail__desc">${linkify(ev.description, textLink)}</p>` : ""}
+    ${ev.description ? html`<p class="detail__desc"${contentLang()}>${linkify(ev.description, textLink)}</p>` : ""}
     ${buttonsHtml(ev)}${sourceHtml(ev)}`);
   $("detailBack").addEventListener("click", () => {
     // Back keeps the scroll position of the list.

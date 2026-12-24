@@ -86,7 +86,14 @@ type loaded struct {
 // fails, it reports the error on stderr and returns ok false and the exit
 // code.
 func load(args []string, flags settings.Flags, stderr io.Writer) (l loaded, code int, ok bool) {
-	inst, err := instance.Load(instance.Dir(args))
+	dir := instance.Dir(args)
+	// The schema check comes first: an instance in another format may hold
+	// fields that Load rejects, and its version is what to report then.
+	err := instance.CheckSchema(dir, settings.Version)
+	var inst instance.Instance
+	if err == nil {
+		inst, err = instance.Load(dir)
+	}
 	if err != nil {
 		settings.EarlyLogger(stderr, flags).Error("instance not loaded", logging.Err(err))
 		return loaded{}, cli.InstanceExitCode(err), false

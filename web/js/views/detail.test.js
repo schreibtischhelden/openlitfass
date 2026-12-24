@@ -52,3 +52,14 @@ test("the facts escape what comes from a feed", () => {
   const text = "<img src=x>";
   assert.doesNotMatch(facts({ startTime: text, organizer: text, location: { name: text, address: text } }), /<img/);
 });
+
+test("on a page in another language place and organiser carry the language of the content", (t) => {
+  const before = globalThis.document;
+  globalThis.document = { ...before, documentElement: { lang: "en", dataset: { contentLang: "de" } } };
+  t.after(() => { globalThis.document = before; });
+
+  const markup = facts();
+
+  assert.equal(valueFor(markup, "Ort"), '<span lang="de">Musterhaus</span><span class="fact-line" lang="de">Musterstraße 1, 12345 Musterstadt</span>');
+  assert.equal(valueFor(markup, "Veranstalter"), '<span lang="de">Musterverein</span>');
+});
