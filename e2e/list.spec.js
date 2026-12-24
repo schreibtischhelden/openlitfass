@@ -51,3 +51,18 @@ test('the search finds events on later days', async ({ page }) => {
   await expect(cardHeading(page, EVENTS.tomorrow)).toBeVisible();
   await expect(cardHeading(page, EVENTS.market)).toBeHidden();
 });
+
+test('closing the search brings the toolbar back to today', async ({ page }) => {
+  await page.goto('/');
+  const later = page.getByRole('button', { name: 'Später' });
+  await page.getByRole('button', { name: 'Suche öffnen' }).click();
+  await page.getByRole('combobox', { name: 'Events durchsuchen' }).fill('pflanzentausch');
+  // Only now has the delayed redraw run.
+  await expect(cardHeading(page, EVENTS.tomorrow)).toBeVisible();
+  await expect(later).toBeDisabled();
+
+  await page.locator('#searchToggle').click();
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
+  await expect(later).toBeEnabled();
+  await expect(page.locator('#dateText')).not.toHaveText('Alle Termine');
+});

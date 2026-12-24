@@ -2,6 +2,7 @@ package sources
 
 import (
 	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -326,5 +327,32 @@ func TestExampleInboxHasNoUnknownFields(t *testing.T) {
 		if err := strictjson.Check(data, &inboxFile{}); err != nil {
 			t.Errorf("%s: %v", f, err)
 		}
+	}
+}
+
+// A typo in "daysAhead" must not make the file expand into millions of
+// dates.
+func TestInboxRepeatCapsDaysAhead(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	dir := t.TempDir()
+	file := `{"title": "Markt", "repeat": {"weekdays": ["mo","di","mi","do","fr","sa","so"], "from": "2000-01-01", "daysAhead": 100000000}}`
+	if err := os.WriteFile(filepath.Join(dir, "markt.json"), []byte(file), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var log strings.Builder
+
+	// Act
+	evs, err := newInboxSource(dir, "", testClock, slog.New(slog.NewTextHandler(&log, nil))).Fetch(t.Context())
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := maxRepeatDaysAhead + 1; len(evs) != want {
+		t.Errorf("got %d events, want %d (today and the next %d days)", len(evs), want, maxRepeatDaysAhead)
+	}
+	if !strings.Contains(log.String(), "daysAhead") || !strings.Contains(log.String(), "markt.json") {
+		t.Errorf("want a warning that names the file:\n%s", log.String())
 	}
 }

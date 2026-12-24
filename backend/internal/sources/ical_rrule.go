@@ -8,6 +8,16 @@ import (
 	"time"
 )
 
+const (
+	// maxRRuleInterval is the largest INTERVAL accepted; more is no real
+	// series and can overflow the date arithmetic.
+	maxRRuleInterval = 1000
+	// maxDailySteps and maxWeeklySteps bound the loop of one rule (50
+	// years), whatever the window and the exceptions are.
+	maxDailySteps  = 50 * 366
+	maxWeeklySteps = 50 * 53
+)
+
 var weekdays = map[string]time.Weekday{
 	"SU": time.Sunday, "MO": time.Monday, "TU": time.Tuesday, "WE": time.Wednesday,
 	"TH": time.Thursday, "FR": time.Friday, "SA": time.Saturday,
@@ -112,7 +122,12 @@ func checkRRuleParts(parts map[string]string, rule string) error {
 // window to.
 func parseRRule(parts map[string]string, to time.Time, loc *time.Location) (rrule, error) {
 	r := rrule{freq: parts["FREQ"], interval: 1, count: -1, until: rruleUntil(parts["UNTIL"], to, loc)}
-	if n, err := strconv.Atoi(parts["INTERVAL"]); err == nil && n > 0 {
+	// Out of range, Atoi returns the largest int, so that is refused too.
+	n, convErr := strconv.Atoi(parts["INTERVAL"])
+	if n > maxRRuleInterval {
+		return r, fmt.Errorf("RRULE INTERVAL %s not supported (at most %d)", parts["INTERVAL"], maxRRuleInterval)
+	}
+	if convErr == nil && n > 0 {
 		r.interval = n
 	}
 	if n, err := strconv.Atoi(parts["COUNT"]); err == nil && n > 0 {
@@ -242,7 +257,7 @@ func (e *rruleExpansion) periodsBefore(stepDays int) int {
 func (e *rruleExpansion) daily() {
 	first := e.periodsBefore(e.interval)
 	e.emitted = first
-	for i := first; ; i++ {
+	for i := first; i-first <= maxDailySteps; i++ {
 		if !e.add(e.start.AddDate(0, 0, i*e.interval)) {
 			return
 		}
@@ -253,11 +268,12 @@ func (e *rruleExpansion) weekly() {
 	first := e.periodsBefore(7 * e.interval)
 	if len(e.byDay) == 0 {
 		e.emitted = first
-		for i := first; ; i++ {
+		for i := first; i-first <= maxWeeklySteps; i++ {
 			if !e.add(e.start.AddDate(0, 0, 7*i*e.interval)) {
 				return
 			}
 		}
+		return
 	}
 	// Start of the week (Monday) containing DTSTART.
 	weekStart := e.start.AddDate(0, 0, -((int(e.start.Weekday()) + 6) % 7))
@@ -270,7 +286,7 @@ func (e *rruleExpansion) weekly() {
 		}
 		e.emitted += (first - 1) * len(e.byDay)
 	}
-	for w := first; ; w++ {
+	for w := first; w-first <= maxWeeklySteps; w++ {
 		base := weekStart.AddDate(0, 0, 7*w*e.interval)
 		for _, wd := range e.byDay {
 			if !e.add(base.AddDate(0, 0, (int(wd)+6)%7)) {

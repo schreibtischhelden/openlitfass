@@ -63,6 +63,7 @@ func TestBuildEmbed(t *testing.T) {
 		`<meta name="robots" content="noindex">`,
 		`<base target="_blank">`,
 		`<script type="module" src="js/embed.js"></script>`,
+		`<main class="embed" data-timezone="Europe/Berlin">`,
 		`Film &lt;am&gt; Hof`,
 		`data-kategorie="Kino|Kultur" data-ort="hof" data-ortname="KINO Hof"`,
 		`data-kategorie="Markt" data-ort="" data-ortname="Platz"`,
@@ -81,7 +82,7 @@ func TestBuildEmbed(t *testing.T) {
 			t.Errorf("embed.html contains %q", unwanted)
 		}
 	}
-	for _, f := range []string{"js/embed.js", "css/embed.css"} {
+	for _, f := range []string{"js/embed.js", "js/lib/embed.js", "css/embed.css"} {
 		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
 			t.Errorf("%s missing: %v", f, err)
 		}
@@ -199,5 +200,27 @@ func TestBuildEmbedWithoutFeedsHasNoSubscribeLink(t *testing.T) {
 	}
 	if page := readFile(t, filepath.Join(out, EmbedFile)); strings.Contains(page, "embedSubscribe") {
 		t.Errorf("embed.html offers a subscribe link without feeds")
+	}
+}
+
+// embed.js computes "today" in the zone the page carries.
+func TestBuildEmbedInstanceTimezone(t *testing.T) {
+	// Arrange
+	inst, webDir, out := embedInstance(t)
+	writeFile(t, filepath.Join(inst.Dir, "instance.json"), `{"name":"Testkiez","timezone":"America/New_York"}`)
+	inst, err := instance.Load(inst.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	err = Build(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page := readFile(t, filepath.Join(out, EmbedFile)); !strings.Contains(page, `data-timezone="America/New_York"`) {
+		t.Errorf("embed.html lacks the instance time zone:\n%s", page)
 	}
 }

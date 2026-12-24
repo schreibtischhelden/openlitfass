@@ -98,7 +98,7 @@ func (s *instanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		}
 		s.run.logger().Warn("site.json of the other instance not usable, using the default timezone", slog.String("source", s.cfg.Name), logging.Text("url", base+"data/site.json"), slog.String("timezone", model.DefaultTimezone), logging.Err(err))
 	} else if status == http.StatusOK {
-		if err := json.Unmarshal(siteBody, &site); err != nil {
+		if err := unmarshalRemote(siteBody, &site); err != nil {
 			s.run.logger().Warn("site.json of the other instance not usable, using the default timezone", slog.String("source", s.cfg.Name), logging.Text("url", base+"data/site.json"), slog.String("timezone", model.DefaultTimezone), logging.Err(err))
 		}
 	}
@@ -106,7 +106,7 @@ func (s *instanceSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		site.BaseURL = base
 	}
 	site.placeGeo = s.fetchPlaceGeo(ctx, base)
-	return parseInstanceEvents(body, s.cfg, site, s.run.Clock.Loc, s.run.logger())
+	return parseInstanceEvents(body, s.cfg, site, s.run)
 }
 
 // fetchPlaceGeo reads the coordinates of the other instance's places, so
@@ -126,7 +126,7 @@ func (s *instanceSource) fetchPlaceGeo(ctx context.Context, base string) map[str
 
 func parsePlaceGeo(body []byte, name string, l *slog.Logger) map[string][2]float64 {
 	var in remotePlaces
-	if err := json.Unmarshal(body, &in); err != nil {
+	if err := unmarshalRemote(body, &in); err != nil {
 		logging.OrDiscard(l).Warn("places.json of the other instance not usable, events keep only their own coordinates", slog.String("source", name), logging.Err(err))
 		return nil
 	}
@@ -138,6 +138,15 @@ func parsePlaceGeo(body []byte, name string, l *slog.Logger) map[string][2]float
 		geo[p.ID] = [2]float64{p.Lat, p.Lon}
 	}
 	return geo
+}
+
+// unmarshalRemote decodes a file of the other instance, within
+// maxJSONElements values.
+func unmarshalRemote(body []byte, v any) error {
+	if err := checkJSONSize(body); err != nil {
+		return err
+	}
+	return json.Unmarshal(body, v)
 }
 
 func (s *instanceSource) get(ctx context.Context, rawURL string) ([]byte, int, error) {
@@ -177,10 +186,11 @@ func instanceBase(raw string) (string, error) {
 }
 
 // parseInstanceEvents maps the other instance's events.json; their times move
-// from the zone of its site.json to loc, the instance timezone.
-func parseInstanceEvents(body []byte, cfg config.Source, site remoteSite, loc *time.Location, l *slog.Logger) ([]model.Event, error) {
+// from the zone of its site.json to the instance timezone of run, whose
+// MaxEvents bounds the number of items.
+func parseInstanceEvents(body []byte, cfg config.Source, site remoteSite, run Run) ([]model.Event, error) {
 	var in remoteEvents
-	if err := json.Unmarshal(body, &in); err != nil {
+	if err := unmarshalRemote(body, &in); err != nil {
 		return nil, fmt.Errorf("%s is not an openLitfass events.json: %w", cfg.URL, err)
 	}
 	if in.Format > EventsFormat {
@@ -193,6 +203,9 @@ func parseInstanceEvents(body []byte, cfg config.Source, site remoteSite, loc *t
 	from, err := time.LoadLocation(tz)
 	if err != nil {
 		return nil, fmt.Errorf("site.json timezone %q: %w", tz, err)
+	}
+	if err := checkItemCount(len(in.Events), run.MaxEvents); err != nil {
+		return nil, err
 	}
 	link := strings.TrimRight(site.BaseURL, "/") + "/#"
 
@@ -219,12 +232,12 @@ func parseInstanceEvents(body []byte, cfg config.Source, site remoteSite, loc *t
 		e.Place, e.PlaceID = "", ""
 		e.Categories = mainCategoryFirst(e.Category, e.Categories)
 		e.Price = e.Price.Normalize()
-		convertTimezone(&e, from, loc)
+		convertTimezone(&e, from, run.Clock.Loc)
 		e.Imported = true
 		out = append(out, e)
 	}
 	if skipped > 0 {
-		logging.OrDiscard(l).Info("skipped events the other instance took over from elsewhere", slog.String("source", cfg.Name), slog.Int("count", skipped))
+		run.logger().Info("skipped events the other instance took over from elsewhere", slog.String("source", cfg.Name), slog.Int("count", skipped))
 	}
 	return out, nil
 }

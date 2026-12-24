@@ -10,7 +10,7 @@ import { measureSticky, scrollToNow } from "./ui/layout.js";
 import { Near } from "./ui/near.js";
 import { Suggest } from "./ui/suggest.js";
 import { syncToolbar } from "./ui/toolbar.js";
-import { listStart, refreshList, renderList } from "./views/list.js";
+import { listStart, redrawList, refreshList, renderList } from "./views/list.js";
 
 /** @typedef {import("./lib/filter.js").Attribute} Attribute */
 
@@ -37,6 +37,11 @@ export function showList() {
 /** Brings the time status of the list up to date, if it is the current view. */
 export function refreshShownList() {
   if (isListView() && !searchRedraw.pending()) refreshList();
+}
+
+/** Draws "Gemerkt" again after the saved list changed elsewhere, if it is the current view. */
+export function refreshSavedView() {
+  if (state.view === "saved") moveLostFocus(redrawList, listStart);
 }
 
 const activeFilterButtons = () => /** @type {HTMLElement[]} */ ([...el.activeFilters.querySelectorAll(".active-filter")]);
@@ -150,6 +155,7 @@ function toggleSearch() {
   } else if (state.search) {
     state.search = "";
     el.searchInput.value = "";
+    syncToolbar();
     showList();
   }
   measureSticky();
@@ -252,6 +258,8 @@ export function bindFilters() {
     if (id && Object.hasOwn(LIST_BUTTONS, id)) LIST_BUTTONS[/** @type {keyof typeof LIST_BUTTONS} */ (id)]();
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !el.filterPanel.hidden) moveLostFocus(() => toggleFilterPanel(false), () => el.filterToggle);
+    // Escape in a dialog closes only the dialog.
+    if (e.key !== "Escape" || el.filterPanel.hidden || document.querySelector("dialog[open]")) return;
+    moveLostFocus(() => toggleFilterPanel(false), () => el.filterToggle);
   });
 }

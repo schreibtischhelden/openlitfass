@@ -35,6 +35,7 @@ export function requestPersistence(manager = globalThis.navigator?.storage) {
 export class SavedList {
   #ids;
   #storage;
+  #unsaved = false; // a write failed: memory is ahead of the storage
 
   /**
    * @param {string} key Entry in the storage.
@@ -65,8 +66,10 @@ export class SavedList {
   #write() {
     try {
       this.#storage().setItem(this.key, JSON.stringify([...this.#ids]));
+      this.#unsaved = false;
       return true;
     } catch {
+      this.#unsaved = true;
       return false;
     }
   }
@@ -82,16 +85,36 @@ export class SavedList {
     try { this.#storage().removeItem(former); } catch { /* merged again next time */ }
   }
 
+  /**
+   * Takes over what another tab or the installed app has stored since. The list
+   * in memory stays when the storage is blocked, when its entry is broken, and
+   * when it holds changes that could not be written.
+   */
+  reload() {
+    if (this.#unsaved) return;
+    try {
+      const raw = this.#storage().getItem(this.key);
+      const ids = raw === null ? [] : JSON.parse(raw);
+      if (Array.isArray(ids)) this.#ids = new Set(ids);
+    } catch { /* blocked or broken: keep */ }
+  }
+
   /** @param {string} id */
   has(id) { return this.#ids.has(id); }
 
   /**
+   * Saves or forgets an event: the opposite of what has() said, even when
+   * another tab has changed the stored list in between.
+   *
    * @param {string} id
    * @returns {boolean} True when this saved the first event of the list.
    */
   toggle(id) {
-    const first = this.#ids.size === 0;
-    if (!this.#ids.delete(id)) this.#ids.add(id);
+    const save = !this.#ids.has(id);
+    this.reload();
+    const first = save && this.#ids.size === 0;
+    if (save) this.#ids.add(id);
+    else this.#ids.delete(id);
     this.#write();
     return first;
   }
@@ -102,6 +125,7 @@ export class SavedList {
    * @param {Map<string, string>} aliasOf Former id to id.
    */
   rename(aliasOf) {
+    this.reload();
     const former = [...this.#ids].filter((id) => aliasOf.has(id));
     if (!former.length) return;
     for (const id of former) {
@@ -112,7 +136,10 @@ export class SavedList {
   }
 
   /** Forgets the list; the caller has removed the stored entry. */
-  clear() { this.#ids.clear(); }
+  clear() {
+    this.#ids.clear();
+    this.#unsaved = false;
+  }
 
   /**
    * @param {(id: string) => boolean} isKnown

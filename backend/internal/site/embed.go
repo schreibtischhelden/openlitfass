@@ -72,6 +72,8 @@ type embedPage struct {
 	Icons  []embedIcon
 	More   int    // upcoming events beyond the rendered window or cap
 	AppURL string // the full calendar; event links append #<id>
+	// TimeZone is the instance's zone, in which embed.js computes "today".
+	TimeZone string
 	// Feed is the subscribe link's fallback (kalender/alle.ics), "" = no
 	// feeds. FeedCategories maps lower-cased category names to their feed
 	// (JSON, read by embed.js), FeedPlaces is the directory of the place
@@ -102,7 +104,7 @@ func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent
 		return err
 	}
 	until := clk.LocalNow().AddDate(0, 0, embedDays).Format("2006-01-02")
-	p := embedPage{Config: inst.Config, AppURL: "./"}
+	p := embedPage{Config: inst.Config, AppURL: "./", TimeZone: inst.Location.String()}
 	if err := p.setFeeds(feeds); err != nil {
 		return err
 	}

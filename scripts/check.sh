@@ -20,13 +20,17 @@
 #   scripts/check.sh js         front-end unit tests (web/js/**/*.test.js,
 #                               node --test, no npm packages)
 #   scripts/check.sh smoke      build-site against example-instance/, and every
-#                               command on its own and in the one binary
+#                               command on its own and in the one binary; the
+#                               Go version of the Containerfile matches the
+#                               test image, and every module of go.mod is in
+#                               backend/THIRD-PARTY-NOTICES.txt
 #   scripts/check.sh vuln       govulncheck
 #
 #   scripts/check.sh workflows  actionlint and zizmor on the workflows, tests
 #                               of scripts/release-guard.sh
-#   scripts/check.sh image      build the image, scan it and the
-#                               Containerfile with Trivy
+#   scripts/check.sh image      build the image, try its health check and
+#                               licence files, scan it and the Containerfile
+#                               with Trivy
 #   scripts/check.sh pushed     scan a pushed image with Trivy, every
 #                               platform in CHECK_PLATFORMS (default
 #                               linux/amd64 linux/arm64); CHECK_IMAGE names
@@ -152,7 +156,7 @@ check_verify() {
 # Coverage is measured and shown only; there is no threshold yet.
 check_test() {
 	out=$(mktemp)
-	if ! go_run sh -c 'go test -race -shuffle=on -coverprofile=/tmp/cover.out ./... && go tool cover -func=/tmp/cover.out | tail -n 1' >"$out" 2>&1; then
+	if ! go_run sh -c 'go test -race -shuffle=on -coverpkg=./internal/... -coverprofile=/tmp/cover.out ./... && go tool cover -func=/tmp/cover.out | tail -n 1' >"$out" 2>&1; then
 		cat "$out"
 		rm -f "$out"
 		return 1
@@ -188,7 +192,35 @@ check_js() {
 		node --test --test-forbid-only "web/js/**/*.test.js"
 }
 
+# The release binary is built with the Go version the tests run with.
+# Dependabot updates the two files in separate pull requests.
+check_go_version() {
+	release=$(sed -n 's/^FROM .* golang:\([0-9.]*\)-alpine@.* AS build.*/\1/p' "$repo/Containerfile")
+	tested=$(printf '%s\n' "$go_image" | sed 's/^golang:\([0-9.]*\)@.*/\1/')
+	if [ "$release" != "$tested" ]; then
+		echo "Go versions differ: Containerfile builds with '$release', scripts/check-tools/Dockerfile tests with '$tested'" >&2
+		return 1
+	fi
+}
+
+# Every module required in go.mod has a heading line of its own in the notices
+# file, which the image ships.
+check_notices() {
+	modules=$(awk '$1 == "require" && $2 != "(" { print $2 }
+		$1 == "require" && $2 == "(" { block = 1; next }
+		$1 == ")" { block = 0 }
+		block && NF && $1 !~ /^\/\// { print $1 }' "$repo/backend/go.mod")
+	for module in $modules; do
+		tr -d '\r' <"$repo/backend/THIRD-PARTY-NOTICES.txt" | grep -qxF "$module" || {
+			echo "$module (backend/go.mod) is missing in backend/THIRD-PARTY-NOTICES.txt" >&2
+			return 1
+		}
+	done
+}
+
 check_smoke() {
+	check_go_version || return 1
+	check_notices || return 1
 	go_run sh -c 'go run ./cmd/build-site -web ../web -out /tmp/site ../example-instance && test -f /tmp/site/index.html || exit 1
 		go build -buildvcs=false -o /tmp/bin/ ./cmd/... && mkdir /tmp/links || exit 1
 		for cmd in fetch build-site serve; do
@@ -244,6 +276,27 @@ trivy() {
 		"$@"
 }
 
+# Runs the HEALTHCHECK command of the image with a wget that only prints the
+# URL, once per form of OL_HEALTH_ADDR, all in one container.
+check_healthcheck() {
+	command=$(docker image inspect --format '{{index .Config.Healthcheck.Test 1}}' "$CHECK_IMAGE")
+	# shellcheck disable=SC2016 # expanded by the shell in the container
+	docker run --rm --entrypoint sh "$CHECK_IMAGE" -c '
+		check() {
+			got=$(env "$@" sh -c "wget() { echo \"\$2\" >&2; }; $command" 2>&1)
+			if [ "$got" != "$want" ]; then echo "health check with $*: $got, want $want" >&2; exit 1; fi
+		}
+		command=$1
+		want=http://127.0.0.1:8081/healthz
+		check -u OL_HEALTH_ADDR
+		check OL_HEALTH_ADDR=:8081
+		check OL_HEALTH_ADDR=127.0.0.1:8081
+		want=http://127.0.0.1:8080/healthz
+		check OL_HEALTH_ADDR=
+		want=http://127.0.0.1:9000/healthz
+		check OL_HEALTH_ADDR=0.0.0.0:9000' healthcheck "$command"
+}
+
 check_image() {
 	docker build -q -t "$CHECK_IMAGE" --label "$checkout_label" -f "$host_repo/Containerfile" "$host_repo" >/dev/null
 	for cmd in fetch build-site serve; do
@@ -252,6 +305,12 @@ check_image() {
 			return 1
 		}
 	done
+	check_healthcheck || return 1
+	docker run --rm --entrypoint sh "$CHECK_IMAGE" -c \
+		'cd /usr/share/licenses/openlitfass && test -s LICENSE && test -s THIRD-PARTY-NOTICES.txt' || {
+		echo "the image lacks its licence files" >&2
+		return 1
+	}
 	if [ -n "${CHECK_SARIF_DIR:-}" ]; then
 		trivy image --scanners vuln --ignore-unfixed --format sarif --output /out/trivy-image.sarif "$CHECK_IMAGE"
 	fi

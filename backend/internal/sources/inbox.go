@@ -135,7 +135,7 @@ func (s *inboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 //	  "from": "2026-10-01", "until": "2027-03-31",  // or a yearly season: "04-01" .. "09-30"
 //	  "dates": ["feiertage"],                        // additional days
 //	  "except": ["12-24", "easter-2"],               // days to leave out
-//	  "daysAhead": 60                                // how far ahead to generate (default 60)
+//	  "daysAhead": 60                                // how far ahead to generate (default 60, at most 3653)
 //	}
 //
 // "dates" and "except" take day patterns (see days.Pattern) and names of
@@ -163,7 +163,12 @@ type inboxFile struct {
 	LastSeen json.RawMessage `json:"lastSeen"`
 }
 
-const defaultRepeatDaysAhead = 60
+// The window of "repeat" in days: the default, and the most a file can ask
+// for.
+const (
+	defaultRepeatDaysAhead = 60
+	maxRepeatDaysAhead     = 3653 // ten years and one day
+)
 
 // neverExpires is the "last" date of a file that is never deleted
 // automatically. It sorts after every real date.
@@ -231,6 +236,15 @@ func (r repeatRange) contains(d time.Time) bool {
 	return !d.Before(r.from) && (r.until.IsZero() || !d.After(r.until))
 }
 
+// window is the number of days after today that occurrences are generated
+// for: "daysAhead" within its limits.
+func (r inboxRepeat) window() int {
+	if r.DaysAhead <= 0 {
+		return defaultRepeatDaysAhead
+	}
+	return min(r.DaysAhead, maxRepeatDaysAhead)
+}
+
 // occurrences lists the dates of r between today and today+daysAhead, minus
 // r.Except - sorted, and the last date the file is relevant for
 // (neverExpires if it keeps producing dates).
@@ -276,12 +290,8 @@ func (r inboxRepeat) occurrences(today string, lists days.Lists) (dates []string
 		}
 	}
 
-	ahead := r.DaysAhead
-	if ahead <= 0 {
-		ahead = defaultRepeatDaysAhead
-	}
 	start, _ := time.Parse("2006-01-02", today)
-	end := start.AddDate(0, 0, ahead)
+	end := start.AddDate(0, 0, r.window())
 	matchesAny := func(ps []days.Pattern, d time.Time) bool {
 		for _, p := range ps {
 			if p.Matches(d) {
@@ -338,6 +348,9 @@ func parseInboxFile(path string, now time.Time, today string, lists days.Lists, 
 	tmpl, err := parseInboxTemplate(data, path, now)
 	if err != nil {
 		return nil, "", err
+	}
+	if wrap.Repeat.DaysAhead > maxRepeatDaysAhead {
+		l.Warn(`inbox file asks for too large a "daysAhead", using the maximum`, slog.String("file", path), slog.Int("daysAhead", wrap.Repeat.DaysAhead), slog.Int("max", maxRepeatDaysAhead))
 	}
 	dates, last, err := wrap.Repeat.occurrences(today, lists)
 	if err != nil {

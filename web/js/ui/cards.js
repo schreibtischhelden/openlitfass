@@ -149,6 +149,18 @@ export function toggleStar(star) {
   const id = /** @type {string} */ (star.dataset.star);
   if (saved.toggle(id)) requestPersistence();
   syncSavedCount();
+  // The stored list was read again: it may have changed other stars too.
+  syncStars();
+}
+
+/** Brings every star on the page up to date with the saved list. */
+export function syncStars() {
+  for (const star of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-star]"))) showStar(star);
+}
+
+/** @param {HTMLElement} star */
+function showStar(star) {
+  const id = /** @type {string} */ (star.dataset.star);
   const isSaved = saved.has(id);
   const action = isSaved ? t("event.unsave") : t("event.save");
   // Many cards have a star, so there the name says which event it is.

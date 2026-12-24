@@ -14,3 +14,14 @@ for (const hash of ['#%', '#termin/%E0']) {
     expect(errors, 'errors in the console').toEqual([]);
   });
 }
+
+test('"Alle Orte" leads to the places after a detour over an event', async ({ page }) => {
+  await page.goto('/#orte');
+  await page.getByRole('link', { name: 'Marktplatz' }).click();
+  await page.getByRole('navigation', { name: 'Ansicht' }).getByRole('link', { name: 'Termine' }).click();
+  await page.getByRole('link', { name: EVENTS.market }).click();
+  await page.locator('#viewDetail a[href="#ort/marktplatz"]').click();
+
+  await page.getByRole('button', { name: 'Alle Orte' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Orte' })).toBeVisible();
+});

@@ -44,8 +44,8 @@ func TestInboxPublicIDComesFromFileName(t *testing.T) {
 		{"title and time changed", "hoffest.json", `{"title": "Sommerfest", "date": "2099-05-01", "startTime": "15:00"}`, []string{"hoffest"}},
 		{"id field ignored", "hoffest.json", `{"id": "eigene-id", "title": "Hoffest", "date": "2099-05-01"}`, []string{"hoffest"}},
 		{"id field of another type ignored", "hoffest.json", `{"id": 7, "title": "Hoffest", "date": "2099-05-01"}`, []string{"hoffest"}},
-		{"repeating with id field", "markt.json", `{"id": "markt-x", "title": "Markt", "repeat": {"dates": ["2099-05-01", "2099-05-02"], "daysAhead": 40000}}`,
-			[]string{"markt@2099-05-01", "markt@2099-05-02"}},
+		{"repeating with id field", "markt.json", `{"id": "markt-x", "title": "Markt", "repeat": {"dates": ["2030-06-20", "2030-06-21"]}}`,
+			[]string{"markt@2030-06-20", "markt@2030-06-21"}},
 		{"underscore kept", "hof_fest-2.json", `{"title": "Hoffest", "date": "2099-05-01"}`, []string{"hof_fest-2"}},
 		{"upper case and umlaut", "Frühlings Fest.json", `{"title": "Hoffest", "date": "2099-05-01"}`, []string{"fruehlings-fest-" + nameHash("Frühlings Fest")}},
 		{"reserved for the app", "ueber.json", `{"title": "Hoffest", "date": "2099-05-01"}`, []string{"ueber-" + nameHash("ueber")}},
@@ -69,7 +69,7 @@ func TestInboxWarnsOncePerFileAboutID(t *testing.T) {
 	var b strings.Builder
 	l := slog.New(slog.NewTextHandler(&b, nil))
 
-	publicIDs(t, "markt.json", `{"id": "x", "title": "Markt", "repeat": {"dates": ["2099-05-01", "2099-05-02"], "daysAhead": 40000}}`, l)
+	publicIDs(t, "markt.json", `{"id": "x", "title": "Markt", "repeat": {"dates": ["2030-06-20", "2030-06-21"]}}`, l)
 
 	if n := strings.Count(b.String(), `level=WARN msg="inbox file has an \"id\" field, ignored`); n != 1 {
 		t.Errorf("%d warnings, want 1:\n%s", n, b.String())
