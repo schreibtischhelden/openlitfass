@@ -27,8 +27,13 @@ type Config struct {
 	// Timezone is the IANA zone all event times are expressed in.
 	// Defaults to model.DefaultTimezone.
 	Timezone string `json:"timezone,omitempty"`
-	// Language is the HTML lang attribute. Defaults to "de".
+	// Language is the language of the content and the default interface
+	// language, a BCP 47 tag such as "en" or "de-AT". Defaults to
+	// DefaultLanguage; OL_LANGUAGE and -language override it.
 	Language string `json:"language,omitempty"`
+	// Languages lists further interface languages the site offers, out of
+	// InterfaceLanguages; OL_LANGUAGES and -languages override it.
+	Languages []string `json:"languages,omitempty"`
 	// ThemeColor is the <meta name="theme-color"> value and the PWA
 	// manifest's theme/background color. Optional.
 	ThemeColor string `json:"themeColor,omitempty"`
@@ -230,9 +235,6 @@ func Load(dir string) (Instance, error) {
 	}
 	if c.Title == "" {
 		c.Title = c.Name
-	}
-	if c.Language == "" {
-		c.Language = "de"
 	}
 	if c.ShortName == "" {
 		c.ShortName = c.Name

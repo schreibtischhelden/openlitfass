@@ -9,6 +9,7 @@
 //	serve [-version] [-addr :8080] [-interval 6h] [-metrics-addr :9090] [-health-addr 127.0.0.1:8081]
 //	      [-web DIR] [-public DIR]
 //	      [-static-pages] [-sitemap] [-embed] [-log-client-ip full|truncated|off]
+//	      [-language TAG] [-languages LIST]
 //	      [-shutdown-delay 10s]
 //	      [-log-format text|json] [-log-level LEVEL] [INSTANCE_DIR]
 //
@@ -19,7 +20,8 @@
 // $OL_HEALTH_ADDR is set (empty: no health listener). -interval, -static-pages, -sitemap and -embed fall back
 // to $OL_FETCH_INTERVAL, $OL_STATIC_PAGES, $OL_SITEMAP_GENERATOR and
 // $OL_EMBED, then to instance.json (fetchIntervalMinutes, staticPages,
-// sitemap, embed); see
+// sitemap, embed); -language and -languages to $OL_LANGUAGE and
+// $OL_LANGUAGES, then to instance.json language (default en) and languages; see
 // settings.Resolve. $OL_MAX_CONNECTIONS (instance.json maxConnections)
 // caps the open connections of the site's port,
 // (maxConnectionsPerClient) those of one client address while it is crowded. The timeouts and size limits of that port are

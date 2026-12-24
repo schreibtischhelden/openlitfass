@@ -39,5 +39,6 @@ func StartLogging(s settings.Settings, w io.Writer) *slog.Logger {
 func LogSettings(l *slog.Logger, s settings.Settings) {
 	l.Info("settings", slog.String("effective", s.String()))
 	s.LogOddContacts(l)
+	s.LogUntranslated(l)
 	s.LogConflicts(l)
 }
