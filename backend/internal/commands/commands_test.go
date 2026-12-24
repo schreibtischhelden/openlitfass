@@ -45,6 +45,7 @@ func TestMainOutputAndExitCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	web := t.TempDir()
+	example := filepath.Join("..", "..", "..", "example-instance")
 	version := settings.VersionString()
 
 	tests := []struct {
@@ -68,6 +69,10 @@ func TestMainOutputAndExitCode(t *testing.T) {
 		{"missing instance", []string{"fetch", missing}, 1, "", "instance not loaded"},
 		{"unknown field in instance.json", []string{"build-site", "-web", web, invalid}, 2, "", "instance not loaded"},
 		{"missing web directory", []string{"serve", "-web", missing, invalid}, 2, "", "invalid settings:"},
+		{"option after the directory", []string{"openlitfass", "fetch", missing, "-h"}, 2, "", `unexpected argument "-h"`},
+		{"bad listen address", []string{"serve", "-web", web, "-addr", "8080", example}, 2, "", `-addr: invalid value "8080"`},
+		{"bad metrics address", []string{"serve", "-web", web, "-metrics-addr", "9090", example}, 2, "", `-metrics-addr: invalid value "9090"`},
+		{"bad health address", []string{"serve", "-web", web, "-health-addr", "localhost", example}, 2, "", `-health-addr: invalid value "localhost"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -82,6 +87,26 @@ func TestMainOutputAndExitCode(t *testing.T) {
 			}
 			checkOutput(t, "stdout", stdout.String(), tt.wantStdout)
 			checkOutput(t, "stderr", stderr.String(), tt.wantStderr)
+		})
+	}
+}
+
+func TestServeRejectsAddressVariables(t *testing.T) {
+	for _, name := range []string{settings.EnvListenAddr, settings.EnvMetricsAddr, settings.EnvHealthAddr} {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			t.Setenv(name, "8080")
+			dir := t.TempDir()
+			var stdout, stderr bytes.Buffer
+
+			// Act
+			code := Serve([]string{"-web", dir, filepath.Join("..", "..", "..", "example-instance")}, &stdout, &stderr)
+
+			// Assert
+			if code != 2 {
+				t.Errorf("exit code %d, want 2", code)
+			}
+			checkOutput(t, "stderr", stderr.String(), name+`: invalid value "8080"`)
 		})
 	}
 }

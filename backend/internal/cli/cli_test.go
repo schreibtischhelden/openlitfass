@@ -61,6 +61,43 @@ func TestParseUnknownFlag(t *testing.T) {
 	}
 }
 
+func TestParseSurplusArgument(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		surplus string // "" means the arguments are accepted
+	}{
+		{"no argument", nil, ""},
+		{"instance directory", []string{"inst"}, ""},
+		{"directory after --", []string{"--", "-inst"}, ""},
+		{"help after the directory", []string{".", "-h"}, "-h"},
+		{"option after the directory", []string{".", "-static-pages"}, "-static-pages"},
+		{"option with value after the directory", []string{"/instance", "-interval", "0"}, "-interval"},
+		{"two directories", []string{"a", "b", "c"}, "b"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			done, code, stdout, stderr, _ := parse(t, tt.args...)
+
+			// Assert
+			if tt.surplus == "" {
+				if done || code != ExitOK || stderr != "" {
+					t.Errorf("done=%v code=%d stderr=%q, want false/0/empty", done, code, stderr)
+				}
+				return
+			}
+			if !done || code != ExitUsage || stdout != "" {
+				t.Errorf("done=%v code=%d stdout=%q, want true/2/empty", done, code, stdout)
+			}
+			want := `unexpected argument "` + tt.surplus + `": options go before INSTANCE_DIR`
+			if !strings.Contains(stderr, want) || !strings.Contains(stderr, "Usage:") {
+				t.Errorf("stderr lacks %q and the usage:\n%s", want, stderr)
+			}
+		})
+	}
+}
+
 func TestParseRuns(t *testing.T) {
 	done, code, stdout, stderr, fs := parse(t, "-static-pages", "inst")
 	if done || code != 0 || stdout != "" || stderr != "" {
