@@ -1,7 +1,7 @@
 // Unit tests for lib/html.js. Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendHtml, fillHtml, highlight, html, isExternal, joinHtml, linkify, replaceHtml, safeUrl, setHtml } from "./html.js";
+import { appendHtml, fillHtml, highlight, html, isExternal, joinHtml, linkify, safeUrl, setHtml } from "./html.js";
 
 
 for (const [name, markup, want] of [
@@ -51,24 +51,21 @@ test("joinHtml puts the separator only between the parts", () => {
   assert.equal(String(joinHtml([], " · ")), "");
 });
 
-test("setHtml, appendHtml and replaceHtml take only markup", () => {
+test("setHtml and appendHtml take only markup", () => {
   // Arrange
   const added = [];
-  const element = { innerHTML: "old", outerHTML: "old", insertAdjacentHTML: (...args) => added.push(args) };
+  const element = { innerHTML: "old", insertAdjacentHTML: (...args) => added.push(args) };
 
   // Act
   setHtml(element, html`<p>${"<"}</p>`);
   appendHtml(element, html`<br>`);
-  replaceHtml(element, html`<hr>`);
 
   // Assert
   assert.equal(element.innerHTML, "<p>&lt;</p>");
   assert.deepEqual(added, [["beforeend", "<br>"]]);
-  assert.equal(element.outerHTML, "<hr>");
   for (const value of ["<p>", undefined, [html`<p>`]]) {
     assert.throws(() => setHtml(element, value), TypeError);
     assert.throws(() => appendHtml(element, value), TypeError);
-    assert.throws(() => replaceHtml(element, value), TypeError);
   }
 });
 

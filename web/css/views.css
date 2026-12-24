@@ -1,5 +1,5 @@
-/* openLitfass – app only: empty state, about, settings, bottom navigation,
-   toast, wide screens, subscribe dialog. */
+/* openLitfass – app only: empty state, about, settings, toast,
+   subscribe dialog. */
 
 /* Empty state */
 .empty-state {
@@ -37,31 +37,7 @@
 .local-data code { font-size: var(--text-xs); word-break: break-all; }
 .btn--small { min-height: var(--control-min); padding: var(--space-1) var(--space-3); font-size: var(--text-sm); flex: 0 0 auto; }
 
-/* ---------- Bottom navigation ---------- */
-.bottom-nav {
-  position: fixed;
-  left: 0; right: 0; bottom: 0;
-  z-index: var(--z-sheet);
-  height: calc(var(--bottom-nav-h) + var(--safe-bottom));
-  padding-bottom: var(--safe-bottom);
-  display: flex;
-  justify-content: space-around;
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
-}
-.bottom-nav__item {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-  text-decoration: none;
-}
-.bottom-nav__item svg { width: 22px; height: 22px; }
-.bottom-nav__item.is-active { color: var(--color-primary-text); font-weight: 700; }
+/* Number at an icon or a text */
 .badge {
   display: inline-block;
   min-width: 18px;
@@ -91,16 +67,6 @@
 .toast:empty { padding: 0; }
 
 .noscript { padding: var(--space-4); text-align: center; }
-
-/* ---------- Columns: several days side by side ----------
-   js/ui/layout.js (updateColumns) sets --cols and .is-columns/.is-wide according to
-   the width (at least 260 px per column). The page then gets wider; detail
-   and about page stay readably narrow. */
-.is-wide .content { max-width: 1960px; }
-.is-wide .view.detail,
-.is-wide .view.about,
-.is-wide .view.settings,
-.is-wide .site-footer { max-width: 760px; margin-left: auto; margin-right: auto; }
 
 /* ---------- Subscribe to the calendar ---------- */
 .subscribe-dialog {

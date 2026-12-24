@@ -2,7 +2,6 @@ import { expect, test, t } from './fixtures.js';
 
 test('the arrow keys go through the suggestions and wrap', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: t('backend.search.open') }).click();
   const search = page.getByRole('combobox', { name: t('backend.search.label') });
   await search.fill('markt');
   const options = page.getByRole('listbox', { name: t('backend.search.suggestions') }).getByRole('option');

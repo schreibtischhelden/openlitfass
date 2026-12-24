@@ -22,7 +22,7 @@ test('each view has its title, and the focus moves to its heading', async ({ pag
     { link: t('place.heading'), heading: t('place.heading'), title: `${t('place.heading')} – ${SITE}` },
     { link: new RegExp(t('list.savedHeading')), heading: t('list.savedHeading'), title: `${t('list.savedHeading')} – ${SITE}` },
     { link: t('about.label'), heading: SITE, title: `${t('about.label')} – ${SITE}` },
-    { link: t('list.heading'), heading: t('list.heading'), title: start },
+    { link: t('list.heading'), heading: /^\p{L}+: .*\d/u, title: start },
   ];
   for (const { link, heading, title } of views) {
     const item = navigation(page).getByRole('link', { name: link });
@@ -44,11 +44,15 @@ test('"Zurück" returns the focus to the event it came from', async ({ page }) =
   await expect(card(page, EVENTS.sport)).toBeFocused();
 });
 
-test('opening the search from another view keeps the focus in the field', async ({ page }) => {
+test('typing in the search of another view leads to the list and keeps the focus', async ({ page }) => {
   await page.goto('/#ueber');
-  await page.getByRole('button', { name: t('backend.search.open') }).press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: SITE })).toBeVisible();
+  const search = page.getByRole('combobox', { name: t('backend.search.label') });
+  await search.pressSequentially('flohmarkt');
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
-  await expect(page.getByRole('combobox', { name: t('backend.search.label') })).toBeFocused();
+  await expect(cardHeading(page, EVENTS.sport)).toBeHidden();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('flohmarkt');
 });
 
 test('the skip link leads to the content and keeps the view', async ({ page }) => {
@@ -63,6 +67,15 @@ test('the skip link leads to the content and keeps the view', async ({ page }) =
   await expect(page.getByRole('main')).toBeFocused();
   await expect(page).toHaveURL(/#ueber$/);
   await expect(page.getByRole('heading', { level: 1, name: SITE })).toBeVisible();
+});
+
+test('the second skip link leads to the navigation, which comes before the content', async ({ page }) => {
+  await page.goto('/#ueber');
+  await expect(page.getByRole('heading', { level: 1, name: SITE })).toBeVisible();
+  await page.getByRole('link', { name: t('backend.skipLinkNavigation') }).press('Enter');
+  await expect(navigation(page).getByRole('link', { name: t('list.heading') })).toBeFocused();
+  await expect(page).toHaveURL(/#ueber$/);
+  expect(await page.evaluate(() => Boolean(document.querySelector('nav').compareDocumentPosition(document.querySelector('main')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
 });
 
 test('the skip link works on a static page', async ({ page }) => {
@@ -137,7 +150,6 @@ test('a new day keeps the focus on an event that is still listed', async ({ page
 
 test('a suggestion is picked when the pointer is released on it', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: t('backend.search.open') }).click();
   const search = page.getByRole('combobox', { name: t('backend.search.label') });
   await search.fill('flohm');
   const option = page.getByRole('option', { name: `${EVENTS.market} ${t('search.name')} ${t('list.eventCount', { count: 1 })}` });

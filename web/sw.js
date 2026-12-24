@@ -61,6 +61,7 @@ const SHELL = [
   "js/ui/links.js",
   "js/ui/map.js",
   "js/ui/markup.js",
+  "js/ui/navigation.js",
   "js/ui/near.js",
   "js/ui/share-button.js",
   "js/ui/share.js",

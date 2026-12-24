@@ -31,7 +31,9 @@ test("every key used is in the catalogue and in the page", () => {
 });
 
 test("every key in the catalogue is used", () => {
-  const used = new Set(calls.map((c) => c.key));
+  const pages = ["index.html", ...fs.readdirSync(path.join(web, "templates")).map((file) => `templates/${file}`)];
+  const inPages = pages.flatMap((file) => [...read(file).matchAll(/\{\{[tn] "([^"]+)"/g)].map((m) => m[1]));
+  const used = new Set([...calls.map((c) => c.key), ...inPages]);
   const front = Object.keys(base).filter((key) => !key.startsWith("backend."));
   assert.deepEqual(front.filter((key) => !used.has(key) && !used.has(withoutForm(key))), []);
 });

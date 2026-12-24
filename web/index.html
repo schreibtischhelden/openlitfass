@@ -46,6 +46,7 @@
 </head>
 <body>
 <a class="skip-link" href="#main">{{t "backend.skipLink"}}</a>
+<a class="skip-link" href="#appNav">{{t "backend.skipLinkNavigation"}}</a>
 <div class="app">
 
   <header class="app-header">
@@ -56,22 +57,40 @@
         {{.Logo}}
         <span{{contentLang}}>{{.Name}}</span>
       </a>
-      <div class="header-actions">
-        <button class="icon-btn" id="themeToggle" type="button" aria-label="{{t "theme.toDark"}}" aria-pressed="false">
-          <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg>
-          <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></svg>
-        </button>
-        <button class="icon-btn" id="searchToggle" type="button" aria-label="{{t "backend.search.open"}}" aria-expanded="false" aria-controls="searchBar">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
-        </button>
+      <!-- Below 48rem the button opens the search field, above the field is always there. -->
+      <button class="icon-btn" id="searchToggle" type="button" aria-label="{{t "backend.search.open"}}" aria-expanded="false" aria-controls="searchBar">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
+      </button>
+      <div class="search-bar" id="searchBar">
+        <input type="search" id="searchInput" placeholder="{{t "backend.search.placeholder"}}" aria-label="{{t "backend.search.label"}}" autocomplete="off"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSuggest">
+        <!-- Suchvorschläge (Ort, Typ, Name), gefüllt von js/ui/suggest.js -->
+        <ul class="search-suggest" id="searchSuggest" role="listbox" aria-label="{{t "backend.search.suggestions"}}" hidden></ul>
       </div>
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="{{t "theme.toDark"}}" aria-pressed="false">
+        <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg>
+        <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></svg>
+      </button>
     </div>
-    <div class="search-bar" id="searchBar" hidden>
-      <input type="search" id="searchInput" placeholder="{{t "backend.search.placeholder"}}" aria-label="{{t "backend.search.label"}}" autocomplete="off"
-             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSuggest">
-      <!-- Suchvorschläge (Ort, Typ, Name), gefüllt von js/ui/suggest.js -->
-      <ul class="search-suggest" id="searchSuggest" role="listbox" aria-label="{{t "backend.search.suggestions"}}" hidden></ul>
-    </div>
+    <!-- Before the content on every device; on phones only the CSS puts it at the bottom. -->
+    <nav class="app-nav" id="appNav" aria-label="{{t "backend.nav.label"}}">
+      <a class="app-nav__item" href="#" data-view="list">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg>
+        <span>{{t "list.heading"}}</span>
+      </a>
+      <a class="app-nav__item" href="#orte" data-view="places" id="navPlaces"{{if not .Places}} hidden{{end}}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg>
+        <span>{{t "place.heading"}}</span>
+      </a>
+      <a class="app-nav__item" href="#gemerkt" data-view="saved">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"/></svg>
+        <span>{{t "list.savedHeading"}} <span class="badge" id="savedCount" hidden></span></span>
+      </a>
+      <a class="app-nav__item" href="#ueber" data-view="about">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></svg>
+        <span>{{t "about.label"}}</span>
+      </a>
+    </nav>
   </header>
 
   <!-- Werkzeugzeile (nur in der Liste): Datum, Zeitraum, gesetzte Filter,
@@ -109,7 +128,7 @@
       <a href="{{.StaticDir}}/">{{t "backend.noscript.list"}}</a>{{end}}</p></noscript>{{if .Others}}
     <noscript><p class="noscript">{{t "backend.languages.label"}}:{{range .Others}} <a href="{{.URL}}" hreflang="{{.Lang}}" lang="{{.Lang}}">{{.Name}}</a>{{end}}</p></noscript>{{end}}
     <section id="viewList" class="view" aria-labelledby="listHeading">
-      <h1 class="sr-only" id="listHeading">{{t "list.heading"}}</h1>
+      <h1 class="page-heading sr-only" id="listHeading">{{t "list.heading"}}</h1>
       <p class="result-count" id="resultCount" role="status"></p>
       <!-- Vorgerendert von build-site: die Termine von heute (sonst des
            nächsten Tages mit Terminen), für Suchmaschinen und ohne
@@ -144,25 +163,6 @@
 
     <footer class="site-footer" id="siteFooter"></footer>
   </main>
-
-  <nav class="bottom-nav" aria-label="{{t "backend.nav.label"}}">
-    <a class="bottom-nav__item" href="#" data-view="list">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg>
-      <span>{{t "list.heading"}}</span>
-    </a>
-    <a class="bottom-nav__item" href="#orte" data-view="places" id="navPlaces"{{if not .Places}} hidden{{end}}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg>
-      <span>{{t "place.heading"}}</span>
-    </a>
-    <a class="bottom-nav__item" href="#gemerkt" data-view="saved">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"/></svg>
-      <span>{{t "list.savedHeading"}} <span class="badge" id="savedCount" hidden></span></span>
-    </a>
-    <a class="bottom-nav__item" href="#ueber" data-view="about">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></svg>
-      <span>{{t "about.label"}}</span>
-    </a>
-  </nav>
 
   <div class="toast" id="toast" role="status"></div>
 </div>
@@ -201,6 +201,7 @@
 <link rel="modulepreload" href="{{.Assets}}js/ui/links.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/map.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/markup.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/navigation.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/near.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/share.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/suggest.js">
