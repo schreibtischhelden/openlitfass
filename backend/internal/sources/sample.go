@@ -107,9 +107,9 @@ func RunSample(source, sample []byte, opts SampleOptions) (SampleResult, error) 
 func parseSample(cfg config.Source, sample []byte, clk model.Clock) ([]model.Event, error) {
 	switch cfg.Type {
 	case "html":
-		return parseHTMLEvents(string(sample), cfg, clk, 0)
+		return parseHTMLEvents(string(sample), cfg, clk, 0, nil)
 	case "rss":
-		return parseRSS(sample, cfg, clk, 0)
+		return parseRSS(sample, cfg, clk, 0, nil)
 	case "json":
 		cfg.NextPath = ""
 		if cfg.URL == "" {
@@ -126,7 +126,7 @@ func parseSample(cfg config.Source, sample []byte, clk model.Clock) ([]model.Eve
 		}
 		from := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 		to := time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
-		return parseICal(body, cfg, from, to, clk, 0, nil)
+		return parseICal(body, cfg, from, to, clk, 0, nil, nil)
 	}
 	return nil, fmt.Errorf("type %q is not supported by RunSample (html, json, rss, ical)", cfg.Type)
 }

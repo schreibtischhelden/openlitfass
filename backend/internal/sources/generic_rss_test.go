@@ -60,7 +60,7 @@ func TestInvalidMappingRegexFailsSource(t *testing.T) {
 	}
 	for name, tt := range tests {
 		m := tt.m
-		_, err := parseRSS([]byte(feed), config.Source{Name: "t", Mapping: &m}, liveClock, 0)
+		_, err := parseRSS([]byte(feed), config.Source{Name: "t", Mapping: &m}, liveClock, 0, nil)
 		if err == nil {
 			t.Fatalf("%s: invalid regex did not fail the source", name)
 		}
@@ -76,7 +76,7 @@ func TestValidMappingRegexWithoutMatchKeepsDefault(t *testing.T) {
 	t.Parallel()
 	const feed = `<rss><channel><item><title>Konzert</title></item></channel></rss>`
 	m := mapping.Rules{Category: mapping.FieldRule{Path: "title", Regex: `\d+`, Default: "Sonstiges"}}
-	got, err := parseRSS([]byte(feed), config.Source{Name: "t", Mapping: &m}, liveClock, 0)
+	got, err := parseRSS([]byte(feed), config.Source{Name: "t", Mapping: &m}, liveClock, 0, nil)
 	if err != nil || len(got) != 1 || got[0].Category != "Sonstiges" {
 		t.Errorf("got %+v, %v; want category Sonstiges", got, err)
 	}

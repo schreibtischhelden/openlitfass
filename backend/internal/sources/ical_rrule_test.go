@@ -22,7 +22,7 @@ func TestICalRRule(t *testing.T) {
 		"BEGIN:VEVENT\r\nUID:monthly\r\nSUMMARY:Repair\r\nDTSTART:20261015T140000\r\nRRULE:FREQ=MONTHLY;COUNT=3\r\nEND:VEVENT\r\n",
 	)
 	from, to := icalWindow("2026-11-20", 14) // 20.11. - 03.12.
-	evs, _ := parseICal(body, config.Source{Name: "t"}, from, to, liveClock, 0, nil)
+	evs, _ := parseICal(body, config.Source{Name: "t"}, from, to, liveClock, 0, nil, nil)
 	var got []string
 	for _, e := range evs {
 		got = append(got, e.Date+" "+e.StartTime+" "+e.Title)
@@ -58,7 +58,7 @@ func TestICalUnsupportedRRuleFallsBack(t *testing.T) {
 	t.Parallel()
 	body := cal("BEGIN:VEVENT\r\nUID:x\r\nSUMMARY:Nth\r\nDTSTART:20261201T100000\r\nRRULE:FREQ=MONTHLY;BYDAY=MO\r\nEND:VEVENT\r\n")
 	from, to := icalWindow("2026-11-20", 90)
-	evs, _ := parseICal(body, config.Source{Name: "t"}, from, to, liveClock, 0, nil)
+	evs, _ := parseICal(body, config.Source{Name: "t"}, from, to, liveClock, 0, nil, nil)
 	if len(evs) != 1 || evs[0].Date != "2026-12-01" {
 		t.Fatalf("want only the first occurrence, got %+v", evs)
 	}
@@ -91,7 +91,7 @@ func TestICalOldSeriesStillShowsItsDates(t *testing.T) {
 			body := cal("BEGIN:VEVENT\r\nUID:old\r\nSUMMARY:Reihe\r\nDTSTART;TZID=Europe/Berlin:" + tt.dtstart + "\r\nRRULE:" + tt.rrule + "\r\nEND:VEVENT\r\n")
 
 			// Act
-			evs, err := parseICal(body, config.Source{Name: "t"}, from, to, liveClock, 0, nil)
+			evs, err := parseICal(body, config.Source{Name: "t"}, from, to, liveClock, 0, nil, nil)
 
 			// Assert
 			if err != nil {
@@ -317,7 +317,7 @@ func TestParseICalRejectsImplausibleInterval(t *testing.T) {
 
 			// Act
 			go func() {
-				evs, _ := parseICal(body, config.Source{Name: "t"}, from, to, liveClock, 0, nil)
+				evs, _ := parseICal(body, config.Source{Name: "t"}, from, to, liveClock, 0, nil, nil)
 				done <- evs
 			}()
 

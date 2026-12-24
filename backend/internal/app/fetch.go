@@ -185,6 +185,7 @@ func prepareFetch(client *httpfetch.Client, inst instance.Instance, cfg settings
 		InstanceDir: inst.Dir,
 		Log:         l,
 	}
+	f.run.Hours = sources.LoadHoursBook(inst.Path(places.FileName), inst.HolidaysFile(), f.clk, l)
 	f.loaded, f.unloaded = sources.Load(inst.SourcesDir(), l)
 	f.all = sources.All(f.loaded, inst.InboxDir(), inst.HolidaysFile(), f.run)
 	return f, nil
