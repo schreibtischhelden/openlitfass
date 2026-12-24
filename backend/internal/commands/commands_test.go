@@ -41,7 +41,7 @@ func TestMainOutputAndExitCode(t *testing.T) {
 	// Arrange
 	missing := filepath.Join(t.TempDir(), "missing")
 	invalid := t.TempDir()
-	if err := os.WriteFile(filepath.Join(invalid, "instance.json"), []byte(`{"nme": "x"}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(invalid, "instance.json"), []byte(`{"schemaVersion": "0.16.0", "nme": "x"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	web := t.TempDir()
@@ -115,5 +115,39 @@ func checkOutput(t *testing.T, stream, got, want string) {
 	t.Helper()
 	if want == "" && got != "" || !strings.Contains(got, want) {
 		t.Errorf("%s = %q, want %q in it", stream, got, want)
+	}
+}
+
+func TestCommandsAbortOnAnOutdatedSchema(t *testing.T) {
+	// Arrange
+	outdated := t.TempDir()
+	// The unknown field stands for one an older format had: the version has
+	// to be reported, not the field.
+	if err := os.WriteFile(filepath.Join(outdated, "instance.json"), []byte(`{"name": "Kiez", "oldField": true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	web := t.TempDir()
+
+	for _, argv := range [][]string{
+		{"fetch", outdated},
+		{"build-site", "-web", web, outdated},
+		{"serve", "-web", web, outdated},
+	} {
+		t.Run(argv[0], func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+
+			// Act
+			code := Main(argv, &stdout, &stderr)
+
+			// Assert
+			if code != 2 {
+				t.Errorf("exit code %d, want 2", code)
+			}
+			checkOutput(t, "stderr", stderr.String(), "migrate the instance with the config UI")
+			entries, err := os.ReadDir(outdated)
+			if err != nil || len(entries) != 1 {
+				t.Errorf("instance holds %d entries, err %v; want only instance.json", len(entries), err)
+			}
+		})
 	}
 }
