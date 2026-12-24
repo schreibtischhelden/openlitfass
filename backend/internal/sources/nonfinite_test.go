@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/model"
 )
 
 func TestParseGeoNonFinite(t *testing.T) {
@@ -30,7 +31,7 @@ func TestDecodedNumbersRejectNonFinite(t *testing.T) {
 			event := []byte(`{"title":"x","date":"2030-06-20","price":{"amount":` + value + `}}`)
 
 			// Act
-			_, remoteErr := parseInstanceEvents([]byte(`{"events":[`+string(event)+`]}`), config.Source{}, remoteSite{}, time.UTC, nil)
+			_, remoteErr := parseInstanceEvents([]byte(`{"events":[`+string(event)+`]}`), config.Source{}, remoteSite{}, Run{Clock: model.FixedClock(time.UTC, testNow)})
 			_, inboxErr := parseInboxTemplate(event, "x.json", time.Time{})
 
 			// Assert

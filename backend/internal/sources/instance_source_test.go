@@ -24,7 +24,7 @@ func TestParseInstanceEventsTakesOverOwnEventsOnly(t *testing.T) {
 	cfg := config.Source{Name: "nachbar", URL: "https://nachbar.example"}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"}, testLoc, nil)
+	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"}, Run{Clock: testClock})
 
 	// Assert
 	if err != nil {
@@ -63,7 +63,7 @@ func TestParseInstanceEventsKeepsMainCategoryThroughFilters(t *testing.T) {
 	cfg := config.Source{Name: "nachbar"}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://n.example"}, testLoc, nil)
+	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://n.example"}, Run{Clock: testClock})
 	got = applyCommonFilters(got, cfg)
 
 	// Assert
@@ -78,7 +78,7 @@ func TestParseInstanceEventsKeepsOwnLink(t *testing.T) {
 	body := `{"events":[{"id":"a","title":"A","date":"2030-01-01","url":"https://venue.example/a"}]}`
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), config.Source{Name: "n"}, remoteSite{BaseURL: "https://n.example"}, testLoc, nil)
+	got, err := parseInstanceEvents([]byte(body), config.Source{Name: "n"}, remoteSite{BaseURL: "https://n.example"}, Run{Clock: testClock})
 
 	// Assert
 	if err != nil || len(got) != 1 || got[0].URL != "https://venue.example/a" {
@@ -92,7 +92,7 @@ func TestParseInstanceEventsRefusesNewerFormat(t *testing.T) {
 	body := fmt.Sprintf(`{"format":%d,"events":[]}`, EventsFormat+1)
 
 	// Act
-	_, err := parseInstanceEvents([]byte(body), config.Source{Name: "n"}, remoteSite{}, testLoc, nil)
+	_, err := parseInstanceEvents([]byte(body), config.Source{Name: "n"}, remoteSite{}, Run{Clock: testClock})
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "newer") {
@@ -103,7 +103,7 @@ func TestParseInstanceEventsRefusesNewerFormat(t *testing.T) {
 func TestParseInstanceEventsRefusesOtherJSON(t *testing.T) {
 	t.Parallel()
 	// Act
-	_, err := parseInstanceEvents([]byte(`[1,2,3]`), config.Source{Name: "n"}, remoteSite{}, testLoc, nil)
+	_, err := parseInstanceEvents([]byte(`[1,2,3]`), config.Source{Name: "n"}, remoteSite{}, Run{Clock: testClock})
 
 	// Assert
 	if err == nil {
@@ -121,7 +121,7 @@ func TestParseInstanceEventsConvertsTimezone(t *testing.T) {
 	]}`
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), config.Source{Name: "n"}, remoteSite{Timezone: "Europe/London"}, testLoc, nil)
+	got, err := parseInstanceEvents([]byte(body), config.Source{Name: "n"}, remoteSite{Timezone: "Europe/London"}, Run{Clock: testClock})
 
 	// Assert
 	if err != nil {
@@ -138,7 +138,7 @@ func TestParseInstanceEventsConvertsTimezone(t *testing.T) {
 func TestParseInstanceEventsRefusesUnknownTimezone(t *testing.T) {
 	t.Parallel()
 	// Act
-	_, err := parseInstanceEvents([]byte(`{"events":[]}`), config.Source{Name: "n"}, remoteSite{Timezone: "Mars/Olympus"}, testLoc, nil)
+	_, err := parseInstanceEvents([]byte(`{"events":[]}`), config.Source{Name: "n"}, remoteSite{Timezone: "Mars/Olympus"}, Run{Clock: testClock})
 
 	// Assert
 	if err == nil {
@@ -271,7 +271,7 @@ func TestParseInstanceEventsCoordinates(t *testing.T) {
 	site := remoteSite{BaseURL: "https://nachbar.example/", placeGeo: geo}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), config.Source{Name: "nachbar"}, site, testLoc, nil)
+	got, err := parseInstanceEvents([]byte(body), config.Source{Name: "nachbar"}, site, Run{Clock: testClock})
 
 	// Assert
 	if err != nil {
@@ -309,7 +309,7 @@ func TestParseInstanceEventsReadsAdvanceAndDoor(t *testing.T) {
 	cfg := config.Source{Name: "nachbar", URL: "https://nachbar.example"}
 
 	// Act
-	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"}, testLoc, nil)
+	got, err := parseInstanceEvents([]byte(body), cfg, remoteSite{BaseURL: "https://nachbar.example/"}, Run{Clock: testClock})
 
 	// Assert
 	if err != nil {
@@ -318,5 +318,29 @@ func TestParseInstanceEventsReadsAdvanceAndDoor(t *testing.T) {
 	p := got[0].Price
 	if p.Free || p.Amount != nil || p.Advance == nil || *p.Advance != 11.34 || p.Door == nil || *p.Door != 15 {
 		t.Errorf("price = %+v, want advance 11.34 and door 15", p)
+	}
+}
+
+// The limits of the other sources apply to the other instance's files too.
+func TestParseInstanceEventsLimits(t *testing.T) {
+	t.Parallel()
+	huge := "[" + strings.Repeat("{},", maxJSONElements) + "{}]"
+	for name, tt := range map[string]struct {
+		body, want string
+		maxEvents  int
+	}{
+		"too many JSON values": {`{"events":` + huge + `}`, "JSON values", 0},
+		"too many items":       {`{"events":[` + strings.Repeat("{},", 10) + `{}]}`, "items in one run", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := parseInstanceEvents([]byte(tt.body), config.Source{Name: "n"}, remoteSite{}, Run{Clock: testClock, MaxEvents: tt.maxEvents})
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err = %v, want %q", err, tt.want)
+			}
+		})
+	}
+	if geo := parsePlaceGeo([]byte(`{"places":`+huge+`}`), "n", nil); geo != nil {
+		t.Errorf("oversized places.json should be ignored, got %d places", len(geo))
 	}
 }

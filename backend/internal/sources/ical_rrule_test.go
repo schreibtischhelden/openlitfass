@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/model"
 )
 
 func TestICalRRule(t *testing.T) {
@@ -290,6 +291,44 @@ func TestExpandRRuleMonthly(t *testing.T) {
 			// Assert
 			if strings.Join(got, " ") != tt.want {
 				t.Errorf("got  %v\nwant %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// An implausible INTERVAL must not keep the expansion running (the
+// per-source timeout cannot stop a loop without I/O): the event keeps its
+// first occurrence.
+func TestParseICalRejectsImplausibleInterval(t *testing.T) {
+	t.Parallel()
+	from, to := icalWindow("2026-12-06", 90)
+	for _, rule := range []string{
+		"FREQ=DAILY;INTERVAL=9223372036854775807",
+		"FREQ=WEEKLY;INTERVAL=9223372036854775807",
+		"FREQ=WEEKLY;BYDAY=MO;INTERVAL=9223372036854775807",
+		"FREQ=DAILY;INTERVAL=99999999999999999999",
+		"FREQ=YEARLY;INTERVAL=1001",
+	} {
+		t.Run(rule, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			body := cal("BEGIN:VEVENT\r\nUID:x\r\nSUMMARY:Reihe\r\nDTSTART;TZID=Europe/Berlin:20261207T100000\r\nRRULE:" + rule + "\r\nEND:VEVENT\r\n")
+			done := make(chan []model.Event, 1)
+
+			// Act
+			go func() {
+				evs, _ := parseICal(body, config.Source{Name: "t"}, from, to, liveClock, 0, nil)
+				done <- evs
+			}()
+
+			// Assert
+			select {
+			case evs := <-done:
+				if len(evs) != 1 || evs[0].Date != "2026-12-07" {
+					t.Errorf("got %d events, want only the first occurrence: %v", len(evs), evs)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("expansion does not finish")
 			}
 		})
 	}
