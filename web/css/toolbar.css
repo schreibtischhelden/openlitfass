@@ -298,8 +298,7 @@
   z-index: var(--z-dialog);
   margin: 0;
   padding: var(--space-1) 0;
-  list-style: none;
-  max-height: min(60vh, 420px);
+  max-height: min(70vh, 32rem);
   overflow-y: auto;
   background: var(--color-surface);
   color: var(--color-text);
@@ -307,6 +306,8 @@
   border-radius: var(--radius-m);
   box-shadow: 0 8px 24px var(--color-shadow);
 }
+.sg-group + .sg-group { margin-top: var(--space-1); padding-top: var(--space-1); border-top: 1px solid var(--color-border); }
+.sg-heading { padding: var(--space-2) var(--space-4) var(--space-1); font-size: var(--text-sm); font-weight: 700; color: var(--color-text-muted); }
 .sg-item {
   display: flex;
   align-items: center;
@@ -314,12 +315,12 @@
   min-height: var(--control-min);
   padding: var(--space-2) var(--space-4);
   cursor: pointer;
+  scroll-margin-block: var(--space-6); /* the heading above the first entry stays in sight */
 }
 .sg-item svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--color-text-muted); }
 .sg-item:hover, .sg-item.is-active { background: color-mix(in srgb, var(--color-primary-text) 10%, var(--color-surface)); }
-.sg-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-label { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: var(--leading-tight); }
 .sg-label mark { background: none; color: inherit; font-weight: 700; }
-.sg-type { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted); }
 .sg-count {
   min-width: 1.8em;
   padding: 0 var(--space-2);

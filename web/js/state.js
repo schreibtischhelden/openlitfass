@@ -26,6 +26,7 @@ export const state = {
 
   // Filters
   search: "",
+  searchField: "",            // "" = all texts, title | location = exactly this one
   categoriesOn: new Set(),
   attrsOn: new Set(),
   period: "tag",              // tag | wochenende | woche
@@ -126,7 +127,7 @@ export function distanceTo(ev) {
 /** @param {{ from: string, to: string } | null} range */
 function filteredEvents(range) {
   const found = filterEvents(state.events, {
-    today: todayISO(), range, search: state.search,
+    today: todayISO(), range, search: state.search, searchField: state.searchField,
     categories: state.categoriesOn, categoryGroup: state.categoryGroup, attributes: state.attrsOn
   });
   return filterNear(found, state.near, coordsOf, distanceTo);
