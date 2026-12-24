@@ -11,11 +11,13 @@
 # change the build unnoticed. Dependabot (docker, directory /) proposes new
 # digests and tags. By hand: docker buildx imagetools inspect <image>:<tag>
 # and use the Digest of the index.
+# The build stage carries the full Go version: it must be the one of the test
+# image in scripts/check-tools/Dockerfile (scripts/check.sh smoke compares).
 
 # The build stage always runs on the build machine's own architecture and
 # cross-compiles for the target (Go needs no emulation for that) - much
 # faster than compiling under QEMU for arm64.
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG TARGETOS=linux
 ARG TARGETARCH
 ARG VERSION=dev
@@ -57,6 +59,8 @@ RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 # The directory, not its files: that keeps the symlinks.
 COPY --from=build /out/ /usr/local/bin/
 COPY web/ /opt/openlitfass/web/
+# The licence texts of the project and of what is compiled into the binary.
+COPY LICENSE backend/THIRD-PARTY-NOTICES.txt /usr/share/licenses/openlitfass/
 LABEL org.opencontainers.image.title="openLitfass" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.description="Die digitale Litfaßsäule für deinen Kiez: fetch + build-site"
@@ -122,10 +126,14 @@ EXPOSE 8080
 # unless OL_HEALTH_ADDR is set; set to nothing, the listener is off and
 # the check uses the site's port, which then must keep its /healthz
 # (OL_PUBLIC_HEALTHZ not false).
+# The check reads variables only: it does not see the -health-addr flag, and
+# with an empty OL_HEALTH_ADDR it asks port 8080 whatever OL_LISTEN_ADDR or
+# -addr say. An address without a host (:8081) or on 0.0.0.0 is asked on
+# 127.0.0.1.
 # The start period is long because the first build can take several minutes on
 # slow storage; the first successful check ends it.
 HEALTHCHECK --interval=1m --timeout=5s --start-period=10m \
-  CMD a="${OL_HEALTH_ADDR-127.0.0.1:8081}"; wget -qO- "http://${a:-127.0.0.1:8080}/healthz" >/dev/null || exit 1
+  CMD a="${OL_HEALTH_ADDR-127.0.0.1:8081}"; case $a in :*) a="127.0.0.1$a" ;; 0.0.0.0:*) a="127.0.0.1:${a#*:}" ;; esac; wget -qO- "http://${a:-127.0.0.1:8080}/healthz" >/dev/null || exit 1
 # Unprivileged by default, so a container escape does not get root. The
 # mounted instance directory must be writable by this user, or the container
 # is started with --user (CI workflows pass the runner's own user).
