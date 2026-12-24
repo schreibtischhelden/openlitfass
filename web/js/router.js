@@ -5,7 +5,7 @@ import { periodStart } from "./lib/dates.js";
 import { longDate } from "./lib/format.js";
 import { decodeHash, parseRoute } from "./lib/route.js";
 import { el, pageTitle, state } from "./state.js";
-import { toggleFilterPanel } from "./ui/filter-panel.js";
+import { closeFilterSheet } from "./ui/filter-sheet.js";
 import { focusShown, focusText } from "./ui/focus.js";
 import { measureSticky, scrollToNow, scrollToTop } from "./ui/layout.js";
 import { settleNavigation } from "./ui/navigation.js";
@@ -135,7 +135,8 @@ export function route() {
   const { element, nav, render, label } = VIEWS[view];
   for (const name of new Set(Object.values(VIEWS).map((v) => v.element))) el[name].hidden = name !== element;
   el.toolbar.hidden = view !== "list";
-  if (view !== "list") toggleFilterPanel(false);
+  el.filterSidebar.hidden = view !== "list";
+  if (view !== "list") closeFilterSheet();
   syncToolbar();
   markNavigation(view, nav);
 

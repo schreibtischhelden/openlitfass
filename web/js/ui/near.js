@@ -7,7 +7,7 @@ import { ICON } from "../icons.js";
 import { RADII_KM, validCoords } from "../lib/distance.js";
 import { html, setHtml } from "../lib/html.js";
 import { $, state } from "../state.js";
-import { filterChip, resetLink, setPressed } from "./markup.js";
+import { filterChip, setPressed } from "./markup.js";
 
 const GEO_OPTIONS = { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60 * 1000 };
 const PERMISSION_DENIED = 1;
@@ -27,7 +27,6 @@ export function buildNearMenu() {
   if (!isAllowed()) return;
   const radii = RADII_KM.map((km) => filterChip("near", String(km), t("near.radius", { km }), ICON.near));
   setHtml($("nearMenu"), html`${radii}${filterChip("near", "sort", t("near.sort"), ICON.sort)}`);
-  setHtml($("nearClearSlot"), resetLink("near"));
   $("fpNear").hidden = false;
 }
 
@@ -43,7 +42,6 @@ export function syncNearMenu() {
     chip.setAttribute("aria-disabled", String(near.locating));
   }
   menu.setAttribute("aria-busy", String(near.locating));
-  /** @type {HTMLElement} */ ($("nearClearSlot").querySelector("[data-clear]")).hidden = !(near.radius || near.sort || near.origin);
   const hint = $("nearHint");
   hint.textContent = near.locating ? t("near.locating") : near.message || t("near.privacy");
   hint.classList.toggle("is-error", Boolean(near.message) && !near.locating);

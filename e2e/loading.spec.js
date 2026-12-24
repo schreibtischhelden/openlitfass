@@ -53,7 +53,7 @@ test('the page does not jump when the app fills the toolbar', async ({ page, bro
     await route.continue();
   });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: t('filter.label'), exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: t('period.later') })).toBeVisible();
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
 
   expect(await page.evaluate(() => window.layoutShift)).toBeLessThan(0.01);

@@ -5,7 +5,8 @@ import { settleNavigation } from "./navigation.js";
 
 // Several days next to each other from 80rem on, as many as fit with COLUMN_MIN
 // px each and at most as many as there are days. More days go into the next
-// row. The columns get wider than the rest of the page (up to WIDE_MAX).
+// row. The columns get wider than the rest of the page (up to WIDE_MAX): to
+// both sides, or next to the sidebar only to the right.
 const columnsFit = window.matchMedia("(width >= 80rem)");
 const COLUMN_MIN = 260;
 const COLUMN_GAP = 16;
@@ -15,11 +16,18 @@ let shownDays = 1;
 /** @param {number} [days] Days in the list; without it as before. */
 export function updateColumns(days = shownDays) {
   shownDays = days;
-  const available = Math.min(document.documentElement.clientWidth, WIDE_MAX) - 2 * COLUMN_GAP;
+  const pageWidth = document.documentElement.clientWidth;
+  const widest = Math.min(pageWidth, WIDE_MAX) - 2 * COLUMN_GAP;
+  // Not of the view: that moves while it slides.
+  const listLeft = el.main.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(el.main).paddingLeft);
+  const hasSidebar = el.filterSidebar.getClientRects().length > 0;
+  const start = hasSidebar ? listLeft : (pageWidth - widest) / 2;
+  const available = Math.min(widest, pageWidth - COLUMN_GAP - start);
   const fitting = columnsFit.matches ? Math.floor((available + COLUMN_GAP) / (COLUMN_MIN + COLUMN_GAP)) : 1;
   const columns = Math.max(1, Math.min(days, fitting));
   el.groups.classList.toggle("is-columns", columns > 1);
   el.groups.style.setProperty("--cols", String(columns));
+  el.groups.style.setProperty("--cols-start", `${start - listLeft}px`);
   el.groups.style.setProperty("--cols-width", `${available}px`);
 }
 

@@ -1,0 +1,76 @@
+/* openLitfass – where the filter panel is
+   In the sidebar next to the list from 64rem on, in narrower windows in a
+   sheet at the bottom that the filter button opens. There is one panel; it
+   moves, so its state and its events stay. */
+import { t } from "../i18n.js";
+import { ICON, svg } from "../icons.js";
+import { html, setHtml } from "../lib/html.js";
+import { el } from "../state.js";
+import { moveLostFocus } from "./focus.js";
+
+const hasSidebar = window.matchMedia("(width >= 64rem)");
+
+function sheetHtml() {
+  const close = t("common.close");
+  return html`<div class="filter-head"><h2 id="filterSheetHead">${t("filter.label")}</h2>
+      <button type="button" class="icon-btn" data-close aria-label="${close}" title="${close}">${svg(ICON.clear)}</button></div>
+    <div class="filter-sheet__body"></div>
+    <div class="filter-sheet__actions">
+      <button type="button" class="btn" data-clear="panel" hidden>${t("common.reset")}</button>
+      <button type="button" class="btn btn--primary" data-show></button></div>
+    <p class="sr-only" role="status"></p>`;
+}
+
+function placePanel() {
+  closeFilterSheet();
+  const place = hasSidebar.matches ? el.filterSidebar : /** @type {Element} */ (el.filterSheet.querySelector(".filter-sheet__body"));
+  moveLostFocus(() => place.append(el.filterPanel), () => (hasSidebar.matches ? el.filterPanel.querySelector("button") : el.filterToggle));
+}
+
+/** Builds the sheet and the head of the sidebar, and puts the panel in its place. */
+export function buildFilterSheet() {
+  const sheet = document.createElement("dialog");
+  sheet.className = "filter-sheet";
+  sheet.setAttribute("aria-labelledby", "filterSheetHead");
+  setHtml(sheet, sheetHtml());
+  document.body.append(sheet);
+  el.filterSheet = sheet;
+
+  const head = document.createElement("div");
+  head.className = "filter-head";
+  setHtml(head, html`<h2>${t("filter.label")}</h2>
+    <button type="button" class="link-btn" data-clear="panel" hidden>${t("common.reset")}</button>`);
+  el.filterSidebar.prepend(head);
+
+  placePanel();
+  hasSidebar.addEventListener("change", placePanel);
+}
+
+/** Opens the sheet; the browser keeps the focus in it and closes it on Escape. */
+export function openFilterSheet() {
+  // Safari does not focus a button on a click, and the focus returns to where it was.
+  el.filterToggle.focus();
+  el.filterSheet.showModal();
+}
+
+export function closeFilterSheet() { el.filterSheet.close(); }
+
+/**
+ * Shows the number of events on the button that leads to them.
+ *
+ * @param {number} count Events in the list.
+ */
+export function showCount(count) {
+  /** @type {Element} */ (el.filterSheet.querySelector("[data-show]")).textContent = t("filter.show", { count });
+  // The status of the list cannot be heard while the sheet is open.
+  const status = /** @type {Element} */ (el.filterSheet.querySelector('[role="status"]'));
+  const text = t("list.eventCount", { count });
+  if (status.textContent !== text) status.textContent = text;
+}
+
+/** @param {boolean} canReset Is anything chosen in the panel? */
+export function syncReset(canReset) {
+  for (const parent of [el.filterSheet, el.filterSidebar]) {
+    /** @type {HTMLElement} */ (parent.querySelector('[data-clear="panel"]')).hidden = !canReset;
+  }
+}

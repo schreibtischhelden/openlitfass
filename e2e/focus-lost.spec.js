@@ -10,7 +10,6 @@ const tomorrowDate = () => new Date(Date.parse(process.env.E2E_DATE) + 24 * 60 *
 
 // Playwright focuses the element before it presses the key.
 const activate = (locator) => locator.press('Enter');
-const openFilters = (page) => activate(button(page, t('filter.label')));
 
 test('"zurück zu heute" in the list goes on at the heading of today', async ({ page }) => {
   await page.goto(`/#tag/${tomorrowDate()}`);
@@ -30,7 +29,6 @@ for (const name of [t('period.backToToday'), t('period.earlier')]) {
 
 test('"Nächster Termin" in the empty list goes on at the heading of that day', async ({ page }) => {
   await page.goto('/');
-  await openFilters(page);
   await activate(chip(page, t('backend.filter.categories'), 'Natur'));
   await activate(page.locator('#emptyNext'));
   await expect(tomorrow(page)).toBeFocused();
@@ -43,20 +41,17 @@ test('"Filter zurücksetzen" in the empty list goes on at the heading of today',
   await expect(today(page)).toBeFocused();
 });
 
-test('"zurücksetzen" of a filter group goes on at its first choice', async ({ page }) => {
+test('"Zurücksetzen" of the filters goes on at the first choice', async ({ page }) => {
   await page.goto('/');
-  await openFilters(page);
-  for (const [group, name, slot] of [[t('backend.filter.categories'), 'Markt', '#catClearSlot'], [t('backend.filter.attributes'), t('attribute.free'), '#attrClearSlot']]) {
-    await activate(chip(page, group, name));
-    await activate(page.locator(`${slot} button`));
-    await expect(page.locator(slot).getByRole('button')).toBeHidden();
-    await expect(page.getByRole('group', { name: group }).getByRole('button').first()).toBeFocused();
-  }
+  await activate(chip(page, t('backend.filter.categories'), 'Markt'));
+  await activate(chip(page, t('backend.filter.attributes'), t('attribute.free')));
+  await activate(button(page, t('common.reset')));
+  await expect(button(page, t('common.reset'))).toBeHidden();
+  await expect(page.locator('#filterPanel button').first()).toBeFocused();
 });
 
-test('removing a chosen filter goes on at the next one, then at "Filter"', async ({ page }) => {
+test('removing a chosen filter goes on at the next one, then at the list', async ({ page }) => {
   await page.goto('/');
-  await openFilters(page);
   await activate(chip(page, t('backend.filter.categories'), 'Markt'));
   await activate(chip(page, t('backend.filter.categories'), 'Sport'));
   const chosen = page.getByRole('group', { name: t('filter.active') }).getByRole('button');
@@ -67,15 +62,7 @@ test('removing a chosen filter goes on at the next one, then at "Filter"', async
   await expect(chosen.first()).toBeFocused();
   await activate(chosen.first());
   await expect(chosen).toHaveCount(0);
-  await expect(button(page, t('filter.label'))).toBeFocused();
-});
-
-test('Escape in the filter panel goes on at "Filter"', async ({ page }) => {
-  await page.goto('/');
-  await openFilters(page);
-  await button(page, t('period.week')).press('Escape');
-  await expect(button(page, t('period.week'))).toBeHidden();
-  await expect(button(page, t('filter.label'))).toBeFocused();
+  await expect(today(page)).toBeFocused();
 });
 
 test('an arrow key on an event goes on at the heading of the next day', async ({ page }) => {
@@ -86,7 +73,6 @@ test('an arrow key on an event goes on at the heading of the next day', async ({
 
 test('the time status keeps the focus on the heading of a day', async ({ page }) => {
   await page.goto('/');
-  await openFilters(page);
   await activate(button(page, t('period.week')));
   await tomorrow(page).evaluate((h2) => { h2.tabIndex = -1; h2.focus(); });
   // After midnight in Berlin everything is drawn again; "Morgen" is then "Heute".
@@ -104,18 +90,17 @@ test.describe('location', () => {
 
   test('"Entfernung aus" goes on at the list', async ({ page }) => {
     await page.goto('/');
-    await openFilters(page);
     await activate(button(page, t('near.radius', { km: 3 })));
     await activate(page.locator('#nearOff'));
     await expect(today(page)).toBeFocused();
   });
 
-  test('"zurücksetzen" of the location goes on at its first choice', async ({ page }) => {
+  test('"Zurücksetzen" also forgets the location', async ({ page }) => {
     await page.goto('/');
-    await openFilters(page);
     await activate(button(page, t('near.sort')));
-    await activate(page.locator('#nearClearSlot button'));
-    await expect(button(page, t('near.radius', { km: 1 }))).toBeFocused();
+    await activate(button(page, t('common.reset')));
+    await expect(button(page, t('near.sort'))).toHaveAttribute('aria-pressed', 'false');
+    await expect(button(page, t('common.reset'))).toBeHidden();
   });
 
   for (const [name, isFound] of [['found', true], ['refused', false]]) {
@@ -127,7 +112,6 @@ test.describe('location', () => {
         };
       }, isFound);
       await page.goto('/');
-      await openFilters(page);
       const radius = button(page, t('near.radius', { km: 3 }));
       await activate(radius);
       await expect(radius).toHaveAttribute('aria-disabled', 'true');

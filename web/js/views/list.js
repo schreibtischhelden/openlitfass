@@ -7,6 +7,7 @@ import { dayHeading, longDate, rangeText } from "../lib/format.js";
 import { html, joinHtml, setHtml } from "../lib/html.js";
 import { currentRange, el, hasActiveFilters, instanceNow, nextEventAfterRange, shownEvents, state, todayISO } from "../state.js";
 import { cardHtml, updateCardStatus } from "../ui/cards.js";
+import { showCount } from "../ui/filter-sheet.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
 import { coveredHeight, updateColumns } from "../ui/layout.js";
 
@@ -82,13 +83,14 @@ function renderEmpty(isEmpty) {
     button ? html`<br><button type="button" class="btn" id="${button.id}">${button.label}</button>` : ""}`);
 }
 
-// "Gemerkt" shows its heading. The list has its period in the date bar: there
+// "Gemerkt" shows its heading and all saved events, whatever the filters. The list has its period in the date bar: there
 // the heading, which names it, is for screen readers and the outline only.
 function renderHeading() {
   const isSaved = isSavedView();
   const period = state.search ? t("period.allDates") : rangeText(state.period, currentRange());
   el.listHeading.textContent = isSaved ? t("list.savedHeading") : t("list.headingPeriod", { period });
   el.listHeading.classList.toggle("sr-only", !isSaved);
+  el.activeFilters.hidden = isSaved;
 }
 
 /** Draws the list for the current filters, grouped by day. */
@@ -104,6 +106,7 @@ export function renderList() {
   drawn.events = days.get(drawn.today) || [];
   renderHeading();
   renderResultCount(events, noCoords);
+  showCount(events.length);
   setHtml(el.groups, html`${[...days].map(([day, ofDay]) => dayHtml(day, ofDay, now))}`);
   updateColumns(days.size || 1);
   renderEmpty(events.length === 0);

@@ -1,6 +1,6 @@
 {
   "common.close": "Close",
-  "common.reset": "reset",
+  "common.reset": "Reset",
   "common.remove": "remove",
   "common.newTab": "(opens an external site in a new tab)",
   "common.linkCopied": "Link copied",
@@ -34,6 +34,10 @@
   "filter.label": "Filter",
   "filter.active": "Active filters",
   "filter.reset": "Reset filters",
+  "filter.show.one": "Show {count} event",
+  "filter.show.other": "Show {count} events",
+  "filter.more": "More",
+  "filter.subcategories": "Sub-categories of {name}",
 
   "attribute.free": "Free",
   "attribute.family": "Family and children",
@@ -151,7 +155,6 @@
   "subscribe.button": "Subscribe",
   "subscribe.title": "Subscribe to calendar",
   "subscribe.intro": "The events appear in your calendar app and stay up to date there",
-  "subscribe.all": "All events",
   "subscribe.open": "Open in calendar app",
   "subscribe.copy": "Copy link",
   "subscribe.copyHint": "For Google Calendar: copy the link and add it there under “From URL”",
@@ -228,8 +231,6 @@
   "backend.filter.near": "Nearby",
   "backend.filter.categories": "Categories",
   "backend.filter.attributes": "Features",
-  "backend.filter.calendar": "Calendar",
-  "backend.filter.subscribe": "Subscribe to events",
 
   "backend.noscript.text": "The interactive calendar needs JavaScript",
   "backend.noscript.list": "All events as a plain list",
