@@ -87,6 +87,14 @@ func skipWebFile(rel string) bool {
 func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions, now func() time.Time, l *slog.Logger) error {
 	l = logging.OrDiscard(l)
 	clk := model.Clock{Loc: inst.Location, Now: now}.Frozen()
+	// inst is a copy: the resolved languages replace those of instance.json
+	// for this build.
+	if opts.Language != "" {
+		inst.Config.Language, inst.Config.Languages = opts.Language, opts.Languages
+	}
+	if inst.Config.Language == "" {
+		inst.Config.Language = instance.DefaultLanguage
+	}
 	if err := prepareOut(out, inst.Dir, webDir); err != nil {
 		return fmt.Errorf("prepare %s: %w", out, err)
 	}
