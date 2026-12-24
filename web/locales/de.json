@@ -39,7 +39,6 @@
   "attribute.family": "Familie & Kinder",
   "attribute.ticket": "Ticket nötig",
   "attribute.registration": "Anmeldung nötig",
-  "attribute.noRegistration": "keine Anmeldung nötig",
 
   "near.radius": "{km} km",
   "near.radiusLong": "Bis {km} km entfernt",
@@ -84,6 +83,15 @@
   "list.emptySaved": "Noch nichts gemerkt.",
   "list.emptySavedHint": "Tipp auf den Stern in einem Termin, um ihn hier zu sammeln.",
 
+  "fact.when": "Wann",
+  "fact.place": "Ort",
+  "fact.price": "Preis",
+  "fact.registration": "Anmeldung",
+  "fact.registrationNeeded": "Nötig",
+  "fact.registrationNotNeeded": "Nicht nötig",
+  "fact.suitableFor": "Geeignet für",
+  "fact.organiser": "Veranstalter",
+
   "event.running": "Läuft",
   "event.ended": "Beendet",
   "event.cancelled": "Abgesagt",
@@ -107,7 +115,6 @@
 
   "place.heading": "Orte",
   "place.all": "Alle Orte",
-  "place.about": "Mehr über diesen Ort",
   "place.openMap": "Karte öffnen",
   "place.website": "Website",
   "place.description": "Beschreibung",
@@ -131,6 +138,7 @@
   "map.load": "Karte anzeigen",
   "map.note": "Lädt Kartenbilder von openstreetmap.org – erst nach dem Klick, ohne Cookies. Dabei sieht OpenStreetMap deine IP-Adresse.",
   "map.label": "Kartenausschnitt",
+  "map.route": "Route planen",
   "map.credit": "© {link}-Mitwirkende",
 
   "image.load": "Bild von {host} laden",
