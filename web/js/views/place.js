@@ -9,7 +9,7 @@ import { hoursRuleOn, hoursStatus } from "../lib/hours.js";
 import { html, linkify, setHtml } from "../lib/html.js";
 import { $, el, feeds, instanceNow, state, upcomingAt } from "../state.js";
 import { cardHtml, placeTypeLabel, toggleStar } from "../ui/cards.js";
-import { extLink, fact, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
+import { contentLang, extLink, fact, inContent, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
 import { openSubscribe, sharePlace } from "../ui/share.js";
 
 const MAX_EVENTS = 30;
@@ -55,7 +55,7 @@ function hoursHtml(place) {
 function originHtml(place, key, label) {
   const origin = place.origin?.[key];
   if (!origin?.name) return "";
-  const name = origin.url ? extLink(origin.url, origin.name) : origin.name;
+  const name = origin.url ? extLink(origin.url, inContent(origin.name)) : inContent(origin.name);
   const checked = /^\d{4}-\d{2}-\d{2}$/.test(origin.checked || "") ? `, ${t("place.originChecked", { date: dateText(/** @type {string} */ (origin.checked)) })}` : "";
   return html`<small class="place-origin">${label ? `${label} – ` : ""}${
     origin.unconfirmed ? html`<span class="origin-unconfirmed">${t("place.originUnconfirmed")}</span> · ` : ""}${
@@ -66,11 +66,11 @@ function originHtml(place, key, label) {
 function factsHtml(place) {
   const map = extLink(mapUrl(place), t("place.openMap"));
   const facts = [
-    fact(ICON.pin, place.address ? html`${place.address}<small>${map}</small>${originHtml(place, "address")}` : map)
+    fact(ICON.pin, place.address ? html`${inContent(place.address)}<small>${map}</small>${originHtml(place, "address")}` : map)
   ];
   if (place.hoursView?.length) facts.push(fact(ICON.clock, [hoursHtml(place), originHtml(place, "hours")]));
-  if (place.openingHours) facts.push(fact(ICON.clock, html`${t("hours.label")}: ${place.openingHours}${originHtml(place, "openingHours")}`));
-  if (place.season) facts.push(fact(ICON.calendar, html`${t("place.season")}: ${place.season}${originHtml(place, "season")}`));
+  if (place.openingHours) facts.push(fact(ICON.clock, html`${t("hours.label")}: ${inContent(place.openingHours)}${originHtml(place, "openingHours")}`));
+  if (place.season) facts.push(fact(ICON.calendar, html`${t("place.season")}: ${inContent(place.season)}${originHtml(place, "season")}`));
   return html`<ul class="facts">${facts}</ul>`;
 }
 
@@ -105,10 +105,10 @@ export function renderPlace(place) {
   setHtml(el.viewPlace, html`
     <div class="detail__bar"><button type="button" class="detail__back" id="placeBack">${svg(ICON.back)} ${t("place.all")}</button></div>
     ${placeTypeLabel(place.type)}
-    <h1 class="detail__title">${place.name}</h1>
+    <h1 class="detail__title"${contentLang()}>${place.name}</h1>
     ${factsHtml(place)}
     ${mapSnippet(Number(place.lat), Number(place.lon), place.name)}
-    ${place.description ? html`<p class="detail__desc">${linkify(place.description, textLink)}</p>` : ""}
+    ${place.description ? html`<p class="detail__desc"${contentLang()}>${linkify(place.description, textLink)}</p>` : ""}
     ${buttonsHtml(place)}
     ${origins.length ? html`<p class="place-origins">${origins}</p>` : ""}
     ${eventsHtml(place)}`);

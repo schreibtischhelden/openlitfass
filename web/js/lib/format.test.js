@@ -97,3 +97,14 @@ test("distanceText rounds for display", () => {
 test("sizeText switches to KB at 1024 bytes", () => {
   assert.deepEqual([0, 1023, 1024, 1536].map(F.sizeText), ["0 Byte", "1023 Byte", "1,0 KB", "1,5 KB"]);
 });
+
+test("addressWithoutName drops the repeated name only", () => {
+  const cases = [
+    ["Musterstraße 1, 12345 Musterstadt", "Musterhaus", "Musterstraße 1, 12345 Musterstadt"],
+    ["Musterhaus, Café, Musterstraße 1", "musterhaus ", "Café, Musterstraße 1"],
+    ["Musterhausweg 1", "Musterhaus", "Musterhausweg 1"],
+    ["Musterhaus", "Musterhaus", ""],
+    [" Musterstraße 1", "", "Musterstraße 1"]
+  ];
+  for (const [address, name, want] of cases) assert.equal(F.addressWithoutName(address, name), want);
+});

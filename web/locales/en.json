@@ -39,7 +39,6 @@
   "attribute.family": "Family and children",
   "attribute.ticket": "Ticket needed",
   "attribute.registration": "Registration needed",
-  "attribute.noRegistration": "no registration needed",
 
   "near.radius": "{km} km",
   "near.radiusLong": "Up to {km} km away",
@@ -86,6 +85,15 @@
   "list.emptySaved": "Nothing saved yet",
   "list.emptySavedHint": "Tap the star on an event to collect it here",
 
+  "fact.when": "When",
+  "fact.place": "Place",
+  "fact.price": "Price",
+  "fact.registration": "Registration",
+  "fact.registrationNeeded": "Needed",
+  "fact.registrationNotNeeded": "Not needed",
+  "fact.suitableFor": "Suitable for",
+  "fact.organiser": "Organiser",
+
   "event.running": "On now",
   "event.ended": "Ended",
   "event.cancelled": "Cancelled",
@@ -109,7 +117,6 @@
 
   "place.heading": "Places",
   "place.all": "All places",
-  "place.about": "More about this place",
   "place.openMap": "Open map",
   "place.website": "Website",
   "place.description": "Description",
@@ -148,6 +155,7 @@
   "map.placesLabel.other": "Map section with {count} places, named in the list below",
   "map.note": "Loads map images from openstreetmap.org, only after you click and without cookies. OpenStreetMap then sees your IP address.",
   "map.label": "Map section",
+  "map.route": "Plan route",
   "map.credit": "© {link} contributors",
 
   "image.load": "Load image from {host}",

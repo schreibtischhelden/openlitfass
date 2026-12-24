@@ -4,13 +4,13 @@
 import { locale, t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { distanceKm, validCoords } from "../lib/distance.js";
-import { distanceText, hoursTodayText } from "../lib/format.js";
+import { addressWithoutName, distanceText, hoursTodayText } from "../lib/format.js";
 import { hoursToday } from "../lib/hours.js";
-import { html, setHtml } from "../lib/html.js";
+import { html, joinHtml, setHtml } from "../lib/html.js";
 import { findPlaces, sortPlaces } from "../lib/places.js";
 import { $, el, instanceNow, state, todayISO, upcomingCounts } from "../state.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
-import { filterChip, setPressed } from "../ui/markup.js";
+import { contentLang, filterChip, inContent, setPressed } from "../ui/markup.js";
 import { canLocate, syncNearMenu } from "../ui/near.js";
 import { mountPlacesMap, pointsOf, syncPlacesMap } from "../ui/places-map.js";
 
@@ -39,13 +39,16 @@ function hoursLine({ hoursRules }, now) {
 function placeCard(place, { counts, now }) {
   const count = counts.get(place.id) ?? 0;
   const distance = distanceOf(place);
-  const lines = /** @type {[string[], string][]} */ ([
-    [ICON.pin, [distance === null ? "" : distanceText(distance), place.address].filter(Boolean).join(" · ")],
+  const where = [
+    distance === null ? "" : distanceText(distance), inContent(addressWithoutName(place.address ?? "", place.name))
+  ].filter(Boolean);
+  const lines = /** @type {[string[], string | import("../lib/html.js").Html][]} */ ([
+    [ICON.pin, where.length ? joinHtml(where, " · ") : ""],
     [ICON.clock, hoursLine(place, now)],
     [ICON.calendar, count ? t("place.upcomingCount", { count }) : ""]
   ]).filter(([, text]) => text);
   return html`<li><a class="event-card place-card" href="#ort/${encodeURIComponent(place.id)}">
-    <div class="event-card__body"><h3 class="event-card__title">${place.name}</h3>${
+    <div class="event-card__body"><h3 class="event-card__title"${contentLang()}>${place.name}</h3>${
       lines.map(([icon, text]) => html`<p class="place-card__line">${svg(icon)}<span>${text}</span></p>`)}</div></a></li>`;
 }
 
@@ -62,7 +65,7 @@ function groupsHtml(places) {
   const sorted = sortPlaces(places, { hasEvents: (place) => facts.counts.has(place.id), distanceOf, locale });
   return html`${usedTypes().map(({ name }) => {
     const members = sorted.filter((place) => place.type === name);
-    return members.length ? html`<section class="place-group"><h2 class="day-heading">${name}</h2>
+    return members.length ? html`<section class="place-group"><h2 class="day-heading"${contentLang()}>${name}</h2>
       <ul class="place-list">${members.map((place) => placeCard(place, facts))}</ul></section>` : "";
   })}`;
 }

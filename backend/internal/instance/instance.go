@@ -14,6 +14,9 @@ import (
 
 // Config is the content of <instance>/instance.json.
 type Config struct {
+	// SchemaVersion is the core version whose format the instance matches,
+	// such as "0.16.0"; missing counts as 0.15.0. CheckSchema compares it.
+	SchemaVersion string `json:"schemaVersion,omitempty"`
 	// Name is the short brand name shown in the header, e.g. "weissens.ee".
 	Name string `json:"name"`
 	// Title is the HTML <title>, e.g. "weissens.ee – Events in Weißensee".

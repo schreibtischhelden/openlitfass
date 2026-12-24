@@ -1,26 +1,39 @@
 /* openLitfass – small pieces of markup used in several places
    Parameters called "content" take markup or text; text is escaped. */
 import { t } from "../i18n.js";
-import { ICON, svg } from "../icons.js";
+import { svg } from "../icons.js";
 import { html, isExternal, safeUrl } from "../lib/html.js";
 import { mountImages } from "./image.js";
+import { contentTag, extLink } from "./links.js";
 import { mountMaps } from "./map.js";
+
+export { extLink };
 
 const classAttr = (/** @type {string | undefined} */ className) => (className ? html` class="${className}"` : "");
 
+/**
+ * Marks an element whose text comes from the instance with its language, on a
+ * page in another interface language (WCAG 3.1.2).
+ *
+ * @returns {import("../lib/html.js").Html | ""} The attribute, "" when the
+ *   page is in the language of the content.
+ */
+export function contentLang() {
+  const lang = contentTag();
+  return lang ? html` lang="${lang}"` : "";
+}
 
 /**
- * Link to another site: opens a new tab and says so, visibly and for screen
- * readers.
+ * The same for text of the instance that shares its element with texts of the
+ * page.
  *
- * @param {string} url
- * @param {import("../lib/html.js").Html | string} content
- * @param {string} [className]
- * @returns {import("../lib/html.js").Html}
+ * @template {string | import("../lib/html.js").Html | undefined} T
+ * @param {T} content
+ * @returns {T | import("../lib/html.js").Html}
  */
-export function extLink(url, content, className) {
-  return html`<a${classAttr(className)} href="${safeUrl(url)}" target="_blank" rel="noopener">${
-    content}<span class="ext-icon">${svg(ICON.external)}</span><span class="sr-only"> ${t("common.newTab")}</span></a>`;
+export function inContent(content) {
+  const lang = contentLang();
+  return lang && content ? html`<span${lang}>${content}</span>` : content;
 }
 
 /**
@@ -54,6 +67,19 @@ export function siteLink(url, content, className) {
 export function fact(paths, content) { return html`<li>${svg(paths)}<div>${content}</div></li>`; }
 
 /**
+ * One labelled line of a list of facts (<dl class="fact-list">). The icon is
+ * decoration, the label carries the meaning.
+ *
+ * @param {string[]} paths Icon.
+ * @param {string} label
+ * @param {import("../lib/html.js").Html | string | (import("../lib/html.js").Html | string)[]} content
+ * @returns {import("../lib/html.js").Html}
+ */
+export function labelledFact(paths, label, content) {
+  return html`<div><dt>${svg(paths)}${label}</dt><dd>${content}</dd></div>`;
+}
+
+/**
  * @param {string} kind The value goes into data-<kind>.
  * @param {string} value
  * @param {string} label
@@ -62,8 +88,9 @@ export function fact(paths, content) { return html`<li>${svg(paths)}<div>${conte
  * @returns {import("../lib/html.js").Html}
  */
 export function filterChip(kind, value, label, paths, className = "chip") {
+  const isContent = value && (kind === "category" || kind === "place-type");
   return html`<button type="button" class="${className}" data-${kind}="${value}" aria-pressed="false">${
-    svg(paths)}<span>${label}</span></button>`;
+    svg(paths)}<span${isContent ? contentLang() : ""}>${label}</span></button>`;
 }
 
 /**
