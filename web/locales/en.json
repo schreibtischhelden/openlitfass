@@ -272,7 +272,7 @@
   "backend.embed.subscribeAll": "Subscribe to all events",
   "backend.embed.subscribeFiltered": "Subscribe to these events",
 
-  "backend.date.long": "{weekday} {day} {month} {year}",
+  "backend.date.long": "{weekday}, {day} {month} {year}",
   "backend.date.short": "{weekday} {day}/{month}",
   "backend.date.numeric": "{day}/{month}/{year}",
   "backend.date.andTime": "{date}, {time}",

@@ -132,7 +132,7 @@ func TestEnglishDates(t *testing.T) {
 	}
 	day := time.Date(2027, time.March, 6, 9, 5, 0, 0, time.UTC)
 	for got, want := range map[string]string{
-		c.LongDate(day):    "Saturday 6 March 2027",
+		c.LongDate(day):    "Saturday, 6 March 2027",
 		c.ShortDate(day):   "Sat 6/3",
 		c.NumericDate(day): "06/03/2027",
 		c.DateAndTime(day): "06/03/2027, 09:05",
