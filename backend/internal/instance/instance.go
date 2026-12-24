@@ -84,8 +84,9 @@ type Config struct {
 	// UserAgentContact is added to the User-Agent of every source request,
 	// so site operators can see which instance is fetching, e.g.
 	// "openLitfass/0.9.0 (+https://openlitfass.org; +https://weissens.ee)".
-	// A URL or mailto: address. Defaults to BaseURL;
-	// OL_USER_AGENT_CONTACT overrides it.
+	// An http(s) URL or mailto: address without spaces or brackets, at most
+	// 200 bytes (httpfetch.CheckContact); anything else is ignored with a
+	// warning. Defaults to BaseURL; OL_USER_AGENT_CONTACT overrides it.
 	UserAgentContact string `json:"userAgentContact,omitempty"`
 	// HTTPCache keeps source responses in cache/http/ and asks the
 	// servers whether they changed (conditional requests), so unchanged

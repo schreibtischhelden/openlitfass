@@ -2,6 +2,8 @@ package settings
 
 import (
 	"bytes"
+	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -177,6 +179,75 @@ func TestResolveUserAgentContact(t *testing.T) {
 				t.Errorf("UserAgentContact = %q from %q, want %q from %q", got.Value, got.Source, tt.want, tt.wantSource)
 			}
 		})
+	}
+}
+
+func TestResolveIgnoresRefusedUserAgentContact(t *testing.T) {
+	const base, mail = "https://example.org", "mailto:a@example.org"
+	const fromEnv, fromFile, fromBase = EnvUserAgentContact, "instance.json userAgentContact", "instance.json baseUrl"
+	tests := []struct {
+		name       string
+		env        string
+		cfg        instance.Config
+		want       string
+		wantSource string
+		ignored    []string
+	}{
+		{"environment falls back to instance.json", "Mozilla/5.0 (X11)", instance.Config{BaseURL: base, UserAgentContact: mail}, mail, fromFile, []string{fromEnv}},
+		{"environment falls back to baseUrl", "a@example.org", instance.Config{BaseURL: base}, base, fromBase, []string{fromEnv}},
+		{"instance.json falls back to baseUrl", "", instance.Config{BaseURL: base, UserAgentContact: "javascript:alert"}, base, fromBase, []string{fromFile}},
+		{"refused file value under a valid variable", mail, instance.Config{UserAgentContact: "free text"}, mail, fromEnv, []string{fromFile}},
+		{"nothing usable", "x y", instance.Config{BaseURL: "example.org", UserAgentContact: "z"}, "", "default", []string{fromFile, fromEnv, fromBase}},
+		{"unused baseUrl is not reported", "", instance.Config{BaseURL: "example.org", UserAgentContact: mail}, mail, fromFile, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			clearSettingsEnv(t)
+			t.Setenv(EnvUserAgentContact, tt.env)
+
+			// Act
+			s := mustResolve(t, tt.cfg, Flags{})
+
+			// Assert
+			if got := s.UserAgentContact; got.Value != tt.want || got.Source != tt.wantSource {
+				t.Errorf("UserAgentContact = %q from %q, want %q from %q", got.Value, got.Source, tt.want, tt.wantSource)
+			}
+			var ignored []string
+			for _, i := range s.Ignored {
+				ignored = append(ignored, i.Source)
+			}
+			if !slices.Equal(ignored, tt.ignored) {
+				t.Errorf("ignored = %q, want %q", ignored, tt.ignored)
+			}
+			if len(s.Conflicts) != 0 {
+				t.Errorf("Conflicts = %v, want none", s.Conflicts)
+			}
+		})
+	}
+}
+
+func TestLogIgnoredShortensAndMasks(t *testing.T) {
+	// Arrange
+	clearSettingsEnv(t)
+	t.Setenv(EnvUserAgentContact, "https://token:secret@example.org")
+	cfg := instance.Config{UserAgentContact: "https://example.org/" + strings.Repeat("a", 500)}
+	var buf bytes.Buffer
+
+	// Act
+	mustResolve(t, cfg, Flags{}).LogIgnored(slog.New(slog.NewTextHandler(&buf, nil)))
+
+	// Assert
+	out := buf.String()
+	for _, want := range []string{"from=" + EnvUserAgentContact, "https://xxxxx@example.org", `from="instance.json userAgentContact"`, "aaa…", "longer than 200 bytes", "mailto: address"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("log %q does not contain %q", out, want)
+		}
+	}
+	for _, not := range []string{"secret", strings.Repeat("a", 41)} {
+		if strings.Contains(out, not) {
+			t.Errorf("log %q contains %q", out, not)
+		}
 	}
 }
 

@@ -93,6 +93,9 @@ type Settings struct {
 	// Conflicts are the OL_ variables that differ from a value set in
 	// instance.json (the variable wins); see LogConflicts.
 	Conflicts []Conflict
+	// Ignored are the values that were left out because they cannot be used
+	// (only the User-Agent contact); see LogIgnored.
+	Ignored []Ignored
 }
 
 // Endpoints names the monitoring endpoints serve leaves out. The zero
@@ -205,6 +208,7 @@ func Resolve(c instance.Config, f Flags) (Settings, error) {
 		return Settings{}, err
 	}
 	s.Conflicts = r.conflicts
+	s.Ignored = r.ignored
 	return s, nil
 }
 
@@ -213,7 +217,6 @@ func Resolve(c instance.Config, f Flags) (Settings, error) {
 type fileValues struct {
 	interval       *time.Duration
 	timeout        *time.Duration
-	contact        *string
 	maxEvents      *int
 	httpCacheMaxMB *int
 	maxConnections *int
@@ -227,9 +230,6 @@ func readFileValues(r *resolver, c instance.Config) fileValues {
 	v.interval = minutesSetting(r, c.FetchIntervalMinutes, "fetchIntervalMinutes", 0)
 	if c.FetchTimeoutMinutes != 0 {
 		v.timeout = minutesSetting(r, &c.FetchTimeoutMinutes, "fetchTimeoutMinutes", 1)
-	}
-	if s := strings.TrimSpace(c.UserAgentContact); s != "" {
-		v.contact = &s
 	}
 	v.maxEvents = optionalIntFile(r, c.MaxEventsPerSource, "maxEventsPerSource", 1, maxEventsPerSourceCap)
 	v.httpCacheMaxMB = optionalIntFile(r, c.HTTPCacheMaxMB, "httpCacheMaxMB", 1, maxHTTPCacheMaxMB)
@@ -284,15 +284,7 @@ func resolveFetch(r *resolver, c instance.Config, file fileValues, s *Settings) 
 		key: "httpCacheMaxMB", file: file.httpCacheMaxMB,
 		def: Setting[int]{Value: httpfetch.DefaultHTTPCacheMaxBytes >> 20, Source: "default"},
 	})
-	contactDefault := Setting[string]{Value: strings.TrimSpace(c.BaseURL), Source: "instance.json baseUrl"}
-	if contactDefault.Value == "" {
-		contactDefault.Source = "default"
-	}
-	s.UserAgentContact = resolve(r, layers[string]{
-		env: EnvUserAgentContact, parse: parseText,
-		key: "userAgentContact", file: file.contact,
-		def: contactDefault,
-	})
+	s.UserAgentContact = resolveContact(r, c)
 	s.AllowPrivate = resolve(r, layers[bool]{
 		env: EnvAllowPrivate, parse: parseBool,
 		key: "allowPrivateAddresses", file: c.AllowPrivateAddresses,
@@ -303,6 +295,33 @@ func resolveFetch(r *resolver, c instance.Config, file fileValues, s *Settings) 
 		key: "maxEventsPerSource", file: file.maxEvents,
 		def: Setting[int]{Value: sources.DefaultMaxEventsPerSource, Source: "default"},
 	})
+}
+
+// resolveContact resolves the contact of the User-Agent. Unlike other
+// settings, a value that is not accepted does not stop the start: the contact
+// was free text before, and an update must not take a running site down over
+// it. It is recorded in r and the next place is used. A blank OL_ variable is
+// an error, as for every text.
+func resolveContact(r *resolver, c instance.Config) Setting[string] {
+	raw := os.Getenv(EnvUserAgentContact)
+	if raw != "" {
+		if _, err := parseText(raw); err != nil {
+			r.fail(EnvUserAgentContact, raw, err)
+		}
+	}
+	l := layers[string]{
+		env: EnvUserAgentContact, key: "userAgentContact",
+		file: r.contact("instance.json userAgentContact", c.UserAgentContact),
+		def:  Setting[string]{Source: "default"},
+	}
+	fromEnv := r.contact(EnvUserAgentContact, raw)
+	// baseUrl is only checked, and complained about, when it would be used.
+	if fromEnv == nil && l.file == nil {
+		if v := r.contact("instance.json baseUrl", c.BaseURL); v != nil {
+			l.def = Setting[string]{Value: *v, Source: "instance.json baseUrl"}
+		}
+	}
+	return pick(r, l, fromEnv)
 }
 
 // resolveMonitoring resolves the connection limits and the monitoring
@@ -340,6 +359,20 @@ func resolveMonitoring(r *resolver, c instance.Config, file fileValues, s *Setti
 type resolver struct {
 	errs      []error
 	conflicts []Conflict
+	ignored   []Ignored
+}
+
+// contact returns value, trimmed, if it may be the contact of the
+// User-Agent, else nil. A value that is set but not accepted is recorded.
+func (r *resolver) contact(source, value string) *string {
+	if value = strings.TrimSpace(value); value == "" {
+		return nil
+	}
+	if err := httpfetch.CheckContact(value); err != nil {
+		r.ignored = append(r.ignored, Ignored{Source: source, Value: excerpt(value), Reason: err.Error()})
+		return nil
+	}
+	return &value
 }
 
 // fail records an invalid value of the setting name (a flag, an OL_
@@ -379,6 +412,12 @@ func resolve[T comparable](r *resolver, l layers[T]) Setting[T] {
 			fromEnv = &v
 		}
 	}
+	return pick(r, l, fromEnv)
+}
+
+// pick takes the value of the first layer that has one, with the already
+// parsed value of the OL_ variable in fromEnv, and records a conflict.
+func pick[T comparable](r *resolver, l layers[T], fromEnv *T) Setting[T] {
 	var s Setting[T]
 	switch {
 	case l.flag != nil:
