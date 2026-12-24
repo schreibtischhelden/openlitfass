@@ -46,7 +46,9 @@ function renderResultCount(events, noCoords) {
   const line = joinHtml(parts, " · ");
   if (String(line) !== drawn.count) setHtml(el.resultCount, line);
   drawn.count = String(line);
-  el.resultCount.hidden = !hasCount && !noCoords;
+  // Without matches the message below says so: the count stays for screen
+  // readers only, as a status that is hidden is not announced.
+  el.resultCount.classList.toggle("sr-only", !hasCount && !noCoords);
 }
 
 // Heading of a day, for today with the strip of the long events.
