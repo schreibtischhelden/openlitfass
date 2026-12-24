@@ -66,6 +66,7 @@ type embedIcon struct {
 
 type embedPage struct {
 	instance.Config
+	pageLinks
 	Days   []embedDay
 	Icons  []embedIcon
 	More   int    // upcoming events beyond the rendered window or cap
@@ -95,7 +96,10 @@ func (b *builder) embed(events []staticEvent, feeds *feedIndex) error {
 		return err
 	}
 	until := b.clk.LocalNow().AddDate(0, 0, embedDays).Format("2006-01-02")
-	p := embedPage{Config: b.inst.Config, AppURL: "./", TimeZone: b.inst.Location.String()}
+	p := embedPage{Config: b.inst.Config, AppURL: "./", TimeZone: b.inst.Location.String(),
+		pageLinks: linksOf(b.langs, b.lang, func(Dirs) string { return EmbedFile })}
+	// Another website chose the address: no detection.
+	p.Detect = ""
 	if err := p.setFeeds(feeds); err != nil {
 		return err
 	}
@@ -123,7 +127,7 @@ func (b *builder) embed(events []staticEvent, feeds *feedIndex) error {
 		}
 		d.Events = append(d.Events, ee)
 	}
-	if err := (&pageRenderer{}).render(tmpl, "embed.html", p, filepath.Join(b.out, EmbedFile)); err != nil {
+	if err := (&pageRenderer{}).render(tmpl, "embed.html", p, filepath.Join(b.dir(), EmbedFile)); err != nil {
 		return fmt.Errorf("%s: %w", EmbedFile, err)
 	}
 	b.l.Debug("embed written", slog.Int("events", n), slog.Int("not_listed", p.More))
@@ -171,10 +175,13 @@ func (p *embedPage) setFeeds(f *feedIndex) error {
 	if f == nil {
 		return nil
 	}
-	p.Feed, p.FeedPlaces = f.All, f.Places
+	p.Feed = p.Assets + f.All
+	if f.Places != "" {
+		p.FeedPlaces = p.Assets + f.Places
+	}
 	cats := make(map[string]string, len(f.Categories))
 	for name, path := range f.Categories {
-		cats[strings.ToLower(name)] = path
+		cats[strings.ToLower(name)] = p.Assets + path
 	}
 	data, err := json.Marshal(cats)
 	if err != nil {

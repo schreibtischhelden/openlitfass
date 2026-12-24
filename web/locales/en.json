@@ -200,6 +200,10 @@
   "storage.clearConfirm": "Delete all settings, the saved list and the offline copy of this site?",
   "storage.cleared": "Everything deleted",
 
+  "backend.path.events": "events",
+  "backend.path.places": "places",
+  "backend.languageName": "English",
+  "backend.languages.label": "Languages",
   "backend.ogLocale": "en_GB",
 
   "backend.skipLink": "Skip to content",

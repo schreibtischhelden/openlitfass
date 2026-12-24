@@ -40,7 +40,7 @@ test("the static pages carry every text their scripts use", () => {
   // Arrange: the areas in the template, the modules it loads for them.
   const layout = read("templates/layout.html");
   const areas = [.../\{\{texts ([^}]+)\}\}/.exec(layout)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-  const modules = [...layout.matchAll(/(?:href|src)="\{\{\.Root\}\}(js\/[^"]+\.js)"/g)].map((m) => m[1]);
+  const modules = [...layout.matchAll(/(?:href|src)="\{\{\.Assets\}\}(js\/[^"]+\.js)"/g)].map((m) => m[1]);
 
   // Act
   const keys = modules.filter((file) => file !== "js/i18n.js").flatMap(callsIn).map((c) => c.key);

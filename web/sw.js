@@ -47,6 +47,7 @@ const SHELL = [
   "js/lib/route.js",
   "js/lib/saved-list.js",
   "js/lib/search.js",
+  "js/lib/site-path.js",
   "js/main.js",
   "js/paging.js",
   "js/router.js",
@@ -175,14 +176,21 @@ function answerData(event) {
   return Promise.race([orOlder, late]);
 }
 
-/* "index.html" and "./" are the same start page, also with a query (a link
-   with a campaign parameter, the start address of an installed app). Only
-   "./" is in the cache: serve redirects "index.html" there, and the browser
-   refuses a redirected response for a navigation. */
-/** @param {URL} url */
-function isStartPage(url) {
-  const start = new URL("./", /** @type {string} */ (/** @type {unknown} */ (self.location)));
-  return url.pathname === start.pathname || url.pathname === `${start.pathname}index.html`;
+/* The start pages: "./" and, added by build-site, one per further language
+   ("en/"). "index.html" and the directory are the same page, also with a query
+   (a link with a campaign parameter, the start address of an installed app).
+   Only the directory is in the cache: serve redirects "index.html" there, and
+   the browser refuses a redirected response for a navigation. */
+const START_PAGES = SHELL.filter((path) => path.endsWith("/"));
+
+/**
+ * @param {URL} url
+ * @returns {string | undefined} The address the start page of url is cached as.
+ */
+function startPageOf(url) {
+  const worker = /** @type {string} */ (/** @type {unknown} */ (self.location));
+  return START_PAGES.map((path) => new URL(path, worker))
+    .find((start) => url.pathname === start.pathname || url.pathname === `${start.pathname}index.html`)?.href;
 }
 
 worker.addEventListener("fetch", (event) => {
@@ -199,7 +207,7 @@ worker.addEventListener("fetch", (event) => {
   }
 
   const navigation = req.mode === "navigate";
-  const page = navigation && isStartPage(url) ? new URL("./", /** @type {string} */ (/** @type {unknown} */ (self.location))).href : req;
+  const page = (navigation && startPageOf(url)) || req;
 
   const cached = caches.match(page);
   event.respondWith(cached.then((hit) =>

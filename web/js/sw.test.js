@@ -11,12 +11,12 @@ const base = "https://example.org/kiez/";
 
 // Dispatches a GET to the worker whose cache holds `entries` (URL → response)
 // and reports the answer, the fetched requests and the renewed cache entries.
-async function dispatch(url, { mode = "navigate", entries = {}, network = async () => ({ ok: true, redirected: false }) } = {}) {
+async function dispatch(url, { code = source, mode = "navigate", entries = {}, network = async () => ({ ok: true, redirected: false }) } = {}) {
   const fetched = [];
   const stored = [];
   const listeners = {};
   const urlOf = (req) => new URL(typeof req === "string" ? req : req.url, base).href;
-  vm.runInNewContext(source, {
+  vm.runInNewContext(code, {
     URL,
     AbortSignal,
     // Only the patience with a slow network uses it: over at once.
@@ -208,3 +208,17 @@ test("the texts of another language are kept for the next time without a network
   assert.deepEqual(online.stored, [texts]);
   assert.equal(offline.response, olderCopy);
 });
+
+// build-site adds the start page of each further language to SHELL.
+const withEnglish = source.replace(`"manifest.webmanifest"\n];`, `"manifest.webmanifest",\n  "en/"\n];`);
+
+for (const url of [base + "en/", base + "en/index.html", base + "en/?utm_source=flyer"]) {
+  test(`a navigation to ${url} gets the cached start page of its language`, async () => {
+    // Act
+    const { response, stored } = await dispatch(url, { code: withEnglish, entries: { [base + "en/"]: startPage } });
+
+    // Assert
+    assert.equal(response, startPage);
+    assert.deepEqual(stored, [base + "en/"]);
+  });
+}

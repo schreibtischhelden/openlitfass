@@ -47,7 +47,7 @@ func TestShowVersionPutsVersionIntoFooterAndSiteJSON(t *testing.T) {
 	if !strings.Contains(site, `"version": "0.10.0"`) {
 		t.Errorf("site.json lacks the version:\n%s", site)
 	}
-	list := readFile(t, filepath.Join(out, StaticDir, "index.html"))
+	list := readFile(t, filepath.Join(out, enEvents, "index.html"))
 	if !strings.Contains(list, `<span class="site-footer__version">openLitfass 0.10.0</span>`) {
 		t.Error("static page footer lacks the version")
 	}
@@ -63,7 +63,7 @@ func TestVersionIsNotPublishedByDefault(t *testing.T) {
 	// Assert
 	for _, f := range []string{
 		filepath.Join(out, "data", "site.json"),
-		filepath.Join(out, StaticDir, "index.html"),
+		filepath.Join(out, enEvents, "index.html"),
 		filepath.Join(out, "index.html"),
 	} {
 		if body := readFile(t, f); strings.Contains(body, "0.10.0") {

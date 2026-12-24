@@ -57,6 +57,8 @@ type Place struct {
 	// where a value comes from) can be added next to them later.
 	HoursRules []openinghours.Rule   `json:"hoursRules,omitempty"`
 	HoursView  []openinghours.Period `json:"hoursView,omitempty"`
+	// HoursViews is HoursView in the further interface languages of the site.
+	HoursViews map[string][]openinghours.Period `json:"hoursViews,omitempty"`
 
 	// Set by Load: the folded match terms (see foldTerms), so that they are
 	// not folded again for every event. nil in a Place made otherwise.
@@ -126,7 +128,7 @@ func Load(path string, clk model.Clock) (*File, error) {
 		if err := checkOrigin(p, clk); err != nil {
 			return nil, fmt.Errorf("%s: place %q: %w", path, p.ID, err)
 		}
-		pl.HoursRules, pl.HoursView = nil, nil
+		pl.HoursRules, pl.HoursView, pl.HoursViews = nil, nil, nil
 		if strings.TrimSpace(pl.Hours) != "" {
 			rules, err := openinghours.Parse(pl.Hours)
 			if err != nil {

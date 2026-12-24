@@ -154,7 +154,7 @@ func TestStampServiceWorkerFailsOnMissingShellFile(t *testing.T) {
 	writeFile(t, filepath.Join(out, "sw.js"), `const CACHE = "__BUILD_ID__"; const SHELL = ["js/gone.js"];`)
 
 	// Act
-	err := stampServiceWorker(out)
+	err := stampServiceWorker(out, nil)
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "gone.js") {
@@ -180,7 +180,7 @@ func TestEveryLinkedStylesheetIsPrecached(t *testing.T) {
 		t.Fatal(err)
 	}
 	shell := shellFiles(sw)
-	link := regexp.MustCompile(`href="(?:\{\{\.Root\}\})?(css/[^"]+\.css)"`)
+	link := regexp.MustCompile(`href="(?:\{\{\.Assets\}\})?(css/[^"]+\.css)"`)
 
 	for _, page := range []string{"index.html", filepath.Join("templates", "layout.html")} {
 		// Act

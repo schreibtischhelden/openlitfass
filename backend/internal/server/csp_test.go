@@ -134,7 +134,7 @@ func TestServeAllowsInlineStylesOnlyOnInstancePages(t *testing.T) {
 	h := s.Handler()
 
 	for path, inline := range map[string]bool{
-		"/": false, "/termine/": false, "/js/main.js": false, "/index.txt": false,
+		"/": false, "/events/": false, "/js/main.js": false, "/index.txt": false,
 		"/impressum.html": true, "/hilfe/": true,
 	} {
 		t.Run(path, func(t *testing.T) {

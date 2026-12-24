@@ -7,8 +7,18 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, expect } from '@playwright/test';
 
-const language = process.env.E2E_LANGUAGE || 'de';
-const texts = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'web', 'locales', `${language}.json`), 'utf8'));
+export const language = process.env.E2E_LANGUAGE || 'de';
+const catalogue = (code) => JSON.parse(readFileSync(join(import.meta.dirname, '..', 'web', 'locales', `${code}.json`), 'utf8'));
+const texts = catalogue(language);
+
+// The directories of the static pages in a language.
+export function pageDirs(code) {
+  const { 'backend.path.events': events, 'backend.path.places': places } = catalogue(code);
+  return { events, places };
+}
+
+// The static event pages in the language of the site.
+export const EVENTS_PATH = `/${pageDirs(language).events}/`;
 
 // The text of a key, like t() of the app; a count chooses the plural form.
 export function t(key, params = {}) {

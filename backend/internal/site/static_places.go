@@ -18,15 +18,12 @@ import (
 	"openlitfass/backend/internal/writer"
 )
 
-// PlacesDir is the output subdirectory of the static place pages.
-const PlacesDir = "orte"
-
 // maxPlaceEvents caps the upcoming events listed on a static place page.
 const maxPlaceEvents = 30
 
 type staticPlace struct {
 	places.Place
-	Page     string // file name inside PlacesDir
+	Page     string // file name inside the place directory
 	TypeName string
 	MapURL   string
 	Events   []staticEvent // upcoming events at this place
@@ -59,6 +56,12 @@ func (b *builder) writePlaces() (*places.File, error) {
 	for i := range pl.Places {
 		if p := &pl.Places[i]; len(p.HoursRules) > 0 {
 			p.HoursView = openinghours.View(p.HoursRules, b.texts)
+			for _, lang := range b.langs[1:] {
+				if p.HoursViews == nil {
+					p.HoursViews = map[string][]openinghours.Period{}
+				}
+				p.HoursViews[lang.Code] = openinghours.View(p.HoursRules, lang.texts)
+			}
 		}
 	}
 	if err := writeJSON(filepath.Join(b.out, "data", "places.json"), pl); err != nil {
@@ -67,7 +70,7 @@ func (b *builder) writePlaces() (*places.File, error) {
 	return pl, nil
 }
 
-// placePages renders orte/index.html and orte/<id>.html (with
+// placePages renders index.html and <id>.html in the place directory (with
 // OL_STATIC_PAGES). events are the upcoming events (loadStaticEvents).
 //
 //nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
@@ -76,12 +79,14 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 	if err != nil || tmpl == nil {
 		return err
 	}
-	dir := filepath.Join(b.out, PlacesDir)
+	placesDir := b.lang.Dirs.Places
+	at := func(page string) staticPage {
+		return b.staticPage(linksOf(b.langs, b.lang, func(d Dirs) string { return d.Places + "/" + page }))
+	}
+	dir := filepath.Join(b.dir(), placesDir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-
-	base := b.staticPage()
 
 	all := make([]staticPlace, 0, len(pl.Places))
 	for _, p := range pl.Places {
@@ -94,6 +99,10 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 					sp.More++
 				}
 			}
+		}
+		// The overview in the language of the pages.
+		if view, ok := p.HoursViews[b.lang.Code]; ok && b.lang.Prefix != "" {
+			sp.HoursView = view
 		}
 		all = append(all, sp)
 	}
@@ -113,22 +122,22 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 			groups = append(groups, g)
 		}
 	}
-	lp := base
-	lp.PageTitle = b.texts.T("place.heading") + " – " + base.Name
-	lp.MetaDesc = b.texts.T("backend.places.description") + " – " + base.Name
-	lp.Canonical = b.abs(PlacesDir + "/")
+	lp := at("")
+	lp.PageTitle = b.texts.T("place.heading") + " – " + lp.Name
+	lp.MetaDesc = b.texts.T("backend.places.description") + " – " + lp.Name
+	lp.Canonical = b.abs(placesDir + "/")
 	lp.PlaceGroups = groups
 	if err := r.render(tmpl, "places.html", lp, filepath.Join(dir, "index.html")); err != nil {
-		return fmt.Errorf("orte/index.html: %w", err)
+		return fmt.Errorf("%s/index.html: %w", placesDir, err)
 	}
 
 	for i := range all {
 		p := &all[i]
-		pp := base
+		pp := at(p.Page)
 		pp.Place = p
-		pp.PageTitle = p.Name + " – " + base.Name
-		pp.MetaDesc = truncate(firstNonEmpty(p.Description, b.texts.T("backend.place.summary", "type", p.Type, "name", base.Name)), 160)
-		pp.Canonical = b.abs(PlacesDir + "/" + p.Page)
+		pp.PageTitle = p.Name + " – " + pp.Name
+		pp.MetaDesc = truncate(firstNonEmpty(p.Description, b.texts.T("backend.place.summary", "type", p.Type, "name", pp.Name)), 160)
+		pp.Canonical = b.abs(placesDir + "/" + p.Page)
 		pp.JSONLD = placeJSONLD(*p, pp.Canonical)
 		if err := r.render(tmpl, "place.html", pp, filepath.Join(dir, p.Page)); err != nil {
 			return fmt.Errorf("%s: %w", p.Page, err)

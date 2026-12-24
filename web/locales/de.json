@@ -200,6 +200,10 @@
   "storage.clearConfirm": "Alle Einstellungen, die Merkliste und die Offline-Kopie dieser Seite löschen?",
   "storage.cleared": "Alles gelöscht",
 
+  "backend.path.events": "termine",
+  "backend.path.places": "orte",
+  "backend.languageName": "Deutsch",
+  "backend.languages.label": "Sprachen",
   "backend.ogLocale": "de_DE",
 
   "backend.skipLink": "Zum Inhalt springen",

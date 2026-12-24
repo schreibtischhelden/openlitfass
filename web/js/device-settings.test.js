@@ -3,6 +3,8 @@
 // `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { compareSchema, DeviceSettings } from "./device-settings.js";
 
 const KEY = "openlitfass:settings";
@@ -132,4 +134,14 @@ test("set keeps what another instance has stored", () => {
   first.set("theme", "dark");
   second.set("maps", "off");
   assert.deepEqual([stored().theme, stored().maps], ["dark", "off"]);
+});
+
+test("every language with a catalogue can be chosen", () => {
+  const { settings } = setup();
+  const catalogues = fs.readdirSync(path.join(import.meta.dirname, "..", "locales")).map((f) => path.basename(f, ".json"));
+
+  for (const language of catalogues.filter((c) => !c.includes("-"))) {
+    settings.set("language", language);
+    assert.equal(settings.get("language"), language);
+  }
 });

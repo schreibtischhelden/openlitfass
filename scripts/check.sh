@@ -39,7 +39,8 @@
 #   scripts/check.sh e2e        browser tests (e2e/, Playwright on Chromium,
 #                               Firefox and WebKit) against a site built
 #                               from example-instance/ and served by the
-#                               image, once per interface language
+#                               image, once per interface language with the
+#                               other one below its prefix
 #                               (E2E_LANGUAGES, default "de en"); npm runs
 #                               in the container only.
 #                               E2E_ARGS goes to playwright test, e.g.
@@ -372,8 +373,11 @@ check_e2e() {
 
 # Serves the prepared instance in one language and runs the suite against it.
 e2e_language() {
+	# The other interface language below its prefix (e2e/language.spec.js).
+	other=en
+	if [ "$1" = en ]; then other=de; fi
 	docker run -d --name "$e2e_site" --label "$checkout_label" -e OL_STATIC_PAGES=true -e OL_EMBED=true \
-		-e OL_LANGUAGE="$1" \
+		-e OL_LANGUAGE="$1" -e OL_LANGUAGES="$other" \
 		-v "$host_repo/e2e/.instance:/instance:ro" \
 		"$e2e_image" serve -interval 0 -public /tmp/public /instance >/dev/null
 	tries=60

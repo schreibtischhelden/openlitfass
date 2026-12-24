@@ -10,7 +10,7 @@ import (
 	"openlitfass/backend/internal/settings"
 )
 
-// places.json: data/places.json for the app, orte/ pages with the events
+// places.json: data/places.json for the app, places/ pages with the events
 // held there, sitemap entries.
 func TestBuildPlaces(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
@@ -35,8 +35,8 @@ func TestBuildPlaces(t *testing.T) {
 	if pj := readFile(t, filepath.Join(out, "data", "places.json")); !strings.Contains(pj, `"id": "hof"`) {
 		t.Errorf("data/places.json:\n%s", pj)
 	}
-	page := readFile(t, filepath.Join(out, PlacesDir, "hof.html"))
-	for _, want := range []string{"Ein Hof.", "Film am Hof", `href="../termine/film-1.html"`, `"@type":"Place"`, "mlat=52.550000"} {
+	page := readFile(t, filepath.Join(out, enPlaces, "hof.html"))
+	for _, want := range []string{"Ein Hof.", "Film am Hof", `href="../events/film-1.html"`, `"@type":"Place"`, "mlat=52.550000"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("place page lacks %q", want)
 		}
@@ -51,16 +51,16 @@ func TestBuildPlaces(t *testing.T) {
 		}
 	}
 	// Events take the matched place's coordinates; others get no map.
-	if ev := readFile(t, filepath.Join(out, StaticDir, "film-1.html")); !strings.Contains(ev, `data-lat="52.55" data-lon="13.45"`) {
+	if ev := readFile(t, filepath.Join(out, enEvents, "film-1.html")); !strings.Contains(ev, `data-lat="52.55" data-lon="13.45"`) {
 		t.Error("event at a known place lacks the map snippet")
 	}
-	if ev := readFile(t, filepath.Join(out, StaticDir, "anders-1.html")); strings.Contains(ev, "map-snippet") {
+	if ev := readFile(t, filepath.Join(out, enEvents, "anders-1.html")); strings.Contains(ev, "map-snippet") {
 		t.Error("event without coordinates has a map snippet")
 	}
-	if list := readFile(t, filepath.Join(out, PlacesDir, "index.html")); !strings.Contains(list, `href="hof.html"`) {
+	if list := readFile(t, filepath.Join(out, enPlaces, "index.html")); !strings.Contains(list, `href="hof.html"`) {
 		t.Error("places list lacks the place")
 	}
-	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); !strings.Contains(sm, "https://example.org/orte/hof.html") {
+	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); !strings.Contains(sm, "https://example.org/places/hof.html") {
 		t.Error("sitemap lacks the place page")
 	}
 }
@@ -105,13 +105,13 @@ func TestBuildPlaceReferences(t *testing.T) {
 	if src := readFile(t, filepath.Join(instDir, "data", "events.json")); strings.Contains(src, "placeId") {
 		t.Error("build-site changed the instance's data/events.json")
 	}
-	if page := readFile(t, filepath.Join(out, PlacesDir, "haus.html")); strings.Contains(page, "Radreparatur") || !strings.Contains(page, "Hoffest") {
+	if page := readFile(t, filepath.Join(out, enPlaces, "haus.html")); strings.Contains(page, "Radreparatur") || !strings.Contains(page, "Hoffest") {
 		t.Error("haus.html should list only the event without a reference")
 	}
-	if page := readFile(t, filepath.Join(out, PlacesDir, "werkstatt.html")); !strings.Contains(page, "Radreparatur") || strings.Contains(page, "Hoffest") {
+	if page := readFile(t, filepath.Join(out, enPlaces, "werkstatt.html")); !strings.Contains(page, "Radreparatur") || strings.Contains(page, "Hoffest") {
 		t.Error("werkstatt.html should list only the referenced event")
 	}
-	if ev := readFile(t, filepath.Join(out, StaticDir, "rad-1.html")); !strings.Contains(ev, `data-lat="52.55" data-lon="13.47"`) {
+	if ev := readFile(t, filepath.Join(out, enEvents, "rad-1.html")); !strings.Contains(ev, `data-lat="52.55" data-lon="13.47"`) {
 		t.Error("referenced event lacks its place's map snippet")
 	}
 }
