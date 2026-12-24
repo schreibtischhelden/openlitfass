@@ -1,7 +1,7 @@
-// Unit tests for lib/format.js in German, the language without a page. Run
-// with `scripts/check.sh js`.
+// Unit tests for lib/format.js in German. Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
+import "../german-page.test.js";
 import * as F from "./format.js";
 
 const now = new Date(2026, 11, 23, 12);

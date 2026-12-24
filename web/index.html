@@ -41,7 +41,7 @@
 {{if .CustomScript}}<script src="custom-script.js" defer></script>{{end}}
 </head>
 <body>
-<a class="skip-link" href="#main">Zum Inhalt springen</a>
+<a class="skip-link" href="#main">{{t "backend.skipLink"}}</a>
 <div class="app">
 
   <header class="app-header">
@@ -53,75 +53,75 @@
         <span>{{.Name}}</span>
       </a>
       <div class="header-actions">
-        <button class="icon-btn" id="themeToggle" type="button" aria-label="Dunkles Farbschema" aria-pressed="false">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="{{t "theme.toDark"}}" aria-pressed="false">
           <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg>
           <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></svg>
         </button>
-        <button class="icon-btn" id="searchToggle" type="button" aria-label="Suche öffnen" aria-expanded="false" aria-controls="searchBar">
+        <button class="icon-btn" id="searchToggle" type="button" aria-label="{{t "backend.search.open"}}" aria-expanded="false" aria-controls="searchBar">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
         </button>
       </div>
     </div>
     <div class="search-bar" id="searchBar" hidden>
-      <input type="search" id="searchInput" placeholder="Ort, Art oder Name …" aria-label="Events durchsuchen" autocomplete="off"
+      <input type="search" id="searchInput" placeholder="{{t "backend.search.placeholder"}}" aria-label="{{t "backend.search.label"}}" autocomplete="off"
              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSuggest">
       <!-- Suchvorschläge (Ort, Typ, Name), gefüllt von js/ui/suggest.js -->
-      <ul class="search-suggest" id="searchSuggest" role="listbox" aria-label="Suchvorschläge" hidden></ul>
+      <ul class="search-suggest" id="searchSuggest" role="listbox" aria-label="{{t "backend.search.suggestions"}}" hidden></ul>
     </div>
   </header>
 
   <!-- Werkzeugzeile (nur in der Liste): Datum, Zeitraum, gesetzte Filter,
        Filter-Knopf. Das Panel darunter klappt die Filter auf. -->
   <div class="toolbar" id="toolbar">
-    <nav class="date-nav" id="dateNav" aria-label="Zeitraum und Filter"></nav>
+    <nav class="date-nav" id="dateNav" aria-label="{{t "backend.toolbar.label"}}"></nav>
     <div class="filter-panel" id="filterPanel" hidden>
       <section class="fp-group" aria-labelledby="fpPeriodHead">
-        <div class="fp-head"><h2 id="fpPeriodHead">Zeitraum</h2></div>
+        <div class="fp-head"><h2 id="fpPeriodHead">{{t "backend.filter.period"}}</h2></div>
         <div class="fp-chips" id="periodMenu" role="group" aria-labelledby="fpPeriodHead"></div>
       </section>
       <section class="fp-group" id="fpNear" aria-labelledby="fpNearHead" hidden>
-        <div class="fp-head"><h2 id="fpNearHead">In der Nähe</h2><span id="nearClearSlot"></span></div>
+        <div class="fp-head"><h2 id="fpNearHead">{{t "backend.filter.near"}}</h2><span id="nearClearSlot"></span></div>
         <div class="fp-chips" id="nearMenu" role="group" aria-labelledby="fpNearHead"></div>
         <p class="fp-hint" id="nearHint" aria-live="polite"></p>
       </section>
       <section class="fp-group" aria-labelledby="fpCatHead">
-        <div class="fp-head"><h2 id="fpCatHead">Kategorien</h2><span id="catClearSlot"></span></div>
+        <div class="fp-head"><h2 id="fpCatHead">{{t "backend.filter.categories"}}</h2><span id="catClearSlot"></span></div>
         <div class="fp-chips" id="categoryMenu" role="group" aria-labelledby="fpCatHead"></div>
       </section>
       <section class="fp-group" aria-labelledby="fpAttrHead">
-        <div class="fp-head"><h2 id="fpAttrHead">Merkmale</h2><span id="attrClearSlot"></span></div>
+        <div class="fp-head"><h2 id="fpAttrHead">{{t "backend.filter.attributes"}}</h2><span id="attrClearSlot"></span></div>
         <div class="fp-chips" id="quickFilters" role="group" aria-labelledby="fpAttrHead"></div>
       </section>
       {{if .Feeds}}<section class="fp-group" id="fpSubscribe" aria-labelledby="fpSubHead">
-        <div class="fp-head"><h2 id="fpSubHead">Kalender</h2></div>
-        <button type="button" class="btn btn--small" id="subscribeBtn">Termine abonnieren</button>
+        <div class="fp-head"><h2 id="fpSubHead">{{t "backend.filter.calendar"}}</h2></div>
+        <button type="button" class="btn btn--small" id="subscribeBtn">{{t "backend.filter.subscribe"}}</button>
       </section>{{end}}
     </div>
   </div>
 
   <main class="content" id="main" tabindex="-1">
     <!-- Ohne JavaScript (und für Suchmaschinen): die statische Terminliste. -->
-    <noscript><p class="noscript">Der interaktive Kalender braucht JavaScript.{{if .StaticPages}}
-      <a href="{{.StaticDir}}/">Alle Termine als einfache Liste</a>{{end}}</p></noscript>
+    <noscript><p class="noscript">{{t "backend.noscript.text"}}{{if .StaticPages}}
+      <a href="{{.StaticDir}}/">{{t "backend.noscript.list"}}</a>{{end}}</p></noscript>
     <section id="viewList" class="view" aria-labelledby="listHeading">
-      <h1 class="sr-only" id="listHeading">Termine</h1>
+      <h1 class="sr-only" id="listHeading">{{t "list.heading"}}</h1>
       <p class="result-count" id="resultCount" role="status"></p>
       <!-- Vorgerendert von build-site: die Termine von heute (sonst des
            nächsten Tages mit Terminen), für Suchmaschinen und ohne
            JavaScript. Die App ersetzt den Inhalt, sobald die Daten da sind.
            Karten-Markup wie in templates/list.html. -->
       <div id="eventGroups">{{with .Start}}
-        <h2 class="day-heading">{{if .IsToday}}Heute · {{end}}{{.Heading}}</h2>
+        <h2 class="day-heading">{{if .IsToday}}{{t "date.today"}} · {{end}}{{.Heading}}</h2>
         <ul class="event-list">
           {{range .Events}}<li><a class="event-card{{if .Cancelled}} event-card--cancelled{{end}}" href="{{$.StaticDir}}/{{.Page}}">
-            <div class="event-card__time">{{if .StartTime}}{{.StartTime}}{{if .EndTime}}<small>– {{.EndTime}}</small>{{end}}{{else}}<small>ganztägig</small>{{end}}</div>
-            <div class="event-card__body">{{if .Cancelled}}<span class="cancelled-badge">Abgesagt</span>{{end}}{{if .Category}}<span class="category-label">{{.Category}}</span>{{end}}
+            <div class="event-card__time">{{if .StartTime}}{{.StartTime}}{{if .EndTime}}<small>– {{.EndTime}}</small>{{end}}{{else}}<small>{{t "time.allDay"}}</small>{{end}}</div>
+            <div class="event-card__body">{{if .Cancelled}}<span class="cancelled-badge">{{t "event.cancelled"}}</span>{{end}}{{if .Category}}<span class="category-label">{{.Category}}</span>{{end}}
               <h3 class="event-card__title">{{.Title}}</h3>
               <p class="event-card__meta">{{if .Location.Name}}<span>{{.Location.Name}}</span>{{end}}{{if .PriceText}}<span>{{.PriceText}}</span>{{end}}</p>
             </div>
           </a></li>{{end}}
         </ul>
-        {{if .More}}<p class="static-more"><a href="{{$.StaticDir}}/">Alle weiteren {{.More}} Termine</a></p>{{end}}
+        {{if .More}}<p class="static-more"><a href="{{$.StaticDir}}/">{{n "backend.start.more" .More}}</a></p>{{end}}
       {{end}}</div>
       <div class="empty-state" id="emptyState" hidden></div>
     </section>
@@ -140,28 +140,32 @@
     <footer class="site-footer" id="siteFooter"></footer>
   </main>
 
-  <nav class="bottom-nav" aria-label="Ansicht">
+  <nav class="bottom-nav" aria-label="{{t "backend.nav.label"}}">
     <a class="bottom-nav__item" href="#" data-view="list">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg>
-      <span>Termine</span>
+      <span>{{t "list.heading"}}</span>
     </a>
     <a class="bottom-nav__item" href="#orte" data-view="places" id="navPlaces"{{if not .Places}} hidden{{end}}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg>
-      <span>Orte</span>
+      <span>{{t "place.heading"}}</span>
     </a>
     <a class="bottom-nav__item" href="#gemerkt" data-view="saved">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"/></svg>
-      <span>Gemerkt <span class="badge" id="savedCount" hidden></span></span>
+      <span>{{t "list.savedHeading"}} <span class="badge" id="savedCount" hidden></span></span>
     </a>
     <a class="bottom-nav__item" href="#ueber" data-view="about">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></svg>
-      <span>Über</span>
+      <span>{{t "about.label"}}</span>
     </a>
   </nav>
 
   <div class="toast" id="toast" role="status"></div>
 </div>
 
+<!-- The texts of the page language for js/i18n.js: data, not a script, so the
+     Content-Security-Policy allows it. In the page, because the first view
+     needs them at once, offline too. -->
+<script type="application/json" id="texts" data-locale="{{textsLocale}}">{{texts}}</script>
 <!-- Requests the data at once, see js/data.js. -->
 <script type="module" src="js/data.js"></script>
 <!-- The import chain of main.js, so the browser fetches it in one go
@@ -183,7 +187,6 @@
 <link rel="modulepreload" href="js/paging.js">
 <link rel="modulepreload" href="js/router.js">
 <link rel="modulepreload" href="js/state.js">
-<link rel="modulepreload" href="js/strings.de.js">
 <link rel="modulepreload" href="js/ui/cards.js">
 <link rel="modulepreload" href="js/ui/filter-panel.js">
 <link rel="modulepreload" href="js/ui/focus.js">

@@ -193,3 +193,18 @@ test("the start page is precached once, as ./", () => {
   assert.match(list, /"\.\/"/);
   assert.doesNotMatch(list, /index\.html/);
 });
+
+test("the texts of another language are kept for the next time without a network", async () => {
+  // Arrange
+  const texts = base + "locales/en.json";
+  const res = answer(200);
+
+  // Act
+  const online = await dispatch(texts, { mode: "cors", network: async () => res });
+  const offline = await dispatch(texts, { mode: "cors", entries: { [texts]: olderCopy }, network: failures["is gone"] });
+
+  // Assert
+  assert.equal(online.response, res);
+  assert.deepEqual(online.stored, [texts]);
+  assert.equal(offline.response, olderCopy);
+});

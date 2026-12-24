@@ -7,16 +7,26 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"openlitfass/backend/internal/i18n"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/writer"
 )
 
 var berlin, _ = time.LoadLocation("Europe/Berlin")
 
+// german are the texts of the shipped catalogue.
+var german = func() *i18n.Catalogue {
+	texts, err := i18n.Load(filepath.Join("..", "..", "..", "web"), "de")
+	if err != nil {
+		panic(err)
+	}
+	return texts
+}()
+
 var stamp = time.Date(2026, 12, 14, 5, 0, 0, 0, time.UTC)
 
 func cal(collapse bool, events ...model.Event) Calendar {
-	return Calendar{Host: "example.org", SiteURL: "https://example.org", Location: berlin, Stamp: stamp, Collapse: collapse, Events: events}
+	return Calendar{Host: "example.org", SiteURL: "https://example.org", Location: berlin, Stamp: stamp, Texts: german, Collapse: collapse, Events: events}
 }
 
 // unfold reverses line folding so tests can look at whole content lines.

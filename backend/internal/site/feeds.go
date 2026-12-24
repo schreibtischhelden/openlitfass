@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"openlitfass/backend/internal/ics"
-	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/places"
 	"openlitfass/backend/internal/writer"
@@ -42,13 +41,13 @@ type feedIndex struct {
 	Events     string            `json:"events"`               // directory, + <event-id>.ics
 }
 
-// buildFeeds writes the calendar files into out. It reads the events from
+// feeds writes the calendar files into out. It reads the events from
 // out/data/events.json, after assignPlaces has set their places. No
 // events.json (an instance that has never fetched) means no feeds.
 //
 //nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
-func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.Clock) (*feedIndex, error) {
-	data, err := os.ReadFile(filepath.Join(out, "data", "events.json"))
+func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
+	data, err := os.ReadFile(filepath.Join(b.out, "data", "events.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -59,7 +58,7 @@ func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.C
 	if err := json.Unmarshal(data, &o); err != nil {
 		return nil, fmt.Errorf("read events.json: %w", err)
 	}
-	today := clk.Today()
+	today := b.clk.Today()
 	var events []model.Event
 	for _, e := range o.Events {
 		if e.Date >= today {
@@ -68,21 +67,21 @@ func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.C
 	}
 	stamp := o.GeneratedAt
 	if stamp.IsZero() {
-		stamp = clk.Now()
+		stamp = b.clk.Now()
 	}
 
-	c := inst.Config
-	siteURL := strings.TrimRight(c.BaseURL, "/")
+	c := b.inst.Config
 	base := ics.Calendar{
 		Description: c.Description,
 		Host:        feedHost(c.BaseURL),
-		SiteURL:     siteURL,
-		Location:    clk.Loc,
+		SiteURL:     b.siteURL(),
+		Location:    b.clk.Loc,
 		Stamp:       stamp,
+		Texts:       b.texts,
 		Zones:       &ics.ZoneCache{},
 	}
 	write := func(rel string, cal ics.Calendar) error {
-		path := filepath.Join(out, filepath.FromSlash(rel))
+		path := filepath.Join(b.out, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
@@ -99,7 +98,7 @@ func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.C
 		return nil, err
 	}
 
-	cats, err := readCategories(out)
+	cats, err := readCategories(b.out)
 	if err != nil {
 		return nil, err
 	}

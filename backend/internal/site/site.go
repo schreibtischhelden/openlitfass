@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"openlitfass/backend/internal/i18n"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
@@ -104,6 +105,11 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	if err != nil {
 		return err
 	}
+	texts, err := i18n.Load(webDir, inst.Config.Language)
+	if err != nil {
+		return err
+	}
+	b := &builder{inst: inst, webDir: webDir, out: out, clk: clk, texts: texts, logo: logo, l: l}
 	if hasInlineStyle(logo) {
 		l.Warn("site/logo.svg has inline styles, so the pages allow them (Content-Security-Policy); presentation attributes such as fill=\"…\" avoid that")
 	}
@@ -119,19 +125,19 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	var events []staticEvent
 	var start *startDay
 	if opts.StaticPages || opts.Embed {
-		if events, err = loadStaticEvents(inst, clk, l); err != nil {
+		if events, err = b.loadStaticEvents(); err != nil {
 			return err
 		}
 	}
 	if opts.StaticPages {
 		start = newStartDay(events, clk)
 	}
-	if err := renderIndex(webDir, inst, logo, start, opts, filepath.Join(out, "index.html")); err != nil {
+	if err := b.index(start, opts); err != nil {
 		return fmt.Errorf("render index.html: %w", err)
 	}
 	// Places (<instance>/places.json, optional): data/places.json for the
 	// app, with OL_STATIC_PAGES also orte/ pages.
-	pl, err := writePlaces(inst, out, clk)
+	pl, err := b.writePlaces()
 	if err != nil {
 		return fmt.Errorf("places: %w", err)
 	}
@@ -139,17 +145,17 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 		return fmt.Errorf("places: %w", err)
 	}
 	withPlaceGeo(events, pl)
-	feeds, err := buildFeeds(inst, out, pl, clk)
+	feeds, err := b.feeds(pl)
 	if err != nil {
 		return fmt.Errorf("calendar feeds: %w", err)
 	}
 	var placeIDs []string
 	if opts.StaticPages {
-		if err := buildStatic(inst, webDir, out, logo, events, clk, l); err != nil {
+		if err := b.staticPages(events); err != nil {
 			return fmt.Errorf("static pages: %w", err)
 		}
 		if pl != nil {
-			if err := buildPlacePages(inst, webDir, out, logo, pl, events, clk, l); err != nil {
+			if err := b.placePages(pl, events); err != nil {
 				return fmt.Errorf("place pages: %w", err)
 			}
 			for _, p := range pl.Places {
@@ -167,7 +173,7 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 		}
 	}
 	if opts.Embed {
-		if err := buildEmbed(inst, webDir, out, events, feeds, clk, l); err != nil {
+		if err := b.embed(events, feeds); err != nil {
 			return fmt.Errorf("embed: %w", err)
 		}
 	}
@@ -288,21 +294,21 @@ func readLogo(webDir string, inst instance.Instance) (template.HTML, error) {
 	return template.HTML(logo), nil //nolint:gosec // trusted instance content
 }
 
-//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
-func renderIndex(webDir string, inst instance.Instance, logo template.HTML, start *startDay, opts settings.SiteOptions, dst string) error {
-	tmpl, err := template.ParseFiles(filepath.Join(webDir, "index.html"))
+// index renders the start page.
+func (b *builder) index(start *startDay, opts settings.SiteOptions) error {
+	tmpl, err := b.parse(filepath.Join(b.webDir, "index.html"))
 	if err != nil {
 		return err
 	}
-	f, err := os.Create(dst)
+	f, err := os.Create(filepath.Join(b.out, "index.html"))
 	if err != nil {
 		return err
 	}
-	if err := tmpl.Execute(f, page{Config: inst.Config, Logo: logo, SiteURL: strings.TrimRight(inst.Config.BaseURL, "/"), StaticDir: StaticDir, StaticPages: opts.StaticPages, Start: start,
-		TouchIcon:    fileExists(filepath.Join(filepath.Dir(dst), "icon-192.png")),
-		CustomScript: fileExists(filepath.Join(filepath.Dir(dst), CustomScriptFile)),
-		Feeds:        fileExists(filepath.Join(filepath.Dir(dst), "data", "events.json")),
-		Places:       fileExists(filepath.Join(inst.Dir, places.FileName))}); err != nil {
+	if err := tmpl.Execute(f, page{Config: b.inst.Config, Logo: b.logo, SiteURL: b.siteURL(), StaticDir: StaticDir, StaticPages: opts.StaticPages, Start: start,
+		TouchIcon:    fileExists(filepath.Join(b.out, "icon-192.png")),
+		CustomScript: fileExists(filepath.Join(b.out, CustomScriptFile)),
+		Feeds:        fileExists(filepath.Join(b.out, "data", "events.json")),
+		Places:       fileExists(filepath.Join(b.inst.Dir, places.FileName))}); err != nil {
 		_ = f.Close() // the template error is the one to report
 		return err
 	}

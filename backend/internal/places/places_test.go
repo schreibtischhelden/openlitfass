@@ -154,7 +154,7 @@ func TestLoadHours(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := f.Places[0]
-	if len(p.HoursRules) != 2 || len(p.HoursView) != 1 || p.HoursView[0].Rows[0].Days != "Mo–Fr" {
+	if len(p.HoursRules) != 2 || p.HoursView != nil {
 		t.Errorf("hours not parsed: %+v", p)
 	}
 	for name, body := range map[string]string{

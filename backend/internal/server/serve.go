@@ -22,6 +22,7 @@ import (
 
 	"openlitfass/backend/internal/app"
 	"openlitfass/backend/internal/httpfetch"
+	"openlitfass/backend/internal/i18n"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/settings"
@@ -332,6 +333,7 @@ func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
 	s.conns.Store(limiter)
 	limiter.logIP = s.LogClientIP
 	limiter.log = s.log()
+	limiter.refusal = refusalWith(s.errorText("backend.server.tooManyConnections"))
 	limits := s.limits
 	if limits == (serverLimits{}) {
 		if s.Limits == (settings.ServeLimits{}) {
@@ -344,6 +346,17 @@ func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
 	srv.ConnState = limiter.track
 	srv.ErrorLog = serverErrorLog(s.log(), s.LogClientIP)
 	return srv, limiter.listener(ln)
+}
+
+// errorText is the text of a 503 in the language of the instance. Without a
+// catalogue, which every build needs too, it is the general one.
+func (s *Server) errorText(key string) string {
+	texts, err := i18n.Load(s.WebDir, s.Instance.Config.Language)
+	if err != nil {
+		s.log().Warn("no texts for error messages", logging.Err(err))
+		return http.StatusText(http.StatusServiceUnavailable)
+	}
+	return texts.T(key)
 }
 
 // writeHealth answers a health check with the status code and body as
@@ -447,6 +460,7 @@ func (s *Server) HealthHandler() http.Handler {
 // and metrics stay on the metrics listener. With Disable.PublicHealthz,
 // /healthz and /livez are ordinary paths of the site (404).
 func (s *Server) Handler() http.Handler {
+	building := s.errorText("backend.server.building")
 	mux := http.NewServeMux()
 	if !s.Disable.PublicHealthz {
 		mux.HandleFunc("/healthz", s.publicHealth)
@@ -455,7 +469,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		dir := s.current.Load()
 		if dir == nil {
-			http.Error(w, "Die Seite wird gerade gebaut. Bitte gleich noch einmal versuchen.", http.StatusServiceUnavailable)
+			http.Error(w, building, http.StatusServiceUnavailable)
 			return
 		}
 		setCacheHeaders(w, r.URL.Path)

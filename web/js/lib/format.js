@@ -113,7 +113,7 @@ export function hoursText({ isOpen, change }, now) {
   return `${label} · ${change.day === 0 ? t("hours.openUntil", { time }) : t("hours.openUntilDay", { day, time })}`;
 }
 
-// Same rule as the static pages (priceTextDE): whole euros without decimals,
+// Same rule as the static pages (priceText in internal/site): whole euros without decimals,
 // otherwise always two.
 /** @param {number} v */
 function euro(v) {

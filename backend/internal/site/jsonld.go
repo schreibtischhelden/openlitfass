@@ -3,13 +3,14 @@ package site
 import (
 	"time"
 
+	"openlitfass/backend/internal/i18n"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/openinghours"
 )
 
 // eventJSONLD is the schema.org Event shown to search engines; loc is the
 // instance timezone.
-func eventJSONLD(e staticEvent, canonical string, loc *time.Location) map[string]any {
+func eventJSONLD(e staticEvent, canonical string, loc *time.Location, texts *i18n.Catalogue) map[string]any {
 	status := "https://schema.org/EventScheduled"
 	switch {
 	case e.Postponed:
@@ -56,18 +57,18 @@ func eventJSONLD(e staticEvent, canonical string, loc *time.Location) map[string
 	if e.Price.Free {
 		ld["isAccessibleForFree"] = true
 	}
-	if offer := offersJSONLD(e); offer != nil {
+	if offer := offersJSONLD(e, texts); offer != nil {
 		ld["offers"] = offer
 	}
 	return ld
 }
 
 // offersJSONLD is the schema.org Offer of an event: one per known price,
-// named "Vorverkauf" and "Abendkasse" for the labelled ones; a sold-out
+// with a name for the labelled ones (advance sale and door); a sold-out
 // event gets an Offer even without a price, since availability is what it
 // has to say. One Offer stays a plain object, as before advance and door
 // prices; two become a list. nil when there is nothing to offer.
-func offersJSONLD(e staticEvent) any {
+func offersJSONLD(e staticEvent, texts *i18n.Catalogue) any {
 	type priced struct {
 		name   string
 		amount float64
@@ -77,10 +78,10 @@ func offersJSONLD(e staticEvent) any {
 	case p.Free:
 	case p.Labelled():
 		if p.Advance != nil {
-			prices = append(prices, priced{"Vorverkauf", *p.Advance})
+			prices = append(prices, priced{texts.T("backend.offer.advance"), *p.Advance})
 		}
 		if p.Door != nil {
-			prices = append(prices, priced{"Abendkasse", *p.Door})
+			prices = append(prices, priced{texts.T("backend.offer.door"), *p.Door})
 		}
 	case p.Amount != nil:
 		prices = append(prices, priced{"", *p.Amount})
