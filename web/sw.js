@@ -57,6 +57,7 @@ const SHELL = [
   "js/ui/filter-panel.js",
   "js/ui/focus.js",
   "js/ui/image.js",
+  "js/ui/language-menu.js",
   "js/ui/layout.js",
   "js/ui/links.js",
   "js/ui/map.js",
