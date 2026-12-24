@@ -11,12 +11,14 @@
 {{if .MetaDesc}}<meta name="description" content="{{.MetaDesc}}">{{end}}
 {{if .ThemeColor}}<meta name="theme-color" content="{{.ThemeColor}}">{{end}}
 {{if .Canonical}}<link rel="canonical" href="{{.Canonical}}">
-<meta property="og:url" content="{{.Canonical}}">{{end}}
+<meta property="og:url" content="{{.Canonical}}">{{end}}{{range .Alternates}}
+<link rel="alternate" hreflang="{{.Lang}}" href="{{.URL}}">{{end}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{{.Name}}">
 <meta property="og:title" content="{{if .Event}}{{.Event.Title}}{{else}}{{.PageTitle}}{{end}}">
 {{if .MetaDesc}}<meta property="og:description" content="{{.MetaDesc}}">{{end}}
-<meta property="og:locale" content="{{t "backend.ogLocale"}}">
+<meta property="og:locale" content="{{t "backend.ogLocale"}}">{{range .OGLocales}}
+<meta property="og:locale:alternate" content="{{.}}">{{end}}
 {{/* Das Bild bleibt bei der Quelle: nur die URL wird genannt, der
      Messenger lädt es dort (#66). */}}
 {{if and .Event .Event.Image}}<meta property="og:image" content="{{.Event.Image}}">
@@ -39,6 +41,7 @@
 <link rel="modulepreload" href="{{.Assets}}js/lib/html.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/focus.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/image.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/links.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/map.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/share-button.js">
 {{/* The texts these scripts use (i18n.test.js checks the list), see index.html. */}}
@@ -53,7 +56,7 @@
 <div class="app static-page">
   <header class="app-header">
     <div class="app-header__inner">
-      <a class="logo" href="{{.Root}}">{{.Logo}}<span>{{.Name}}</span></a>
+      <a class="logo" href="{{.Root}}">{{.Logo}}<span{{contentLang}}>{{.Name}}</span></a>
     </div>
   </header>
   <main class="content" id="main" tabindex="-1">

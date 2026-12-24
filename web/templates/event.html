@@ -2,20 +2,20 @@
     <article class="view detail">
       <p class="static-back"><a href="../{{$.Dirs.Events}}/">‹ {{t "backend.list.title"}}</a></p>
       {{if .Postponed}}<div class="cancelled-notice" role="status"><strong>{{t "event.postponed"}}</strong> {{t "backend.event.postponedNotice"}}</div>{{else if .Cancelled}}<div class="cancelled-notice" role="status"><strong>{{t "event.cancelled"}}</strong> {{t "backend.event.cancelledNotice"}}</div>{{else if .SoldOut}}<p class="soldout-notice" role="status"><span class="soldout-badge">{{t "event.soldOut"}}</span> {{t "event.soldOutNotice"}}</p>{{end}}
-      {{if .Category}}<p class="category-label">{{.Category}}</p>{{end}}
-      <h1 class="detail__title{{if .Cancelled}} is-cancelled{{end}}">{{.Title}}</h1>
+      {{if .Category}}<p class="category-label"{{contentLang}}>{{.Category}}</p>{{end}}
+      <h1 class="detail__title{{if .Cancelled}} is-cancelled{{end}}"{{contentLang}}>{{.Title}}</h1>
       {{/* Bild von der Quelle: nur mit JavaScript und je nach Einstellung
            (js/ui/image.js); ohne JavaScript wird nichts nachgeladen. */}}
       {{if .Image}}<figure class="event-image" data-src="{{.Image}}" data-alt="{{t "image.alt" "title" .Title}}" hidden></figure>{{end}}
       <ul class="facts static-facts">
         <li><strong>{{t "backend.fact.date"}}</strong> <time datetime="{{.Date}}">{{.DateLong}}</time></li>
         <li><strong>{{t "backend.fact.time"}}</strong> {{.TimeText}}</li>
-        {{if or .Location.Name .Location.Address}}<li><strong>{{t "backend.fact.place"}}</strong> {{.Location.Name}}{{if and .Location.Name .Location.Address}}, {{end}}{{.Location.Address}}{{if .MapURL}} · <a href="{{.MapURL}}" target="_blank" rel="noopener">{{t "place.openMap"}}{{template "ext"}}</a>{{end}}</li>{{end}}
+        {{if or .Location.Name .Location.Address}}<li><strong>{{t "backend.fact.place"}}</strong> {{inContent .Location.Name}}{{if and .Location.Name .Location.Address}}, {{end}}{{inContent .Location.Address}}{{if .MapURL}} · <a href="{{.MapURL}}" target="_blank" rel="noopener">{{t "place.openMap"}}{{template "ext"}}</a>{{end}}</li>{{end}}
         {{if .PriceText}}<li><strong>{{t "backend.fact.price"}}</strong> {{.PriceText}}</li>{{end}}
-        {{if .Organizer}}<li><strong>{{t "backend.fact.organiser"}}</strong> {{.Organizer}}</li>{{end}}
+        {{if .Organizer}}<li><strong>{{t "backend.fact.organiser"}}</strong> {{inContent .Organizer}}</li>{{end}}
       </ul>
       {{if and .Lat .Lon}}<div class="map-snippet" data-lat="{{.Lat}}" data-lon="{{.Lon}}" data-label="{{or .Location.Name .Location.Address}}" hidden></div>{{end}}
-      {{if .Description}}<p class="detail__desc">{{.Description}}</p>{{end}}
+      {{if .Description}}<p class="detail__desc"{{contentLang}}>{{.Description}}</p>{{end}}
       <div class="btn-row">
         <a class="btn" href="../#{{.ID}}">{{t "backend.event.openInCalendar"}}</a>
         <button type="button" class="btn" id="staticShare" hidden>{{t "event.share"}}</button>

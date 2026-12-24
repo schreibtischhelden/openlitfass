@@ -31,12 +31,13 @@ for (const event of data.events) event.date = move(event.date);
 data.generatedAt = `${date}T05:00:00Z`;
 writeFileSync(file, JSON.stringify(data, null, 2));
 
-// The example instance has no places; the tests need two types, with events.
+// The example instance has no places; the tests need two types, with events,
+// one place with coordinates and one without.
 const square = ['M4 4h16v16h-16z'];
 const places = {
   types: [{ name: 'Platz', icon: square }, { name: 'Garten', icon: square }],
   places: [
-    { id: 'marktplatz', name: 'Marktplatz', type: 'Platz', address: 'Am Marktplatz, 10115 Berlin' },
+    { id: 'marktplatz', name: 'Marktplatz', type: 'Platz', address: 'Am Marktplatz, 10115 Berlin', lat: 52.53, lon: 13.38 },
     { id: 'gemeinschaftsgarten', name: 'Gemeinschaftsgarten', type: 'Garten', address: 'Gartenweg 3, 10115 Berlin' },
   ],
 };

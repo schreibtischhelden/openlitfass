@@ -113,6 +113,22 @@ export function hoursText({ isOpen, change }, now) {
   return `${label} · ${change.day === 0 ? t("hours.openUntil", { time }) : t("hours.openUntilDay", { day, time })}`;
 }
 
+/**
+ * The address without the name of the place in front, which some sources
+ * repeat there.
+ *
+ * @param {string} address
+ * @param {string} name
+ * @returns {string} "Musterstraße 1, 12345 Musterstadt"; "" when it is only the name.
+ */
+export function addressWithoutName(address, name) {
+  const text = address.trim();
+  const start = name.trim().toLowerCase();
+  if (!start) return text;
+  if (text.toLowerCase() === start) return "";
+  return text.toLowerCase().startsWith(`${start},`) ? text.slice(start.length + 1).trim() : text;
+}
+
 // Same rule as the static pages (priceText in internal/site): whole euros without decimals,
 // otherwise always two.
 /** @param {number} v */

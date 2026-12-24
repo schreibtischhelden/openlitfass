@@ -2,12 +2,12 @@
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { eventIcsPath } from "../lib/feeds.js";
-import { distanceText, longDate, priceText, relativeTime, timeText } from "../lib/format.js";
+import { addressWithoutName, distanceText, longDate, priceText, relativeTime, timeText } from "../lib/format.js";
 import { html, joinHtml, linkify, safeUrl, setHtml } from "../lib/html.js";
 import { $, distanceTo, el, feeds, matchingEvents, saved, savedEvents, state, todayISO, upcomingAt } from "../state.js";
 import { cancelLabel, categoryLabel, toggleStar } from "../ui/cards.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
-import { eventImage, extLink, fact, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
+import { contentLang, eventImage, extLink, inContent, labelledFact, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
 import { shareEvent } from "../ui/share.js";
 
 // Order as in the view the event was opened from: the list with its filters
@@ -81,49 +81,66 @@ function noticeHtml(ev) {
 /** @param {CalendarEvent} ev */
 function placeOf(ev) { return ev.placeId ? state.placeById.get(ev.placeId) : undefined; }
 
-/**
- * @param {EventLocation} location
- * @param {CalendarEvent} ev
- */
-function locationHtml({ name, address }, ev) {
-  // The address finds more: the name is sometimes only a room.
-  const mapUrl = `https://www.openstreetmap.org/search?query=${encodeURIComponent(address || name)}`;
-  const distance = distanceText(distanceTo(ev));
+/** @param {CalendarEvent} ev */
+function placeName(ev) { return ev.location?.name || placeOf(ev)?.name || ""; }
+
+// The name once, as a link to the page of the place, and the address in one line.
+/** @param {CalendarEvent} ev */
+function placeHtml(ev) {
   const place = placeOf(ev);
-  const details = [
-    name && address ? address : "",
-    distance ? html`<span class="event-distance">${t("distance.away", { distance })}</span>` : "",
-    extLink(mapUrl, t("place.openMap")),
-    place ? html`<a href="#ort/${encodeURIComponent(place.id)}">${t("place.about")}</a>` : ""
+  const name = placeName(ev);
+  const address = addressWithoutName(ev.location?.address || place?.address || "", name);
+  const distance = distanceText(distanceTo(ev));
+  return [
+    name && place ? html`<a href="#ort/${encodeURIComponent(place.id)}"${contentLang()}>${name}</a>` : inContent(name),
+    address ? html`<span class="fact-line"${contentLang()}>${address}</span>` : "",
+    distance ? html`<small class="fact-line">${t("distance.away", { distance })}</small>` : ""
   ];
-  return html`${name || address}<small>${joinHtml(details.filter(Boolean), " · ")}</small>`;
 }
 
-const hasLocation = (/** @type {CalendarEvent} */ ev) => Boolean(ev.location?.name || ev.location?.address);
+/** @param {CalendarEvent} ev */
+function registrationText(ev) {
+  if (!ev.ticketRequired) return ev.registrationRequired ? t("fact.registrationNeeded") : t("fact.registrationNotNeeded");
+  return ev.registrationRequired ? `${t("fact.registrationNeeded")} · ${t("attribute.ticket")}` : t("attribute.ticket");
+}
 
 /** @param {CalendarEvent} ev */
-function factsHtml(ev) {
-  const price = [
-    priceText(ev.price),
-    ev.ticketRequired ? t("attribute.ticket") : "",
-    ev.registrationRequired ? t("attribute.registration") : t("attribute.noRegistration")
-  ];
-  const facts = [fact(ICON.calendar, longDate(ev.date)), fact(ICON.clock, timeText(ev))];
-  if (hasLocation(ev)) facts.push(fact(ICON.pin, locationHtml(ev.location, ev)));
-  facts.push(fact(ICON.coin, price.filter(Boolean).join(" · ")));
-  if (ev.familyFriendly) facts.push(fact(ICON.family, t("attribute.family")));
-  if (ev.organizer) facts.push(fact(ICON.users, ev.organizer));
-  return html`<ul class="facts">${facts}</ul>`;
+function hasPlace(ev) { return Boolean(placeName(ev) || ev.location?.address); }
+
+// Many venues are their own organiser: the name is already in the place block.
+/** @param {CalendarEvent} ev */
+function otherOrganiser(ev) {
+  const organiser = (ev.organizer || "").trim();
+  return organiser.toLowerCase() === placeName(ev).trim().toLowerCase() ? "" : organiser;
+}
+
+/**
+ * The facts of an event, always in the same order; what is unknown has no line.
+ *
+ * @param {CalendarEvent} ev
+ * @returns {import("../lib/html.js").Html}
+ */
+export function factsHtml(ev) {
+  const price = priceText(ev.price);
+  const organiser = otherOrganiser(ev);
+  return html`<dl class="fact-list">${[
+    labelledFact(ICON.clock, t("fact.when"), html`${longDate(ev.date)}<span class="fact-line">${timeText(ev)}</span>`),
+    hasPlace(ev) ? labelledFact(ICON.pin, t("fact.place"), placeHtml(ev)) : "",
+    price ? labelledFact(ICON.coin, t("fact.price"), price) : "",
+    labelledFact(ICON.ticket, t("fact.registration"), registrationText(ev)),
+    ev.familyFriendly ? labelledFact(ICON.family, t("fact.suitableFor"), t("attribute.family")) : "",
+    organiser ? labelledFact(ICON.users, t("fact.organiser"), inContent(organiser)) : ""
+  ]}</dl>`;
 }
 
 // Coordinates from the source, otherwise those of the recognised place.
 /** @param {CalendarEvent} ev */
 function mapHtml(ev) {
-  if (!hasLocation(ev)) return "";
-  const { lat, lng, name, address } = ev.location;
-  if (lat != null && lng != null) return mapSnippet(Number(lat), Number(lng), name || address);
+  const { lat, lng, address } = ev.location || {};
+  const label = placeName(ev) || address;
+  if (lat != null && lng != null) return mapSnippet(Number(lat), Number(lng), label);
   const place = placeOf(ev);
-  return place ? mapSnippet(Number(place.lat), Number(place.lon), name || address) : "";
+  return place ? mapSnippet(Number(place.lat), Number(place.lon), label) : "";
 }
 
 // Without a link of its own an event gets one to this site (baseUrl/#id)
@@ -150,11 +167,14 @@ function buttonsHtml(ev) {
 /** @param {CalendarEvent} ev */
 function sourceHtml(ev) {
   const names = /** @type {string[]} */ ((ev.sources?.length ? ev.sources : [ev.source]).filter(Boolean));
-  const labels = new Set(names.map((name) => (name === "inbox" ? t("event.enteredByHand") : state.sources.get(name)?.label ?? name)));
+  const labels = new Map(names.map((name) => {
+    const label = name === "inbox" ? t("event.enteredByHand") : state.sources.get(name)?.label ?? name;
+    return [label, name === "inbox" ? label : inContent(label)];
+  }));
   const parts = [];
-  if (labels.size) parts.push(`${names.length > 1 ? t("event.sources") : t("event.source")}: ${[...labels].join(", ")}`);
+  if (labels.size) parts.push(html`${names.length > 1 ? t("event.sources") : t("event.source")}: ${joinHtml([...labels.values()], ", ")}`);
   if (state.generatedAt) parts.push(t("event.updated", { when: relativeTime(state.generatedAt) }));
-  return parts.length ? html`<p class="detail__source">${parts.join(" · ")}</p>` : "";
+  return parts.length ? html`<p class="detail__source">${joinHtml(parts, " · ")}</p>` : "";
 }
 
 /**
@@ -175,9 +195,9 @@ export function renderDetail(ev) {
   // The focus moves to the heading, which is below the notice.
   const notice = noticeHtml(ev);
   setHtml(el.viewDetail, html`${barHtml(ev)}${notice}${categoryLabel(ev.category)}
-    <h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${notice ? html` aria-describedby="detailNotice"` : ""}>${ev.title}</h1>
+    <h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${contentLang()}${notice ? html` aria-describedby="detailNotice"` : ""}>${ev.title}</h1>
     ${eventImage(ev)}${factsHtml(ev)}${mapHtml(ev)}
-    ${ev.description ? html`<p class="detail__desc">${linkify(ev.description, textLink)}</p>` : ""}
+    ${ev.description ? html`<p class="detail__desc"${contentLang()}>${linkify(ev.description, textLink)}</p>` : ""}
     ${buttonsHtml(ev)}${sourceHtml(ev)}`);
   $("detailBack").addEventListener("click", () => {
     // Back keeps the scroll position of the list.

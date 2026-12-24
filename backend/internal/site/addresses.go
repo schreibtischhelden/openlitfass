@@ -139,10 +139,63 @@ type version struct{ Lang, Name, URL string }
 type pageLinks struct {
 	Assets string    // relative path from the page to the site root, with the shared files
 	Others []version // the other language versions of the page
+	// Alternates are the absolute addresses of all versions for hreflang,
+	// OGLocales the og:locale of the other languages; both nil on a site with
+	// one language, Alternates also without a baseUrl.
+	Alternates []alternate
+	OGLocales  []string
+	// ContentLang is the language of the instance's content when the page has
+	// another interface language, "" else.
+	ContentLang string
 	// Detect and DetectLanguage go to js/language.js, which only the pages
 	// of the default language load: "en=../en/events/ fr=../fr/…", "" else.
 	Detect         string
 	DetectLanguage string
+}
+
+// alternate is one hreflang entry of a page.
+type alternate struct{ Lang, URL string }
+
+// xDefault is the hreflang of the version for visitors of no listed language.
+const xDefault = "x-default"
+
+// alternatesOf returns every language version of a page, the page itself
+// included, in the order of langs, then x-default for the default language.
+// Addresses must be absolute, so nil without siteURL; also nil with only one
+// language. sub is as in linksOf.
+func alternatesOf(langs []siteLanguage, siteURL string, sub func(Dirs) string) []alternate {
+	if siteURL == "" || len(langs) < 2 {
+		return nil
+	}
+	url := func(l siteLanguage) string { return siteURL + "/" + l.Prefix + sub(l.Dirs) }
+	all := make([]alternate, 0, len(langs)+1)
+	for _, l := range langs {
+		all = append(all, alternate{Lang: l.Code, URL: url(l)})
+	}
+	return append(all, alternate{Lang: xDefault, URL: url(langs[0])})
+}
+
+// links returns what the page of the language of b at sub knows about itself.
+func (b *builder) links(sub func(Dirs) string) pageLinks {
+	l := linksOf(b.langs, b.lang, sub)
+	l.Alternates = alternatesOf(b.langs, b.siteURL(), sub)
+	for _, other := range b.langs {
+		const key = "backend.ogLocale"
+		if v := other.texts.T(key); other.Code != b.lang.Code && v != key {
+			l.OGLocales = append(l.OGLocales, v)
+		}
+	}
+	l.ContentLang = b.contentLanguage()
+	return l
+}
+
+// contentLanguage is the language of the content on the pages of another
+// interface language, "" on those of the default one.
+func (b *builder) contentLanguage() string {
+	if b.lang.Prefix == "" {
+		return ""
+	}
+	return b.langs[0].Tag
 }
 
 // linksOf returns the links of a page of cur. sub is the path of the page

@@ -4,7 +4,7 @@ import { ICON, svg } from "../icons.js";
 import { html, setHtml } from "../lib/html.js";
 import { $, el, state, upcomingAt } from "../state.js";
 import { placeTypeLabel } from "../ui/cards.js";
-import { setPressed } from "../ui/markup.js";
+import { contentLang, setPressed } from "../ui/markup.js";
 
 /**
  * @param {string} type
@@ -14,7 +14,7 @@ import { setPressed } from "../ui/markup.js";
 function typeChip(type, label, icon) {
   const isOn = state.placeType === type;
   return html`<button type="button" class="chip${isOn ? " is-active" : ""}" data-place-type="${type}" aria-pressed="${isOn}">${
-    svg(icon)}<span>${label}</span></button>`;
+    svg(icon)}<span${type ? contentLang() : ""}>${label}</span></button>`;
 }
 
 /** @param {Place} place */
@@ -22,15 +22,15 @@ function placeCard(place) {
   const count = upcomingAt(place).length;
   return html`<li><a class="event-card place-card" href="#ort/${encodeURIComponent(place.id)}">
     <div class="event-card__body">${placeTypeLabel(place.type)}
-      <h3 class="event-card__title">${place.name}</h3>
-      <p class="event-card__meta">${place.address ? html`<span>${svg(ICON.pin)} ${place.address}</span>` : ""}${
+      <h3 class="event-card__title"${contentLang()}>${place.name}</h3>
+      <p class="event-card__meta">${place.address ? html`<span${contentLang()}>${svg(ICON.pin)} ${place.address}</span>` : ""}${
         count ? html`<span class="place-count">${t("list.eventCount", { count })}</span>` : ""}</p></div></a></li>`;
 }
 
 /** @param {string} type */
 function groupHtml(type) {
   const places = state.places.filter((place) => place.type === type);
-  return html`<section class="place-group"><h2 class="day-heading">${type}</h2>
+  return html`<section class="place-group"><h2 class="day-heading"${contentLang()}>${type}</h2>
     <ul class="place-list">${places.map(placeCard)}</ul></section>`;
 }
 

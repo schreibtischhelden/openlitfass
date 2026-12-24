@@ -7,7 +7,7 @@ import { appendHtml, html, setHtml } from "../lib/html.js";
 import { $, el, state } from "../state.js";
 import { ATTRS } from "./cards.js";
 import { measureSticky } from "./layout.js";
-import { filterChip, resetLink, setPressed } from "./markup.js";
+import { contentLang, filterChip, resetLink, setPressed } from "./markup.js";
 import { syncNearMenu } from "./near.js";
 import { syncActiveFilters, syncToolbar } from "./toolbar.js";
 
@@ -26,7 +26,7 @@ function categoryHtml(category) {
   const members = state.groupMembers.get(category.name);
   if (!members?.length) return chip;
   const memberChips = members.map((m) => filterChip("category", m.name, m.name, m.icon, "chip chip--sub"));
-  return html`<span class="chip-group" role="group" aria-label="${category.name}">${chip}${memberChips}</span>`;
+  return html`<span class="chip-group" role="group" aria-label="${category.name}"${contentLang()}>${chip}${memberChips}</span>`;
 }
 
 function searchClearButton() {

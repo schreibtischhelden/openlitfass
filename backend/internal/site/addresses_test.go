@@ -84,7 +84,7 @@ func TestBuildWritesEveryFurtherLanguageBelowItsPrefix(t *testing.T) {
 	requireContains(t, out, "termine/lesung-1.html", `data-versions="en=../en/events/lesung-1.html"`)
 	requireContains(t, out, "orte/hof.html", `data-versions="en=../en/places/hof.html"`)
 	// The further one has its own words, shared files from the root, no detection.
-	requireContains(t, out, "en/index.html", `<html lang="en" data-root="../">`, `href="../css/style.css"`,
+	requireContains(t, out, "en/index.html", `<html lang="en" data-root="../" data-content-lang="de">`, `href="../css/style.css"`,
 		`href="https://example.org/en/"`, `href="events/lesung-1.html"`, `href="../" hreflang="de" lang="de">Deutsch</a>`)
 	requireContains(t, out, "en/events/lesung-1.html", `href="https://example.org/en/events/lesung-1.html"`,
 		`href="../events/"`, `href="../../css/style.css"`, `href="../../impressum.html"`,
