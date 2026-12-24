@@ -9,8 +9,8 @@
 openLitfass is a lightweight, static events calendar that you build for
 yourself and can share publicly: for a neighbourhood (*Kiez*), a village, a
 club, or event days with many talks and workshops. Events are collected automatically from
-RSS feeds, JSON APIs, iCalendar exports, HTML pages and WordPress calendars,
-complemented by individual events added by hand. The result is served as a
+RSS feeds, JSON APIs, iCalendar exports, HTML pages, WordPress calendars and
+other openLitfass instances, complemented by individual events added by hand. The result is served as a
 static website: no database and no API server.
 
 This repository contains the **core**. Each calendar is an **instance** in a

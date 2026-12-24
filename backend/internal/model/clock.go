@@ -68,3 +68,29 @@ func LocalParts(t time.Time, loc *time.Location) (date, clock string) {
 	lt := t.In(loc)
 	return lt.Format("2006-01-02"), lt.Format("15:04")
 }
+
+// EndsNextDay reports whether an event from start to end (HH:MM) runs past
+// midnight: an end before the start belongs to the following day. False if
+// either is not a time.
+func EndsNextDay(start, end string) bool {
+	s, errStart := time.Parse("15:04", start)
+	e, errEnd := time.Parse("15:04", end)
+	return errStart == nil && errEnd == nil && e.Before(s)
+}
+
+// NextDay is the day after date (YYYY-MM-DD).
+func NextDay(date string) string {
+	t, _ := time.Parse("2006-01-02", date)
+	return t.AddDate(0, 0, 1).Format("2006-01-02")
+}
+
+// EndClock is the end time to store for an event whose source knows the
+// date of its end. An event has no end date, so a time before the start is
+// read as one on the following day (EndsNextDay); for an end on a later day
+// that would be wrong, and it is left out ("").
+func EndClock(startDate, startTime, endDate, endTime string) string {
+	if EndsNextDay(startTime, endTime) && endDate != NextDay(startDate) {
+		return ""
+	}
+	return endTime
+}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -30,8 +31,8 @@ type Entry struct {
 
 // Config is the loaded, ready-to-use form of <instance>/categories.json:
 // Registry for O(1) name->icon lookups, Order for the fixed display
-// sequence (the same order the JSON file lists categories in - the same
-// role web/js/app.js's old Object.keys() insertion order used to play), and
+// sequence (the order the JSON file lists the categories in, and so the
+// order of the menu in the front end), and
 // Fallback for the name whose icon stands in for any Category value
 // Registry doesn't recognize (see Build).
 type Config struct {
@@ -253,3 +254,45 @@ func nameList(names []string) string {
 	}
 	return fmt.Sprintf("%s and %d more", strings.Join(names[:maxListed], ", "), len(names)-maxListed)
 }
+
+// AssignFallback gives every event without a category the fallback category
+// and, if that one is family-friendly, the attribute. An empty category or
+// one of spaces only counts as none; blank entries in Categories are removed,
+// none are added. Without a Fallback (the zero Config) it does nothing.
+//
+// It belongs behind everything that treats "no category" specially: the
+// source filters, categoryRules and the merge, which takes a category from
+// another source for an event that has none.
+func (c Config) AssignFallback(events []model.Event) {
+	if c.Fallback == "" {
+		return
+	}
+	for i := range events {
+		e := &events[i]
+		e.Categories = slices.DeleteFunc(e.Categories, isBlank)
+		if len(e.Categories) == 0 {
+			e.Categories = nil
+		}
+		if !isBlank(e.Category) {
+			continue
+		}
+		e.Category = c.Fallback
+		if c.FamilyFriendly[c.Fallback] {
+			e.FamilyFriendly = true
+		}
+	}
+}
+
+// ClearFallback undoes AssignFallback on events read back from an earlier
+// data/events.json, so that the merge sees them without a category again. A
+// category a source gave is also listed in Categories and stays.
+func (c Config) ClearFallback(events []model.Event) {
+	for i := range events {
+		e := &events[i]
+		if e.Category == c.Fallback && len(e.Categories) == 0 {
+			e.Category = ""
+		}
+	}
+}
+
+func isBlank(name string) bool { return strings.TrimSpace(name) == "" }

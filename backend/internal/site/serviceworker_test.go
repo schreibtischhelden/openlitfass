@@ -113,7 +113,7 @@ func TestEveryPrecachedFileIsPartOfTheID(t *testing.T) {
 			entries = append(entries, e)
 		}
 	}
-	for _, want := range []string{"./", "css/theme.css", "js/app.js", "favicon.svg"} {
+	for _, want := range []string{"./", "css/theme.css", "js/main.js", "favicon.svg"} {
 		if !slices.Contains(entries, want) {
 			t.Errorf("SHELL lacks %s", want)
 		}

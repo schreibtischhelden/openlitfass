@@ -1,0 +1,19 @@
+// Type check of the front end from JSDoc (scripts/check.sh types). TypeScript
+// only checks, nothing is compiled and no page loads any of this. The files
+// live in the repository root: everything in web/ is published with a site,
+// and editors find them from here without a package.json.
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    // Native ES modules in the browser, imported by their file names.
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "target": "es2022",
+    // No type packages: the pages have the browser's globals only.
+    "types": []
+  }
+}

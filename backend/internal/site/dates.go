@@ -15,7 +15,7 @@ var (
 )
 
 // priceTextDE is the German price line of the static pages, like priceText
-// in web/js/app.js: "kostenlos", "12 €", "VVK 11,34 € · AK 15 €", or ""
+// in web/js/lib/format.js: "kostenlos", "12 €", "VVK 11,34 € · AK 15 €", or ""
 // when the price is unknown.
 func priceTextDE(p model.Price) string {
 	euro := func(v float64) string {

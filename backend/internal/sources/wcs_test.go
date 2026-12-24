@@ -1,6 +1,7 @@
 package sources
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -101,5 +102,52 @@ func TestParseWCSAnswers(t *testing.T) {
 				t.Errorf("events = %d, err = %v, want error: %t", len(events), err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestParseWCSCleansFieldsAndLeavesPriceUnknown(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	body, err := os.ReadFile("testdata/wcs-events.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Source{Name: "wcs", URL: "https://example.org/site", LocationDefault: "Haus, Weg 1, 13086 Berlin"}
+
+	// Act
+	events, err := parseWCS(body, cfg, liveClock, 0)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantURLs := []string{
+		"https://example.org/class/eltern-kind/?wcs_timestamp=1798106400",
+		"https://example.org/site/class/relativ/",
+		"", // javascript:
+		"", // space in the host
+		"", // no link: not the site's address
+	}
+	if len(events) != len(wantURLs) {
+		t.Fatalf("got %d events, want %d", len(events), len(wantURLs))
+	}
+	for i, e := range events {
+		if e.URL != wantURLs[i] {
+			t.Errorf("event %d: url = %q, want %q", i, e.URL, wantURLs[i])
+		}
+		if e.Price.Known() {
+			t.Errorf("event %d: price = %+v, want unknown", i, e.Price)
+		}
+	}
+	first := events[0]
+	checks := map[string][2]string{
+		"title":    {first.Title, "Eltern & Kind – Café treff"},
+		"category": {first.Category, "Spiel & Spaß"},
+		"address":  {first.Location.Address, "Haus, Café (EG), Weg 1, 13086 Berlin"},
+	}
+	for name, c := range checks {
+		if c[0] != c[1] {
+			t.Errorf("%s = %q, want %q", name, c[0], c[1])
+		}
 	}
 }
