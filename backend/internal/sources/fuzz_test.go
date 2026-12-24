@@ -40,6 +40,7 @@ func FuzzParseICal(f *testing.F) {
 	f.Add(cal("BEGIN:VEVENT\r\nDTSTART:20261201T100000Z\r\nRRULE:FREQ=DAILY;INTERVAL=2;UNTIL=20261231\r\nDURATION:-P1W2DT3H4M5S\r\nSUMMARY:x\r\nBEGIN:VALARM\r\nEND:VALARM\r\nEND:VEVENT\r\n"), "+01:00")
 	f.Add(cal("BEGIN:VEVENT\r\nUID:m\r\nDTSTART;TZID=Europe/Berlin:20261212T140000\r\nRRULE:FREQ=MONTHLY;INTERVAL=2;BYDAY=2SA,-1FR\r\nEXDATE;TZID=Europe/Berlin:20261225T140000\r\nSUMMARY:Monatlich\r\nEND:VEVENT\r\n",
 		"BEGIN:VEVENT\r\nUID:n\r\nDTSTART:20261231T100000Z\r\nRRULE:FREQ=MONTHLY;BYMONTHDAY=31,-1;COUNT=5\r\nSUMMARY:Monatsende\r\nEND:VEVENT\r\n"), "")
+	f.Add(cal("BEGIN:VEVENT\r\nDTSTART:20261201T100000Z\r\nRRULE:FREQ=WEEKLY;INTERVAL=9223372036854775807\r\nSUMMARY:x\r\nEND:VEVENT\r\n"), "")
 	from, to := icalWindow("2026-12-01", 90)
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, testLoc)
 	fromDay, toDay := from.Format("2006-01-02"), to.Format("2006-01-02")
@@ -52,6 +53,27 @@ func FuzzParseICal(f *testing.F) {
 			checkDate(t, "ical", e.Date)
 			if e.Date < fromDay || e.Date >= toDay {
 				t.Errorf("event on %s outside the window %s..%s", e.Date, fromDay, toDay)
+			}
+		}
+	})
+}
+
+// FuzzInstanceEvents feeds arbitrary events.json and places.json files of
+// another instance to the openlitfass source.
+func FuzzInstanceEvents(f *testing.F) {
+	f.Add(`{"format":1,"events":[{"id":"own","title":"Own","date":"2030-05-01","startTime":"18:00","endTime":"20:00","location":{"name":"A","lat":52.1,"lng":13.1},"placeId":"bib","category":"Kultur","categories":["Musik","Kultur"]},{"id":"x","title":"Weg","date":"2030-05-01","imported":true}]}`,
+		`{"places":[{"id":"bib","lat":52.553,"lon":13.462},{"id":"bad","lat":120,"lon":13}]}`)
+	f.Add(`{"format":2,"events":[]}`, `<html>`)
+	f.Add(`[1,2,3]`, `{"places":null}`)
+	f.Fuzz(func(t *testing.T, body, places string) {
+		site := remoteSite{BaseURL: "https://n.example/", Timezone: "Europe/London", placeGeo: parsePlaceGeo([]byte(places), "fuzz", nil)}
+		evs, err := parseInstanceEvents([]byte(body), config.Source{Name: "fuzz"}, site, Run{Clock: testClock})
+		if err != nil {
+			return
+		}
+		for _, e := range evs {
+			if !e.Imported || e.ID != "" || e.Source.Name != "fuzz" {
+				t.Errorf("event not taken over: %+v", e)
 			}
 		}
 	})
