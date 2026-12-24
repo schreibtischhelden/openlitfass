@@ -66,7 +66,7 @@ func writeTimezone(w *lineWriter, key zoneKey) {
 	w.line("END:VTIMEZONE")
 }
 
-//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
 func writeObservance(w *lineWriter, kind, dtstart string, from, to int, name string) {
 	w.line("BEGIN:" + kind)
 	w.prop("DTSTART", dtstart)

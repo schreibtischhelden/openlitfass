@@ -154,7 +154,6 @@ func startDownload(t *testing.T, addr, path string) *http.Response {
 	return res
 }
 
-//nolint:funlen // one scenario: the phases of one shutdown in their order
 func TestShutdownServes503WhileTheSiteStillServes(t *testing.T) {
 	// Arrange: all three listeners, an old build waiting for its removal and
 	// a download too large for the socket buffers.

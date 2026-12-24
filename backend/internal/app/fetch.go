@@ -87,7 +87,7 @@ func openHTTPCache(inst instance.Instance, cfg settings.Fetch, l *slog.Logger) *
 //
 // l receives the log of the run (nil: nothing is logged).
 //
-//nolint:revive // argument-limit: exported entry point of cmd/fetch and serve; an options struct would change its callers, left for a separate change (#238)
+//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
 func Fetch(ctx context.Context, client *httpfetch.Client, inst instance.Instance, cfg settings.Fetch, now func() time.Time, l *slog.Logger) (res FetchResult, err error) {
 	l = logging.OrDiscard(l)
 	ctx, stopRun := shutdownContext(ctx)

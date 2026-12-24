@@ -109,7 +109,7 @@ func (s *wcsSource) Fetch(ctx context.Context) ([]model.Event, error) {
 // entries is counted (checkItemCount) before memory is spent on them, and
 // entries without a usable start take up none.
 //
-//nolint:funlen // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen // accepted: over the size or complexity limit, split when next changed
 func parseWCS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	tok, err := dec.Token()

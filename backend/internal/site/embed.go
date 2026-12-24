@@ -88,7 +88,7 @@ type embedPage struct {
 // older or customised web dir) only skips the page. clk decides the
 // embedDays window.
 //
-//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
 func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent, feeds *feedIndex, clk model.Clock, l *slog.Logger) error {
 	path := filepath.Join(webDir, templatesDir, "embed.html")
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {

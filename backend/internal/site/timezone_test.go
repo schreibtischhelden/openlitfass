@@ -14,7 +14,7 @@ import (
 // own "timezone", without a fetch in the same process: build-site run on
 // its own.
 //
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func TestBuildUsesInstanceTimezoneAroundMidnight(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	ev := func(id, title, date, start string) string {

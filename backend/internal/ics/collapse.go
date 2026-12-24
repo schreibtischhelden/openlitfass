@@ -28,7 +28,7 @@ const minSeries = 3
 // with STATUS:CANCELLED, and their day is missing from the series. The
 // first event of a series supplies its description, link and attributes.
 //
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func collapse(events []model.Event) []item {
 	groups := map[string][]int{}
 	var order []string

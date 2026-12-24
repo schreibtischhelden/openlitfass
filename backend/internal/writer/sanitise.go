@@ -15,7 +15,7 @@ import (
 // garbage for one item (a mapping typo, an unexpected null in a feed, ...)
 // shouldn't corrupt the calendar - it should show up as a loud log line and
 // otherwise be skipped, the same way a failing source is skipped rather
-// than treated as fatal (see cmd/fetch/main.go).
+// than treated as fatal (see internal/app).
 func validate(events []model.Event, l *slog.Logger) []model.Event {
 	kept := make([]model.Event, 0, len(events))
 	dropped := 0

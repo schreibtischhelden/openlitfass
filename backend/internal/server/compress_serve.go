@@ -17,7 +17,8 @@ import (
 // of the compressed bytes, and a client that resumes sends the same
 // Accept-Encoding again.
 //
-//nolint:nestif,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:nestif // accepted: over the size or complexity limit, split when next changed
+//revive:disable:max-control-nesting accepted: nested too deeply, reduced when next changed
 func serveFile(w http.ResponseWriter, r *http.Request, root http.FileSystem) {
 	name, ok := fileName(r.URL.Path)
 	if ok {
@@ -42,6 +43,8 @@ func serveFile(w http.ResponseWriter, r *http.Request, root http.FileSystem) {
 	}
 	http.FileServer(root).ServeHTTP(w, r)
 }
+
+//revive:enable:max-control-nesting
 
 // fileName maps a request path to the file http.FileServer would send.
 // Paths it answers with a redirect instead (".../index.html", unclean

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/textclean"
@@ -35,11 +36,6 @@ import (
 //     the events with the earliest dates are kept.
 //   - Field lengths (cut): the max*Runes constants; an over-long link or
 //     image is dropped.
-
-// DefaultMaxEventsPerSource is the number of events one source may
-// contribute to a run unless the instance sets another one
-// (instance.json maxEventsPerSource, OL_MAX_EVENTS_PER_SOURCE).
-const DefaultMaxEventsPerSource = 5000
 
 // rawItemFactor: a source may deliver this many times the event limit as
 // items (mapped, before the common filters) in one run.
@@ -69,7 +65,7 @@ const (
 // to a run (Run.MaxEvents), or DefaultMaxEventsPerSource if it is below 1.
 func eventLimit(maxEvents int) int {
 	if maxEvents < 1 {
-		return DefaultMaxEventsPerSource
+		return instance.DefaultMaxEventsPerSource
 	}
 	return maxEvents
 }
@@ -162,7 +158,7 @@ func (l *limitingSource) Fetch(ctx context.Context) ([]model.Event, error) {
 
 var dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
-// applyLimits drops events without a title or a valid date (writer.Write
+// applyLimits drops events without a title or a valid date (writer.WriteWith
 // would drop them at the end of the run; until then they would take up
 // memory), cuts the text fields and keeps at most limit events: the ones
 // with the earliest dates, in their original order. What it drops or cuts

@@ -27,7 +27,7 @@ type Source interface {
 // Run is what the sources of one fetch run share. Every source built
 // from it fetches through Client, works with Clock (the instance timezone
 // and clock) and contributes at most MaxEvents events; values below 1
-// select DefaultMaxEventsPerSource. Client is required by the sources
+// select instance.DefaultMaxEventsPerSource. Client is required by the sources
 // that fetch over HTTP.
 //
 // Nothing in the package is shared between runs: build the sources of
@@ -130,7 +130,7 @@ func Load(sourcesDir string, l *slog.Logger) (config.Loaded, Unloaded) {
 // this fetch run share: the HTTP client, the instance timezone and clock
 // every source and filter works with, and the event limit per source.
 //
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source {
 	clk := run.Clock
 	l := run.logger()

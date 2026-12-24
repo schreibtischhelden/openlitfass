@@ -123,7 +123,7 @@ func expandURL(tmpl string, vars map[string][]string, item *string) (string, err
 // mainURLs returns the URLs of the main request: one, or one per forEach
 // value or batch.
 //
-//nolint:funlen,gocognit,nestif // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit,nestif // accepted: over the size or complexity limit, split when next changed
 func mainURLs(cfg *config.Source, vars map[string][]string) ([]string, error) {
 	fe := cfg.ForEach
 	if fe == nil {

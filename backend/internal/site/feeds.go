@@ -46,7 +46,7 @@ type feedIndex struct {
 // out/data/events.json, after assignPlaces has set their places. No
 // events.json (an instance that has never fetched) means no feeds.
 //
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.Clock) (*feedIndex, error) {
 	data, err := os.ReadFile(filepath.Join(out, "data", "events.json"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -128,7 +128,7 @@ func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.C
 	if pl != nil && len(pl.Places) > 0 {
 		idx.Places = FeedsDir + "/ort/"
 		for _, p := range pl.Places {
-			if !validPageID.MatchString(p.ID) {
+			if !model.UsableID(p.ID) {
 				continue
 			}
 			var evs []model.Event
@@ -144,7 +144,7 @@ func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.C
 	}
 
 	for _, e := range events {
-		if !validPageID.MatchString(e.ID) {
+		if !model.UsableID(e.ID) {
 			continue
 		}
 		cal := base

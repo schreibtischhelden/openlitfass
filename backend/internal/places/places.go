@@ -82,7 +82,7 @@ var validID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,80}$`)
 // returns (nil, nil) and the instance simply has no places view. clk is
 // "today" for the "checked" dates of the origins.
 //
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func Load(path string, clk model.Clock) (*File, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {

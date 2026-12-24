@@ -34,7 +34,7 @@ import (
 // entries forever.
 //
 // That cleanup is deliberately tied to "this event is now in the past",
-// not to "this file was processed once": cmd/fetch recomputes
+// not to "this file was processed once": a fetch run (internal/app) recomputes
 // data/events.json fresh from every source's current Fetch() result on
 // every run, nothing is merged in from the previous file. Deleting the
 // file right after the first successful run would make the event vanish
@@ -249,7 +249,7 @@ func (r inboxRepeat) window() int {
 // r.Except - sorted, and the last date the file is relevant for
 // (neverExpires if it keeps producing dates).
 //
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func (r inboxRepeat) occurrences(today string, lists days.Lists) (dates []string, last string, err error) {
 	weekdays := map[time.Weekday]bool{}
 	for _, w := range r.Weekdays {

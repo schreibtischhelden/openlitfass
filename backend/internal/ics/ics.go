@@ -61,7 +61,7 @@ type Calendar struct {
 // Render returns the calendar as an .ics file (CRLF line ends, lines
 // folded at 75 octets).
 //
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func Render(c Calendar) []byte {
 	if c.Location == nil {
 		c.Location = time.UTC
@@ -126,7 +126,7 @@ func Render(c Calendar) []byte {
 	return w.buf.Bytes()
 }
 
-//nolint:funlen,gocognit,nestif // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit,nestif // accepted: over the size or complexity limit, split when next changed
 func writeEvent(w *lineWriter, c Calendar, it item, stamp string) {
 	e := it.Event
 	tz := tzid(c.Location)

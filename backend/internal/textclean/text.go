@@ -154,7 +154,7 @@ func normaliseLineEnds(s string) string {
 // SingleLine makes s safe for a single-line event field without touching
 // its wording: line endings and other whitespace control characters become
 // a space, every other control character is dropped. It is the minimum that
-// writer.Write guarantees for fields that did not pass through CleanText
+// writer.WriteWith guarantees for fields that did not pass through CleanText
 // (inbox files, events carried over from an earlier run): consumers of
 // data/events.json such as the iCalendar export write these values into
 // line-based formats.

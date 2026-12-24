@@ -81,7 +81,8 @@ func skipWebFile(rel string) bool {
 // feeds, sitemap and embed.
 // l receives the log of the build (nil: nothing is logged).
 //
-//nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
+//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
 func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions, now func() time.Time, l *slog.Logger) error {
 	l = logging.OrDiscard(l)
 	clk := model.Clock{Loc: inst.Location, Now: now}.Frozen()
@@ -287,7 +288,7 @@ func readLogo(webDir string, inst instance.Instance) (template.HTML, error) {
 	return template.HTML(logo), nil //nolint:gosec // trusted instance content
 }
 
-//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
 func renderIndex(webDir string, inst instance.Instance, logo template.HTML, start *startDay, opts settings.SiteOptions, dst string) error {
 	tmpl, err := template.ParseFiles(filepath.Join(webDir, "index.html"))
 	if err != nil {

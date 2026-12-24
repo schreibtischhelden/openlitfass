@@ -355,7 +355,7 @@ func TestRedirectToTheSameHostDoesNotDeadlock(t *testing.T) {
 	}
 }
 
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func TestRateLimitBlocksTheHostForTheRun(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

@@ -7,9 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
-	"unicode"
 )
 
 // Opening hours: a place's "hours" use a subset of the OpenStreetMap
@@ -97,96 +95,6 @@ var unsupported = map[string]string{
 	"dusk":    "dawn and dusk are not supported",
 	"week":    "week numbers are not supported",
 	"easter":  "easter is not supported",
-}
-
-type tokKind int
-
-const (
-	tWord tokKind = iota
-	tNum
-	tTime
-	tDash
-	tComma
-	tComment
-	t247
-	tOther
-)
-
-type token struct {
-	kind tokKind
-	text string
-	n    int // tNum: value; tTime: minutes
-}
-
-//nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
-func tokenize(s string) ([]token, error) {
-	var out []token
-	r := []rune(s)
-	for i := 0; i < len(r); {
-		c := r[i]
-		switch {
-		case unicode.IsSpace(c):
-			i++
-		case c == '"':
-			j := i + 1
-			for j < len(r) && r[j] != '"' {
-				j++
-			}
-			if j == len(r) {
-				return nil, errors.New("comment without closing quote")
-			}
-			out = append(out, token{kind: tComment, text: string(r[i+1 : j])})
-			i = j + 1
-		case c == '-' || c == '–' || c == '—':
-			out = append(out, token{kind: tDash, text: "-"})
-			i++
-		case c == ',':
-			out = append(out, token{kind: tComma, text: ","})
-			i++
-		case unicode.IsLetter(c):
-			j := i
-			for j < len(r) && unicode.IsLetter(r[j]) {
-				j++
-			}
-			out = append(out, token{kind: tWord, text: string(r[i:j])})
-			i = j
-		case c >= '0' && c <= '9':
-			j := i
-			for j < len(r) && r[j] >= '0' && r[j] <= '9' {
-				j++
-			}
-			num := string(r[i:j])
-			if num == "24" && j+1 < len(r) && r[j] == '/' && r[j+1] == '7' {
-				out = append(out, token{kind: t247, text: "24/7"})
-				i = j + 2
-				continue
-			}
-			if j < len(r) && r[j] == ':' {
-				k := j + 1
-				for k < len(r) && r[k] >= '0' && r[k] <= '9' {
-					k++
-				}
-				h, _ := strconv.Atoi(num)
-				m, _ := strconv.Atoi(string(r[j+1 : k]))
-				if len(num) > 2 || k-j-1 != 2 || h > 24 || m > 59 || (h == 24 && m != 0) {
-					return nil, fmt.Errorf("invalid time %q", string(r[i:k]))
-				}
-				out = append(out, token{kind: tTime, text: string(r[i:k]), n: h*60 + m})
-				i = k
-				continue
-			}
-			if len(num) > 4 {
-				return nil, fmt.Errorf("invalid number %q", num)
-			}
-			n, _ := strconv.Atoi(num)
-			out = append(out, token{kind: tNum, text: num, n: n})
-			i = j
-		default:
-			out = append(out, token{kind: tOther, text: string(c)})
-			i++
-		}
-	}
-	return out, nil
 }
 
 // splitRules splits s at ";" outside comments.
@@ -295,7 +203,7 @@ func (p *ruleParser) rules() ([]Rule, error) {
 
 // rule parses one rule; more reports a "," that starts an additional rule.
 //
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func (p *ruleParser) rule() (r Rule, more bool, err error) {
 	if t := p.peek(); t != nil && t.kind == tNum && len(t.text) == 4 {
 		year := p.next().n
@@ -391,7 +299,8 @@ func (p *ruleParser) day(month int) (int, bool, error) {
 	return t.n, true, nil
 }
 
-//nolint:funlen,gocognit,nestif,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit,nestif // accepted: over the size or complexity limit, split when next changed
+//revive:disable:max-control-nesting accepted: nested too deeply, reduced when next changed
 func (p *ruleParser) dates(year int) ([]DateRange, error) {
 	var out []DateRange
 	for {
@@ -458,6 +367,8 @@ func (p *ruleParser) dates(year int) ([]DateRange, error) {
 	}
 }
 
+//revive:enable:max-control-nesting
+
 // commaThen reports whether the token after the current "," is one of names.
 func (p *ruleParser) commaThen(names map[string]int) bool {
 	if p.pos+1 >= len(p.toks) {
@@ -468,7 +379,8 @@ func (p *ruleParser) commaThen(names map[string]int) bool {
 	return t.kind == tWord && ok
 }
 
-//nolint:gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
+//revive:disable:max-control-nesting accepted: nested too deeply, reduced when next changed
 func (p *ruleParser) weekdays(r *Rule) error {
 	seen := map[int]bool{}
 	for {
@@ -518,7 +430,9 @@ func (p *ruleParser) weekdays(r *Rule) error {
 	return nil
 }
 
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//revive:enable:max-control-nesting
+
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func (p *ruleParser) times() ([]Span, error) {
 	var out []Span
 	for {

@@ -76,6 +76,14 @@ build of `main`, and `sha-<commit>` is one exact build of it. Pin a version
 (and its digest) for anything that should keep running; see
 [Updating](https://docs.openlitfass.org/?page=updating#choosing-an-image-tag).
 
+## Contributing
+
+Checks, tests and CI are described under
+[Development](https://docs.openlitfass.org/?page=development). The front end
+targets [Baseline Widely available](https://web.dev/baseline); use newer web
+features only with feature detection or as an enhancement, and keep the app shell
+within 170 kB compressed.
+
 ## Licence
 
 Released under the [MIT Licence](LICENSE). The category and filter icons are

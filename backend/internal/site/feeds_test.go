@@ -11,7 +11,7 @@ import (
 	"openlitfass/backend/internal/settings"
 )
 
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func TestBuildCalendarFeeds(t *testing.T) {
 	// Arrange
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))

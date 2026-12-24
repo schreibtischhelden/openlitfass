@@ -19,12 +19,18 @@ linters:
     - perfsprint  # fmt.Sprintf where strconv or concatenation is cheaper
     - prealloc    # slices whose final size is known in advance
     # Size and complexity (shared rules, code-quality skill). Existing
-    # findings carry //nolint with a reason and are reduced the next time
-    # that code changes; new code meets the limits.
+    # findings are accepted exceptions, marked //nolint (revive rules:
+    # //revive:disable with the rule name) with a reason, and reduced when
+    # that code next changes; new code meets the limits.
     - funlen      # function length
     - gocognit    # cognitive complexity
     - nestif      # deeply nested if statements
+    # Suppressions
+    - nolintlint  # //nolint is specific, explained and still needed
   settings:
+    nolintlint:
+      require-explanation: true
+      require-specific: true
     funlen:
       lines: 60
       statements: 40
