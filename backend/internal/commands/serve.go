@@ -35,6 +35,7 @@ func Serve(args []string, stdout, stderr io.Writer) int {
 		return invalidSettings(stderr, err)
 	}
 	healthAddr := settings.ResolveHealthAddr(*o.healthAddr, healthAddrSet)
+	flags.Addresses = o.addresses(fs, healthAddr)
 	l, code, ok := load(fs.Args(), flags, stderr)
 	if !ok {
 		return code
@@ -84,6 +85,24 @@ func addServeFlags(fs *flag.FlagSet) serveFlags {
 		healthAddr:    fs.String("health-addr", "", "listen address for a /healthz outside the connection cap (default: $OL_HEALTH_ADDR if set, else 127.0.0.1:8081; empty: only the site's own /healthz)"),
 		logClientIP:   fs.String("log-client-ip", "", "how client addresses appear in the log: full, truncated (IPv4 /24, IPv6 /48) or off (default: $OL_LOG_CLIENT_IP, else instance.json logClientIp, else truncated)"),
 		shutdownDelay: fs.Duration("shutdown-delay", 0, "time the site still serves after a stop signal while /healthz answers 503, at most 1m (default: $OL_SHUTDOWN_DELAY, else instance.json shutdownDelaySeconds, else 0)"),
+	}
+}
+
+// addresses are the listen addresses to check, each with the flag or
+// variable it comes from.
+func (o serveFlags) addresses(fs *flag.FlagSet, healthAddr string) []settings.Address {
+	given := map[string]bool{}
+	fs.Visit(func(fl *flag.Flag) { given[fl.Name] = true })
+	source := func(name, env string) string {
+		if given[name] {
+			return "-" + name
+		}
+		return env
+	}
+	return []settings.Address{
+		{Source: source("addr", settings.EnvListenAddr), Value: *o.addr},
+		{Source: source("metrics-addr", settings.EnvMetricsAddr), Value: *o.metricsAddr, Optional: true},
+		{Source: source("health-addr", settings.EnvHealthAddr), Value: healthAddr, Optional: true},
 	}
 }
 

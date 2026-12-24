@@ -127,6 +127,9 @@ type Flags struct {
 	LogFormat *string
 	// LogLevel is -log-level: debug, info, warn or error.
 	LogLevel *string
+	// Addresses are the listen addresses of serve; unlike the fields above
+	// they are passed in with their defaults and variables applied.
+	Addresses []Address
 }
 
 // Fetch holds the settings one fetch run needs.
@@ -193,6 +196,7 @@ func Resolve(c instance.Config, f Flags) (Settings, error) {
 	if f.FetchInterval != nil {
 		r.checkFlag("-interval", *f.FetchInterval, 0, maxDurationSetting)
 	}
+	checkAddresses(&r, f.Addresses)
 	file := readFileValues(&r, c)
 	var s Settings
 	resolveSite(&r, c, f, file, &s)

@@ -24,6 +24,8 @@ const (
 //   - -h or -help prints the usage to stdout; done is true, code 0.
 //   - A parse error prints the error and the usage to stderr; done is true,
 //     code 2.
+//   - So does a second positional argument: every command takes at most
+//     INSTANCE_DIR, and flag stops reading options at the first one.
 //   - Otherwise done is false and the command runs with fs.Args().
 //
 // usage is the synopsis (without "Usage:"), summary one line on what the
@@ -56,6 +58,10 @@ func Parse(fs *flag.FlagSet, summary, usage string, args []string, stdout, stder
 	case *showVersion:
 		fmt.Fprintln(stdout, settings.VersionString())
 		return true, ExitOK
+	case fs.NArg() > 1:
+		fmt.Fprintf(stderr, "unexpected argument %q: options go before INSTANCE_DIR\n\n", fs.Arg(1))
+		help(stderr)
+		return true, ExitUsage
 	}
 	return false, ExitOK
 }
