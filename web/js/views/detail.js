@@ -6,6 +6,7 @@ import { distanceText, longDate, priceText, relativeTime, timeText } from "../li
 import { html, joinHtml, linkify, safeUrl, setHtml } from "../lib/html.js";
 import { $, distanceTo, el, feeds, matchingEvents, saved, savedEvents, state, todayISO, upcomingAt } from "../state.js";
 import { cancelLabel, categoryLabel, toggleStar } from "../ui/cards.js";
+import { focusKey, restoreFocus } from "../ui/focus.js";
 import { eventImage, extLink, fact, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
 import { shareEvent } from "../ui/share.js";
 
@@ -156,6 +157,19 @@ function sourceHtml(ev) {
   return parts.length ? html`<p class="detail__source">${parts.join(" · ")}</p>` : "";
 }
 
+/**
+ * Draws the buttons to the events before and after again: opened from
+ * "Gemerkt", those are the saved ones. A focused button keeps the focus.
+ *
+ * @param {CalendarEvent} ev
+ */
+export function syncPaging(ev) {
+  const bar = $("detailPaging");
+  const key = focusKey(bar);
+  setHtml(bar, pagingHtml(ev));
+  if (key) restoreFocus(bar, key);
+}
+
 /** @param {CalendarEvent} ev */
 export function renderDetail(ev) {
   // The focus moves to the heading, which is below the notice.
@@ -172,8 +186,7 @@ export function renderDetail(ev) {
   });
   $("detailStar").addEventListener("click", (e) => {
     toggleStar(/** @type {HTMLElement} */ (e.currentTarget));
-    // Opened from "Gemerkt", the events before and after are the saved ones.
-    setHtml($("detailPaging"), pagingHtml(ev));
+    syncPaging(ev);
   });
   $("detailShare").addEventListener("click", () => shareEvent(ev));
   mountExternal(el.viewDetail);

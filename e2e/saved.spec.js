@@ -52,3 +52,22 @@ test('asks for persistent storage with the first saved event, not on load', asyn
   await page.getByRole('button', { name: `Merken: ${EVENTS.sport}` }).click();
   expect(await calls()).toBe(1);
 });
+
+test('two tabs keep one saved list', async ({ context, page }) => {
+  await page.goto('/#gemerkt');
+  const other = await context.newPage();
+  await other.goto('/');
+
+  await other.getByRole('button', { name: `Merken: ${EVENTS.market}` }).click();
+  // The first tab follows: card, star and badge.
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Ansicht' }).getByRole('link', { name: /Gemerkt/ })).toContainText('1');
+
+  await page.goto('/');
+  await page.getByRole('button', { name: `Merken: ${EVENTS.sport}` }).click();
+  await expect(other.getByRole('button', { name: `Nicht mehr merken: ${EVENTS.sport}` })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: `Nicht mehr merken: ${EVENTS.market}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Nicht mehr merken: ${EVENTS.sport}` })).toBeVisible();
+});

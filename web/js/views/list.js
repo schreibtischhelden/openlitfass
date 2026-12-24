@@ -153,3 +153,6 @@ export function refreshList() {
     updateLongStrip();
   });
 }
+
+/** Draws the list again after a change from outside; the focused control keeps the focus. */
+export function redrawList() { keepFocus(renderList); }
