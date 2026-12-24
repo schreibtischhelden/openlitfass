@@ -32,7 +32,7 @@ import { buildToolbar, syncToolbar } from "./ui/toolbar.js";
 import { renderFooter } from "./views/about.js";
 import { bindPlaces } from "./views/places.js";
 import { syncPaging } from "./views/detail.js";
-import { bindSettings } from "./views/settings.js";
+import { bindSettings, syncSettings } from "./views/settings.js";
 
 const REFRESH_MS = 60 * 1000;
 const RESIZE_DELAY_MS = 120;
@@ -181,7 +181,7 @@ async function start() {
   renderFooter();
   syncSavedCount();
   bindSubscribe();
-  bindThemeToggle();
+  bindThemeToggle(syncSettings);
   bindSettings();
   bindPlaces();
   bindFilters();

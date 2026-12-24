@@ -66,7 +66,6 @@ interface AppElements {
   viewList: HTMLElement;
   viewDetail: HTMLElement;
   viewAbout: HTMLElement;
-  viewSettings: HTMLElement;
   viewPlaces: HTMLElement;
   viewPlace: HTMLElement;
   navPlaces: HTMLElement;
