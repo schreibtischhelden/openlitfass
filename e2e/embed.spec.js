@@ -1,5 +1,5 @@
 // The embeddable list (OL_EMBED) with its "kategorie" parameter.
-import { cardHeading, EVENTS, expect, test } from './fixtures.js';
+import { cardHeading, EVENTS, expect, test, t } from './fixtures.js';
 
 test('shows every event without a parameter', async ({ page }) => {
   await page.goto('/embed.html');
@@ -13,7 +13,7 @@ test('"kategorie" filters the list and the subscribe link', async ({ page }) => 
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   await expect(cardHeading(page, EVENTS.sport)).toBeHidden();
   await expect(cardHeading(page, EVENTS.tomorrow)).toBeHidden();
-  await expect(page.getByRole('link', { name: 'Diese Termine abonnieren' })).toHaveAttribute('href', /^webcal:.*\.ics$/);
+  await expect(page.getByRole('link', { name: t('backend.embed.subscribeFiltered') })).toHaveAttribute('href', /^webcal:.*\.ics$/);
 });
 
 // Around midnight the device's day differs from the instance's (Berlin);

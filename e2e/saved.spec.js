@@ -1,19 +1,19 @@
-import { cardHeading, EVENTS, expect, test } from './fixtures.js';
+import { cardHeading, EVENTS, expect, test, t } from './fixtures.js';
 
 test('a starred event shows under "Gemerkt" and survives a reload', async ({ page }) => {
   await page.goto('/');
-  const star = page.getByRole('button', { name: `Merken: ${EVENTS.market}` });
+  const star = page.getByRole('button', { name: `${t('event.save')}: ${EVENTS.market}` });
   await star.click();
-  await expect(page.getByRole('button', { name: `Nicht mehr merken: ${EVENTS.market}` })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: `${t('event.unsave')}: ${EVENTS.market}` })).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('navigation', { name: 'Ansicht' }).getByRole('link', { name: /Gemerkt/ }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Gemerkt' })).toHaveText('Gemerkt · 1 Termin');
+  await page.getByRole('navigation', { name: t('backend.nav.label') }).getByRole('link', { name: new RegExp(t('list.savedHeading')) }).click();
+  await expect(page.getByRole('status').filter({ hasText: t('list.savedHeading') })).toHaveText(`${t('list.savedHeading')} · ${t('list.eventCount', { count: 1 })}`);
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   await expect(cardHeading(page, EVENTS.sport)).toBeHidden();
 
   await page.reload();
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
-  await expect(page.getByRole('button', { name: `Nicht mehr merken: ${EVENTS.market}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `${t('event.unsave')}: ${EVENTS.market}` })).toBeVisible();
 });
 
 test('a list saved under the former key is still there', async ({ page, request }) => {
@@ -44,12 +44,12 @@ test('asks for persistent storage with the first saved event, not on load', asyn
   });
   await page.goto('/');
   const calls = () => page.evaluate(() => window.persistCalls);
-  const star = page.getByRole('button', { name: `Merken: ${EVENTS.market}` });
+  const star = page.getByRole('button', { name: `${t('event.save')}: ${EVENTS.market}` });
   await expect(star).toBeVisible();
   expect(await calls()).toBe(0);
 
   await star.click();
-  await page.getByRole('button', { name: `Merken: ${EVENTS.sport}` }).click();
+  await page.getByRole('button', { name: `${t('event.save')}: ${EVENTS.sport}` }).click();
   expect(await calls()).toBe(1);
 });
 
@@ -58,16 +58,16 @@ test('two tabs keep one saved list', async ({ context, page }) => {
   const other = await context.newPage();
   await other.goto('/');
 
-  await other.getByRole('button', { name: `Merken: ${EVENTS.market}` }).click();
+  await other.getByRole('button', { name: `${t('event.save')}: ${EVENTS.market}` }).click();
   // The first tab follows: card, star and badge.
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Ansicht' }).getByRole('link', { name: /Gemerkt/ })).toContainText('1');
+  await expect(page.getByRole('navigation', { name: t('backend.nav.label') }).getByRole('link', { name: new RegExp(t('list.savedHeading')) })).toContainText('1');
 
   await page.goto('/');
-  await page.getByRole('button', { name: `Merken: ${EVENTS.sport}` }).click();
-  await expect(other.getByRole('button', { name: `Nicht mehr merken: ${EVENTS.sport}` })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: `${t('event.save')}: ${EVENTS.sport}` }).click();
+  await expect(other.getByRole('button', { name: `${t('event.unsave')}: ${EVENTS.sport}` })).toHaveAttribute('aria-pressed', 'true');
 
   await page.reload();
-  await expect(page.getByRole('button', { name: `Nicht mehr merken: ${EVENTS.market}` })).toBeVisible();
-  await expect(page.getByRole('button', { name: `Nicht mehr merken: ${EVENTS.sport}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `${t('event.unsave')}: ${EVENTS.market}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `${t('event.unsave')}: ${EVENTS.sport}` })).toBeVisible();
 });

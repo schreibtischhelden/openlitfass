@@ -121,7 +121,7 @@ func TestBuildPlaceHours(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","language":"de","baseUrl":"https://example.org"}`)
 	writeFile(t, filepath.Join(instDir, "holidays.json"), `{"feiertage":["12-25","easter+1"]}`)
 	writeFile(t, filepath.Join(instDir, "places.json"), `{
 	  "types":[{"name":"Kultur","icon":["M0 0"]}],
@@ -168,7 +168,7 @@ func TestBuildPlaceOrigin(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","language":"de","baseUrl":"https://example.org"}`)
 	writeFile(t, filepath.Join(instDir, "places.json"), `{
 	  "types":[{"name":"Markt","icon":["M0 0"]}],
 	  "places":[{"id":"markt","name":"Markt","type":"Markt","hours":"Tu,Fr 09:00-18:00",

@@ -6,15 +6,16 @@ const ci = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: '.',
+  outputDir: `test-results/${process.env.E2E_LANGUAGE || 'de'}`,
   testMatch: '*.spec.js',
   forbidOnly: ci,
   retries: ci ? 2 : 0,
   fullyParallel: true,
-  reporter: ci ? [['list'], ['html', { open: 'never' }]] : 'list',
+  reporter: ci ? [['list'], ['html', { open: 'never', outputFolder: `playwright-report/${process.env.E2E_LANGUAGE || 'de'}` }]] : 'list',
   use: {
     // The service worker needs a secure context: https or this machine.
     baseURL: process.env.BASE_URL || 'http://localhost:8080',
-    locale: 'de-DE',
+    locale: process.env.E2E_LANGUAGE === 'en' ? 'en-GB' : 'de-DE',
     timezoneId: 'Europe/Berlin',
     trace: 'on-first-retry',
   },

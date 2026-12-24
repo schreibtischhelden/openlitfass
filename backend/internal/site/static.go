@@ -114,7 +114,7 @@ func (b *builder) staticPages(events []staticEvent) error {
 		if err := r.render(tmpl, "event.html", p, filepath.Join(dir, ev.Page)); err != nil {
 			return fmt.Errorf("%s: %w", ev.Page, err)
 		}
-		if err := writeAliasPages(&r, dir, *ev, p.Canonical); err != nil {
+		if err := writeAliasPages(&r, dir, base.Language, *ev, p.Canonical); err != nil {
 			return err
 		}
 	}
@@ -190,7 +190,7 @@ func (r *pageRenderer) render(t *template.Template, name string, data any, dst s
 // aliasPage forwards an earlier event id (model.Event.Aliases) to the
 // event's page, so links shared before a fuzzy merge keep working.
 var aliasPage = template.Must(template.New("alias").Parse(`<!DOCTYPE html>
-<html lang="de">
+<html lang="{{.Lang}}">
 <head>
 <meta charset="UTF-8">
 <title>{{.Title}}</title>
@@ -204,12 +204,12 @@ var aliasPage = template.Must(template.New("alias").Parse(`<!DOCTYPE html>
 </html>
 `))
 
-func writeAliasPages(r *pageRenderer, dir string, ev staticEvent, canonical string) error {
+func writeAliasPages(r *pageRenderer, dir, lang string, ev staticEvent, canonical string) error {
 	for _, a := range ev.Aliases {
 		if !model.UsableID(a) || a == "index" {
 			continue
 		}
-		data := struct{ Title, Page, Canonical string }{ev.Title, ev.Page, canonical}
+		data := struct{ Lang, Title, Page, Canonical string }{lang, ev.Title, ev.Page, canonical}
 		if err := r.render(aliasPage, "alias", data, filepath.Join(dir, a+".html")); err != nil {
 			return fmt.Errorf("%s.html: %w", a, err)
 		}

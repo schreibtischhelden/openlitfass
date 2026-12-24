@@ -1,4 +1,4 @@
-import { cardHeading, EVENTS, expect, test } from './fixtures.js';
+import { cardHeading, EVENTS, expect, test, t } from './fixtures.js';
 
 for (const hash of ['#%', '#termin/%E0']) {
   test(`the address ${hash} shows the list without an error`, async ({ page }) => {
@@ -18,10 +18,10 @@ for (const hash of ['#%', '#termin/%E0']) {
 test('"Alle Orte" leads to the places after a detour over an event', async ({ page }) => {
   await page.goto('/#orte');
   await page.getByRole('link', { name: 'Marktplatz' }).click();
-  await page.getByRole('navigation', { name: 'Ansicht' }).getByRole('link', { name: 'Termine' }).click();
+  await page.getByRole('navigation', { name: t('backend.nav.label') }).getByRole('link', { name: t('list.heading') }).click();
   await page.getByRole('link', { name: EVENTS.market }).click();
   await page.locator('#viewDetail a[href="#ort/marktplatz"]').click();
 
-  await page.getByRole('button', { name: 'Alle Orte' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Orte' })).toBeVisible();
+  await page.getByRole('button', { name: t('place.all') }).click();
+  await expect(page.getByRole('heading', { level: 1, name: t('place.heading') })).toBeVisible();
 });
