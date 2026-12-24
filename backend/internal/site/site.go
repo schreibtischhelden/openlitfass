@@ -174,9 +174,9 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	if opts.Sitemap {
 		var pages *sitemapPages
 		if opts.StaticPages {
-			pages = &sitemapPages{dirs: b.lang.Dirs, events: events, placeIDs: placeIDs}
+			pages = &sitemapPages{events: events, placeIDs: placeIDs}
 		}
-		if err := buildSitemap(inst, out, pages, clk, l); err != nil {
+		if err := b.sitemap(pages); err != nil {
 			return err
 		}
 	}
@@ -411,7 +411,7 @@ func (b *builder) index(start *startDay, opts settings.SiteOptions) error {
 	if siteURL != "" && b.lang.Prefix != "" {
 		siteURL = strings.TrimSuffix(b.abs(""), "/")
 	}
-	links := linksOf(b.langs, b.lang, func(Dirs) string { return "" })
+	links := b.links(func(Dirs) string { return "" })
 	if err := tmpl.Execute(f, page{Config: b.inst.Config, pageLinks: links, Logo: b.logo, SiteURL: siteURL, StaticDir: b.lang.Dirs.Events, StaticPages: opts.StaticPages, Start: start,
 		TouchIcon:    fileExists(filepath.Join(b.out, "icon-192.png")),
 		CustomScript: fileExists(filepath.Join(b.out, CustomScriptFile)),

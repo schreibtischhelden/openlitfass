@@ -7,7 +7,7 @@ import { html, joinHtml, linkify, safeUrl, setHtml } from "../lib/html.js";
 import { $, distanceTo, el, feeds, matchingEvents, saved, savedEvents, state, todayISO, upcomingAt } from "../state.js";
 import { cancelLabel, categoryLabel, toggleStar } from "../ui/cards.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
-import { eventImage, extLink, fact, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
+import { contentLang, eventImage, extLink, fact, inContent, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
 import { shareEvent } from "../ui/share.js";
 
 // Order as in the view the event was opened from: the list with its filters
@@ -91,12 +91,12 @@ function locationHtml({ name, address }, ev) {
   const distance = distanceText(distanceTo(ev));
   const place = placeOf(ev);
   const details = [
-    name && address ? address : "",
+    name && address ? inContent(address) : "",
     distance ? html`<span class="event-distance">${t("distance.away", { distance })}</span>` : "",
     extLink(mapUrl, t("place.openMap")),
     place ? html`<a href="#ort/${encodeURIComponent(place.id)}">${t("place.about")}</a>` : ""
   ];
-  return html`${name || address}<small>${joinHtml(details.filter(Boolean), " · ")}</small>`;
+  return html`${inContent(name || address)}<small>${joinHtml(details.filter(Boolean), " · ")}</small>`;
 }
 
 const hasLocation = (/** @type {CalendarEvent} */ ev) => Boolean(ev.location?.name || ev.location?.address);
@@ -112,7 +112,7 @@ function factsHtml(ev) {
   if (hasLocation(ev)) facts.push(fact(ICON.pin, locationHtml(ev.location, ev)));
   facts.push(fact(ICON.coin, price.filter(Boolean).join(" · ")));
   if (ev.familyFriendly) facts.push(fact(ICON.family, t("attribute.family")));
-  if (ev.organizer) facts.push(fact(ICON.users, ev.organizer));
+  if (ev.organizer) facts.push(fact(ICON.users, inContent(ev.organizer)));
   return html`<ul class="facts">${facts}</ul>`;
 }
 
@@ -150,11 +150,14 @@ function buttonsHtml(ev) {
 /** @param {CalendarEvent} ev */
 function sourceHtml(ev) {
   const names = /** @type {string[]} */ ((ev.sources?.length ? ev.sources : [ev.source]).filter(Boolean));
-  const labels = new Set(names.map((name) => (name === "inbox" ? t("event.enteredByHand") : state.sources.get(name)?.label ?? name)));
+  const labels = new Map(names.map((name) => {
+    const label = name === "inbox" ? t("event.enteredByHand") : state.sources.get(name)?.label ?? name;
+    return [label, name === "inbox" ? label : inContent(label)];
+  }));
   const parts = [];
-  if (labels.size) parts.push(`${names.length > 1 ? t("event.sources") : t("event.source")}: ${[...labels].join(", ")}`);
+  if (labels.size) parts.push(html`${names.length > 1 ? t("event.sources") : t("event.source")}: ${joinHtml([...labels.values()], ", ")}`);
   if (state.generatedAt) parts.push(t("event.updated", { when: relativeTime(state.generatedAt) }));
-  return parts.length ? html`<p class="detail__source">${parts.join(" · ")}</p>` : "";
+  return parts.length ? html`<p class="detail__source">${joinHtml(parts, " · ")}</p>` : "";
 }
 
 /**
@@ -175,9 +178,9 @@ export function renderDetail(ev) {
   // The focus moves to the heading, which is below the notice.
   const notice = noticeHtml(ev);
   setHtml(el.viewDetail, html`${barHtml(ev)}${notice}${categoryLabel(ev.category)}
-    <h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${notice ? html` aria-describedby="detailNotice"` : ""}>${ev.title}</h1>
+    <h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${contentLang()}${notice ? html` aria-describedby="detailNotice"` : ""}>${ev.title}</h1>
     ${eventImage(ev)}${factsHtml(ev)}${mapHtml(ev)}
-    ${ev.description ? html`<p class="detail__desc">${linkify(ev.description, textLink)}</p>` : ""}
+    ${ev.description ? html`<p class="detail__desc"${contentLang()}>${linkify(ev.description, textLink)}</p>` : ""}
     ${buttonsHtml(ev)}${sourceHtml(ev)}`);
   $("detailBack").addEventListener("click", () => {
     // Back keeps the scroll position of the list.

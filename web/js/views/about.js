@@ -3,7 +3,7 @@ import { t } from "../i18n.js";
 import { relativeTime } from "../lib/format.js";
 import { html, setHtml } from "../lib/html.js";
 import { el, siteName, state } from "../state.js";
-import { extLink, siteLink } from "../ui/markup.js";
+import { contentLang, extLink, inContent, siteLink } from "../ui/markup.js";
 
 // The software itself, whatever the instance.
 const CORE_HOMEPAGE = "https://openlitfass.org";
@@ -11,7 +11,7 @@ const CORE_ISSUES_URL = "https://github.com/schreibtischhelden/openlitfass/issue
 
 /** @param {SourceInfo} source */
 function sourceHtml({ name, label, homepage, lastSuccess }) {
-  const text = name === "inbox" ? t("event.enteredByHand") : label;
+  const text = name === "inbox" ? t("event.enteredByHand") : inContent(label);
   const when = lastSuccess ? html`<small>${t("event.updated", { when: relativeTime(new Date(lastSuccess)) })}</small>` : "";
   return html`<li><span>${homepage ? extLink(homepage, text) : text}</span>${when}</li>`;
 }
@@ -39,8 +39,8 @@ export function renderAbout() {
   const paragraphs = String(site.about || site.description || "").split(/\n\s*\n/).filter(Boolean);
   const sources = [...state.sources.values()].map(sourceHtml);
   setHtml(el.viewAbout, html`
-    <h1>${siteName()}</h1>
-    ${paragraphs.map((text) => html`<p>${text}</p>`)}
+    <h1${contentLang()}>${siteName()}</h1>
+    ${paragraphs.map((text) => html`<p${contentLang()}>${text}</p>`)}
     ${site.submitUrl ? html`<h2>${t("about.submit")}</h2><p>${siteLink(site.submitUrl, t("about.submitButton"), "btn")}</p>` : ""}
     ${sources.length ? html`<h2>${t("about.sources")}</h2><ul class="source-list">${sources}</ul>` : ""}
     <h2>${t("about.feedback")}</h2>
