@@ -5,6 +5,7 @@ import { periodStart, stepDay } from "./lib/dates.js";
 import { toggleCategory } from "./lib/filter.js";
 import { debounce } from "./lib/search.js";
 import { $, currentRange, el, nextEventAfterRange, state, todayISO } from "./state.js";
+import { eventSuggestions } from "./ui/event-suggestions.js";
 import { syncFilters, toggleFilterPanel } from "./ui/filter-panel.js";
 import { moveLostFocus } from "./ui/focus.js";
 import { scrollToNow } from "./ui/layout.js";
@@ -134,18 +135,22 @@ const typed = { events: "", places: "" };
 const eventsLabels = { placeholder: "", name: "" };
 let searched = /** @type {keyof typeof typed} */ ("events");
 
-function takeSearch() {
+/** @param {import("./lib/search.js").SearchField} [field] Of the events. */
+function takeSearch(field = "") {
   const text = el.searchInput.value;
   typed[searched] = text;
   if (searched === "places") state.placeSearch = text.trim();
-  else state.search = text.trim().toLowerCase();
+  else Object.assign(state, { search: text.trim(), searchField: field });
   el.searchClear.hidden = !text.trim();
 }
 
-/** @param {string} text */
-function setSearch(text) {
+/**
+ * @param {string} text
+ * @param {import("./lib/search.js").SearchField} [field]
+ */
+function setSearch(text, field) {
   el.searchInput.value = text;
-  takeSearch();
+  takeSearch(field);
 }
 
 /** Turns the search field to what the current view shows. */
@@ -156,7 +161,7 @@ export function syncSearchTarget() {
   const isPlaces = searched === "places";
   el.searchInput.placeholder = isPlaces ? t("search.placesPlaceholder") : eventsLabels.placeholder;
   el.searchInput.setAttribute("aria-label", isPlaces ? t("search.placesLabel") : eventsLabels.name);
-  setSearch(typed[searched]);
+  setSearch(typed[searched], state.searchField);
 }
 
 function redrawSearch() {
@@ -190,39 +195,59 @@ function toggleSearch() {
   else if (state.search || state.placeSearch) {
     // Both: without the field nobody sees what the other view is searched for.
     Object.assign(typed, { events: "", places: "" });
-    Object.assign(state, { search: "", placeSearch: "" });
+    Object.assign(state, { search: "", searchField: "", placeSearch: "" });
     setSearch("");
     redrawSearch();
   }
 }
 
+// Typing in another view leads to the list; a suggestion can also be picked
+// there from the text of an earlier search.
+function openList() {
+  if (state.view !== "list") location.hash = "";
+}
+
+/** @type {import("./ui/event-suggestions.js").Targets} */
+const suggestionTargets = {
+  openPlace: (id) => {
+    setSearch("");
+    showList();
+    syncToolbar();
+    location.hash = `ort/${encodeURIComponent(id)}`;
+  },
+  // A filter instead of a search text. One that is on stays on.
+  filterCategory: (name) => {
+    if (!state.categoriesOn.has(name)) switchCategory(name);
+    setSearch("");
+    openList();
+    applyFilters();
+  },
+  showHits: (text, field) => {
+    setSearch(text, field);
+    openList();
+    syncToolbar();
+    showList();
+  }
+};
+
 function bindSearch() {
   eventsLabels.placeholder = el.searchInput.placeholder;
   eventsLabels.name = el.searchInput.getAttribute("aria-label") ?? "";
   const suggestions = new Suggest(el.searchInput, $("searchSuggest"), {
-    onSubmit: () => searchRedraw.flush(),
-    isOn: () => searched === "events",
-    onPick: ({ type, label }) => {
-      // A type is a category: it becomes a filter instead of a search text.
-      const isCategory = type === "type";
-      if (isCategory) state.categoriesOn.add(label);
-      setSearch(isCategory ? "" : label);
-      suggestions.close();
-      syncToolbar();
-      if (isCategory) applyFilters();
-      else showList();
-    }
+    source: (text) => (searched === "events" ? eventSuggestions(text, suggestionTargets) : []),
+    onSubmit: () => searchRedraw.flush()
   });
   el.searchToggle.addEventListener("click", toggleSearch);
-  // Typed before the app was ready.
+  // Typed before the app was ready: searched for, with suggestions as well.
   setSearch(el.searchInput.value);
+  suggestions.update();
   el.searchInput.addEventListener("input", () => {
     takeSearch();
     searchRedraw.schedule();
     if (el.searchClear.hidden) searchRedraw.flush(); // emptied
     else if (searched === "places") {
       if (state.view === "place") location.hash = "orte";
-    } else if (state.view !== "list") location.hash = "";
+    } else openList();
     suggestions.update();
   });
   el.searchClear.addEventListener("click", () => {
@@ -266,6 +291,12 @@ function bindToolbar() {
   });
 }
 
+/** @param {string} name */
+function switchCategory(name) {
+  const members = (state.groupMembers.get(name) || []).map((c) => c.name);
+  toggleCategory(state.categoriesOn, name, state.categoryGroup, members);
+}
+
 /** @param {Event} e */
 function onPanelClick(e) {
   const target = /** @type {Element} */ (e.target);
@@ -275,10 +306,8 @@ function onPanelClick(e) {
   if (period) setRange(/** @type {import("./lib/dates.js").Period} */ (period), currentRange().from);
   else if (distance) near.toggle(distance);
   else if (category || attr) {
-    if (category) {
-      const members = (state.groupMembers.get(category) || []).map((c) => c.name);
-      toggleCategory(state.categoriesOn, category, state.categoryGroup, members);
-    } else if (!state.attrsOn.delete(/** @type {Attribute} */ (attr))) state.attrsOn.add(/** @type {Attribute} */ (attr));
+    if (category) switchCategory(category);
+    else if (!state.attrsOn.delete(/** @type {Attribute} */ (attr))) state.attrsOn.add(/** @type {Attribute} */ (attr));
     applyFilters({ scroll: false });
   }
 }

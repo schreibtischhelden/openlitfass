@@ -152,7 +152,7 @@ test('a suggestion is picked when the pointer is released on it', async ({ page 
   await page.goto('/');
   const search = page.getByRole('combobox', { name: t('backend.search.label') });
   await search.fill('flohm');
-  const option = page.getByRole('option', { name: `${EVENTS.market} ${t('search.name')} ${t('list.eventCount', { count: 1 })}` });
+  const option = page.getByRole('option', { name: `${EVENTS.market} ${t('list.eventCount', { count: 1 })}` });
 
   await option.hover();
   await page.mouse.down();

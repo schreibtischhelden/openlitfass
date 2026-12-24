@@ -30,6 +30,7 @@ interface AppState {
   site: SiteConfig;
 
   search: string;
+  searchField: import("../web/js/lib/search.js").SearchField;
   categoriesOn: Set<string>;
   attrsOn: Set<import("../web/js/lib/filter.js").Attribute>;
   period: import("../web/js/lib/dates.js").Period;
