@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -110,6 +111,41 @@ func TestServerServesAndSwapsBuilds(t *testing.T) {
 	}
 	if *s.current.Load() == first {
 		t.Error("rebuild should switch to a new directory")
+	}
+}
+
+func TestRebuildDiscardsTheBuildWhenThePoliciesFail(t *testing.T) {
+	// Arrange: a live build, then a failing policy step
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+	if err := s.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	live := *s.current.Load()
+	broken := errors.New("broken policy")
+	s.policiesOf = func(instance.Instance, string, string) (site.Policies, error) {
+		return site.Policies{}, broken
+	}
+
+	// Act
+	err := s.Rebuild()
+
+	// Assert
+	if !errors.Is(err, broken) {
+		t.Errorf("Rebuild = %v, want %v", err, broken)
+	}
+	if got := *s.current.Load(); got != live {
+		t.Errorf("live build = %s, want still %s", got, live)
+	}
+	entries, err := os.ReadDir(s.PublicDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Errorf("%d build directories, want only the live one", len(entries))
+	}
+	if got := s.metrics.builds["failed"]; got != 1 {
+		t.Errorf("failed builds = %d, want 1", got)
 	}
 }
 
@@ -365,11 +401,12 @@ func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventsBefore, _ := os.ReadFile(inst.EventsOutput())
-	var fetchStarted, fetchEnded atomic.Bool
+	fetchStarted := make(chan struct{})
+	var fetchEnded atomic.Bool
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), Interval: time.Hour,
 		FetchSettings: settings.Fetch{AllowPrivateAddresses: true}}
 	s.fetch = func(ctx context.Context, i instance.Instance, c settings.Fetch, now func() time.Time) (app.FetchResult, error) {
-		fetchStarted.Store(true)
+		close(fetchStarted)
 		defer fetchEnded.Store(true)
 		return app.Fetch(ctx, httpfetch.New(), i, c, now, nil)
 	}
@@ -382,9 +419,10 @@ func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
 	defer cancel()
 	runDone := make(chan error, 1)
 	go func() { runDone <- s.Run(ctx, "127.0.0.1:0") }()
-	deadline := time.Now().Add(5 * time.Second)
-	for !fetchStarted.Load() && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
+	select {
+	case <-fetchStarted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the fetch did not start")
 	}
 
 	// Act
@@ -483,10 +521,22 @@ func TestLivezSwitchesOffWithThePublicHealthz(t *testing.T) {
 func TestRunMarksTheServerAsDrainingOnShutdown(t *testing.T) {
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+	listening := make(chan struct{})
+	s.listen = func(ctx context.Context, addr string) (net.Listener, error) {
+		ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
+		if err == nil {
+			close(listening)
+		}
+		return ln, err
+	}
 	ctx, cancel := context.WithCancel(t.Context())
 	runDone := make(chan error, 1)
 	go func() { runDone <- s.Run(ctx, "127.0.0.1:0") }()
-	time.Sleep(200 * time.Millisecond)
+	select {
+	case <-listening:
+	case err := <-runDone:
+		t.Fatalf("Run = %v, want it to listen", err)
+	}
 	if s.draining.Load() {
 		t.Fatal("draining before the shutdown")
 	}

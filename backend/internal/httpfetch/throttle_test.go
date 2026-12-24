@@ -53,9 +53,20 @@ func (c *fakeClock) waits() []time.Duration {
 	return append([]time.Duration(nil), c.slept...)
 }
 
+// ownTransport is a transport no other test shares: httptest.Server.Close
+// closes the idle connections of http.DefaultTransport, also one that a
+// parallel test is about to use.
+func ownTransport(t *testing.T) *http.Transport {
+	t.Helper()
+	tr := &http.Transport{}
+	t.Cleanup(tr.CloseIdleConnections)
+	return tr
+}
+
 // throttledTransport is a fresh politeTransport on clk.
-func throttledTransport(clk *fakeClock) *politeTransport {
-	tr := newPoliteTransport(http.DefaultTransport)
+func throttledTransport(t *testing.T, clk *fakeClock) *politeTransport {
+	t.Helper()
+	tr := newPoliteTransport(ownTransport(t))
 	tr.throttle.now, tr.throttle.sleep = clk.now, clk.sleep
 	return tr
 }
@@ -115,7 +126,7 @@ func TestCrawlDelaySpacesRequestsToAHost(t *testing.T) {
 			// Arrange
 			srv := newSite(t, tt.robots, ok)
 			clk := newFakeClock()
-			tr := throttledTransport(clk)
+			tr := throttledTransport(t, clk)
 
 			// Act: three requests in a row
 			for _, path := range []string{"/a", "/b", "/c"} {
@@ -138,7 +149,7 @@ func TestCrawlDelayCountsFromTheLastStart(t *testing.T) {
 	// Arrange: 4 of the 5 seconds have already passed
 	srv := newSite(t, "User-agent: *\nCrawl-delay: 5\n", ok)
 	clk := newFakeClock()
-	tr := throttledTransport(clk)
+	tr := throttledTransport(t, clk)
 	if err := politeGet(t.Context(), tr, srv.URL+"/a"); err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +172,7 @@ func TestCrawlDelayNotReadWithIgnoreRobots(t *testing.T) {
 	// Arrange
 	srv := newSite(t, "User-agent: *\nCrawl-delay: 5\n", ok)
 	clk := newFakeClock()
-	tr := throttledTransport(clk)
+	tr := throttledTransport(t, clk)
 	ctx := WithRobotsIgnored(t.Context())
 
 	// Act
@@ -180,7 +191,7 @@ func TestCrawlDelayNotReadWithIgnoreRobots(t *testing.T) {
 func TestCrawlDelayBeyondTheTimeLimitFailsAtOnce(t *testing.T) {
 	// Arrange: real clock, a 30 s Crawl-delay and one second left
 	srv := newSite(t, "User-agent: *\nCrawl-delay: 30\n", ok)
-	tr := newPoliteTransport(http.DefaultTransport)
+	tr := newPoliteTransport(ownTransport(t))
 	if err := politeGet(t.Context(), tr, srv.URL+"/a"); err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +339,7 @@ func TestRedirectToTheSameHostDoesNotDeadlock(t *testing.T) {
 		}
 		fmt.Fprint(w, "ok")
 	})
-	tr := newPoliteTransport(http.DefaultTransport)
+	tr := newPoliteTransport(ownTransport(t))
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
@@ -372,7 +383,7 @@ func TestRateLimitBlocksTheHostForTheRun(t *testing.T) {
 				}
 				fmt.Fprint(w, "ok")
 			})
-			tr := throttledTransport(newFakeClock())
+			tr := throttledTransport(t, newFakeClock())
 
 			// Act
 			first := politeGet(t.Context(), tr, srv.URL+"/busy")
@@ -428,7 +439,7 @@ func TestRateLimitIsLiftedInALaterRunAfterRetryAfter(t *testing.T) {
 				fmt.Fprint(w, "ok")
 			})
 			clk := newFakeClock()
-			tr := throttledTransport(clk)
+			tr := throttledTransport(t, clk)
 			if err := politeGet(t.Context(), tr, srv.URL+"/events"); BlockReason(err) != BlockRateLimit {
 				t.Fatalf("setup: err = %v, want rate-limit", err)
 			}

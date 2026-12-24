@@ -241,7 +241,7 @@ func TestCredentialsNeverOverHTTP(t *testing.T) {
 	ctx := WithCredentials(t.Context(), credentialsFor(t, srv))
 
 	// Act
-	_, err := getWith(ctx, &http.Client{Transport: newPoliteTransport(http.DefaultTransport)}, srv.URL+"/feed")
+	_, err := getWith(ctx, &http.Client{Transport: newPoliteTransport(ownTransport(t))}, srv.URL+"/feed")
 
 	// Assert
 	if err != nil {

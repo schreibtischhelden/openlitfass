@@ -12,9 +12,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"openlitfass/backend/internal/config"
+	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/model"
 )
 
@@ -30,7 +32,14 @@ type widgetServer struct {
 func newWidgetServer(t *testing.T) *widgetServer {
 	t.Helper()
 	ws := &widgetServer{}
-	day := time.Now().AddDate(0, 0, 2).Format("02.01.2006")
+	ws.Server = httptest.NewServer(ws.handler())
+	t.Cleanup(ws.Close)
+	return ws
+}
+
+// handler is the widget of ws.
+func (ws *widgetServer) handler() http.Handler {
+	day := testNow.AddDate(0, 0, 2).Format("02.01.2006")
 	mux := http.NewServeMux()
 	mux.HandleFunc("/list", func(w http.ResponseWriter, r *http.Request) {
 		ws.record(r)
@@ -58,9 +67,7 @@ func newWidgetServer(t *testing.T) *widgetServer {
 		ws.record(r)
 		fmt.Fprint(w, `{"data": [{"id": 21063490}, {"id": 21063491}, {"id": 21063490}]}`)
 	})
-	ws.Server = httptest.NewServer(mux)
-	t.Cleanup(ws.Close)
-	return ws
+	return mux
 }
 
 func (ws *widgetServer) record(r *http.Request) {
@@ -96,7 +103,7 @@ func stepConfig(t *testing.T, src string) config.Source {
 
 func titles(t *testing.T, cfg config.Source) []string {
 	t.Helper()
-	return titlesWith(t, cfg, runAt(liveClock))
+	return titlesWith(t, cfg, runAt(testClock))
 }
 
 // titlesWith is titles with the sources of run.
@@ -138,7 +145,7 @@ func TestStepsCollectIDsAndBatch(t *testing.T) {
 	if want := "Event ev_1,Event ev_2,Event ev_3"; strings.Join(got, ",") != want {
 		t.Errorf("titles = %v, want %s", got, want)
 	}
-	now := time.Now().In(testLoc) // the instance's day, as baseVars uses
+	now := testNow
 	today := now.Format("2006-01-02")
 	until := now.AddDate(0, 0, 10).Format("2006-01-02")
 	want := []string{
@@ -234,7 +241,7 @@ func TestStepsErrors(t *testing.T) {
 			cfg := stepConfig(t, tc.src)
 
 			// Act
-			_, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(t.Context())
+			_, err := newStepSource(cfg, newTypedSource, runAt(testClock)).Fetch(t.Context())
 
 			// Assert
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -280,33 +287,53 @@ const pacedWidgetConfig = `{
   "forEach": { "var": "ids", "param": "object[]", "batch": 1 },` + widgetItemFields + `
 }`
 
+// inMemory is a transport that lets h answer without a network, which a
+// synctest bubble could not wait for.
+func inMemory(h http.Handler) http.RoundTripper {
+	return roundTripper(func(req *http.Request) (*http.Response, error) {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		resp := rec.Result()
+		resp.Request = req
+		return resp, nil
+	})
+}
+
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (f roundTripper) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
 func TestStepsRequestDelaySpacesRequests(t *testing.T) {
-	// Arrange
-	ws := newWidgetServer(t)
-	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource, runAt(liveClock))
-	s.delay = 80 * time.Millisecond
+	synctest.Test(t, func(t *testing.T) {
+		// Arrange: the delay passes on the bubble's clock
+		ws := &widgetServer{}
+		const site = "http://widget.example"
+		run := runAt(testClock, httpfetch.WithTransport(inMemory(ws.handler())))
+		s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, site, site, "x=1")), newTypedSource, run)
+		s.delay = 80 * time.Millisecond
 
-	// Act
-	evs, err := s.Fetch(t.Context())
+		// Act
+		evs, err := s.Fetch(t.Context())
 
-	// Assert
-	if err != nil || len(evs) != 3 {
-		t.Fatalf("got %d events, err %v; want 3 events", len(evs), err)
-	}
-	if len(ws.times) != 4 {
-		t.Fatalf("requests = %v, want the list and three item requests", ws.requests)
-	}
-	for i := 1; i < len(ws.times); i++ {
-		if gap := ws.times[i].Sub(ws.times[i-1]); gap < s.delay-10*time.Millisecond {
-			t.Errorf("request %d started %s after the previous one, want at least %s", i+1, gap, s.delay)
+		// Assert
+		if err != nil || len(evs) != 3 {
+			t.Fatalf("got %d events, err %v; want 3 events", len(evs), err)
 		}
-	}
+		if len(ws.times) != 4 {
+			t.Fatalf("requests = %v, want the list and three item requests", ws.requests)
+		}
+		for i := 1; i < len(ws.times); i++ {
+			if gap := ws.times[i].Sub(ws.times[i-1]); gap < s.delay {
+				t.Errorf("request %d started %s after the previous one, want at least %s", i+1, gap, s.delay)
+			}
+		}
+	})
 }
 
 func TestStepsRequestTimeoutAppliesPerRequest(t *testing.T) {
 	// Arrange
 	ws := newWidgetServer(t)
-	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "slowFor=500ms&slowID=ev_2")), newTypedSource, runAt(liveClock))
+	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "slowFor=500ms&slowID=ev_2")), newTypedSource, runAt(testClock))
 	s.delay = time.Millisecond
 	s.requestTimeout = 150 * time.Millisecond
 
@@ -329,7 +356,7 @@ func TestStepsRequestTimeoutAppliesPerRequest(t *testing.T) {
 func TestStepsRequestDelayStopsWhenContextEnds(t *testing.T) {
 	// Arrange
 	ws := newWidgetServer(t)
-	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource, runAt(liveClock))
+	s := newStepSource(stepConfig(t, fmt.Sprintf(pacedWidgetConfig, ws.URL, ws.URL, "x=1")), newTypedSource, runAt(testClock))
 	s.delay = 5 * time.Second
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
@@ -349,11 +376,11 @@ func TestStepsRequestDelayStopsWhenContextEnds(t *testing.T) {
 
 func TestNewStepSourcePacing(t *testing.T) {
 	t.Parallel()
-	paced := newStepSource(config.Source{RequestDelaySeconds: 5, TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
+	paced := newStepSource(config.Source{RequestDelaySeconds: 5, TimeoutSeconds: 30}, newTypedSource, runAt(testClock))
 	if paced.delay != 5*time.Second || paced.requestTimeout != 30*time.Second {
 		t.Errorf("delay %s, request timeout %s; want 5s and 30s", paced.delay, paced.requestTimeout)
 	}
-	plain := newStepSource(config.Source{TimeoutSeconds: 30}, newTypedSource, runAt(liveClock))
+	plain := newStepSource(config.Source{TimeoutSeconds: 30}, newTypedSource, runAt(testClock))
 	if plain.delay != 0 || plain.requestTimeout != 0 {
 		t.Errorf("without requestDelaySeconds: delay %s, request timeout %s; want none", plain.delay, plain.requestTimeout)
 	}
@@ -377,7 +404,7 @@ func TestAllRunsPacedSourcesLast(t *testing.T) {
 
 	// Act
 	loaded, _ := Load(dir, nil)
-	all := All(loaded, filepath.Join(dir, "inbox"), filepath.Join(dir, "holidays.json"), runAt(liveClock))
+	all := All(loaded, filepath.Join(dir, "inbox"), filepath.Join(dir, "holidays.json"), runAt(testClock))
 
 	// Assert
 	var names []string
@@ -461,7 +488,7 @@ func TestStepsMonthPagedICal(t *testing.T) {
 	// request; a daily series shows up in every month page.
 	var mu sync.Mutex
 	var requests []string
-	tomorrow := time.Now().In(testLoc).AddDate(0, 0, 1).Format("20060102")
+	tomorrow := testNow.AddDate(0, 0, 1).Format("20060102")
 	mux := http.NewServeMux()
 	mux.HandleFunc("/feed/", func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -482,7 +509,7 @@ func TestStepsMonthPagedICal(t *testing.T) {
   "daysAhead": 70,
   "forEach": { "var": "months" }
 }`)
-	months := windowMonths(time.Now().In(testLoc), time.Now().In(testLoc).AddDate(0, 0, 70))
+	months := windowMonths(testNow, testNow.AddDate(0, 0, 70))
 
 	// Act
 	got := titles(t, cfg)
@@ -517,7 +544,7 @@ func TestStepsMonthPagedICalNewUIDPerMonth(t *testing.T) {
 	// weekly series under another UID, starting at that month's first
 	// date and with the same RRULE.
 	loc := testLoc
-	now := time.Now().In(loc)
+	now := testNow
 	first := time.Date(now.Year(), now.Month(), now.Day(), 19, 0, 0, 0, loc).AddDate(0, 0, 1)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/feed/", func(w http.ResponseWriter, r *http.Request) {
@@ -543,7 +570,7 @@ func TestStepsMonthPagedICalNewUIDPerMonth(t *testing.T) {
 }`)
 
 	// Act
-	events, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(t.Context())
+	events, err := newStepSource(cfg, newTypedSource, runAt(testClock)).Fetch(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -592,7 +619,7 @@ func TestStepsCollectMonthsIsRefused(t *testing.T) {
   "url": "`+ws.URL+`/items?object[]={year}", "forEach": {"var": "months"},`+widgetItemFields+`}`)
 
 	// Act
-	_, err := newStepSource(cfg, newTypedSource, runAt(liveClock)).Fetch(t.Context())
+	_, err := newStepSource(cfg, newTypedSource, runAt(testClock)).Fetch(t.Context())
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "built in") {
@@ -600,38 +627,40 @@ func TestStepsCollectMonthsIsRefused(t *testing.T) {
 	}
 }
 func TestPacerWaitsForTheLongerCrawlDelay(t *testing.T) {
-	// Arrange: requestDelaySeconds would allow the request now, the host's
-	// Crawl-delay only in 80 ms; each request has 60 ms of its own
-	ready := time.Now().Add(80 * time.Millisecond)
-	p := &pacer{delay: 10 * time.Millisecond, timeout: 60 * time.Millisecond,
-		readyAt: func(context.Context, string) time.Time { return ready }}
-	var started time.Time
-	var left time.Duration
+	synctest.Test(t, func(t *testing.T) {
+		// Arrange: requestDelaySeconds would allow the request now, the host's
+		// Crawl-delay only in 80 ms; each request has 60 ms of its own
+		ready := time.Now().Add(80 * time.Millisecond)
+		p := &pacer{delay: 10 * time.Millisecond, timeout: 60 * time.Millisecond,
+			readyAt: func(context.Context, string) time.Time { return ready }}
+		var started time.Time
+		var left time.Duration
 
-	// Act
-	err := p.do(t.Context(), "https://example.org/", func(ctx context.Context) error {
-		started = time.Now()
-		deadline, _ := ctx.Deadline()
-		left = time.Until(deadline)
-		return nil
+		// Act
+		err := p.do(t.Context(), "https://example.org/", func(ctx context.Context) error {
+			started = time.Now()
+			deadline, _ := ctx.Deadline()
+			left = time.Until(deadline)
+			return nil
+		})
+
+		// Assert
+		if err != nil {
+			t.Fatal(err)
+		}
+		if started.Before(ready) {
+			t.Errorf("request started %s before the host allowed it", ready.Sub(started))
+		}
+		if left < 40*time.Millisecond {
+			t.Errorf("request had %s of its time limit left, want the wait not to count", left)
+		}
 	})
-
-	// Assert
-	if err != nil {
-		t.Fatal(err)
-	}
-	if started.Before(ready) {
-		t.Errorf("request started %s before the host allowed it", ready.Sub(started))
-	}
-	if left < 40*time.Millisecond {
-		t.Errorf("request had %s of its time limit left, want the wait not to count", left)
-	}
 }
 
 func TestStepsFailedRequestIsLoggedOnlyWhenPartialResultsAreKept(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	day := time.Now().AddDate(0, 0, 2).Format("02.01.2006")
+	day := testNow.AddDate(0, 0, 2).Format("02.01.2006")
 	mux := http.NewServeMux()
 	mux.HandleFunc("/list", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, `<a class="more" href="/detail/1">1</a><a class="more" href="/detail/2">2</a>`)
@@ -657,7 +686,7 @@ func TestStepsFailedRequestIsLoggedOnlyWhenPartialResultsAreKept(t *testing.T) {
 
 	t.Run("partial results: logged once here", func(t *testing.T) {
 		l, buf := captureLog()
-		run := runAt(liveClock)
+		run := runAt(testClock)
 		run.Log = l
 
 		// Act
@@ -674,7 +703,7 @@ func TestStepsFailedRequestIsLoggedOnlyWhenPartialResultsAreKept(t *testing.T) {
 
 	t.Run("nothing kept: returned, not logged", func(t *testing.T) {
 		l, buf := captureLog()
-		run := runAt(liveClock)
+		run := runAt(testClock)
 		run.Log = l
 		cfg := build("?fail=all")
 

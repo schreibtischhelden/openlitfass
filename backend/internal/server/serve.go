@@ -107,6 +107,9 @@ type Server struct {
 	listen func(ctx context.Context, addr string) (net.Listener, error)
 	after  func(time.Duration) <-chan time.Time
 
+	// policiesOf replaces site.PoliciesOf in tests.
+	policiesOf func(instance.Instance, string, string) (site.Policies, error)
+
 	// fetch replaces app.Fetch in tests.
 	fetch func(context.Context, instance.Instance, settings.Fetch, func() time.Time) (app.FetchResult, error)
 	// client makes the requests of every fetch run, so its per-host state
@@ -158,29 +161,10 @@ func (s *Server) Rebuild() error {
 		return fmt.Errorf("create build directory: %w", err)
 	}
 	dir := filepath.Join(s.PublicDir, "build-"+time.Now().UTC().Format("20060102T150405.000000000"))
-	if err := site.Build(s.Instance, s.WebDir, dir, s.Options, s.clock(), s.log()); err != nil {
-		if err := os.RemoveAll(dir); err != nil {
-			s.log().Warn("failed build not removed", slog.String("dir", dir), logging.Err(err))
-		}
-		s.mu.Lock()
-		s.metrics.init()
-		s.metrics.builds["failed"]++
-		s.mu.Unlock()
-		return fmt.Errorf("build site: %w", err)
-	}
-	if old := s.current.Load(); old != nil {
-		if err := keepModTimes(*old, dir); err != nil {
-			// The other files have the time of this build: sent again, not stale.
-			s.log().Warn("modification times not all kept", slog.String("dir", dir), logging.Err(err))
-		}
-	}
-	if err := precompress(dir); err != nil {
-		// The files without a .gz version are served as they are.
-		s.log().Warn("build not fully compressed", slog.String("dir", dir), logging.Err(err))
-	}
-	policies, err := site.PoliciesOf(s.Instance, s.WebDir, dir)
+	policies, err := s.buildInto(dir)
 	if err != nil {
-		return fmt.Errorf("content security policy: %w", err)
+		s.discardBuild(dir)
+		return err
 	}
 	s.policies.Store(&policies)
 	old := s.current.Swap(&dir)
@@ -209,6 +193,44 @@ func (s *Server) Rebuild() error {
 	}
 	s.cleanupStale(dir)
 	return nil
+}
+
+// buildInto builds the site into dir, ready to be served, and returns its
+// policies.
+func (s *Server) buildInto(dir string) (site.Policies, error) {
+	if err := site.Build(s.Instance, s.WebDir, dir, s.Options, s.clock(), s.log()); err != nil {
+		return site.Policies{}, fmt.Errorf("build site: %w", err)
+	}
+	if old := s.current.Load(); old != nil {
+		if err := keepModTimes(*old, dir); err != nil {
+			// The other files have the time of this build: sent again, not stale.
+			s.log().Warn("modification times not all kept", slog.String("dir", dir), logging.Err(err))
+		}
+	}
+	if err := precompress(dir); err != nil {
+		// The files without a .gz version are served as they are.
+		s.log().Warn("build not fully compressed", slog.String("dir", dir), logging.Err(err))
+	}
+	policiesOf := s.policiesOf
+	if policiesOf == nil {
+		policiesOf = site.PoliciesOf
+	}
+	policies, err := policiesOf(s.Instance, s.WebDir, dir)
+	if err != nil {
+		return site.Policies{}, fmt.Errorf("content security policy: %w", err)
+	}
+	return policies, nil
+}
+
+// discardBuild removes the directory of a failed build and counts it.
+func (s *Server) discardBuild(dir string) {
+	if err := os.RemoveAll(dir); err != nil {
+		s.log().Warn("failed build not removed", slog.String("dir", dir), logging.Err(err))
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.metrics.init()
+	s.metrics.builds["failed"]++
 }
 
 // removeBuild deletes a build directory, but only one site.Build created.
