@@ -130,6 +130,8 @@ test.describe('overview map', () => {
     // Back from a place the map is there again.
     await page.getByRole('button', { name: t('place.all'), exact: true }).click();
     await page.locator('.place-card').first().click();
+    // The chip in the list has the same name as the way back.
+    await expect(page.getByRole('heading', { level: 1, name: 'Marktplatz' })).toBeVisible();
     await page.getByRole('button', { name: t('place.all'), exact: true }).click();
     await expect(map).toBeVisible();
   });
