@@ -1,7 +1,7 @@
 /* openLitfass – map snippet on request
    A placeholder .map-snippet[data-lat][data-lon] loads map tiles from
    OpenStreetMap only after a click on its button. Before that no request goes
-   to a third party. The tiles are plain images (no iframe, no library);
+   to a third party. The route is offered together with the map only. The tiles are plain images (no iframe, no library);
    crossorigin="anonymous" leaves out cookies in both directions. Used by the
    app and the static pages. The setting "maps" (device-settings.js) can also load
    the map at once or leave it out. */
@@ -10,6 +10,7 @@ import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { fillHtml, html, setHtml } from "../lib/html.js";
 import { moveLostFocus } from "./focus.js";
+import { extLink } from "./links.js";
 
 const TILE = "https://tile.openstreetmap.org/";
 const COPYRIGHT = html`<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>`;
@@ -63,6 +64,15 @@ function tilesAround(lat, lon) {
 const tileHtml = (/** @type {{ src: string }} */ { src }) => html`<img src="${src}" alt="" width="256" height="256"
   crossorigin="anonymous" referrerpolicy="strict-origin-when-cross-origin">`;
 
+// Directions to the point; the start is entered there.
+/**
+ * @param {number} lat
+ * @param {number} lon
+ */
+function routeUrl(lat, lon) {
+  return `https://www.openstreetmap.org/directions?to=${encodeURIComponent(`${lat},${lon}`)}#map=${ZOOM}/${lat}/${lon}`;
+}
+
 /** @param {Element} box */
 function show(box) {
   const lat = parseFloat(box.getAttribute("data-lat") ?? "");
@@ -73,7 +83,8 @@ function show(box) {
   setHtml(box, html`
     <div class="map-snippet__map" role="img" aria-label="${t("map.label")}${label ? `: ${label}` : ""}">
       <div class="map-snippet__tiles">${tiles.map(tileHtml)}</div>${PIN}</div>
-    <p class="map-snippet__credit">${fillHtml(t("map.credit"), { link: COPYRIGHT })}</p>`);
+    <p class="map-snippet__credit">${fillHtml(t("map.credit"), { link: COPYRIGHT })}</p>
+    ${extLink(routeUrl(lat, lon), t("map.route"), "btn map-snippet__route")}`);
   // Not as style attributes: the Content-Security-Policy blocks those.
   /** @type {NodeListOf<HTMLImageElement>} */ (box.querySelectorAll(".map-snippet__tiles img")).forEach((img, i) => {
     img.style.left = `${tiles[i].left}px`;

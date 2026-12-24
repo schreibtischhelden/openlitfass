@@ -28,6 +28,19 @@
 .facts li { display: flex; gap: var(--space-2); align-items: flex-start; }
 .facts svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--color-primary-text); margin-top: calc((var(--leading-normal) * 1em - 20px) / 2); }
 .facts small { display: block; color: var(--color-text-muted); }
+/* Labelled facts of an event: icon and label, next to them the value. */
+.fact-list {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  gap: var(--space-3) var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+.fact-list > div { display: contents; }
+.fact-list dt { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-sm); line-height: calc(var(--leading-normal) * var(--text-base)); color: var(--color-text-muted); }
+.fact-list dt svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--color-primary-text); margin-top: calc((var(--leading-normal) * var(--text-base) - 20px) / 2); }
+.fact-list dd { margin: 0; overflow-wrap: anywhere; }
+.fact-line { display: block; }
+.fact-list small { color: var(--color-text-muted); }
 .place-origins { margin: 0 0 var(--space-4); }
 .place-origin { display: block; color: var(--color-text-muted); font-size: var(--text-sm); }
 .origin-unconfirmed { font-weight: 600; color: var(--color-text); }
@@ -134,6 +147,7 @@
 }
 .map-snippet__pin circle { fill: var(--color-map-pin-outline); stroke: none; }
 .map-snippet__credit { margin: var(--space-1) 0 0; font-size: var(--text-xs); color: var(--color-text-muted); text-align: right; }
+.map-snippet__route { margin-top: var(--space-2); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .map-snippet__tiles img { filter: brightness(0.85) contrast(0.95); }
 }

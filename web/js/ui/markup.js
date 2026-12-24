@@ -1,18 +1,15 @@
 /* openLitfass – small pieces of markup used in several places
    Parameters called "content" take markup or text; text is escaped. */
 import { t } from "../i18n.js";
-import { ICON, svg } from "../icons.js";
+import { svg } from "../icons.js";
 import { html, isExternal, safeUrl } from "../lib/html.js";
 import { mountImages } from "./image.js";
+import { contentTag, extLink } from "./links.js";
 import { mountMaps } from "./map.js";
 
+export { extLink };
+
 const classAttr = (/** @type {string | undefined} */ className) => (className ? html` class="${className}"` : "");
-
-// build-site sets data-content-lang on the pages of another interface language
-// than that of the content.
-const contentTag = () => globalThis.document?.documentElement?.dataset.contentLang;
-
-const pageLang = () => (contentTag() ? html` lang="${document.documentElement.lang}"` : "");
 
 /**
  * Marks an element whose text comes from the instance with its language, on a
@@ -37,21 +34,6 @@ export function contentLang() {
 export function inContent(content) {
   const lang = contentLang();
   return lang && content ? html`<span${lang}>${content}</span>` : content;
-}
-
-
-/**
- * Link to another site: opens a new tab and says so, visibly and for screen
- * readers.
- *
- * @param {string} url
- * @param {import("../lib/html.js").Html | string} content
- * @param {string} [className]
- * @returns {import("../lib/html.js").Html}
- */
-export function extLink(url, content, className) {
-  return html`<a${classAttr(className)} href="${safeUrl(url)}" target="_blank" rel="noopener">${
-    content}<span class="ext-icon">${svg(ICON.external)}</span><span class="sr-only"${pageLang()}> ${t("common.newTab")}</span></a>`;
 }
 
 /**
@@ -83,6 +65,19 @@ export function siteLink(url, content, className) {
  * @returns {import("../lib/html.js").Html}
  */
 export function fact(paths, content) { return html`<li>${svg(paths)}<div>${content}</div></li>`; }
+
+/**
+ * One labelled line of a list of facts (<dl class="fact-list">). The icon is
+ * decoration, the label carries the meaning.
+ *
+ * @param {string[]} paths Icon.
+ * @param {string} label
+ * @param {import("../lib/html.js").Html | string | (import("../lib/html.js").Html | string)[]} content
+ * @returns {import("../lib/html.js").Html}
+ */
+export function labelledFact(paths, label, content) {
+  return html`<div><dt>${svg(paths)}${label}</dt><dd>${content}</dd></div>`;
+}
 
 /**
  * @param {string} kind The value goes into data-<kind>.
