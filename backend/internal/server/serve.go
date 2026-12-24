@@ -4,6 +4,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -348,10 +349,11 @@ func (s *Server) publicServer(ln net.Listener) (*http.Server, net.Listener) {
 	return srv, limiter.listener(ln)
 }
 
-// errorText is the text of a 503 in the language of the instance. Without a
+// errorText is the text of a 503 in the language of the site, which
+// site.Build resolves in the same way. Without a
 // catalogue, which every build needs too, it is the general one.
 func (s *Server) errorText(key string) string {
-	texts, err := i18n.Load(s.WebDir, s.Instance.Config.Language)
+	texts, err := i18n.Load(s.WebDir, cmp.Or(s.Options.Language, s.Instance.Config.Language, instance.DefaultLanguage))
 	if err != nil {
 		s.log().Warn("no texts for error messages", logging.Err(err))
 		return http.StatusText(http.StatusServiceUnavailable)
