@@ -23,7 +23,7 @@ import (
 
 // Base is the language every chain of fallbacks ends with. It has to be the
 // same as BASE in web/js/i18n.js.
-const Base = "de"
+const Base = "en"
 
 // Dir is the directory of the catalogues below the web directory.
 const Dir = "locales"

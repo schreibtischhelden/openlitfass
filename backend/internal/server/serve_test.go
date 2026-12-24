@@ -38,7 +38,7 @@ func testInstance(t *testing.T) (instance.Instance, string) {
 		filepath.Join(instDir, "instance.json"):       `{"name":"test.events"}`,
 		filepath.Join(instDir, "data", "events.json"): `{"events":[]}`,
 		filepath.Join(web, "index.html"):              `<html><title>{{.Title}}</title>{{.Logo}}</html>`,
-		filepath.Join(web, "locales", "de.json"):      `{"backend.server.building":"Gleich da."}`,
+		filepath.Join(web, "locales", "en.json"):      `{"backend.server.building":"Just a moment."}`,
 		filepath.Join(web, "logo.svg"):                `<svg></svg>`,
 		filepath.Join(web, "sw.js"):                   `const CACHE = "x-__BUILD_ID__";`,
 		filepath.Join(web, "js", "app.js"):            `// app`,
@@ -68,7 +68,7 @@ func TestServerServesAndSwapsBuilds(t *testing.T) {
 	h := s.Handler()
 
 	before := get(t, h, "/")
-	if body, _ := io.ReadAll(before.Body); before.StatusCode != http.StatusServiceUnavailable || string(body) != "Gleich da.\n" {
+	if body, _ := io.ReadAll(before.Body); before.StatusCode != http.StatusServiceUnavailable || string(body) != "Just a moment.\n" {
 		t.Errorf("before the first build: %d %q, want 503 with the text of the catalogue", before.StatusCode, body)
 	}
 

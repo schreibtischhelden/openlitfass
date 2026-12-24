@@ -188,3 +188,33 @@ func FuzzParseHours(f *testing.F) {
 		View(rules, german)
 	})
 }
+
+func TestHoursViewInEnglish(t *testing.T) {
+	// Arrange
+	english, err := i18n.Load(filepath.Join("..", "..", "..", "web"), "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, err := Parse("Mo-Fr 10:00-18:00; Sa 22:00-02:00; PH off; Dec 24-26 off; 2026 Dec 31 10:00-14:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	got := View(rules, english)
+
+	// Assert
+	want := []Period{
+		{Rows: []Row{
+			{Days: "Mon–Fri", Times: "10:00–18:00"},
+			{Days: "Sat", Times: "22:00–2:00"},
+			{Days: "Sun", Times: "closed"},
+			{Days: "Public holidays", Times: "closed"},
+		}},
+		{Title: "24–26 December", Dates: []DateRange{{From: 1224, To: 1226}}, Rows: []Row{{Times: "closed"}}},
+		{Title: "31 December 2026", Dates: []DateRange{{Year: 2026, From: 1231, To: 1231}}, Rows: []Row{{Times: "10:00–14:00"}}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}

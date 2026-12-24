@@ -11,7 +11,7 @@
    Any other language is loaded when it is needed, see loadLanguage. */
 
 /** Last language of every chain; the same as Base in backend/internal/i18n. */
-export const BASE = "de";
+export const BASE = "en";
 
 /** @typedef {Record<string, string>} Texts */
 /** @typedef {(key: string, params?: Record<string, string | number>) => string} Translate */
@@ -87,6 +87,17 @@ function pageTexts() {
   return { locale: validLocale(element.dataset.locale), texts: JSON.parse(element.textContent) };
 }
 
+/**
+ * The locale Intl formats in. The English of the interface is British, but
+ * Intl reads a bare "en" as American, and the static pages use the one English
+ * catalogue for every variant.
+ *
+ * @param {string} tag
+ */
+export function formatLocale(tag) {
+  return /^en\b/i.test(tag) ? "en-GB" : tag;
+}
+
 /** @param {string} [tag] From instance.json, so it may be no language tag. */
 function validLocale(tag) {
   try {
@@ -99,7 +110,7 @@ function validLocale(tag) {
 const page = pageTexts();
 
 /** Locale for Intl. */
-export const locale = page.locale;
+export const locale = formatLocale(page.locale);
 
 /**
  * Text for a key. The result is plain text: escape it, or the parameters,

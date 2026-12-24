@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { BASE, createTranslator, fallbacks, loadLanguage, t } from "./i18n.js";
+import { BASE, createTranslator, fallbacks, formatLocale, loadLanguage, t } from "./i18n.js";
 
 const web = path.join(import.meta.dirname, "..");
 const read = (file) => fs.readFileSync(path.join(web, file), "utf8");
@@ -90,8 +90,8 @@ test("t gives the key when there is no text", () => {
 });
 
 test("fallbacks go from the variant to its language to the base language", () => {
-  assert.deepEqual(fallbacks("en-x-pirate"), ["en-x-pirate", "en", BASE]);
-  assert.deepEqual(fallbacks("de-Latn-AT"), ["de-latn-at", "de-latn", "de"]);
+  assert.deepEqual(fallbacks("en-x-pirate"), ["en-x-pirate", "en"]);
+  assert.deepEqual(fallbacks("de-Latn-AT"), ["de-latn-at", "de-latn", "de", BASE]);
   assert.deepEqual(fallbacks(BASE), [BASE]);
   assert.deepEqual(fallbacks("den"), ["den", BASE]);
 });
@@ -114,4 +114,8 @@ test("loadLanguage stays with the base language as a whole without any texts", a
 
 test("loadLanguage fails when a file cannot be loaded", async () => {
   await assert.rejects(loadLanguage("fr", async () => { throw new TypeError("offline"); }), /offline/);
+});
+
+test("formatLocale reads any English as British", () => {
+  assert.deepEqual(["en", "en-US", "en-x-pirate", "de-AT"].map(formatLocale), ["en-GB", "en-GB", "en-GB", "de-AT"]);
 });

@@ -27,8 +27,8 @@ func webWith(t *testing.T, files map[string]string) string {
 
 func TestLookupChain(t *testing.T) {
 	for tag, want := range map[string][]string{
-		"en-x-pirate": {"en-x-pirate", "en", Base},
-		"de-Latn-AT":  {"de-latn-at", "de-latn", "de"},
+		"en-x-pirate": {"en-x-pirate", "en"},
+		"de-Latn-AT":  {"de-latn-at", "de-latn", "de", Base},
 		"den":         {"den", Base},
 		Base:          {Base},
 		"":            {Base},
@@ -118,6 +118,24 @@ func TestGermanDates(t *testing.T) {
 		c.ShortDate(day):   "Sa 6.3.",
 		c.NumericDate(day): "06.03.2027",
 		c.DateAndTime(day): "06.03.2027, 09:05",
+	} {
+		if got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
+func TestEnglishDates(t *testing.T) {
+	c, err := Load(webDir, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2027, time.March, 6, 9, 5, 0, 0, time.UTC)
+	for got, want := range map[string]string{
+		c.LongDate(day):    "Saturday 6 March 2027",
+		c.ShortDate(day):   "Sat 6/3",
+		c.NumericDate(day): "06/03/2027",
+		c.DateAndTime(day): "06/03/2027, 09:05",
 	} {
 		if got != want {
 			t.Errorf("got %q, want %q", got, want)

@@ -17,7 +17,7 @@
 <meta property="og:site_name" content="{{.Name}}">
 <meta property="og:title" content="{{.Title}}">
 {{if .Description}}<meta property="og:description" content="{{.Description}}">{{end}}
-<meta property="og:locale" content="de_DE">
+<meta property="og:locale" content="{{t "backend.ogLocale"}}">
 <meta name="twitter:card" content="summary">
 <link rel="manifest" href="manifest.webmanifest">
 {{if .Feeds}}<link rel="alternate" type="text/calendar" title="{{.Name}} (iCalendar)" href="kalender/alle.ics">{{end}}

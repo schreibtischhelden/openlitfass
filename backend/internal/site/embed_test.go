@@ -27,7 +27,7 @@ func embedInstance(t *testing.T) (instance.Instance, string, string) {
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
 	day := func(n int) string { return testNow.AddDate(0, 0, n).Format("2006-01-02") }
-	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","language":"de","baseUrl":"https://example.org"}`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
 	  {"id":"film-1","title":"Film <am> Hof","category":"Kino","date":"`+day(1)+`","startTime":"20:00","location":{"name":"KINO Hof"},"price":{"free":true,"amount":null},"cancelled":true},
 	  {"id":"markt-1","title":"Markt","category":"Markt","date":"`+day(1)+`","location":{"name":"Platz"},"price":{"free":false,"amount":null}},

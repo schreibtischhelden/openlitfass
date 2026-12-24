@@ -28,6 +28,7 @@ func TestBuildUsesTheResolvedLanguage(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			// Arrange
 			inst, webDir, out := embedInstance(t)
+			inst.Config.Language = "" // as in an instance.json without it
 
 			// Act
 			err := Build(inst, webDir, out, tt.opts, fixedNow, nil)
