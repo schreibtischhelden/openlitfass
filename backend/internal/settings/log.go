@@ -36,6 +36,14 @@ func (s Settings) LogConflicts(l *slog.Logger) {
 	}
 }
 
+// LogOddContacts warns about every contact that is neither a URL nor a
+// mailto: address.
+func (s Settings) LogOddContacts(l *slog.Logger) {
+	for _, from := range s.OddContacts {
+		l.Warn("user-agent contact should be a URL or a mailto: address, without spaces or brackets", slog.String("from", from))
+	}
+}
+
 // Logger returns the logger of the resolved format and level, writing to w.
 func (s Settings) Logger(w io.Writer) *slog.Logger {
 	return logging.New(w, s.LogFormat.Value, s.LogLevel.Value)

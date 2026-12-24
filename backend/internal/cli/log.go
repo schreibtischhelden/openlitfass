@@ -38,5 +38,6 @@ func StartLogging(s settings.Settings, w io.Writer) *slog.Logger {
 // from instance.json, after the command's own first line.
 func LogSettings(l *slog.Logger, s settings.Settings) {
 	l.Info("settings", slog.String("effective", s.String()))
+	s.LogOddContacts(l)
 	s.LogConflicts(l)
 }
