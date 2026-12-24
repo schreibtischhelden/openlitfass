@@ -4,7 +4,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"strings"
 
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/logging"
@@ -37,41 +36,12 @@ func (s Settings) LogConflicts(l *slog.Logger) {
 	}
 }
 
-// Ignored is a configured value that is not used.
-type Ignored struct {
-	Source string // the OL_ variable or "instance.json <field>"
-	Value  string // shortened, without user information
-	Reason string // what is accepted
-}
-
-// LogIgnored warns about every value that was left out.
-func (s Settings) LogIgnored(l *slog.Logger) {
-	for _, i := range s.Ignored {
-		l.Warn("user-agent contact ignored",
-			slog.String("from", i.Source), slog.String("value", i.Value),
-			slog.String("reason", i.Reason))
+// LogOddContacts warns about every contact that is neither a URL nor a
+// mailto: address.
+func (s Settings) LogOddContacts(l *slog.Logger) {
+	for _, from := range s.OddContacts {
+		l.Warn("user-agent contact should be a URL or a mailto: address, without spaces or brackets", slog.String("from", from))
 	}
-}
-
-// maxExcerpt is how much of a refused value the log repeats, in characters.
-const maxExcerpt = 40
-
-// excerpt is the beginning of value for the log, with the user information
-// of a URL (which may be a password or token) masked.
-func excerpt(value string) string {
-	if scheme, rest, ok := strings.Cut(value, "://"); ok {
-		end := strings.IndexAny(rest, "/?#")
-		if end < 0 {
-			end = len(rest)
-		}
-		if at := strings.LastIndex(rest[:end], "@"); at >= 0 {
-			value = scheme + "://xxxxx" + rest[at:]
-		}
-	}
-	if r := []rune(value); len(r) > maxExcerpt {
-		return string(r[:maxExcerpt]) + "…"
-	}
-	return value
 }
 
 // Logger returns the logger of the resolved format and level, writing to w.

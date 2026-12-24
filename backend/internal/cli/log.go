@@ -34,10 +34,10 @@ func StartLogging(s settings.Settings, w io.Writer) *slog.Logger {
 	return logger
 }
 
-// LogSettings logs the effective settings, the values that are ignored and
-// the OL_ variables that differ from instance.json, after the command's own first line.
+// LogSettings logs the effective settings and the OL_ variables that differ
+// from instance.json, after the command's own first line.
 func LogSettings(l *slog.Logger, s settings.Settings) {
 	l.Info("settings", slog.String("effective", s.String()))
-	s.LogIgnored(l)
+	s.LogOddContacts(l)
 	s.LogConflicts(l)
 }
