@@ -1,14 +1,14 @@
 {{template "top" .}}
     <section class="view">
-      <h1 class="static-title">Orte</h1>
-      <p class="result-count">Stand {{.Generated}} · <a href="{{.Root}}#orte">Im interaktiven Kalender</a></p>
+      <h1 class="static-title">{{t "place.heading"}}</h1>
+      <p class="result-count">{{t "backend.updated" "time" .Generated}} · <a href="{{.Root}}#orte">{{t "backend.places.interactive"}}</a></p>
       {{range .PlaceGroups}}
       <h2 class="day-heading static-day">{{.Type}}</h2>
       <ul class="event-list">
         {{range .Places}}<li><a class="event-card place-card" href="{{.Page}}">
           <div class="event-card__body">
             <h3 class="event-card__title">{{.Name}}</h3>
-            <p class="event-card__meta">{{if .Address}}<span>{{.Address}}</span>{{end}}{{if .Events}}<span>{{len .Events}}{{if .More}}+{{end}} Termine</span>{{end}}</p>
+            <p class="event-card__meta">{{if .Address}}<span>{{.Address}}</span>{{end}}{{if .Events}}<span>{{if .More}}{{t "backend.eventCountMore" "count" (len .Events)}}{{else}}{{n "backend.eventCount" (len .Events)}}{{end}}</span>{{end}}</p>
           </div>
         </a></li>{{end}}
       </ul>

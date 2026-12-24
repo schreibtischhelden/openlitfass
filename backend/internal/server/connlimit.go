@@ -57,6 +57,8 @@ type connLimiter struct {
 	// logIP is how logRefusal names the client (settings.LogClientIP*);
 	// empty means truncated.
 	logIP string
+	// refusal is the answer to a connection over perClient (refusalWith).
+	refusal []byte
 	// log receives logRefusal's lines; nil: not logged.
 	log *slog.Logger
 
@@ -90,7 +92,7 @@ func newConnLimiter(limit, perClient int) *connLimiter {
 	}
 	return &connLimiter{
 		limit: limit, soft: limit - max(limit/16, 1), perClient: max(perClient, 0),
-		minIdle: minIdleBeforeClose, exempt: notPublic,
+		minIdle: minIdleBeforeClose, exempt: notPublic, refusal: refusalWith(http.StatusText(http.StatusServiceUnavailable)),
 		idle: list.New(), byConn: map[net.Conn]*list.Element{}, closed: map[net.Conn]bool{}, byClient: map[netip.Addr]int{},
 		changed: make(chan struct{}, 1),
 	}
@@ -130,7 +132,7 @@ func (ln *limitListener) Accept() (net.Conn, error) {
 		}
 		addr, counted, ok := ln.l.admit(c)
 		if !ok {
-			refuse(c)
+			refuse(c, ln.l.refusal)
 			ln.l.logRefusal(addr)
 			<-ln.sem
 			continue
@@ -149,21 +151,21 @@ func (ln *limitListener) Close() error {
 	return ln.Listener.Close()
 }
 
-// refusalBody is the text of the 503 for a connection over perClient.
-const refusalBody = "Zu viele Verbindungen von dieser Adresse. Bitte gleich noch einmal versuchen.\n"
+// refusalWith is the whole answer to a connection over perClient, with text as
+// its body. It is sent before the request is read; the socket buffer of a new
+// connection takes it at once.
+func refusalWith(text string) []byte {
+	text += "\n"
+	return []byte("HTTP/1.1 503 Service Unavailable\r\n" +
+		"Retry-After: 5\r\n" +
+		"Content-Type: text/plain; charset=utf-8\r\n" +
+		"Content-Length: " + strconv.Itoa(len(text)) + "\r\n" +
+		"Connection: close\r\n\r\n" + text)
+}
 
-// refusal is the whole answer to a connection over perClient. It is sent
-// before the request is read; the socket buffer of a new connection takes
-// it at once.
-var refusal = []byte("HTTP/1.1 503 Service Unavailable\r\n" +
-	"Retry-After: 5\r\n" +
-	"Content-Type: text/plain; charset=utf-8\r\n" +
-	"Content-Length: " + strconv.Itoa(len(refusalBody)) + "\r\n" +
-	"Connection: close\r\n\r\n" + refusalBody)
-
-func refuse(c net.Conn) {
+func refuse(c net.Conn, answer []byte) {
 	_ = c.SetWriteDeadline(time.Now().Add(time.Second))
-	_, _ = c.Write(refusal)
+	_, _ = c.Write(answer)
 	_ = c.Close()
 }
 

@@ -1,9 +1,12 @@
 package openinghours
 
 import (
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"openlitfass/backend/internal/i18n"
 )
 
 func TestParseHours(t *testing.T) {
@@ -79,12 +82,21 @@ func TestParseHoursRejects(t *testing.T) {
 	}
 }
 
+// german are the texts of the shipped catalogue.
+var german = func() *i18n.Catalogue {
+	texts, err := i18n.Load(filepath.Join("..", "..", "..", "web"), "de")
+	if err != nil {
+		panic(err)
+	}
+	return texts
+}()
+
 func TestHoursViewWeek(t *testing.T) {
 	rules, err := Parse("Mo-Fr 10:00-18:00; We 10:00-13:00, We 14:00-20:00; Sa 22:00-02:00; PH off")
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := View(rules)
+	got := View(rules, german)
 	want := []Period{{Rows: []Row{
 		{Days: "Mo, Di", Times: "10:00–18:00 Uhr"},
 		{Days: "Mi", Times: "10:00–13:00, 14:00–20:00 Uhr"},
@@ -103,7 +115,7 @@ func TestHoursViewSeasonsAndExceptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := View(rules)
+	got := View(rules, german)
 	want := []Period{
 		{Title: "April–September", Dates: []DateRange{{From: 401, To: 930}}, Rows: []Row{
 			{Days: "Mo–Fr", Times: "9:00–17:30 Uhr"}, {Days: "Sa, So", Times: "9:00–16:00 Uhr"}, {Days: "Feiertage", Times: "9:00–16:00 Uhr"}}},
@@ -127,7 +139,7 @@ func TestHoursViewDaily(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := View(rules); len(got) != 1 || !reflect.DeepEqual(got[0].Rows, []Row{want}) {
+		if got := View(rules, german); len(got) != 1 || !reflect.DeepEqual(got[0].Rows, []Row{want}) {
 			t.Errorf("%q: got %+v, want %+v", in, got, want)
 		}
 	}
@@ -173,6 +185,6 @@ func FuzzParseHours(f *testing.F) {
 				}
 			}
 		}
-		View(rules)
+		View(rules, german)
 	})
 }

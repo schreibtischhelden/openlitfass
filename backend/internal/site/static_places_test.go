@@ -144,7 +144,7 @@ func TestBuildPlaceHours(t *testing.T) {
 	}
 	year := testNow.Year()
 	pj := readFile(t, filepath.Join(out, "data", "places.json"))
-	for _, want := range []string{`"hoursRules"`, `"hoursView"`, fmt.Sprintf(`"%d-12-25"`, year), fmt.Sprintf(`"%d-12-25"`, year+1)} {
+	for _, want := range []string{`"hoursRules"`, `"hoursView"`, `"Mo–Fr"`, `"geschlossen"`, fmt.Sprintf(`"%d-12-25"`, year), fmt.Sprintf(`"%d-12-25"`, year+1)} {
 		if !strings.Contains(pj, want) {
 			t.Errorf("data/places.json lacks %s:\n%s", want, pj)
 		}

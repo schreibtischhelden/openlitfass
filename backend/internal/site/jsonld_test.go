@@ -25,7 +25,7 @@ func TestEventJSONLDStatusAndAvailability(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			ld := eventJSONLD(staticEvent{Event: tt.ev}, "", testLoc)
+			ld := eventJSONLD(staticEvent{Event: tt.ev}, "", testLoc, german)
 
 			// Assert
 			if ld["eventStatus"] != "https://schema.org/"+tt.status {
@@ -71,8 +71,8 @@ func TestPriceTextAndOffers(t *testing.T) {
 			ev := model.Event{Title: "a", Date: "2026-12-20", URL: "https://x.example/e", Price: tt.price, SoldOut: tt.soldOut}
 
 			// Act
-			se := newStaticEvent(ev)
-			ld := eventJSONLD(se, "", testLoc)
+			se := newStaticEvent(ev, german)
+			ld := eventJSONLD(se, "", testLoc, german)
 
 			// Assert
 			if se.PriceText != tt.wantText {
@@ -116,7 +116,7 @@ func TestEventJSONLDEndDate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			ev := model.Event{Title: "a", Date: tt.date, StartTime: tt.start, EndTime: tt.end}
 
-			ld := eventJSONLD(staticEvent{Event: ev}, "", berlin)
+			ld := eventJSONLD(staticEvent{Event: ev}, "", berlin, german)
 
 			if ld["endDate"] != tt.want {
 				t.Errorf("endDate = %v, want %v", ld["endDate"], tt.want)

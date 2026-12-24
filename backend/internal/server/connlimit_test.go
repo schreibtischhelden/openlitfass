@@ -289,7 +289,7 @@ func TestOneAddressCannotKeepVisitorsInTheAcceptQueue(t *testing.T) {
 		t.Errorf("connection over the limit: %v, err %v, want 503 with Retry-After", refusedResp, refusedErr)
 	} else {
 		body, _ := io.ReadAll(refusedResp.Body)
-		if string(body) != refusalBody {
+		if string(body) != http.StatusText(http.StatusServiceUnavailable)+"\n" {
 			t.Errorf("refusal body %q", body)
 		}
 	}

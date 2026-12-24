@@ -33,16 +33,6 @@ func (p Place) OriginOf(key string) *Origin {
 	return &o
 }
 
-// CheckedDE returns Checked as a German date ("22.11.2026") for the
-// static place pages, or "" without one.
-func (o Origin) CheckedDE() string {
-	d, err := time.Parse("2006-01-02", o.Checked)
-	if err != nil {
-		return ""
-	}
-	return d.Format("02.01.2006")
-}
-
 // maxOriginName caps the length of Origin.Name in characters.
 const maxOriginName = 100
 

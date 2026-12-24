@@ -2,10 +2,8 @@ package site
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"html/template"
-	"io/fs"
 	"log/slog"
 	"net/url"
 	"os"
@@ -13,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"openlitfass/backend/internal/i18n"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
@@ -76,41 +75,16 @@ type staticPage struct {
 	Version      string // openLitfass version for the footer, "" unless showVersion
 }
 
-// buildStatic writes the static pages (termine/) into out.
+// staticPages writes the static pages of the events (termine/).
 // Missing templates (an older or customised web dir) only skip the pages.
-// clk gives the "Stand" line and the zone of the structured data.
-//
-//nolint:funlen // accepted: over the size or complexity limit, split when next changed
-//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
-func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML, events []staticEvent, clk model.Clock, l *slog.Logger) error {
-	tdir := filepath.Join(webDir, templatesDir)
-	if _, err := os.Stat(filepath.Join(tdir, "event.html")); errors.Is(err, fs.ErrNotExist) {
-		l.Warn("static pages: no templates, skipped", slog.String("dir", tdir))
-		return nil
-	}
-	tmpl, err := template.ParseFiles(filepath.Join(tdir, "event.html"), filepath.Join(tdir, "list.html"), filepath.Join(tdir, "layout.html"))
-	if err != nil {
+func (b *builder) staticPages(events []staticEvent) error {
+	tmpl, err := b.template("event.html", "list.html", "layout.html")
+	if err != nil || tmpl == nil {
 		return err
 	}
+	base := b.staticPage()
 
-	siteURL := strings.TrimRight(inst.Config.BaseURL, "/")
-	abs := func(rel string) string {
-		if siteURL == "" {
-			return ""
-		}
-		return siteURL + "/" + rel
-	}
-	base := staticPage{Config: inst.Config, Logo: logo, SiteURL: siteURL, Root: "../",
-		CustomScript: fileExists(filepath.Join(out, CustomScriptFile)),
-		Generated:    clk.LocalNow().Format("02.01.2006, 15:04")}
-	if base.Title == "" {
-		base.Title = base.Name
-	}
-	base.Version = footerVersion(inst.Config)
-	base.Imprint = relToRoot(base.Root, inst.Config.ImprintURL)
-	base.Privacy = relToRoot(base.Root, inst.Config.PrivacyURL)
-
-	dir := filepath.Join(out, StaticDir)
+	dir := filepath.Join(b.out, StaticDir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
@@ -119,9 +93,9 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 
 	// List page.
 	lp := base
-	lp.PageTitle = "Alle Termine – " + base.Name
+	lp.PageTitle = b.texts.T("backend.list.title") + " – " + base.Name
 	lp.MetaDesc = base.Description
-	lp.Canonical = abs(StaticDir + "/")
+	lp.Canonical = b.abs(StaticDir + "/")
 	lp.Days = groupDays(events)
 	lp.Count = len(events)
 	if err := r.render(tmpl, "list.html", lp, filepath.Join(dir, "index.html")); err != nil {
@@ -135,8 +109,8 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 		p.Event = ev
 		p.PageTitle = ev.Title + " – " + ev.DateLong + " – " + base.Name
 		p.MetaDesc = ev.Summary
-		p.Canonical = abs(StaticDir + "/" + ev.Page)
-		p.JSONLD = eventJSONLD(*ev, p.Canonical, clk.Loc)
+		p.Canonical = b.abs(StaticDir + "/" + ev.Page)
+		p.JSONLD = eventJSONLD(*ev, p.Canonical, b.clk.Loc, b.texts)
 		if err := r.render(tmpl, "event.html", p, filepath.Join(dir, ev.Page)); err != nil {
 			return fmt.Errorf("%s: %w", ev.Page, err)
 		}
@@ -145,18 +119,18 @@ func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML,
 		}
 	}
 
-	l.Debug("static pages written", slog.Int("events", len(events)))
+	b.l.Debug("static pages written", slog.Int("events", len(events)))
 	return nil
 }
 
-// loadStaticEvents reads data/events.json: upcoming events (from today of clk on)
+// loadStaticEvents reads data/events.json: upcoming events (from today on)
 // whose ID is usable as file name, sorted by date and time.
-func loadStaticEvents(inst instance.Instance, clk model.Clock, l *slog.Logger) ([]staticEvent, error) {
-	all, err := writer.LoadPrevious(inst.EventsOutput())
+func (b *builder) loadStaticEvents() ([]staticEvent, error) {
+	all, err := writer.LoadPrevious(b.inst.EventsOutput())
 	if err != nil {
 		return nil, fmt.Errorf("load events: %w", err)
 	}
-	today := clk.Today()
+	today := b.clk.Today()
 	var events []staticEvent
 	for _, e := range all {
 		if e.Date < today {
@@ -165,10 +139,10 @@ func loadStaticEvents(inst instance.Instance, clk model.Clock, l *slog.Logger) (
 		// Ids unusable as file name are skipped instead of escaped, so a
 		// page name can never leave StaticDir.
 		if !model.UsableID(e.ID) {
-			l.Warn("static pages: event id not usable as file name, skipped", logging.Text("id", e.ID))
+			b.l.Warn("static pages: event id not usable as file name, skipped", logging.Text("id", e.ID))
 			continue
 		}
-		events = append(events, newStaticEvent(e))
+		events = append(events, newStaticEvent(e, b.texts))
 	}
 	sort.SliceStable(events, func(i, j int) bool {
 		a, b := events[i], events[j]
@@ -243,17 +217,18 @@ func writeAliasPages(r *pageRenderer, dir string, ev staticEvent, canonical stri
 	return nil
 }
 
-func newStaticEvent(e model.Event) staticEvent {
-	se := staticEvent{Event: e, Page: e.ID + ".html", DateLong: longDateDE(e.Date), DateShort: shortDateDE(e.Date)}
+func newStaticEvent(e model.Event, texts *i18n.Catalogue) staticEvent {
+	se := staticEvent{Event: e, Page: e.ID + ".html",
+		DateLong: dateText(e.Date, texts.LongDate), DateShort: dateText(e.Date, texts.ShortDate)}
 	switch {
 	case e.StartTime != "" && e.EndTime != "":
-		se.TimeText = e.StartTime + " – " + e.EndTime + " Uhr"
+		se.TimeText = texts.T("time.range", "start", e.StartTime, "end", e.EndTime)
 	case e.StartTime != "":
-		se.TimeText = e.StartTime + " Uhr"
+		se.TimeText = texts.T("time.at", "start", e.StartTime)
 	default:
-		se.TimeText = "ganztägig"
+		se.TimeText = texts.T("time.allDay")
 	}
-	se.PriceText = priceTextDE(e.Price)
+	se.PriceText = priceText(e.Price, texts)
 	if e.Location.Lat != nil && e.Location.Lng != nil {
 		se.Lat, se.Lon = e.Location.Lat, e.Location.Lng
 	}
@@ -267,11 +242,11 @@ func newStaticEvent(e model.Event) staticEvent {
 	sum := strings.Join(parts, " · ")
 	switch {
 	case e.Postponed:
-		sum = "Verschoben: " + sum
+		sum = texts.T("backend.event.postponedTitle", "title", sum)
 	case e.Cancelled:
-		sum = "Abgesagt: " + sum
+		sum = texts.T("backend.event.cancelledTitle", "title", sum)
 	case e.SoldOut:
-		sum = "Ausverkauft: " + sum
+		sum = texts.T("backend.event.soldOutTitle", "title", sum)
 	}
 	if d := strings.Join(strings.Fields(e.Description), " "); d != "" {
 		sum += ". " + truncate(d, 150)

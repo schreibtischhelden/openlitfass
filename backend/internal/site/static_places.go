@@ -4,19 +4,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"openlitfass/backend/internal/days"
-	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/logging"
-	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/openinghours"
 	"openlitfass/backend/internal/places"
 	"openlitfass/backend/internal/writer"
 )
@@ -42,65 +39,49 @@ type staticPlaceGroup struct {
 }
 
 // writePlaces writes data/places.json for the frontend. Without an instance
-// places.json nothing is written and the app hides its places view. clk
+// places.json nothing is written and the app hides its places view. The clock
 // decides the holiday years and checks the origins (see places.Load).
-func writePlaces(inst instance.Instance, out string, clk model.Clock) (*places.File, error) {
-	pl, err := places.Load(inst.Path(places.FileName), clk)
+func (b *builder) writePlaces() (*places.File, error) {
+	pl, err := places.Load(b.inst.Path(places.FileName), b.clk)
 	if err != nil || pl == nil {
 		return nil, err
 	}
 	if pl.PublicHolidays != "" {
 		// This and the next year: the site is rebuilt at least daily, and
 		// "opens on …" looks a week ahead at most.
-		y := clk.LocalNow().Year()
-		pl.HolidayDates, err = days.HolidayDates(inst.HolidaysFile(), pl.PublicHolidays,
+		y := b.clk.LocalNow().Year()
+		pl.HolidayDates, err = days.HolidayDates(b.inst.HolidaysFile(), pl.PublicHolidays,
 			time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(y+1, 12, 31, 0, 0, 0, 0, time.UTC))
 		if err != nil {
 			return nil, fmt.Errorf("%s: publicHolidays: %w", places.FileName, err)
 		}
 	}
-	if err := writeJSON(filepath.Join(out, "data", "places.json"), pl); err != nil {
+	for i := range pl.Places {
+		if p := &pl.Places[i]; len(p.HoursRules) > 0 {
+			p.HoursView = openinghours.View(p.HoursRules, b.texts)
+		}
+	}
+	if err := writeJSON(filepath.Join(b.out, "data", "places.json"), pl); err != nil {
 		return nil, fmt.Errorf("write places.json: %w", err)
 	}
 	return pl, nil
 }
 
-// buildPlacePages renders orte/index.html and orte/<id>.html (with
+// placePages renders orte/index.html and orte/<id>.html (with
 // OL_STATIC_PAGES). events are the upcoming events (loadStaticEvents).
 //
 //nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
-//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
-func buildPlacePages(inst instance.Instance, webDir, out string, logo template.HTML, pl *places.File, events []staticEvent, clk model.Clock, l *slog.Logger) error {
-	tdir := filepath.Join(webDir, templatesDir)
-	if _, err := os.Stat(filepath.Join(tdir, "place.html")); errors.Is(err, fs.ErrNotExist) {
-		l.Warn("place pages: no templates, skipped", slog.String("dir", tdir))
-		return nil
-	}
-	tmpl, err := template.ParseFiles(filepath.Join(tdir, "place.html"), filepath.Join(tdir, "places.html"), filepath.Join(tdir, "layout.html"))
-	if err != nil {
+func (b *builder) placePages(pl *places.File, events []staticEvent) error {
+	tmpl, err := b.template("place.html", "places.html", "layout.html")
+	if err != nil || tmpl == nil {
 		return err
 	}
-	dir := filepath.Join(out, PlacesDir)
+	dir := filepath.Join(b.out, PlacesDir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 
-	siteURL := strings.TrimRight(inst.Config.BaseURL, "/")
-	abs := func(rel string) string {
-		if siteURL == "" {
-			return ""
-		}
-		return siteURL + "/" + rel
-	}
-	base := staticPage{Config: inst.Config, Logo: logo, SiteURL: siteURL, Root: "../",
-		CustomScript: fileExists(filepath.Join(out, CustomScriptFile)),
-		Generated:    clk.LocalNow().Format("02.01.2006, 15:04")}
-	if base.Title == "" {
-		base.Title = base.Name
-	}
-	base.Version = footerVersion(inst.Config)
-	base.Imprint = relToRoot(base.Root, inst.Config.ImprintURL)
-	base.Privacy = relToRoot(base.Root, inst.Config.PrivacyURL)
+	base := b.staticPage()
 
 	all := make([]staticPlace, 0, len(pl.Places))
 	for _, p := range pl.Places {
@@ -133,9 +114,9 @@ func buildPlacePages(inst instance.Instance, webDir, out string, logo template.H
 		}
 	}
 	lp := base
-	lp.PageTitle = "Orte – " + base.Name
-	lp.MetaDesc = "Sehenswürdigkeiten, Parks, Spielstätten und Treffpunkte – " + base.Name
-	lp.Canonical = abs(PlacesDir + "/")
+	lp.PageTitle = b.texts.T("place.heading") + " – " + base.Name
+	lp.MetaDesc = b.texts.T("backend.places.description") + " – " + base.Name
+	lp.Canonical = b.abs(PlacesDir + "/")
 	lp.PlaceGroups = groups
 	if err := r.render(tmpl, "places.html", lp, filepath.Join(dir, "index.html")); err != nil {
 		return fmt.Errorf("orte/index.html: %w", err)
@@ -146,14 +127,14 @@ func buildPlacePages(inst instance.Instance, webDir, out string, logo template.H
 		pp := base
 		pp.Place = p
 		pp.PageTitle = p.Name + " – " + base.Name
-		pp.MetaDesc = truncate(firstNonEmpty(p.Description, p.Type+" in "+base.Name), 160)
-		pp.Canonical = abs(PlacesDir + "/" + p.Page)
+		pp.MetaDesc = truncate(firstNonEmpty(p.Description, b.texts.T("backend.place.summary", "type", p.Type, "name", base.Name)), 160)
+		pp.Canonical = b.abs(PlacesDir + "/" + p.Page)
 		pp.JSONLD = placeJSONLD(*p, pp.Canonical)
 		if err := r.render(tmpl, "place.html", pp, filepath.Join(dir, p.Page)); err != nil {
 			return fmt.Errorf("%s: %w", p.Page, err)
 		}
 	}
-	l.Debug("place pages written", slog.Int("places", len(all)))
+	b.l.Debug("place pages written", slog.Int("places", len(all)))
 	return nil
 }
 

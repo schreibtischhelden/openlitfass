@@ -1,7 +1,4 @@
-/* openLitfass – German texts of the front end (the fallback language)
-   Flat keys by area, {name} placeholders, plurals as key.one and key.other.
-   Plain text, no HTML. How to use them: i18n.js. */
-export const DE = {
+{
   "common.close": "Schließen",
   "common.reset": "zurücksetzen",
   "common.remove": "entfernen",
@@ -201,5 +198,118 @@ export const DE = {
   "storage.deleted": "Gelöscht",
   "storage.clear": "Alle Daten auf diesem Gerät löschen",
   "storage.clearConfirm": "Alle Einstellungen, die Merkliste und die Offline-Kopie dieser Seite löschen?",
-  "storage.cleared": "Alles gelöscht"
-};
+  "storage.cleared": "Alles gelöscht",
+
+  "backend.skipLink": "Zum Inhalt springen",
+
+  "backend.search.open": "Suche öffnen",
+  "backend.search.placeholder": "Ort, Art oder Name …",
+  "backend.search.label": "Events durchsuchen",
+  "backend.search.suggestions": "Suchvorschläge",
+
+  "backend.toolbar.label": "Zeitraum und Filter",
+
+  "backend.filter.period": "Zeitraum",
+  "backend.filter.near": "In der Nähe",
+  "backend.filter.categories": "Kategorien",
+  "backend.filter.attributes": "Merkmale",
+  "backend.filter.calendar": "Kalender",
+  "backend.filter.subscribe": "Termine abonnieren",
+
+  "backend.noscript.text": "Der interaktive Kalender braucht JavaScript.",
+  "backend.noscript.list": "Alle Termine als einfache Liste",
+
+  "backend.start.more.one": "Alle weiteren {count} Termine",
+  "backend.start.more.other": "Alle weiteren {count} Termine",
+
+  "backend.nav.label": "Ansicht",
+  "backend.nav.calendar": "Zum Kalender",
+
+  "backend.eventCount.one": "{count} Termine",
+  "backend.eventCount.other": "{count} Termine",
+
+  "backend.eventCountMore": "{count}+ Termine",
+  "backend.updated": "Stand {time}",
+
+  "backend.list.title": "Alle Termine",
+  "backend.list.interactive": "Zum interaktiven Kalender",
+  "backend.list.empty": "Zurzeit sind keine Termine eingetragen.",
+
+  "backend.event.cancelledNotice": "Dieser Termin findet nicht statt.",
+  "backend.event.postponedNotice": "Dieser Termin findet nicht an diesem Tag statt.",
+  "backend.event.cancelledTitle": "Abgesagt: {title}",
+  "backend.event.postponedTitle": "Verschoben: {title}",
+  "backend.event.soldOutTitle": "Ausverkauft: {title}",
+  "backend.event.soldOutNote": "Ausverkauft.",
+  "backend.event.openInCalendar": "Im Kalender ansehen",
+
+  "backend.fact.date": "Datum:",
+  "backend.fact.time": "Zeit:",
+  "backend.fact.place": "Ort:",
+  "backend.fact.price": "Eintritt:",
+  "backend.fact.organiser": "Veranstalter:",
+  "backend.fact.address": "Adresse:",
+  "backend.fact.hours": "Öffnungszeiten:",
+  "backend.fact.season": "Saison:",
+
+  "backend.places.interactive": "Im interaktiven Kalender",
+  "backend.places.description": "Sehenswürdigkeiten, Parks, Spielstätten und Treffpunkte",
+
+  "backend.place.summary": "{type} in {name}",
+
+  "backend.price.free": "kostenlos",
+
+  "backend.offer.advance": "Vorverkauf",
+  "backend.offer.door": "Abendkasse",
+
+  "backend.embed.empty": "Keine passenden Termine.",
+  "backend.embed.all": "Alle Termine bei {name}",
+  "backend.embed.subscribeAll": "Alle Termine abonnieren",
+  "backend.embed.subscribeFiltered": "Diese Termine abonnieren",
+
+  "backend.date.long": "{weekday}, {day}. {month} {year}",
+  "backend.date.short": "{weekday} {day}.{month}.",
+  "backend.date.numeric": "{day}.{month}.{year}",
+  "backend.date.andTime": "{date}, {time}",
+  "backend.date.dayAndMonth": "{day}. {month}",
+  "backend.date.daysOfMonth": "{from}.–{to}. {month}",
+
+  "backend.weekday.monday": "Montag",
+  "backend.weekday.tuesday": "Dienstag",
+  "backend.weekday.wednesday": "Mittwoch",
+  "backend.weekday.thursday": "Donnerstag",
+  "backend.weekday.friday": "Freitag",
+  "backend.weekday.saturday": "Samstag",
+  "backend.weekday.sunday": "Sonntag",
+
+  "backend.weekdayShort.monday": "Mo",
+  "backend.weekdayShort.tuesday": "Di",
+  "backend.weekdayShort.wednesday": "Mi",
+  "backend.weekdayShort.thursday": "Do",
+  "backend.weekdayShort.friday": "Fr",
+  "backend.weekdayShort.saturday": "Sa",
+  "backend.weekdayShort.sunday": "So",
+
+  "backend.month.january": "Januar",
+  "backend.month.february": "Februar",
+  "backend.month.march": "März",
+  "backend.month.april": "April",
+  "backend.month.may": "Mai",
+  "backend.month.june": "Juni",
+  "backend.month.july": "Juli",
+  "backend.month.august": "August",
+  "backend.month.september": "September",
+  "backend.month.october": "Oktober",
+  "backend.month.november": "November",
+  "backend.month.december": "Dezember",
+
+  "backend.hours.times": "{times} Uhr",
+  "backend.hours.allDay": "ganztägig geöffnet",
+  "backend.hours.closed": "geschlossen",
+  "backend.hours.unknown": "unbekannt",
+  "backend.hours.daily": "täglich",
+  "backend.hours.holidays": "Feiertage",
+
+  "backend.server.building": "Die Seite wird gerade gebaut. Bitte gleich noch einmal versuchen.",
+  "backend.server.tooManyConnections": "Zu viele Verbindungen von dieser Adresse. Bitte gleich noch einmal versuchen."
+}

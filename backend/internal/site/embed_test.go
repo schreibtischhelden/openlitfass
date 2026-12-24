@@ -192,7 +192,8 @@ func TestBuildEmbedWithoutFeedsHasNoSubscribeLink(t *testing.T) {
 	}
 
 	// Act
-	err := buildEmbed(inst, webDir, out, nil, nil, model.FixedClock(testLoc, testNow), logging.OrDiscard(nil))
+	b := &builder{inst: inst, webDir: webDir, out: out, clk: model.FixedClock(testLoc, testNow), texts: german, l: logging.OrDiscard(nil)}
+	err := b.embed(nil, nil)
 
 	// Assert
 	if err != nil {

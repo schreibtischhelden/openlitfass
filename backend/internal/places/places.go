@@ -50,8 +50,9 @@ type Place struct {
 	// field name ("hours", "address", …; see originFields).
 	Origin map[string]Origin `json:"origin,omitempty"`
 
-	// Set by Load from Hours, for data/places.json; any value in the
-	// instance file is replaced. They are kept apart from the fields an
+	// HoursRules are set by Load from Hours, HoursView (with the texts of a
+	// language) by the site build, both for data/places.json; any value in
+	// the instance file is replaced. They are kept apart from the fields an
 	// instance writes, so that further information per field (such as
 	// where a value comes from) can be added next to them later.
 	HoursRules []openinghours.Rule   `json:"hoursRules,omitempty"`
@@ -134,7 +135,7 @@ func Load(path string, clk model.Clock) (*File, error) {
 			if openinghours.HasPH(rules) && f.PublicHolidays == "" {
 				return nil, fmt.Errorf(`%s: place %q: hours name public holidays (PH), but "publicHolidays" names no day list`, path, p.ID)
 			}
-			pl.HoursRules, pl.HoursView = rules, openinghours.View(rules)
+			pl.HoursRules = rules
 		}
 	}
 	f.HolidayDates = nil

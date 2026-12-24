@@ -17,7 +17,7 @@ func testInstance(t *testing.T) (instance.Instance, string) {
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
 	web := filepath.Join(root, "web")
-	for _, d := range []string{filepath.Join(instDir, "data"), filepath.Join(web, "js")} {
+	for _, d := range []string{filepath.Join(instDir, "data"), filepath.Join(web, "js"), filepath.Join(web, "locales")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -26,6 +26,7 @@ func testInstance(t *testing.T) (instance.Instance, string) {
 		filepath.Join(instDir, "instance.json"):       `{"name":"test.events"}`,
 		filepath.Join(instDir, "data", "events.json"): `{"events":[]}`,
 		filepath.Join(web, "index.html"):              `<html><title>{{.Title}}</title>{{.Logo}}</html>`,
+		filepath.Join(web, "locales", "de.json"):      `{"backend.server.building":"Gleich da."}`,
 		filepath.Join(web, "logo.svg"):                `<svg></svg>`,
 		filepath.Join(web, "sw.js"):                   `const CACHE = "x-__BUILD_ID__";`,
 		filepath.Join(web, "js", "app.js"):            `// app`,

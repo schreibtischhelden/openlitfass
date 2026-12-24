@@ -1,6 +1,7 @@
 // Unit tests for ui/cards.js, the markup. Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
+import "../german-page.test.js";
 import { cardHtml, updateCardStatus } from "./cards.js";
 
 const ev = { id: "a", title: "Konzert", date: "2026-12-23", startTime: "18:00", endTime: "20:00", ticketRequired: true };

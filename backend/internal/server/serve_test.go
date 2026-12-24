@@ -29,7 +29,7 @@ func testInstance(t *testing.T) (instance.Instance, string) {
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
 	web := filepath.Join(root, "web")
-	for _, d := range []string{filepath.Join(instDir, "data"), filepath.Join(web, "js")} {
+	for _, d := range []string{filepath.Join(instDir, "data"), filepath.Join(web, "js"), filepath.Join(web, "locales")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -38,6 +38,7 @@ func testInstance(t *testing.T) (instance.Instance, string) {
 		filepath.Join(instDir, "instance.json"):       `{"name":"test.events"}`,
 		filepath.Join(instDir, "data", "events.json"): `{"events":[]}`,
 		filepath.Join(web, "index.html"):              `<html><title>{{.Title}}</title>{{.Logo}}</html>`,
+		filepath.Join(web, "locales", "de.json"):      `{"backend.server.building":"Gleich da."}`,
 		filepath.Join(web, "logo.svg"):                `<svg></svg>`,
 		filepath.Join(web, "sw.js"):                   `const CACHE = "x-__BUILD_ID__";`,
 		filepath.Join(web, "js", "app.js"):            `// app`,
@@ -66,8 +67,9 @@ func TestServerServesAndSwapsBuilds(t *testing.T) {
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
 	h := s.Handler()
 
-	if r := get(t, h, "/"); r.StatusCode != http.StatusServiceUnavailable {
-		t.Errorf("before the first build: %d, want 503", r.StatusCode)
+	before := get(t, h, "/")
+	if body, _ := io.ReadAll(before.Body); before.StatusCode != http.StatusServiceUnavailable || string(body) != "Gleich da.\n" {
+		t.Errorf("before the first build: %d %q, want 503 with the text of the catalogue", before.StatusCode, body)
 	}
 
 	if err := s.Rebuild(); err != nil {

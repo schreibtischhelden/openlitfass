@@ -88,10 +88,10 @@ func TestWebFilesHaveNoInlineStyles(t *testing.T) {
 }
 
 // metaCSP matches the policy meta tag; executable inline scripts are
-// <script> tags without src, except JSON-LD.
+// <script> tags without src, except data (JSON-LD, the texts).
 var (
 	metaCSP      = regexp.MustCompile(`<meta http-equiv="Content-Security-Policy" content="([^"]*)">`)
-	inlineScript = regexp.MustCompile(`<script(?:\s+type="([^"]*)")?\s*>`)
+	inlineScript = regexp.MustCompile(`<script\b([^>]*)>`)
 )
 
 //nolint:gocognit // accepted: over the size or complexity limit, split when next changed
@@ -134,7 +134,7 @@ func TestBuiltPagesCarryPolicyAndNoInlineScripts(t *testing.T) {
 			t.Errorf("%s: policy meta tag must come before scripts and stylesheets", rel)
 		}
 		for _, s := range inlineScript.FindAllStringSubmatch(page, -1) {
-			if s[1] != "application/ld+json" {
+			if !strings.Contains(s[1], " src=") && !strings.HasPrefix(s[1], ` type="application/ld+json"`) && !strings.HasPrefix(s[1], ` type="application/json"`) {
 				t.Errorf("%s: inline script %q", rel, s[0])
 			}
 		}

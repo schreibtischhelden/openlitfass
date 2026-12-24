@@ -16,19 +16,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"openlitfass/backend/internal/i18n"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/textclean"
 )
-
-// CancelledPrefix starts the summary of a cancelled event, as in the app.
-const CancelledPrefix = "Abgesagt: "
-
-// PostponedPrefix replaces CancelledPrefix for a postponed event.
-const PostponedPrefix = "Verschoben: "
-
-// SoldOutNote starts the description of a sold-out event: iCalendar has
-// no status for it.
-const SoldOutNote = "Ausverkauft."
 
 // RefreshInterval is how often calendar apps are asked to reload a feed.
 const RefreshInterval = "PT6H"
@@ -50,6 +41,10 @@ type Calendar struct {
 	Location *time.Location
 	// Stamp is DTSTAMP of every component: when the data was fetched.
 	Stamp time.Time
+	// Texts are the words the file adds to an event, such as the mark of a
+	// cancelled one: iCalendar has no status for "sold out", and calendar
+	// apps often do not show the one for "cancelled".
+	Texts *i18n.Catalogue
 	// Collapse writes daily repeats as one series (see collapse).
 	Collapse bool
 	Events   []model.Event
@@ -180,9 +175,9 @@ func writeEvent(w *lineWriter, c Calendar, it item, stamp string) {
 	summary := e.Title
 	switch {
 	case e.Postponed:
-		summary = PostponedPrefix + summary
+		summary = c.Texts.T("backend.event.postponedTitle", "title", summary)
 	case e.Cancelled:
-		summary = CancelledPrefix + summary
+		summary = c.Texts.T("backend.event.cancelledTitle", "title", summary)
 	}
 	w.prop("SUMMARY", escapeText(summary))
 	if e.Cancelled {
@@ -190,7 +185,7 @@ func writeEvent(w *lineWriter, c Calendar, it item, stamp string) {
 	}
 	desc := e.Description
 	if e.SoldOut && !e.Cancelled {
-		desc = strings.TrimSpace(SoldOutNote + "\n\n" + desc)
+		desc = strings.TrimSpace(c.Texts.T("backend.event.soldOutNote") + "\n\n" + desc)
 	}
 	if desc != "" {
 		w.prop("DESCRIPTION", escapeText(desc))

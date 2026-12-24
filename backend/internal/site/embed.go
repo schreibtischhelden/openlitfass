@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -14,7 +13,6 @@ import (
 
 	"openlitfass/backend/internal/categories"
 	"openlitfass/backend/internal/instance"
-	"openlitfass/backend/internal/model"
 )
 
 // Embedding: with SiteOptions.Embed, build-site renders embed.html, a slim
@@ -83,28 +81,21 @@ type embedPage struct {
 	FeedPlaces     string
 }
 
-// buildEmbed writes embed.html into out. events are the upcoming events
+// embed writes embed.html into out. events are the upcoming events
 // (loadStaticEvents) with their places assigned. A missing template (an
-// older or customised web dir) only skips the page. clk decides the
+// older or customised web dir) only skips the page. The clock decides the
 // embedDays window.
-//
-//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
-func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent, feeds *feedIndex, clk model.Clock, l *slog.Logger) error {
-	path := filepath.Join(webDir, templatesDir, "embed.html")
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		l.Warn("embed: no template, skipped", slog.String("file", path))
-		return nil
+func (b *builder) embed(events []staticEvent, feeds *feedIndex) error {
+	tmpl, err := b.template("embed.html")
+	if err != nil || tmpl == nil {
+		return err
 	}
-	tmpl, err := template.ParseFiles(path)
+	cats, err := loadCategoryEntries(filepath.Join(b.out, "data", "categories.json"))
 	if err != nil {
 		return err
 	}
-	cats, err := loadCategoryEntries(filepath.Join(out, "data", "categories.json"))
-	if err != nil {
-		return err
-	}
-	until := clk.LocalNow().AddDate(0, 0, embedDays).Format("2006-01-02")
-	p := embedPage{Config: inst.Config, AppURL: "./", TimeZone: inst.Location.String()}
+	until := b.clk.LocalNow().AddDate(0, 0, embedDays).Format("2006-01-02")
+	p := embedPage{Config: b.inst.Config, AppURL: "./", TimeZone: b.inst.Location.String()}
 	if err := p.setFeeds(feeds); err != nil {
 		return err
 	}
@@ -132,10 +123,10 @@ func buildEmbed(inst instance.Instance, webDir, out string, events []staticEvent
 		}
 		d.Events = append(d.Events, ee)
 	}
-	if err := (&pageRenderer{}).render(tmpl, "embed.html", p, filepath.Join(out, EmbedFile)); err != nil {
+	if err := (&pageRenderer{}).render(tmpl, "embed.html", p, filepath.Join(b.out, EmbedFile)); err != nil {
 		return fmt.Errorf("%s: %w", EmbedFile, err)
 	}
-	l.Debug("embed written", slog.Int("events", n), slog.Int("not_listed", p.More))
+	b.l.Debug("embed written", slog.Int("events", n), slog.Int("not_listed", p.More))
 	return nil
 }
 

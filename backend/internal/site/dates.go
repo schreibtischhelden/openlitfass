@@ -1,37 +1,32 @@
 package site
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
+	"openlitfass/backend/internal/i18n"
 	"openlitfass/backend/internal/model"
 )
 
-var (
-	weekdaysDE = []string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"}
-	monthsDE   = []string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"}
-)
-
-// priceTextDE is the German price line of the static pages, like priceText
+// priceText is the price line of the static pages, like priceText
 // in web/js/lib/format.js: "kostenlos", "12 €", "VVK 11,34 € · AK 15 €", or ""
 // when the price is unknown.
-func priceTextDE(p model.Price) string {
+func priceText(p model.Price, texts *i18n.Catalogue) string {
 	euro := func(v float64) string {
 		s := strings.Replace(strconv.FormatFloat(v, 'f', 2, 64), ".", ",", 1)
 		return strings.TrimSuffix(s, ",00") + " €"
 	}
 	switch {
 	case p.Free:
-		return "kostenlos"
+		return texts.T("backend.price.free")
 	case p.Labelled():
 		var parts []string
 		if p.Advance != nil {
-			parts = append(parts, "VVK "+euro(*p.Advance))
+			parts = append(parts, texts.T("price.advance", "price", euro(*p.Advance)))
 		}
 		if p.Door != nil {
-			parts = append(parts, "AK "+euro(*p.Door))
+			parts = append(parts, texts.T("price.door", "price", euro(*p.Door)))
 		}
 		return strings.Join(parts, " · ")
 	case p.Amount != nil:
@@ -40,21 +35,14 @@ func priceTextDE(p model.Price) string {
 	return ""
 }
 
-// shortDateDE: "Sa 21.11."
-func shortDateDE(date string) string {
+// dateText formats the day date (YYYY-MM-DD) with format; anything else stays
+// as it is.
+func dateText(date string, format func(time.Time) string) string {
 	t, err := time.Parse("2006-01-02", date)
 	if err != nil {
 		return date
 	}
-	return fmt.Sprintf("%s %d.%d.", weekdaysDE[t.Weekday()][:2], t.Day(), int(t.Month()))
-}
-
-func longDateDE(date string) string {
-	t, err := time.Parse("2006-01-02", date)
-	if err != nil {
-		return date
-	}
-	return fmt.Sprintf("%s, %d. %s %d", weekdaysDE[t.Weekday()], t.Day(), monthsDE[t.Month()-1], t.Year())
+	return format(t)
 }
 
 // isoDateTime renders date + clock as ISO 8601 with the instance's UTC

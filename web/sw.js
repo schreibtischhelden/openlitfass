@@ -52,7 +52,6 @@ const SHELL = [
   "js/router.js",
   "js/state.js",
   "js/static-page.js",
-  "js/strings.de.js",
   "js/ui/cards.js",
   "js/ui/filter-panel.js",
   "js/ui/focus.js",
@@ -192,7 +191,9 @@ worker.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (url.pathname.includes("/data/")) {
+  // A catalogue is no part of SHELL: the page holds the texts of its own
+  // language, and nobody needs the others before choosing one.
+  if (url.pathname.includes("/data/") || url.pathname.includes("/locales/")) {
     event.respondWith(answerData(event));
     return;
   }
