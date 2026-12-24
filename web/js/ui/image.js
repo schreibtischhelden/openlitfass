@@ -11,6 +11,7 @@ import { settings } from "../device-settings.js";
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { html, setHtml } from "../lib/html.js";
+import { moveLostFocus } from "./focus.js";
 
 /** @param {Element} box */
 function source(box) {
@@ -32,8 +33,10 @@ function show(box, u) {
   img.decoding = "async";
   img.referrerPolicy = "no-referrer";
   img.addEventListener("error", () => {
-    box.hidden = true;
-    box.replaceChildren();
+    moveLostFocus(() => {
+      box.hidden = true;
+      box.replaceChildren();
+    }, () => box.closest("article, main")?.querySelector("h1"));
   });
   img.src = u.href;
   const credit = document.createElement("figcaption");
@@ -58,7 +61,10 @@ function mount(box) {
   setHtml(box, html`
     <button type="button" class="btn event-image__load">${svg(ICON.image)} ${t("image.load", { host: u.hostname })}</button>
     <p class="event-image__note">${t("image.note")}</p>`);
-  /** @type {HTMLButtonElement} */ (box.querySelector("button")).addEventListener("click", () => show(box, u));
+  // The image takes the place of the button, also for the keyboard focus.
+  /** @type {HTMLButtonElement} */ (box.querySelector("button")).addEventListener("click", () => {
+    moveLostFocus(() => show(box, u), () => box.querySelector("img"));
+  });
 }
 
 /**

@@ -249,7 +249,7 @@
 .fp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .fp-hint { margin: var(--space-2) 0 0; font-size: 0.78rem; color: var(--color-text-muted); }
 .fp-hint.is-error { color: var(--color-text); font-weight: 600; }
-.chip:disabled { cursor: progress; opacity: 0.6; }
+.chip[aria-disabled="true"] { cursor: progress; opacity: 0.6; }
 
 /* Header, search, toolbar and filter panel have one fixed width per screen
    size, independent of the view: full width below 900 px, above that up to

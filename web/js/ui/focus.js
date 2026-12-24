@@ -1,9 +1,9 @@
-/* openLitfass – keyboard focus when a part of the page is drawn again */
+/* openLitfass – keyboard focus when a part of the page changes */
 
 /** @typedef {{ selector: string, fallback: string, top: number }} FocusKey */
 
 // Attributes that name a control across a redraw.
-const NAMES = ["id", "data-star", "href"];
+const NAMES = ["id", "data-star", "href", "data-day"];
 
 /**
  * Remembers the focused control below root.
@@ -39,7 +39,7 @@ export function restoreFocus(root, { selector, fallback, top }) {
   const same = visible(selector);
   const target = same ?? visible(fallback);
   if (!target || target === document.activeElement) return;
-  target.focus({ preventScroll: true });
+  focusElement(target);
   if (same) window.scrollBy({ top: target.getBoundingClientRect().top - top });
 }
 
@@ -52,4 +52,41 @@ export function restoreFocus(root, { selector, fallback, top }) {
 export function focusText(element) {
   element.tabIndex = -1;
   element.focus({ preventScroll: true });
+}
+
+// Like focusText, but a control keeps its place in the order of the Tab key.
+/** @param {HTMLElement} element */
+function focusElement(element) {
+  if (element.matches("a[href], button, input, select, textarea")) element.focus({ preventScroll: true });
+  else focusText(element);
+}
+
+/**
+ * Moves the focus to a control or a text and scrolls only when that is
+ * outside the window.
+ *
+ * @param {HTMLElement} element
+ */
+export function focusShown(element) {
+  focusElement(element);
+  const { top, bottom } = element.getBoundingClientRect();
+  if (bottom < 0 || top > window.innerHeight) element.scrollIntoView({ block: "center" });
+}
+
+/**
+ * Runs a change the visitor asked for. When the control that has the focus is
+ * gone, hidden or disabled afterwards, the focus goes on at next() instead of
+ * the start of the page. A focus the change has moved itself stays.
+ *
+ * @param {() => void} change
+ * @param {() => HTMLElement | null | undefined} next Looked up after the change.
+ */
+export function moveLostFocus(change, next) {
+  const control = document.activeElement;
+  change();
+  if (!(control instanceof HTMLElement) || control === document.body) return;
+  if (document.activeElement !== control && document.activeElement !== document.body) return;
+  if (control.isConnected && control.getClientRects().length > 0 && !control.matches(":disabled")) return;
+  const target = next();
+  if (target) focusShown(target);
 }
