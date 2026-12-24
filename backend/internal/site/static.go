@@ -84,7 +84,7 @@ func (b *builder) staticPages(events []staticEvent) error {
 	}
 	eventsDir := b.lang.Dirs.Events
 	at := func(page string) staticPage {
-		return b.staticPage(linksOf(b.langs, b.lang, func(d Dirs) string { return d.Events + "/" + page }))
+		return b.staticPage(b.links(func(d Dirs) string { return d.Events + "/" + page }))
 	}
 
 	dir := filepath.Join(b.dir(), eventsDir)
@@ -114,10 +114,11 @@ func (b *builder) staticPages(events []staticEvent) error {
 		p.MetaDesc = ev.Summary
 		p.Canonical = b.abs(eventsDir + "/" + ev.Page)
 		p.JSONLD = eventJSONLD(*ev, p.Canonical, b.clk.Loc, b.texts)
+		p.JSONLD["inLanguage"] = b.langs[0].Tag
 		if err := r.render(tmpl, "event.html", p, filepath.Join(dir, ev.Page)); err != nil {
 			return fmt.Errorf("%s: %w", ev.Page, err)
 		}
-		if err := writeAliasPages(&r, dir, p.Language, *ev, p.Canonical); err != nil {
+		if err := writeAliasPages(&r, dir, p, *ev); err != nil {
 			return err
 		}
 	}
@@ -202,17 +203,17 @@ var aliasPage = template.Must(template.New("alias").Parse(`<!DOCTYPE html>
 <meta http-equiv="refresh" content="0; url={{.Page}}">
 </head>
 <body>
-<p><a href="{{.Page}}">{{.Title}}</a></p>
+<p><a href="{{.Page}}"{{with .ContentLang}} lang="{{.}}"{{end}}>{{.Title}}</a></p>
 </body>
 </html>
 `))
 
-func writeAliasPages(r *pageRenderer, dir, lang string, ev staticEvent, canonical string) error {
+func writeAliasPages(r *pageRenderer, dir string, of staticPage, ev staticEvent) error {
 	for _, a := range ev.Aliases {
 		if !model.UsableID(a) || a == "index" {
 			continue
 		}
-		data := struct{ Lang, Title, Page, Canonical string }{lang, ev.Title, ev.Page, canonical}
+		data := struct{ Lang, ContentLang, Title, Page, Canonical string }{of.Language, of.ContentLang, ev.Title, ev.Page, of.Canonical}
 		if err := r.render(aliasPage, "alias", data, filepath.Join(dir, a+".html")); err != nil {
 			return fmt.Errorf("%s.html: %w", a, err)
 		}

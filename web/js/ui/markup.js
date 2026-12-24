@@ -8,6 +8,37 @@ import { mountMaps } from "./map.js";
 
 const classAttr = (/** @type {string | undefined} */ className) => (className ? html` class="${className}"` : "");
 
+// build-site sets data-content-lang on the pages of another interface language
+// than that of the content.
+const contentTag = () => globalThis.document?.documentElement?.dataset.contentLang;
+
+const pageLang = () => (contentTag() ? html` lang="${document.documentElement.lang}"` : "");
+
+/**
+ * Marks an element whose text comes from the instance with its language, on a
+ * page in another interface language (WCAG 3.1.2).
+ *
+ * @returns {import("../lib/html.js").Html | ""} The attribute, "" when the
+ *   page is in the language of the content.
+ */
+export function contentLang() {
+  const lang = contentTag();
+  return lang ? html` lang="${lang}"` : "";
+}
+
+/**
+ * The same for text of the instance that shares its element with texts of the
+ * page.
+ *
+ * @template {string | import("../lib/html.js").Html | undefined} T
+ * @param {T} content
+ * @returns {T | import("../lib/html.js").Html}
+ */
+export function inContent(content) {
+  const lang = contentLang();
+  return lang && content ? html`<span${lang}>${content}</span>` : content;
+}
+
 
 /**
  * Link to another site: opens a new tab and says so, visibly and for screen
@@ -20,7 +51,7 @@ const classAttr = (/** @type {string | undefined} */ className) => (className ? 
  */
 export function extLink(url, content, className) {
   return html`<a${classAttr(className)} href="${safeUrl(url)}" target="_blank" rel="noopener">${
-    content}<span class="ext-icon">${svg(ICON.external)}</span><span class="sr-only"> ${t("common.newTab")}</span></a>`;
+    content}<span class="ext-icon">${svg(ICON.external)}</span><span class="sr-only"${pageLang()}> ${t("common.newTab")}</span></a>`;
 }
 
 /**
@@ -63,7 +94,7 @@ export function fact(paths, content) { return html`<li>${svg(paths)}<div>${conte
  */
 export function filterChip(kind, value, label, paths, className = "chip") {
   return html`<button type="button" class="${className}" data-${kind}="${value}" aria-pressed="false">${
-    svg(paths)}<span>${label}</span></button>`;
+    svg(paths)}<span${kind === "category" ? contentLang() : ""}>${label}</span></button>`;
 }
 
 /**

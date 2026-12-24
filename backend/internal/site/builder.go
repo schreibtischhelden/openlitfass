@@ -54,7 +54,31 @@ func (b *builder) template(files ...string) (*template.Template, error) {
 }
 
 func (b *builder) parse(paths ...string) (*template.Template, error) {
-	return template.New(filepath.Base(paths[0])).Funcs(b.texts.Funcs()).Funcs(template.FuncMap{"numericDate": b.numericDate}).ParseFiles(paths...)
+	return template.New(filepath.Base(paths[0])).Funcs(b.texts.Funcs()).Funcs(b.contentFuncs()).
+		Funcs(template.FuncMap{"numericDate": b.numericDate}).ParseFiles(paths...)
+}
+
+// contentFuncs mark the content of the instance, which is in its own language,
+// on the pages of another interface language (WCAG 3.1.2): contentLang is the
+// attribute for an element with content only, inContent wraps content that
+// shares its element with texts of the page. Both add nothing on the pages of
+// the content language.
+func (b *builder) contentFuncs() template.FuncMap {
+	attr := ""
+	if lang := b.contentLanguage(); lang != "" {
+		attr = ` lang="` + template.HTMLEscapeString(lang) + `"`
+	}
+	return template.FuncMap{
+		"contentLang": func() template.HTMLAttr {
+			return template.HTMLAttr(attr) //nolint:gosec // the value is escaped above
+		},
+		"inContent": func(s string) any {
+			if attr == "" || s == "" {
+				return s
+			}
+			return template.HTML("<span" + attr + ">" + template.HTMLEscapeString(s) + "</span>") //nolint:gosec // both parts are escaped
+		},
+	}
 }
 
 // numericDate is a day (YYYY-MM-DD) in digits, "" for anything else.

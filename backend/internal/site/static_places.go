@@ -81,7 +81,7 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 	}
 	placesDir := b.lang.Dirs.Places
 	at := func(page string) staticPage {
-		return b.staticPage(linksOf(b.langs, b.lang, func(d Dirs) string { return d.Places + "/" + page }))
+		return b.staticPage(b.links(func(d Dirs) string { return d.Places + "/" + page }))
 	}
 	dir := filepath.Join(b.dir(), placesDir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
