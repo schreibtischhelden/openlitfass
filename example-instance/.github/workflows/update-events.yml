@@ -44,12 +44,18 @@ concurrency:
 
 jobs:
   update:
+    # The default branch only: a manual run can be started on any branch or
+    # tag. Scheduled runs always use the default branch.
+    if: github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     permissions:
       contents: write # commit data/ back
     steps:
+      # The head of the branch, not the commit that triggered the run: a run
+      # that waited for another one must see the data that one committed.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.ref }}
           persist-credentials: false
 
       # Keeps the HTTP cache (cache/http, see https://docs.openlitfass.org/?page=sources#http-cache)
@@ -86,7 +92,21 @@ jobs:
           git add -A data sources inbox
           if git diff --cached --quiet; then
             echo "no data changes"
-          else
-            git commit -m "chore(data): update events data"
-            git push "https://x-access-token:${TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${GITHUB_REF_NAME}"
+            exit 0
           fi
+          git commit -m "chore(data): update events data"
+          url="https://x-access-token:${TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
+          # If something else was pushed during the run, move this one commit
+          # on top of it and try again. Never force.
+          for attempt in 1 2 3; do
+            git push "$url" "HEAD:refs/heads/${GITHUB_REF_NAME}" && exit 0
+            [ "$attempt" -lt 3 ] || break
+            git fetch "$url" "refs/heads/${GITHUB_REF_NAME}"
+            if ! git rebase --onto FETCH_HEAD HEAD~1; then
+              git rebase --abort || true
+              echo "::error::The data of this run conflicts with commits pushed during the run; nothing was pushed. A later run redoes the update."
+              exit 1
+            fi
+          done
+          echo "::error::The data commit could not be pushed after 3 attempts."
+          exit 1
