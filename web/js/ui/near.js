@@ -36,10 +36,11 @@ export function syncNearMenu() {
   const menu = $("nearMenu");
   if (!menu.firstChild) return;
   const { near } = state;
-  for (const chip of /** @type {NodeListOf<HTMLButtonElement>} */ (menu.querySelectorAll("[data-near]"))) {
+  for (const chip of /** @type {NodeListOf<HTMLElement>} */ (menu.querySelectorAll("[data-near]"))) {
     const value = chip.dataset.near;
     setPressed(chip, value === "sort" ? near.sort : Number(value) === near.radius);
-    chip.disabled = near.locating;
+    // Not disabled: a disabled button loses the keyboard focus.
+    chip.setAttribute("aria-disabled", String(near.locating));
   }
   menu.setAttribute("aria-busy", String(near.locating));
   /** @type {HTMLElement} */ ($("nearClearSlot").querySelector("[data-clear]")).hidden = !(near.radius || near.sort || near.origin);
