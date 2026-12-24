@@ -17,7 +17,8 @@ for (const hash of ['#%', '#termin/%E0']) {
 
 test('"Alle Orte" leads to the places after a detour over an event', async ({ page }) => {
   await page.goto('/#orte');
-  await page.getByRole('link', { name: 'Marktplatz' }).click();
+  // Not by its name: until the app starts, the page holds links to static pages.
+  await page.locator('.place-card', { hasText: 'Marktplatz' }).click();
   await page.getByRole('navigation', { name: t('backend.nav.label') }).getByRole('link', { name: t('list.heading') }).click();
   await page.getByRole('link', { name: EVENTS.market }).click();
   await page.locator('#viewDetail a[href="#ort/marktplatz"]').click();

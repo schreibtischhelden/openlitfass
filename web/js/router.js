@@ -1,5 +1,5 @@
 /* openLitfass – shows the view for the address, see lib/route.js */
-import { showList } from "./filters.js";
+import { showList, syncSearchTarget } from "./filters.js";
 import { t } from "./i18n.js";
 import { periodStart } from "./lib/dates.js";
 import { longDate } from "./lib/format.js";
@@ -135,6 +135,7 @@ export function route() {
   for (const name of new Set(Object.values(VIEWS).map((v) => v.element))) el[name].hidden = name !== element;
   el.toolbar.hidden = view !== "list";
   if (view !== "list") toggleFilterPanel(false);
+  syncSearchTarget();
   syncToolbar();
   markNavigation(view, nav);
 

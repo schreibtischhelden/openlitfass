@@ -26,6 +26,7 @@ export class Suggest {
   #list;
   #onPick;
   #onSubmit;
+  #isOn;
   #items = /** @type {Suggestion[]} */ ([]);
   #active = -1;
   #index = /** @type {Cache | null} */ (null);
@@ -33,14 +34,16 @@ export class Suggest {
   /**
    * @param {HTMLInputElement} input
    * @param {HTMLElement} list
-   * @param {{ onPick: (item: Suggestion) => void, onSubmit: () => void }} callbacks
-   *   onSubmit runs on Enter, before a suggestion is picked.
+   * @param {{ onPick: (item: Suggestion) => void, onSubmit: () => void, isOn: () => boolean }} callbacks
+   *   onSubmit runs on Enter, before a suggestion is picked; isOn tells
+   *   whether the field searches the events.
    */
-  constructor(input, list, { onPick, onSubmit }) {
+  constructor(input, list, { onPick, onSubmit, isOn }) {
     this.#input = input;
     this.#list = list;
     this.#onPick = onPick;
     this.#onSubmit = onSubmit;
+    this.#isOn = isOn;
     // Without this the input would lose the focus and close the list before
     // the click arrives.
     list.addEventListener("mousedown", (e) => e.preventDefault());
@@ -56,7 +59,7 @@ export class Suggest {
 
   /** Looks up suggestions for the current text. */
   update() {
-    this.#items = suggest(this.#currentIndex(), this.#input.value, TYPES);
+    this.#items = this.#isOn() ? suggest(this.#currentIndex(), this.#input.value, TYPES) : [];
     this.#active = -1;
     this.#render();
   }

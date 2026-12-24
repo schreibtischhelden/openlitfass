@@ -1,65 +1,132 @@
-/* openLitfass – list of places (data/places.json) */
-import { t } from "../i18n.js";
+/* openLitfass – list of places (data/places.json)
+   Grouped by type; the chips and the search narrow it down. The search field
+   in the header and the sorting by distance belong to filters.js. */
+import { locale, t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
+import { distanceKm, validCoords } from "../lib/distance.js";
+import { distanceText, hoursTodayText } from "../lib/format.js";
+import { hoursToday } from "../lib/hours.js";
 import { html, setHtml } from "../lib/html.js";
-import { $, el, state, upcomingAt } from "../state.js";
-import { placeTypeLabel } from "../ui/cards.js";
-import { setPressed } from "../ui/markup.js";
+import { findPlaces, sortPlaces } from "../lib/places.js";
+import { $, el, instanceNow, state, todayISO, upcomingCounts } from "../state.js";
+import { focusKey, restoreFocus } from "../ui/focus.js";
+import { filterChip, setPressed } from "../ui/markup.js";
+import { canLocate, syncNearMenu } from "../ui/near.js";
+import { mountPlacesMap, pointsOf, syncPlacesMap } from "../ui/places-map.js";
 
-/**
- * @param {string} type
- * @param {string} label
- * @param {string[]} icon
- */
-function typeChip(type, label, icon) {
-  const isOn = state.placeType === type;
-  return html`<button type="button" class="chip${isOn ? " is-active" : ""}" data-place-type="${type}" aria-pressed="${isOn}">${
-    svg(icon)}<span>${label}</span></button>`;
-}
+/** @typedef {{ counts: Map<string, number>, now: Date }} Facts */
 
 /** @param {Place} place */
-function placeCard(place) {
-  const count = upcomingAt(place).length;
-  return html`<li><a class="event-card place-card" href="#ort/${encodeURIComponent(place.id)}">
-    <div class="event-card__body">${placeTypeLabel(place.type)}
-      <h3 class="event-card__title">${place.name}</h3>
-      <p class="event-card__meta">${place.address ? html`<span>${svg(ICON.pin)} ${place.address}</span>` : ""}${
-        count ? html`<span class="place-count">${t("list.eventCount", { count })}</span>` : ""}</p></div></a></li>`;
+function distanceOf({ lat, lon }) {
+  const { places: isOn, origin } = state.near;
+  const coords = isOn && origin ? validCoords(lat, lon) : null;
+  return coords && origin ? distanceKm(origin, coords) : null;
 }
 
-/** @param {string} type */
-function groupHtml(type) {
-  const places = state.places.filter((place) => place.type === type);
-  return html`<section class="place-group"><h2 class="day-heading">${type}</h2>
-    <ul class="place-list">${places.map(placeCard)}</ul></section>`;
+/**
+ * @param {Place} place
+ * @param {Date} now
+ */
+function hoursLine({ hoursRules }, now) {
+  return hoursRules?.length ? hoursTodayText(hoursToday(hoursRules, now, state.holidays)) : "";
+}
+
+// The lines always come in this order; a fact that is missing leaves its line out.
+/**
+ * @param {Place} place
+ * @param {Facts} facts
+ */
+function placeCard(place, { counts, now }) {
+  const count = counts.get(place.id) ?? 0;
+  const distance = distanceOf(place);
+  const lines = /** @type {[string[], string][]} */ ([
+    [ICON.pin, [distance === null ? "" : distanceText(distance), place.address].filter(Boolean).join(" · ")],
+    [ICON.clock, hoursLine(place, now)],
+    [ICON.calendar, count ? t("place.upcomingCount", { count }) : ""]
+  ]).filter(([, text]) => text);
+  return html`<li><a class="event-card place-card" href="#ort/${encodeURIComponent(place.id)}">
+    <div class="event-card__body"><h3 class="event-card__title">${place.name}</h3>${
+      lines.map(([icon, text]) => html`<p class="place-card__line">${svg(icon)}<span>${text}</span></p>`)}</div></a></li>`;
+}
+
+/** Places that match the search and the chosen type. */
+function shownPlaces() {
+  return findPlaces(state.places, state.placeSearch).filter((place) => !state.placeType || place.type === state.placeType);
 }
 
 const usedTypes = () => state.placeTypes.filter((type) => state.places.some((place) => place.type === type.name));
 
-/** @param {PlaceType[]} types */
-function groupsHtml(types) {
-  return html`${types.filter((type) => !state.placeType || type.name === state.placeType).map((type) => groupHtml(type.name))}`;
+/** @param {Place[]} places */
+function groupsHtml(places) {
+  const facts = { counts: upcomingCounts(), now: instanceNow() };
+  const sorted = sortPlaces(places, { hasEvents: (place) => facts.counts.has(place.id), distanceOf, locale });
+  return html`${usedTypes().map(({ name }) => {
+    const members = sorted.filter((place) => place.type === name);
+    return members.length ? html`<section class="place-group"><h2 class="day-heading">${name}</h2>
+      <ul class="place-list">${members.map((place) => placeCard(place, facts))}</ul></section>` : "";
+  })}`;
 }
 
-/** Draws the places, grouped by type. */
+// Only a search finds nothing: every type on offer has places.
+const emptyHtml = () => html`<div class="empty-state"><strong>${t("place.noneFound", { term: state.placeSearch })}</strong>
+  <p>${t("place.noneFoundHint")}</p>
+  <button type="button" class="btn" id="placesReset">${t("place.showAll")}</button></div>`;
+
+// What the cards say about the current time, see refreshPlaces.
+let shownStatus = "";
+function timeStatus() {
+  const now = instanceNow();
+  return [todayISO(), ...state.places.map((place) => hoursLine(place, now))].join("\n");
+}
+
+/** Draws the cards again after the search, the type or the order has changed. */
+export function drawPlaces() {
+  const places = shownPlaces();
+  const count = $("placeCount");
+  count.textContent = t("place.count", { count: places.length });
+  count.classList.toggle("sr-only", !places.length); // the message below says it
+  setHtml($("placeGroups"), places.length ? groupsHtml(places) : emptyHtml());
+  shownStatus = timeStatus();
+  syncPlacesMap($("placesMap"), places);
+}
+
+/** Brings the opening hours and the numbers of events up to date. */
+export function refreshPlaces() {
+  if (timeStatus() === shownStatus) return;
+  const groups = $("placeGroups");
+  const key = focusKey(groups);
+  drawPlaces();
+  if (key) restoreFocus(groups, key);
+}
+
+/** Draws the page. */
 export function renderPlaces() {
   const types = usedTypes();
   if (!types.some((type) => type.name === state.placeType)) state.placeType = "";
-  const chips = [typeChip("", t("place.all"), ICON.pin), ...types.map((type) => typeChip(type.name, type.name, type.icon))];
+  const hasCoords = pointsOf(state.places).length > 0;
   setHtml(el.viewPlaces, html`
     <h1 class="sr-only" id="placesHeading">${t("place.heading")}</h1>
-    <div class="fp-chips place-types" role="group" aria-label="${t("place.heading")}">${chips}</div>
-    <div id="placeGroups">${groupsHtml(types)}</div>`);
+    <div class="fp-chips place-types" role="group" aria-label="${t("place.heading")}">${
+      filterChip("place-type", "", t("place.all"), ICON.pin)}${
+      types.map((type) => filterChip("place-type", type.name, type.name, type.icon))}</div>
+    ${hasCoords && canLocate() ? html`<div class="place-order">${filterChip("near", "places", t("near.sort"), ICON.sort)}
+      <p class="fp-hint" id="placeNearHint" aria-live="polite"></p></div>` : ""}
+    <div class="map-snippet places-map" id="placesMap" hidden></div>
+    <p class="result-count" id="placeCount" role="status"></p>
+    <div id="placeGroups"></div>`);
+  choosePlaceType(state.placeType);
+  syncNearMenu();
+  mountPlacesMap($("placesMap"), state.places, shownPlaces);
 }
 
 // Leaves the chips where they are: the chosen one has the keyboard focus.
-/** @param {string} name */
-function choosePlaceType(name) {
+/** @param {string} name A type, "" for all. */
+export function choosePlaceType(name) {
   state.placeType = name;
   for (const chip of /** @type {NodeListOf<HTMLElement>} */ (el.viewPlaces.querySelectorAll("[data-place-type]"))) {
     setPressed(chip, chip.dataset.placeType === name);
   }
-  setHtml($("placeGroups"), groupsHtml(usedTypes()));
+  drawPlaces();
 }
 
 /** Binds the type filter and the cards. */

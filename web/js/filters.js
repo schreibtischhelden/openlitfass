@@ -1,5 +1,6 @@
 /* openLitfass – changing the filters, the search and the period
    Everything that changes what the list shows, and the controls for it. */
+import { t } from "./i18n.js";
 import { periodStart, stepDay } from "./lib/dates.js";
 import { toggleCategory } from "./lib/filter.js";
 import { debounce } from "./lib/search.js";
@@ -11,6 +12,7 @@ import { Near } from "./ui/near.js";
 import { Suggest } from "./ui/suggest.js";
 import { syncToolbar } from "./ui/toolbar.js";
 import { listStart, redrawList, refreshList, renderList } from "./views/list.js";
+import { choosePlaceType, drawPlaces, refreshPlaces } from "./views/places.js";
 
 /** @typedef {import("./lib/filter.js").Attribute} Attribute */
 
@@ -19,6 +21,7 @@ import { listStart, redrawList, refreshList, renderList } from "./views/list.js"
 // (about 240 ms).
 const SEARCH_DELAY_MS = 300;
 const searchRedraw = debounce(() => {
+  if (state.view === "places") { drawPlaces(); return; }
   syncToolbar();
   showList();
 }, SEARCH_DELAY_MS);
@@ -34,8 +37,9 @@ export function showList() {
   if (isListView()) renderList();
 }
 
-/** Brings the time status of the list up to date, if it is the current view. */
+/** Brings the time status of the list or of the places up to date, if one is the current view. */
 export function refreshShownList() {
+  if (state.view === "places") refreshPlaces();
   if (isListView() && !searchRedraw.pending()) refreshList();
 }
 
@@ -84,7 +88,10 @@ function applyFilters({ scroll = true } = {}) {
   });
 }
 
-const near = new Near(() => applyFilters({ scroll: false }));
+const near = new Near(() => {
+  applyFilters({ scroll: false });
+  if (state.view === "places") drawPlaces();
+});
 
 /**
  * Chooses a period and writes it to the address, so that it can be shared,
@@ -121,11 +128,40 @@ export function canStepRange(dir) {
 /** @param {1 | -1} dir */
 export function stepRange(dir) { setRange(state.period, stepDay(state.period, currentRange(), dir)); }
 
+// The field searches the events, or the places on their pages. Each keeps its
+// own text; the labels for the events are those of index.html.
+const typed = { events: "", places: "" };
+const eventsLabels = { placeholder: "", name: "" };
+let searched = /** @type {keyof typeof typed} */ ("events");
+
+function takeSearch() {
+  const text = el.searchInput.value;
+  typed[searched] = text;
+  if (searched === "places") state.placeSearch = text.trim();
+  else state.search = text.trim().toLowerCase();
+  el.searchClear.hidden = !text.trim();
+}
+
 /** @param {string} text */
 function setSearch(text) {
   el.searchInput.value = text;
-  state.search = text.toLowerCase();
-  el.searchClear.hidden = !text;
+  takeSearch();
+}
+
+/** Turns the search field to what the current view shows. */
+export function syncSearchTarget() {
+  const next = state.view === "places" || state.view === "place" ? "places" : "events";
+  if (next === searched) return;
+  searched = next;
+  const isPlaces = searched === "places";
+  el.searchInput.placeholder = isPlaces ? t("search.placesPlaceholder") : eventsLabels.placeholder;
+  el.searchInput.setAttribute("aria-label", isPlaces ? t("search.placesLabel") : eventsLabels.name);
+  setSearch(typed[searched]);
+}
+
+function redrawSearch() {
+  searchRedraw.schedule();
+  searchRedraw.flush();
 }
 
 /** @param {string | undefined} group data-clear of the button. */
@@ -150,20 +186,24 @@ function toggleSearch() {
   el.searchBar.hidden = !open;
   el.searchToggle.setAttribute("aria-expanded", String(open));
   if (open) {
-    if (!isListView()) location.hash = "";
+    if (!isListView() && state.view !== "places") location.hash = "";
     el.searchInput.focus();
-  } else if (state.search) {
-    state.search = "";
-    el.searchInput.value = "";
-    syncToolbar();
-    showList();
+  } else if (state.search || state.placeSearch) {
+    // Both: without the field nobody sees what the other view is searched for.
+    Object.assign(typed, { events: "", places: "" });
+    Object.assign(state, { search: "", placeSearch: "" });
+    setSearch("");
+    redrawSearch();
   }
   measureSticky();
 }
 
 function bindSearch() {
+  eventsLabels.placeholder = el.searchInput.placeholder;
+  eventsLabels.name = el.searchInput.getAttribute("aria-label") ?? "";
   const suggestions = new Suggest(el.searchInput, $("searchSuggest"), {
     onSubmit: () => searchRedraw.flush(),
+    isOn: () => searched === "events",
     onPick: ({ type, label }) => {
       // A type is a category: it becomes a filter instead of a search text.
       const isCategory = type === "type";
@@ -177,14 +217,17 @@ function bindSearch() {
   });
   el.searchToggle.addEventListener("click", toggleSearch);
   el.searchInput.addEventListener("input", () => {
-    state.search = el.searchInput.value.trim().toLowerCase();
-    el.searchClear.hidden = !state.search;
+    takeSearch();
     searchRedraw.schedule();
-    if (!state.search) searchRedraw.flush();
+    if (el.searchClear.hidden) searchRedraw.flush(); // emptied
     suggestions.update();
   });
   el.searchClear.addEventListener("click", () => {
-    clearGroup("search");
+    if (searched === "events") clearGroup("search");
+    else {
+      setSearch("");
+      redrawSearch();
+    }
     el.searchInput.focus();
   });
 }
@@ -248,11 +291,21 @@ const LIST_BUTTONS = {
   }
 };
 
+/** @param {Event} e */
+function onPlacesClick(e) {
+  const button = /** @type {Element} */ (e.target).closest("button");
+  if (button?.dataset.near) near.toggle(button.dataset.near);
+  if (button?.id !== "placesReset") return;
+  setSearch("");
+  moveLostFocus(() => choosePlaceType(""), () => el.viewPlaces.querySelector("[data-place-type]"));
+}
+
 /** Binds the controls of the filters. */
 export function bindFilters() {
   bindSearch();
   bindToolbar();
   el.filterPanel.addEventListener("click", onPanelClick);
+  el.viewPlaces.addEventListener("click", onPlacesClick);
   el.viewList.addEventListener("click", (e) => {
     const { id } = /** @type {Element} */ (e.target).closest("button") ?? {};
     if (id && Object.hasOwn(LIST_BUTTONS, id)) LIST_BUTTONS[/** @type {keyof typeof LIST_BUTTONS} */ (id)]();

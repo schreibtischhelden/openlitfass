@@ -10,6 +10,51 @@
 .empty-state strong { display: block; color: var(--color-text); font-size: var(--text-base); margin-bottom: var(--space-1); }
 .empty-state .btn { margin-top: var(--space-3); }
 
+/* ---------- List of places (js/views/places.js) ----------
+   Chips by type, order, overview map, then cards in one to three columns. */
+.content:has(> .view.places:not([hidden])) { max-width: calc(80rem + 2 * var(--space-4)); }
+.place-types, .place-order { margin: 0 0 var(--space-3); }
+.place-order .fp-hint:empty { margin: 0; }
+.place-group + .place-group { margin-top: var(--space-4); }
+.place-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 48rem) { .place-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 80rem) { .place-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.places .event-card__title { margin-top: 0; }
+.place-card__line {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+.place-card__line + .place-card__line { margin-top: var(--space-1); }
+.place-card__line span { min-width: 0; }
+.place-card__line svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: calc((var(--leading-normal) * 1em - 15px) / 2); }
+
+/* Overview map (js/ui/places-map.js): the frame of the map snippet, larger,
+   with a point per place. */
+.places-map.map-snippet { max-width: none; }
+.places-map .map-snippet__map { height: 20rem; }
+@media (min-width: 48rem) { .places-map .map-snippet__map { height: 28rem; } }
+.places-map__points { position: absolute; left: 50%; top: 50%; }
+/* The colour is the border, which stays in forced colours. */
+.places-map__point {
+  position: absolute;
+  width: 12px; height: 12px;
+  transform: translate(-50%, -50%);
+  border: 6px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 2px var(--color-map-pin-outline), 0 1px 4px 2px var(--color-shadow-strong);
+}
+
 /* ---------- About page ---------- */
 .about h1 { font-size: var(--text-lg); margin: 0 0 var(--space-3); }
 .about h2 { font-size: var(--text-base); margin: var(--space-5) 0 var(--space-2); }
