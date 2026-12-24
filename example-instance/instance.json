@@ -7,6 +7,7 @@
   "baseUrl": "https://example.events",
   "timezone": "Europe/Berlin",
   "language": "de",
+  "languages": [],
   "themeColor": "#2F3E4E",
   "imprintUrl": "impressum.html",
   "privacyUrl": "datenschutz.html",

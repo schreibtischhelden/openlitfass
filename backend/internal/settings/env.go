@@ -56,6 +56,10 @@ type SiteOptions struct {
 	// Embed writes embed.html, the event list for iframes on other
 	// websites (see site/embed.go).
 	Embed bool
+	// Language is the language of the site, Languages are the further
+	// interface languages; an empty Language leaves those of instance.json.
+	Language  string
+	Languages []string
 }
 
 // Setting is the effective value of a setting and where it comes from:
@@ -86,8 +90,11 @@ type Settings struct {
 	PublicHealthz           Setting[bool]
 	Metrics                 Setting[bool]
 	DetailedStatus          Setting[bool]
-	LogFormat               Setting[string]
-	LogLevel                Setting[string]
+	Language                Setting[string]
+	// Languages are the further interface languages, comma-separated.
+	Languages Setting[string]
+	LogFormat Setting[string]
+	LogLevel  Setting[string]
 	serveSettings
 	// Conflicts are the OL_ variables that differ from a value set in
 	// instance.json (the variable wins); see LogConflicts.
@@ -125,6 +132,9 @@ type Flags struct {
 	LogFormat *string
 	// LogLevel is -log-level: debug, info, warn or error.
 	LogLevel *string
+	// Language is -language, Languages is -languages (comma-separated).
+	Language  *string
+	Languages *string
 	// Addresses are the listen addresses of serve; unlike the fields above
 	// they are passed in with their defaults and variables applied.
 	Addresses []Address
@@ -148,7 +158,7 @@ type Fetch struct {
 
 // SiteOptions are the settings of a site build.
 func (s Settings) SiteOptions() SiteOptions {
-	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value, Embed: s.Embed.Value}
+	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value, Embed: s.Embed.Value, Language: s.Language.Value, Languages: s.languageList()}
 }
 
 // Fetch returns the settings of a fetch run.
@@ -164,7 +174,7 @@ func (s Settings) Disabled() Endpoints {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), %s",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), %s",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.Embed.Value, s.Embed.Source,
@@ -181,7 +191,9 @@ func (s Settings) String() string {
 		s.Metrics.Value, s.Metrics.Source,
 		s.DetailedStatus.Value, s.DetailedStatus.Source,
 		s.LogFormat.Value, s.LogFormat.Source,
-		s.LogLevel.Value, s.LogLevel.Source, s.serveSettings)
+		s.LogLevel.Value, s.LogLevel.Source,
+		s.Language.Value, s.Language.Source,
+		s.Languages.Value, s.Languages.Source, s.serveSettings)
 }
 
 // Resolve combines flags, the OL_ variables and instance.json.
@@ -198,6 +210,7 @@ func Resolve(c instance.Config, f Flags) (Settings, error) {
 	file := readFileValues(&r, c)
 	var s Settings
 	resolveSite(&r, c, f, file, &s)
+	resolveLanguages(&r, c, f, &s)
 	resolveFetch(&r, c, file, &s)
 	resolveMonitoring(&r, c, file, &s)
 	s.serveSettings = resolveServe(&r, c, f)
