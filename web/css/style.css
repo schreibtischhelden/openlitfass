@@ -193,7 +193,7 @@ button { font: inherit; }
 /* Text stays readably narrow, at the left edge of the container. */
 .view.detail, .view.about, .view.settings, .static-page .content > * { max-width: var(--container-narrow); }
 
-.page-heading, .static-title { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
+.page-heading, .static-title { margin: 0 0 var(--space-2); font-size: var(--text-lg); overflow-wrap: anywhere; }
 
 .result-count {
   margin: 0 0 var(--space-2);

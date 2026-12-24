@@ -28,15 +28,16 @@ const LAST_DAY = "9999-12-31";
  * @param {string} filters.today
  * @param {{ from: string, to: string } | null} [filters.range] null: all days.
  * @param {string} [filters.search]
+ * @param {import("./search.js").SearchField} [filters.searchField] See matcher.
  * @param {Set<string>} [filters.categories] An event also matches by the group
  *   of its category.
  * @param {Map<string, string>} [filters.categoryGroup] Category to group.
  * @param {Set<Attribute>} [filters.attributes] Keys of ATTRIBUTES.
  * @returns {CalendarEvent[]}
  */
-export function filterEvents(events, { today, range = null, search = "", categories = new Set(), categoryGroup = new Map(), attributes = new Set() }) {
+export function filterEvents(events, { today, range = null, search = "", searchField = "", categories = new Set(), categoryGroup = new Map(), attributes = new Set() }) {
   const { from, to } = range && !search ? range : { from: today, to: LAST_DAY };
-  const matches = search ? matcher(search) : () => true;
+  const matches = search ? matcher(search, searchField) : () => true;
   const tests = [...attributes].map((key) => ATTRIBUTES[key]);
   return events.filter((ev) =>
     ev.date >= today && ev.date >= from && ev.date <= to &&

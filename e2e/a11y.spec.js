@@ -16,8 +16,9 @@ test('a search without matches is announced', async ({ page }) => {
 
   await page.getByRole('combobox', { name: t('backend.search.label') }).fill('gibtesnicht');
 
-  // In the accessibility tree, but out of sight: the message below is what shows.
-  await expect(page.getByRole('status').filter({ hasText: t('list.heading') })).toHaveText(t('list.eventCount', { count: 0 }));
-  await expect(status).toHaveClass(/sr-only/);
-  await expect(status).toHaveCSS('width', '1px');
+  // The count is in the visible heading, the line below has it for screen readers.
+  await expect(page.getByRole('status').filter({ hasText: t('list.heading') })).toHaveText(`${t('list.eventCount', { count: 0 })} · ${t('search.allDays')}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('search.hits', { count: 0, query: 'gibtesnicht' }));
+  await expect(status.locator('.sr-only')).toHaveCSS('width', '1px');
+  await expect(status).toBeInViewport();
 });

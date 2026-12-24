@@ -10,11 +10,13 @@ import { cardHtml, updateCardStatus } from "../ui/cards.js";
 import { showCount } from "../ui/filter-sheet.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
 import { coveredHeight, updateColumns } from "../ui/layout.js";
+import { inContent } from "../ui/markup.js";
 
 // What the list shows since the last renderList, for refreshList.
 const drawn = { today: "", events: /** @type {CalendarEvent[]} */ ([]), count: "" };
 
 const isSavedView = () => state.view === "saved";
+const isSearching = () => Boolean(state.search) && !isSavedView();
 
 /**
  * @param {string} id
@@ -22,33 +24,31 @@ const isSavedView = () => state.view === "saved";
  */
 function linkButton(id, label) { return html`<button type="button" class="link-btn" id="${id}">${label}</button>`; }
 
-/** @param {CalendarEvent[]} events */
-function countText(events) {
-  const cancelled = events.filter((ev) => ev.cancelled).length;
-  return [
-    t("list.eventCount", { count: events.length }),
-    cancelled ? t("list.cancelledCount", { count: cancelled }) : ""
-  ].filter(Boolean).join(" · ");
-}
-
 /**
  * @param {CalendarEvent[]} events
  * @param {number} noCoords
  */
 function renderResultCount(events, noCoords) {
-  const isLater = !isSavedView() && !state.search && currentRange().from > todayISO();
+  const isSearch = isSearching();
+  const isLater = !isSavedView() && !isSearch && currentRange().from > todayISO();
+  const cancelled = events.filter((ev) => ev.cancelled).length;
   const hasCount = events.length > 0 || isLater;
+  const count = t("list.eventCount", { count: events.length });
   const parts = [];
-  if (hasCount || !noCoords) parts.push(countText(events));
+  // The heading of a search shows the count: here it is for screen readers only.
+  if (!isSearch && (hasCount || !noCoords)) parts.push(count);
+  if (cancelled) parts.push(t("list.cancelledCount", { count: cancelled }));
+  if (isSearch) parts.push(t("search.allDays"));
   if (isLater) parts.push(linkButton("backToToday", t("period.backToToday")));
   if (noCoords) parts.push(t("near.hidden", { count: noCoords }), linkButton("nearOff", t("near.off")));
   // Screen readers read the count again whenever it is written.
-  const line = joinHtml(parts, " · ");
+  const line = html`${isSearch ? html`<span class="sr-only">${count} · </span>` : ""}${joinHtml(parts, " · ")}`;
   if (String(line) !== drawn.count) setHtml(el.resultCount, line);
   drawn.count = String(line);
   // Without matches the message below says so: the count stays for screen
-  // readers only, as a status that is hidden is not announced.
-  el.resultCount.classList.toggle("sr-only", !hasCount && !noCoords);
+  // readers only, as a status that is hidden is not announced. A search says
+  // which days it covers, all the more without matches.
+  el.resultCount.classList.toggle("sr-only", !hasCount && !noCoords && !isSearch);
 }
 
 /**
@@ -83,14 +83,29 @@ function renderEmpty(isEmpty) {
     button ? html`<br><button type="button" class="btn" id="${button.id}">${button.label}</button>` : ""}`);
 }
 
-// "Gemerkt" shows its heading and all saved events, whatever the filters. The list has its period in the date bar: there
-// the heading, which names it, is for screen readers and the outline only.
-function renderHeading() {
-  const isSaved = isSavedView();
-  const period = state.search ? t("period.allDates") : rangeText(state.period, currentRange());
-  el.listHeading.textContent = isSaved ? t("list.savedHeading") : t("list.headingPeriod", { period });
-  el.listHeading.classList.toggle("sr-only", !isSaved);
-  el.activeFilters.hidden = isSaved;
+// What was searched and the number of hits. A picked title or location is
+// text of the instance.
+/** @param {number} count */
+function searchHeading(count) {
+  const { search, searchField } = state;
+  if (!searchField) return html`${t("search.hits", { count, query: search })}`;
+  // Without a value the placeholder stays and shows where the name goes.
+  const text = searchField === "title" ? t("search.hitsTitle", { count }) : t("search.hitsLocation", { count });
+  const [before, after] = text.split("{query}");
+  return html`${before}${inContent(search)}${after}`;
+}
+
+// "Gemerkt" and a search show their heading. The list has its period in the
+// date bar: there the heading, which names it, is for screen readers and the
+// outline only.
+/** @param {number} count */
+function renderHeading(count) {
+  if (isSearching()) setHtml(el.listHeading, searchHeading(count));
+  else if (isSavedView()) el.listHeading.textContent = t("list.savedHeading");
+  else el.listHeading.textContent = t("list.headingPeriod", { period: rangeText(state.period, currentRange()) });
+  el.listHeading.classList.toggle("sr-only", !isSavedView() && !isSearching());
+  // "Gemerkt" shows all saved events, whatever the filters.
+  el.activeFilters.hidden = isSavedView();
 }
 
 /** Draws the list for the current filters, grouped by day. */
@@ -104,7 +119,7 @@ export function renderList() {
   const now = instanceNow();
   drawn.today = iso(now);
   drawn.events = days.get(drawn.today) || [];
-  renderHeading();
+  renderHeading(events.length);
   renderResultCount(events, noCoords);
   showCount(events.length);
   setHtml(el.groups, html`${[...days].map(([day, ofDay]) => dayHtml(day, ofDay, now))}`);

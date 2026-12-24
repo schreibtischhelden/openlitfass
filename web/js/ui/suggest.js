@@ -1,46 +1,48 @@
-/* openLitfass – suggestions while typing in the search
-   From two characters on: places (also single words of their names), types
-   and events, with the number of upcoming events. Works as a combobox:
-   arrows, Enter, Escape. */
+/* openLitfass – list of suggestions below the search field
+   Works as a combobox: arrows, Enter, Escape. What it offers comes from its
+   source, as groups of entries; every entry brings what happens when it is
+   picked. See event-suggestions.js for the source of the event search. */
 import { t } from "../i18n.js";
-import { ICON, svg } from "../icons.js";
+import { svg } from "../icons.js";
 import { highlight, html, setHtml } from "../lib/html.js";
-import { nextIndex, suggest, suggestionIndex } from "../lib/search.js";
-import { state, todayISO } from "../state.js";
+import { nextIndex } from "../lib/search.js";
 import { contentLang } from "./markup.js";
 
-/** @type {{ key: Suggestion["type"], label: string, icon: string[], max: number }[]} */
-const TYPES = [
-  { key: "place", label: t("search.place"), icon: ICON.pin, max: 4 },
-  { key: "type", label: t("search.type"), icon: ICON.fallback, max: 2 },
-  { key: "name", label: t("search.name"), icon: ICON.calendar, max: 4 }
-];
-const typeByKey = new Map(TYPES.map((type) => [type.key, type]));
 // Time for a click to arrive after the input has lost the focus.
 const CLOSE_DELAY_MS = 100;
 
-/** @typedef {import("../lib/search.js").Suggestion} Suggestion */
-/** @typedef {{ events: CalendarEvent[], today: string, names: import("../lib/search.js").SuggestionIndex }} Cache */
+/**
+ * @typedef {object} Entry
+ * @property {string[]} icon
+ * @property {string} label
+ * @property {boolean} [isContent] The label is text of the instance: gets its
+ *   language and marks the typed text.
+ * @property {number} [count] Number of events, shown at the end of the line.
+ * @property {() => void} pick Runs when the entry is picked; the list is
+ *   closed by then.
+ */
+/** @typedef {{ label: string, entries: Entry[] }} Group label: heading, "" for none. */
+/** @typedef {(text: string) => Group[]} Source Suggestions for the text of the field. */
 
 export class Suggest {
   #input;
   #list;
-  #onPick;
+  #source;
   #onSubmit;
-  #items = /** @type {Suggestion[]} */ ([]);
+  #groups = /** @type {Group[]} */ ([]);
+  #entries = /** @type {Entry[]} */ ([]); // of all groups, in the order shown
   #active = -1;
-  #index = /** @type {Cache | null} */ (null);
 
   /**
    * @param {HTMLInputElement} input
    * @param {HTMLElement} list
-   * @param {{ onPick: (item: Suggestion) => void, onSubmit: () => void }} callbacks
+   * @param {{ source: Source, onSubmit: () => void }} options
    *   onSubmit runs on Enter, before a suggestion is picked.
    */
-  constructor(input, list, { onPick, onSubmit }) {
+  constructor(input, list, { source, onSubmit }) {
     this.#input = input;
     this.#list = list;
-    this.#onPick = onPick;
+    this.#source = source;
     this.#onSubmit = onSubmit;
     // Without this the input would lose the focus and close the list before
     // the click arrives.
@@ -48,7 +50,7 @@ export class Suggest {
     // click, not mousedown: moving away before letting go picks nothing.
     list.addEventListener("click", (e) => {
       const item = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest("[data-i]"));
-      if (item) this.#onPick(this.#items[Number(item.dataset.i)]);
+      if (item) this.#pick(this.#entries[Number(item.dataset.i)]);
     });
     input.addEventListener("keydown", (e) => this.#onKey(e));
     input.addEventListener("focus", () => this.update());
@@ -56,41 +58,38 @@ export class Suggest {
   }
 
   /** Looks up suggestions for the current text. */
-  update() {
-    this.#items = suggest(this.#currentIndex(), this.#input.value, TYPES);
-    this.#active = -1;
-    this.#render();
-  }
+  update() { this.#show(this.#source(this.#input.value)); }
 
   /** Hides the list. */
-  close() {
-    this.#items = [];
+  close() { this.#show([]); }
+
+  /** @param {Group[]} groups */
+  #show(groups) {
+    this.#groups = groups.filter((group) => group.entries.length);
+    this.#entries = this.#groups.flatMap((group) => group.entries);
     this.#active = -1;
     this.#render();
   }
 
-  // Built with the first suggestion, valid until the data or the day changes.
-  #currentIndex() {
-    const today = todayISO();
-    if (this.#index?.events !== state.events || this.#index.today !== today) {
-      this.#index = { events: state.events, today, names: suggestionIndex(state.events, today) };
-    }
-    return /** @type {Cache} */ (this.#index).names;
+  /** @param {Entry} entry */
+  #pick(entry) {
+    this.close();
+    entry.pick();
   }
 
   /** @param {KeyboardEvent} e */
   #onKey(e) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      if (!this.#items.length) { this.update(); return; }
+      if (!this.#entries.length) { this.update(); return; }
       e.preventDefault();
       this.#move(e.key === "ArrowDown" ? 1 : -1);
     } else if (e.key === "Enter") {
       this.#onSubmit();
-      const item = this.#items[this.#active];
-      if (!item) { this.close(); return; }
+      const entry = this.#entries[this.#active];
+      if (!entry) { this.close(); return; }
       e.preventDefault();
-      this.#onPick(item);
-    } else if (e.key === "Escape" && this.#items.length) {
+      this.#pick(entry);
+    } else if (e.key === "Escape" && this.#entries.length) {
       e.stopPropagation();
       this.close();
     }
@@ -98,30 +97,37 @@ export class Suggest {
 
   /** @param {1 | -1} step */
   #move(step) {
-    this.#active = nextIndex(this.#active, step, this.#items.length);
+    this.#active = nextIndex(this.#active, step, this.#entries.length);
     this.#render();
     document.getElementById(`sg-${this.#active}`)?.scrollIntoView({ block: "nearest" });
   }
 
   #render() {
-    const isOpen = this.#items.length > 0 && document.activeElement === this.#input;
+    const isOpen = this.#entries.length > 0 && document.activeElement === this.#input;
     this.#list.hidden = !isOpen;
     this.#input.setAttribute("aria-expanded", String(isOpen));
-    if (isOpen) setHtml(this.#list, html`${this.#items.map((item, i) => this.#itemHtml(item, i))}`);
+    if (isOpen) {
+      let i = 0;
+      setHtml(this.#list, html`${this.#groups.map((group, g) => {
+        const items = group.entries.map((entry) => this.#itemHtml(entry, i++));
+        return group.label
+          ? html`<div class="sg-group" role="group" aria-labelledby="sg-group-${g}">
+              <div class="sg-heading" id="sg-group-${g}" role="presentation">${group.label}</div>${items}</div>`
+          : html`<div class="sg-group" role="presentation">${items}</div>`;
+      })}`);
+    }
     if (isOpen && this.#active >= 0) this.#input.setAttribute("aria-activedescendant", `sg-${this.#active}`);
     else this.#input.removeAttribute("aria-activedescendant");
   }
 
   /**
-   * @param {Suggestion} item
+   * @param {Entry} entry
    * @param {number} i
    */
-  #itemHtml(item, i) {
-    const { icon, label } = /** @type {typeof TYPES[number]} */ (typeByKey.get(item.type));
+  #itemHtml({ icon, label, isContent, count }, i) {
     const isActive = i === this.#active;
-    return html`<li class="sg-item${isActive ? " is-active" : ""}" id="sg-${i}" role="option" data-i="${i}" aria-selected="${isActive}">
-      ${svg(icon)}<span class="sg-label"${contentLang()}>${highlight(item.label, this.#input.value)}</span>
-      <span class="sg-type">${label}</span>
-      <span class="sg-count"><span aria-hidden="true">${item.count}</span><span class="sr-only">${t("list.eventCount", { count: item.count })}</span></span></li>`;
+    return html`<div class="sg-item${isActive ? " is-active" : ""}" id="sg-${i}" role="option" data-i="${i}" aria-selected="${isActive}">
+      ${svg(icon)}<span class="sg-label"${isContent ? contentLang() : ""}>${isContent ? highlight(label, this.#input.value) : label}</span>${
+        count ? html` <span class="sg-count"><span aria-hidden="true">${count}</span><span class="sr-only">${t("list.eventCount", { count })}</span></span>` : ""}</div>`;
   }
 }

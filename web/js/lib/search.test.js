@@ -81,23 +81,60 @@ test("debounce cancel drops and flush runs the waiting call once", (t) => {
   assert.equal(fn.mock.callCount(), 1);
 });
 
-const TYPES = [{ key: "place", max: 4 }, { key: "type", max: 2 }, { key: "name", max: 4 }];
-const event = (date, title, place, category) => ({ date, title, category, location: place && { name: place } });
-
-test("suggestionIndex counts upcoming names once per spelling-insensitive key", () => {
-  const index = S.suggestionIndex([
-    event("2026-01-01", "Vorbei", "Altes Haus", "Kino"),
-    event("2026-02-01", "Lesung", "KINO Brotfabrik", "Literatur"),
-    event("2026-02-02", "LESUNG", "Kino Toni", "Literatur"),
-    event("2026-02-03", "Markt", undefined, undefined)
-  ], "2026-02-01");
-  const counts = (pool) => pool.map((e) => `${e.label}:${e.count}`);
-  assert.deepEqual(counts(index.place), ["KINO Brotfabrik:1", "Kino:2", "Brotfabrik:1", "Kino Toni:1", "Toni:1"]);
-  assert.deepEqual(counts(index.type), ["Literatur:2"]);
-  assert.deepEqual(counts(index.name), ["Lesung:2", "Markt:1"]);
+test("matcher with a field finds exactly this title or location, in any spelling", () => {
+  const events = [
+    { title: "Kino-Toni", location: { name: "Hof" } },
+    { title: "KINO Toni!", location: { name: "Kino Toni" } },
+    { title: "Kino Toni spezial", description: "Kino Toni" },
+    {}
+  ];
+  const found = (field) => events.map((ev, i) => (S.matcher("Kino Toni", field)(ev) ? i : -1)).filter((i) => i >= 0);
+  assert.deepEqual(found("title"), [0, 1]);
+  assert.deepEqual(found("location"), [1]);
 });
 
-test("suggest ranks start of name, then start of word, then count and label, per type limit", () => {
+const event = (date, title, place, category, placeId) => ({ date, title, category, placeId, location: place && { name: place } });
+const counts = (entries) => entries.map((e) => `${e.label}:${e.count}`);
+
+test("suggestionIndex merges names that differ in case, spaces, punctuation and accents", () => {
+  const index = S.suggestionIndex([
+    event("2026-01-01", "Vorbei", "Altes Haus", "Kino"),
+    event("2026-02-01", "Kino-Abend", "KINO Brotfabrik", "Literatur"),
+    event("2026-02-02", "KINO ABEND!", "Kino Toni", "Literatur"),
+    event("2026-02-03", "Kinoabend", "Kino „Toni“", undefined),
+    event("2026-02-03", "???", undefined, undefined),
+    event("2026-02-04", "Café", undefined, undefined),
+    event("2026-02-05", "Cafe", undefined, undefined)
+  ], "2026-02-01");
+  assert.deepEqual(counts(index.places), ["KINO Brotfabrik:1", "Kino Toni:2"]);
+  assert.deepEqual(counts(index.categories), ["Literatur:2"]);
+  assert.deepEqual(counts(index.titles), ["Kino-Abend:3", "???:1", "Café:2"]);
+});
+
+test("suggestionIndex counts an event for its category and the group of it", () => {
+  const groups = new Map([["Jazz", "Musik"], ["Rock", "Musik"]]);
+  const index = S.suggestionIndex([
+    event("2026-02-01", "A", undefined, "Jazz"),
+    event("2026-02-01", "B", undefined, "Rock"),
+    event("2026-02-01", "C", undefined, "Musik")
+  ], "2026-02-01", [], groups);
+  assert.deepEqual(counts(index.categories), ["Jazz:1", "Musik:3", "Rock:1"]);
+});
+
+test("a place with a page stands for the locations of its events", () => {
+  const places = [{ id: "brotfabrik", name: "Brotfabrik" }, { id: "park", name: "Park" }];
+  const index = S.suggestionIndex([
+    event("2026-02-01", "A", "KINO Brotfabrik", "", "brotfabrik"),
+    event("2026-02-01", "B", "Kino Brotfabrik", ""),
+    event("2026-02-01", "C", "PARK", ""),
+    event("2026-02-01", "D", "Kino Toni", "", "gone")
+  ], "2026-02-01", places);
+  assert.deepEqual(S.suggest(index, "kino", 3).places.map(({ label, count, id }) => [label, count, id]),
+    [["Kino Toni", 1, undefined], ["Brotfabrik", 1, "brotfabrik"]]);
+  assert.deepEqual(S.suggest(index, "park", 3).places.map(({ id, count }) => [id, count]), [["park", 0]]);
+});
+
+test("suggest ranks start of name, then start of word, then count and label, up to the limit", () => {
   const index = S.suggestionIndex([
     event("2026-02-01", "Am Markt"),
     event("2026-02-01", "Flohmarkt"),
@@ -107,12 +144,14 @@ test("suggest ranks start of name, then start of word, then count and label, per
     event("2026-02-01", "Markt A"),
     event("2026-02-01", "Weihnachtsmarkt")
   ], "2026-02-01");
-  assert.deepEqual(S.suggest(index, " MARKT ", TYPES).map((s) => `${s.type}:${s.label}:${s.count}`),
-    ["name:Markt A:2", "name:Markt B:1", "name:Marktfest:1", "name:Am Markt:1"]);
-  assert.deepEqual(S.suggest(index, "m", TYPES), []);
-  // Die Suche lässt den Index unverändert.
-  assert.equal(S.suggest(index, "flohmarkt", TYPES).length, 1);
-  assert.equal(index.name.length, 6);
+  const titles = (query, max) => counts(S.suggest(index, query, max).titles);
+  assert.deepEqual(titles(" MARKT ", 4), ["Markt A:2", "Markt B:1", "Marktfest:1", "Am Markt:1"]);
+  assert.deepEqual(titles("markt", 3), ["Markt A:2", "Markt B:1", "Marktfest:1"]);
+  assert.deepEqual(titles("markt-a", 3), ["Markt A:2"]);
+  assert.deepEqual(titles("m", 3), []);
+  // The index stays unchanged.
+  assert.deepEqual(titles("flohmarkt", 3), ["Flohmarkt:1"]);
+  assert.equal(index.titles.length, 6);
 });
 
 for (const [name, active, step, count, want] of [
