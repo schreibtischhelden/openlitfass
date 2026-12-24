@@ -1,6 +1,8 @@
 package writer
 
 import (
+	"math"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -237,5 +239,29 @@ func TestWriteAssignsFallbackCategoryAfterTheMerge(t *testing.T) {
 	}
 	if without[1].Category != "" || got[0].ID != without[0].ID || got[1].ID != without[1].ID {
 		t.Errorf("without a fallback the category stays empty and ids are the same: %+v", without)
+	}
+}
+
+// The second line of defence behind the mapping (#367): the file is encoded in
+// full before anything is written, so a value JSON cannot hold leaves the last
+// events.json as it was.
+func TestWriteKeepsFileWhenEncodingFails(t *testing.T) {
+	// Arrange
+	path := filepath.Join(t.TempDir(), "events.json")
+	if err := os.WriteFile(path, []byte("previous"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	amount := math.NaN()
+	events := []model.Event{{Title: "x", Date: "2030-06-20", Price: model.Price{Amount: &amount}}}
+
+	// Act
+	_, err := Write(path, events, "", nil)
+
+	// Assert
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "previous" {
+		t.Errorf("events.json = %q, %v, want it unchanged", data, err)
 	}
 }
