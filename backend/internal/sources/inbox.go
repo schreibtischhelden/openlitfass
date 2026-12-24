@@ -135,7 +135,7 @@ func (s *inboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 //	  "from": "2026-10-01", "until": "2027-03-31",  // or a yearly season: "04-01" .. "09-30"
 //	  "dates": ["feiertage"],                        // additional days
 //	  "except": ["12-24", "easter-2"],               // days to leave out
-//	  "daysAhead": 60                                // how far ahead to generate (default 60, at most 730)
+//	  "daysAhead": 60                                // how far ahead to generate (default 60, at most 3653)
 //	}
 //
 // "dates" and "except" take day patterns (see days.Pattern) and names of
@@ -167,7 +167,7 @@ type inboxFile struct {
 // for.
 const (
 	defaultRepeatDaysAhead = 60
-	maxRepeatDaysAhead     = 730
+	maxRepeatDaysAhead     = 3653 // ten years and one day
 )
 
 // neverExpires is the "last" date of a file that is never deleted
