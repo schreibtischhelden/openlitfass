@@ -99,3 +99,55 @@ test("requestPersistence asks once per call and ignores a refusal or a missing A
   await new Promise(setImmediate);
   assert.equal(asked, 1);
 });
+
+// Two tabs, or a tab and the installed app, share one storage.
+function twoLists(entries = {}) {
+  const { data, storage } = fakeStorage(entries);
+  return { a: new SavedList("k", () => storage), b: new SavedList("k", () => storage), data };
+}
+
+test("toggle keeps what another instance has saved", () => {
+  const { a, b, data } = twoLists();
+  a.toggle("x");
+  b.toggle("y");
+  assert.equal(data.get("k"), '["x","y"]');
+  a.toggle("x");
+  assert.equal(data.get("k"), '["y"]');
+});
+
+test("toggle does what this instance showed when the other was first", () => {
+  const { a, b, data } = twoLists();
+  a.toggle("x");
+  // b still shows the event as not saved, so this saves it.
+  assert.equal(b.toggle("x"), false);
+  assert.equal(data.get("k"), '["x"]');
+});
+
+test("rename keeps what another instance has saved", () => {
+  const { a, b, data } = twoLists({ k: '["old"]' });
+  a.toggle("y");
+  b.rename(new Map([["old", "new"]]));
+  assert.equal(data.get("k"), '["y","new"]');
+});
+
+test("reload takes over changes and a removed entry, but not a broken one", () => {
+  const { a, b, data } = twoLists();
+  a.toggle("x");
+  b.reload();
+  assert.equal(b.has("x"), true);
+  data.set("k", "{");
+  b.reload();
+  assert.equal(b.has("x"), true);
+  data.delete("k");
+  b.reload();
+  assert.equal(b.has("x"), false);
+});
+
+test("a list that cannot be written is not replaced by the stored one", () => {
+  const { storage } = fakeStorage({ k: '["old"]' });
+  const full = { ...storage, setItem: () => { throw new Error("QuotaExceededError"); } };
+  const list = new SavedList("k", () => full);
+  list.toggle("a");
+  list.toggle("b");
+  assert.deepEqual([list.has("old"), list.has("a"), list.has("b")], [true, true, true]);
+});

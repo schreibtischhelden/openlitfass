@@ -124,3 +124,12 @@ test("blocked storage gives the defaults and never throws", async () => {
   await settings.clearAll();
   assert.equal(settings.get("maps"), "click");
 });
+
+test("set keeps what another instance has stored", () => {
+  const { settings: first, data, stored } = setup();
+  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => { data.set(k, v); }, removeItem: (k) => { data.delete(k); } };
+  const second = new DeviceSettings({ storage: () => storage });
+  first.set("theme", "dark");
+  second.set("maps", "off");
+  assert.deepEqual([stored().theme, stored().maps], ["dark", "off"]);
+});

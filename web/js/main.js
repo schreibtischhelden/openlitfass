@@ -11,14 +11,14 @@
    lib/ holds logic without DOM, ui/ the controls, views/ the pages. filters.js
    changes what the list shows, router.js shows the view for the address. */
 import { data } from "./data.js";
-import { bindFilters, refreshShownList } from "./filters.js";
+import { bindFilters, refreshSavedView, refreshShownList } from "./filters.js";
 import { t } from "./i18n.js";
 import { subscribeOptions } from "./lib/feeds.js";
 import { html, setHtml } from "./lib/html.js";
 import { bindPaging } from "./paging.js";
 import { route } from "./router.js";
 import { $, bindElements, el, feeds, saved, state, todayISO } from "./state.js";
-import { syncSavedCount, toggleStar, updateLongStrip } from "./ui/cards.js";
+import { syncSavedCount, syncStars, toggleStar, updateLongStrip } from "./ui/cards.js";
 import { buildFilterPanel, syncFilters } from "./ui/filter-panel.js";
 import { focusText } from "./ui/focus.js";
 import { measureSticky, scrollToNow, updateColumns } from "./ui/layout.js";
@@ -28,6 +28,7 @@ import { bindThemeToggle } from "./ui/theme.js";
 import { buildToolbar, syncToolbar } from "./ui/toolbar.js";
 import { renderFooter } from "./views/about.js";
 import { bindPlaces } from "./views/places.js";
+import { syncPaging } from "./views/detail.js";
 import { bindSettings } from "./views/settings.js";
 
 const REFRESH_MS = 60 * 1000;
@@ -117,6 +118,19 @@ function bindSkipLink() {
   });
 }
 
+// Another tab or the installed app has changed the saved list. A key of null
+// means that the whole storage was emptied.
+/** @param {StorageEvent} e */
+function onStorage(e) {
+  if (e.key !== null && e.key !== saved.key) return;
+  saved.reload();
+  syncSavedCount();
+  syncStars();
+  refreshSavedView();
+  const ev = state.view === "detail" ? state.byId.get(state.detailId) : undefined;
+  if (ev) syncPaging(ev);
+}
+
 function bindWindow() {
   let resizeTimer = 0;
   window.addEventListener("resize", () => {
@@ -136,6 +150,7 @@ function bindWindow() {
     });
   }, { passive: true });
   window.addEventListener("hashchange", route);
+  window.addEventListener("storage", onStorage);
 }
 
 // Keeps the time status of the cards up to date. After midnight the toolbar

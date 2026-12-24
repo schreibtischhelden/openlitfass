@@ -101,6 +101,7 @@ export class DeviceSettings {
   #store;
   #data = /** @type {Stored} */ ({}); // the stored object (including unknown fields)
   #readOnly = false;
+  #unsaved = false; // a write failed: memory is ahead of the storage
 
   /**
    * @param {object} env What the settings touch; tests pass fakes.
@@ -135,7 +136,16 @@ export class DeviceSettings {
 
   #save() {
     Object.assign(this.#data, SCHEMA);
-    this.#store.set(KEY, JSON.stringify(this.#data));
+    this.#unsaved = !this.#store.set(KEY, JSON.stringify(this.#data));
+  }
+
+  // Another tab may have written since: a change is applied to what is stored
+  // now. What could not be written or read stays.
+  #reload() {
+    if (this.#unsaved) return;
+    try { this.#env.storage().getItem(KEY); } catch { return; }
+    this.#readOnly = false;
+    this.#load();
   }
 
   #applyTheme() {
@@ -147,6 +157,7 @@ export class DeviceSettings {
   #reset() {
     this.#data = {};
     this.#readOnly = false;
+    this.#unsaved = false;
     this.#applyTheme();
   }
 
@@ -169,7 +180,9 @@ export class DeviceSettings {
    * @param {string} value
    */
   set(name, value) {
-    if (this.#readOnly || !isValid(name, value)) return;
+    if (!isValid(name, value)) return;
+    this.#reload();
+    if (this.#readOnly) return;
     this.#data[name] = value;
     this.#save();
     this.#applyTheme();
