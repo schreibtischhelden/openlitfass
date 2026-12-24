@@ -82,10 +82,7 @@ func (r PriceRule) resolveAmount(item interface{}) model.Price {
 			return model.Price{Free: true, Amount: nil}
 		}
 		amount, _ := strconv.ParseFloat(strings.Replace(v, ",", ".", 1), 64)
-		if amount == 0 {
-			return model.Price{Free: true, Amount: nil}
-		}
-		return model.Price{Free: false, Amount: &amount}
+		return amountPrice(amount)
 	}
 	if r.UnknownIfMissing && r.AmountPath != "" && String(item, r.AmountPath) == "" {
 		return model.Price{Free: false, Amount: nil}
@@ -93,16 +90,29 @@ func (r PriceRule) resolveAmount(item interface{}) model.Price {
 	if r.AmountPath == "" {
 		return model.Price{Free: true, Amount: nil}
 	}
-	amount := Float(item, r.AmountPath)
-	if amount == 0 {
-		return model.Price{Free: true, Amount: nil}
-	}
-	return model.Price{Free: false, Amount: &amount}
+	return amountPrice(Float(item, r.AmountPath))
 }
 
+// amountPrice is the price for one amount read from a source: 0 is free, a
+// non-finite number is no amount (unknown).
+func amountPrice(amount float64) model.Price {
+	switch {
+	case nonFinite(amount):
+		return model.Price{}
+	case amount == 0:
+		return model.Price{Free: true}
+	}
+	return model.Price{Amount: &amount}
+}
+
+// nonFinite reports NaN and the infinities. strconv.ParseFloat reads them from
+// text such as "NaN" or "1e999", but encoding/json cannot write them, so one
+// in an event would fail events.json as a whole.
+func nonFinite(f float64) bool { return math.IsNaN(f) || math.IsInf(f, 0) }
+
 func (r PriceRule) resolveLabelled(item interface{}) model.Price {
-	adv, advFound := labelledAmount(item, r.AdvancePath, r.advanceRe)
-	door, doorFound := labelledAmount(item, r.DoorPath, r.doorRe)
+	adv, advFound, advBad := labelledAmount(item, r.AdvancePath, r.advanceRe)
+	door, doorFound, doorBad := labelledAmount(item, r.DoorPath, r.doorRe)
 	var p model.Price
 	if advFound && adv > 0 {
 		p.Advance = &adv
@@ -115,7 +125,7 @@ func (r PriceRule) resolveLabelled(item interface{}) model.Price {
 		return p
 	case (advFound && adv == 0) || (doorFound && door == 0):
 		return model.Price{Free: true}
-	case r.UnknownIfMissing:
+	case r.UnknownIfMissing || advBad || doorBad:
 		return model.Price{}
 	}
 	return model.Price{Free: true}
@@ -129,12 +139,13 @@ func hasValue(item interface{}, path string) bool {
 
 // labelledAmount resolves one advance or door price; found is false when the
 // path or the regex yields nothing, or a value without regex isn't a number.
-func labelledAmount(item interface{}, path string, re *regexp.Regexp) (amount float64, found bool) {
+// A non-finite number is not found either, but reported as bad.
+func labelledAmount(item interface{}, path string, re *regexp.Regexp) (amount float64, found, bad bool) {
 	amount, found = rawLabelledAmount(item, path, re)
-	if math.IsNaN(amount) || math.IsInf(amount, 0) {
-		return 0, false
+	if nonFinite(amount) {
+		return 0, false, true
 	}
-	return amount, found
+	return amount, found, false
 }
 
 func rawLabelledAmount(item interface{}, path string, re *regexp.Regexp) (amount float64, found bool) {
