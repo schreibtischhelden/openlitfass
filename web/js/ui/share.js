@@ -7,30 +7,10 @@ import { dayHeading } from "../lib/format.js";
 import { html, safeUrl, setHtml } from "../lib/html.js";
 import { instanceNow } from "../state.js";
 import { cancelLabel } from "./cards.js";
+import { closeButton, createDialog, openDialog } from "./dialog.js";
 import { toast } from "./toast.js";
 
 const pageUrl = () => location.href.split("#")[0];
-
-/**
- * @param {string} id
- * @param {string} headingId
- */
-function createDialog(id, headingId) {
-  const dialog = document.createElement("dialog");
-  dialog.id = id;
-  dialog.className = "subscribe-dialog";
-  dialog.setAttribute("aria-labelledby", headingId);
-  document.body.appendChild(dialog);
-  return dialog;
-}
-
-/** @param {HTMLDialogElement} dialog */
-function openDialog(dialog) {
-  if (typeof dialog.showModal === "function") dialog.showModal();
-  else dialog.setAttribute("open", "");
-}
-
-const closeButton = () => html`<form method="dialog"><button class="btn">${t("common.close")}</button></form>`;
 
 // Without a clipboard: the link in a field, selected, until it is closed.
 /** @param {string} url */
@@ -111,9 +91,9 @@ export function openSubscribe(options) {
   const dialog = /** @type {HTMLDialogElement | null} */ (document.getElementById("subscribeDialog")) || createSubscribeDialog();
   setHtml(dialog, html`
     <h2 id="subscribeHead">${t("subscribe.title")}</h2>
-    <p class="subscribe-dialog__intro">${t("subscribe.intro")}</p>
+    <p class="dialog__intro">${t("subscribe.intro")}</p>
     ${options.map(feedHtml)}
-    <p class="subscribe-dialog__hint">${t("subscribe.copyHint")}</p>
+    <p class="dialog__hint">${t("subscribe.copyHint")}</p>
     ${closeButton()}<div class="toast" role="status"></div>`);
   openDialog(dialog);
 }

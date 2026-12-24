@@ -1,5 +1,5 @@
-/* openLitfass – app only: empty state, about, settings, toast,
-   subscribe dialog. */
+/* openLitfass – app only: empty state, about with the settings, toast,
+   dialogs. */
 
 /* Empty state */
 .empty-state {
@@ -14,21 +14,50 @@
 .about h1 { font-size: var(--text-lg); margin: 0 0 var(--space-3); }
 .about h2 { font-size: var(--text-base); margin: var(--space-5) 0 var(--space-2); }
 .about p { margin: 0 0 var(--space-3); }
-.about .about__core { margin-top: var(--space-5); }
+.about .btn-row { margin-bottom: var(--space-4); }
+.about__links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--text-sm); }
+.about .about__links { margin: var(--space-5) 0 var(--space-2); }
+.about .about__core { margin: 0; font-size: var(--text-xs); color: var(--color-text-muted); }
+
+/* One row that opens a list or further settings */
+.disclosure { border-block: 1px solid var(--color-border); }
+.disclosure + .disclosure { border-top: 0; }
+.disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-min);
+  padding: var(--space-2) 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure > summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.5em;
+  height: 0.5em;
+  margin: 0 var(--space-1);
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.disclosure[open] > summary::before { transform: rotate(45deg); }
+.disclosure > summary small { margin-left: var(--space-1); font-weight: 400; color: var(--color-text-muted); }
+.disclosure > :last-child { margin-bottom: var(--space-3); }
 .source-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--color-border); }
 .source-list li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); font-size: var(--text-sm); }
 .source-list small { color: var(--color-text-muted); white-space: nowrap; }
-.feedback h3 { font-size: var(--text-sm); font-weight: 600; margin: var(--space-3) 0 var(--space-1); }
-.feedback p { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-sm); }
 
 /* ---------- Settings (js/views/settings.js) ---------- */
-.settings h1 { font-size: var(--text-lg); margin: 0 0 var(--space-3); }
-.settings h2 { font-size: var(--text-base); margin: var(--space-5) 0 var(--space-2); }
-.settings p { margin: 0 0 var(--space-3); }
+.settings .disclosure p { font-size: var(--text-sm); }
+.settings > .btn { margin-top: var(--space-4); }
 .setting { border: 0; padding: 0; margin: 0 0 var(--space-4); min-width: 0; }
 .setting legend { padding: 0; font-weight: 600; font-size: var(--text-sm); margin-bottom: var(--space-1); }
 .setting .setting__hint { margin: 0 0 var(--space-2); font-size: var(--text-sm); color: var(--color-text-muted); }
 .setting .fp-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.setting a.chip { text-decoration: none; }
 .setting .chip:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .setting .chip:has(input:disabled) { cursor: default; opacity: 0.7; }
 .setting__warn { padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-s); background: var(--color-surface); }
@@ -68,8 +97,8 @@
 
 .noscript { padding: var(--space-4); text-align: center; }
 
-/* ---------- Subscribe to the calendar ---------- */
-.subscribe-dialog {
+/* ---------- Dialogs ---------- */
+.dialog {
   width: min(32rem, calc(100vw - 2 * var(--space-4)));
   padding: var(--space-4);
   border: 1px solid var(--color-border);
@@ -77,12 +106,15 @@
   background: var(--color-surface);
   color: var(--color-text);
 }
-.subscribe-dialog::backdrop { background: var(--color-backdrop); }
-.subscribe-dialog h2 { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
-.subscribe-dialog h3 { margin: 0 0 var(--space-2); font-size: var(--text-base); }
-.subscribe-dialog__intro, .subscribe-dialog__hint { margin: 0 0 var(--space-3); color: var(--color-text-muted); font-size: var(--text-sm); }
+.dialog::backdrop { background: var(--color-backdrop); }
+.dialog h2 { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
+.dialog h3 { margin: 0 0 var(--space-2); font-size: var(--text-base); }
+.dialog__intro, .dialog__hint { margin: 0 0 var(--space-3); color: var(--color-text-muted); font-size: var(--text-sm); }
 .subscribe-feed { margin-bottom: var(--space-3); }
-.subscribe-dialog form { display: flex; justify-content: flex-end; }
+.dialog ul { margin: 0 0 var(--space-3); padding-left: var(--space-5); }
+.dialog form { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.btn--danger { background: var(--color-danger-500); border-color: var(--color-danger-500); color: var(--color-danger-text-on-500); }
+.btn--danger:hover { filter: brightness(1.1); }
 .link-field {
   width: 100%;
   min-height: var(--control-min);

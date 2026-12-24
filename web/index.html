@@ -156,10 +156,8 @@
     <section id="viewPlaces" class="view places" aria-labelledby="placesHeading" hidden></section>
     <article id="viewPlace" class="view detail" hidden></article>
 
+    <!-- With the settings on the device as a section (js/views/settings.js). -->
     <section id="viewAbout" class="view about" hidden></section>
-
-    <!-- Einstellungen auf dem Gerät (js/device-settings.js), gefüllt von js/views/settings.js. -->
-    <section id="viewSettings" class="view settings" hidden></section>
 
     <footer class="site-footer" id="siteFooter"></footer>
   </main>
@@ -171,7 +169,9 @@
      Content-Security-Policy allows it. In the page, because the first view
      needs them at once, offline too. -->
 <script type="application/json" id="texts" data-locale="{{textsLocale}}">{{texts}}</script>
-<!-- Requests the data at once, see js/data.js. -->
+{{if .Versions}}<!-- This page in every language, for js/ui/languages.js. -->
+<script type="application/json" id="languages">{{.Versions}}</script>
+{{end}}<!-- Requests the data at once, see js/data.js. -->
 <script type="module" src="{{.Assets}}js/data.js"></script>
 <!-- The import chain of main.js, so the browser fetches it in one go
      (modules.test.js keeps the list complete). -->
@@ -194,9 +194,11 @@
 <link rel="modulepreload" href="{{.Assets}}js/router.js">
 <link rel="modulepreload" href="{{.Assets}}js/state.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/cards.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/dialog.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/filter-panel.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/focus.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/image.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/languages.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/layout.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/links.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/map.js">

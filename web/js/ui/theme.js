@@ -29,9 +29,16 @@ function toggleTheme() {
   syncThemeToggle();
 }
 
-/** Binds the button. */
-export function bindThemeToggle() {
-  button().addEventListener("click", toggleTheme);
+/**
+ * Binds the button.
+ *
+ * @param {() => void} onChange Called after the visitor chose a colour scheme.
+ */
+export function bindThemeToggle(onChange) {
+  button().addEventListener("click", () => {
+    toggleTheme();
+    onChange();
+  });
   systemDark.addEventListener?.("change", syncThemeToggle);
   syncThemeToggle();
 }

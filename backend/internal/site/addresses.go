@@ -133,12 +133,20 @@ func rewritesOf(langs []siteLanguage) []Rewrite {
 }
 
 // version is the same page in another language.
-type version struct{ Lang, Name, URL string }
+type version struct {
+	Lang    string `json:"lang"`
+	Name    string `json:"name"`
+	URL     string `json:"url"`
+	Current bool   `json:"current,omitempty"` // the page itself, only in pageLinks.Versions
+}
 
 // pageLinks is what a page knows about its address and its other versions.
 type pageLinks struct {
 	Assets string    // relative path from the page to the site root, with the shared files
 	Others []version // the other language versions of the page
+	// Versions are all versions, the page itself included, in the order of
+	// the site; nil on a site with one language.
+	Versions []version
 	// Alternates are the absolute addresses of all versions for hreflang,
 	// OGLocales the og:locale of the other languages; both nil on a site with
 	// one language, Alternates also without a baseUrl.
@@ -204,14 +212,18 @@ func linksOf(langs []siteLanguage, cur siteLanguage, sub func(Dirs) string) page
 	l := pageLinks{Assets: strings.Repeat("../", strings.Count(cur.Prefix+sub(cur.Dirs), "/"))}
 	var detect []string
 	for _, other := range langs {
-		if other.Code == cur.Code {
-			continue
-		}
 		url := l.Assets + other.Prefix + sub(other.Dirs)
 		if url == "" {
 			url = "./"
 		}
-		l.Others = append(l.Others, version{Lang: other.Code, Name: other.Name, URL: url})
+		v := version{Lang: other.Code, Name: other.Name, URL: url, Current: other.Code == cur.Code}
+		if len(langs) > 1 {
+			l.Versions = append(l.Versions, v)
+		}
+		if v.Current {
+			continue
+		}
+		l.Others = append(l.Others, v)
 		detect = append(detect, other.Code+"="+url)
 	}
 	if cur.Prefix == "" && len(detect) > 0 {

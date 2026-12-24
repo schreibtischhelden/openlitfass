@@ -23,6 +23,7 @@ import { syncSavedCount, syncStars, toggleStar } from "./ui/cards.js";
 import { buildFilterPanel, syncFilters } from "./ui/filter-panel.js";
 import { focusText } from "./ui/focus.js";
 import { measureSticky, scrollToNow, updateColumns } from "./ui/layout.js";
+import { bindLanguageLinks } from "./ui/languages.js";
 import { bindNavigation } from "./ui/navigation.js";
 import { buildNearMenu } from "./ui/near.js";
 import { openSubscribe } from "./ui/share.js";
@@ -31,7 +32,7 @@ import { buildToolbar, syncToolbar } from "./ui/toolbar.js";
 import { renderFooter } from "./views/about.js";
 import { bindPlaces } from "./views/places.js";
 import { syncPaging } from "./views/detail.js";
-import { bindSettings } from "./views/settings.js";
+import { bindSettings, showSaved, syncSettings } from "./views/settings.js";
 
 const REFRESH_MS = 60 * 1000;
 const RESIZE_DELAY_MS = 120;
@@ -180,7 +181,8 @@ async function start() {
   renderFooter();
   syncSavedCount();
   bindSubscribe();
-  bindThemeToggle();
+  bindThemeToggle(syncSettings);
+  bindLanguageLinks(showSaved);
   bindSettings();
   bindPlaces();
   bindFilters();

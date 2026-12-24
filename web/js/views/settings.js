@@ -1,16 +1,19 @@
 /* openLitfass – settings, kept only on this device (device-settings.js)
-   Every choice is stored at once. The list at the end shows what openLitfass
-   has stored. */
+   A section of the page "Über" (about.js). Every choice is stored at once. The
+   last row shows what openLitfass has stored; nothing is deleted without
+   naming it and asking first. */
 import { settings } from "../device-settings.js";
 import { t } from "../i18n.js";
 import { sizeText } from "../lib/format.js";
 import { html, setHtml } from "../lib/html.js";
 import { $, el, saved } from "../state.js";
 import { syncSavedCount } from "../ui/cards.js";
+import { createDialog, openDialog } from "../ui/dialog.js";
+import { languageLinks } from "../ui/languages.js";
 import { syncThemeToggle } from "../ui/theme.js";
 import { toast } from "../ui/toast.js";
 
-// The language has no control here yet: the menu of the header will set it.
+// The language is chosen with links, see ui/languages.js.
 /** @typedef {Exclude<import("../device-settings.js").Setting, "language">} Setting */
 
 const EXTERNAL = [["click", t("settings.externalClick")], ["auto", t("settings.externalAuto")], ["off", t("settings.externalOff")]];
@@ -35,6 +38,12 @@ function settingHtml(name, label, hint) {
     <div class="fp-chips">${chips}</div></fieldset>`;
 }
 
+function languageHtml() {
+  const links = languageLinks("chip");
+  if (!links.length) return "";
+  return html`<fieldset class="setting"><legend>${t("settings.language")}</legend><div class="fp-chips">${links}</div></fieldset>`;
+}
+
 /** @param {string} value */
 function savedEventsLabel(value) {
   let count = 0;
@@ -45,21 +54,20 @@ function savedEventsLabel(value) {
   return t("storage.savedEvents", { count });
 }
 
-/**
- * @param {string} key
- * @param {string} value
- */
-function entryLabel(key, value) {
+/** @param {{ key: string, value: string }} entry */
+function entryLabel({ key, value }) {
   if (key === "openlitfass:settings") return t("storage.settings");
   if (key === "openlitfass:theme") return t("storage.legacyTheme");
   return key.startsWith("openlitfass:saved:") ? savedEventsLabel(value) : t("storage.otherEntry");
 }
 
 /** @param {{ key: string, value: string }} entry */
-function entryHtml({ key, value }) {
+function entryHtml(entry) {
+  const { key, value } = entry;
+  const label = entryLabel(entry);
   const size = new Blob([key + value]).size;
-  return html`<li><span>${entryLabel(key, value)}<br><small><code>${key}</code> · ${sizeText(size)}</small></span>
-    <button type="button" class="btn btn--small" data-remove="${key}">${t("storage.delete")}</button></li>`;
+  return html`<li><span>${label}<br><small><code>${key}</code> · ${sizeText(size)}</small></span>
+    <button type="button" class="btn btn--small" data-remove="${key}" aria-label="${t("storage.delete")}: ${label}">${t("storage.delete")}</button></li>`;
 }
 
 function storageHtml() {
@@ -67,53 +75,74 @@ function storageHtml() {
   return entries.length ? html`<ul class="source-list local-data">${entries}</ul>` : html`<p>${t("storage.none")}</p>`;
 }
 
-function syncChoices() {
+/** @returns {import("../lib/html.js").Html} The section; syncSettings fills in the choices. */
+export function settingsHtml() {
+  return html`<section class="settings" id="settingsSection" aria-labelledby="settingsHeading">
+    <h2 id="settingsHeading">${t("settings.label")}</h2>
+    <p class="setting__warn" id="settingsReadOnly" role="status" hidden>${t("settings.readOnly")}</p>
+    ${languageHtml()}
+    ${settingHtml("theme", t("settings.theme"))}
+    <details class="disclosure"><summary>${t("settings.external")}</summary>
+      <p>${t("settings.externalIntro")}</p>
+      ${settingHtml("maps", t("settings.maps"), t("settings.mapsHint"))}
+      ${settingHtml("images", t("settings.images"), t("settings.imagesHint"))}</details>
+    <details class="disclosure"><summary>${t("storage.heading")}</summary>
+      <p>${t("settings.intro")}</p>
+      <div id="storedEntries"></div>
+      <p>${t("storage.offlineCopy")}</p></details>
+    <button type="button" class="btn" id="clearAllData">${t("storage.clear")}</button></section>`;
+}
+
+/**
+ * Shows the current settings and entries, if the section is on the page.
+ * Changes only what depends on them: the control just used keeps the focus.
+ */
+export function syncSettings() {
+  if (!$("settingsSection")) return;
   $("settingsReadOnly").hidden = !settings.readOnly;
-  for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (el.viewSettings.querySelectorAll("[data-setting] input"))) {
+  for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (el.viewAbout.querySelectorAll("[data-setting] input"))) {
     const group = /** @type {HTMLElement} */ (input.closest("[data-setting]"));
     const isChosen = input.value === settings.get(/** @type {Setting} */ (group.dataset.setting));
     input.checked = isChosen;
     input.disabled = settings.readOnly;
     /** @type {Element} */ (input.closest(".chip")).classList.toggle("is-active", isChosen);
   }
+  setHtml($("storedEntries"), storageHtml());
 }
 
-/** Draws the page. */
-export function renderSettings() {
-  setHtml(el.viewSettings, html`
-    <h1>${t("settings.label")}</h1><p>${t("settings.intro")}</p>
-    <p class="setting__warn" id="settingsReadOnly" role="status">${t("settings.readOnly")}</p>
-    <h2>${t("settings.appearance")}</h2>${settingHtml("theme", t("settings.theme"))}
-    <h2>${t("settings.external")}</h2><p>${t("settings.externalIntro")}</p>
-    ${settingHtml("maps", t("settings.maps"), t("settings.mapsHint"))}
-    ${settingHtml("images", t("settings.images"), t("settings.imagesHint"))}
-    <h2>${t("storage.heading")}</h2>
-    <div id="storedEntries">${storageHtml()}</div>
-    <p><small>${t("storage.offlineCopy")}</small></p>
-    <p><button type="button" class="btn" id="clearAllData">${t("storage.clear")}</button></p>`);
-  syncChoices();
-}
-
-// Changes only what depends on the settings: the radio button or the button
-// just used keeps the keyboard focus.
 /** @param {string} message */
 function showChange(message) {
   syncThemeToggle();
-  syncChoices();
-  setHtml($("storedEntries"), storageHtml());
+  syncSettings();
   toast(message);
 }
 
-/** @param {HTMLElement} button */
-function removeEntry(button) {
-  const removeButtons = () => [.../** @type {NodeListOf<HTMLElement>} */ (el.viewSettings.querySelectorAll("[data-remove]"))];
-  const position = removeButtons().indexOf(button);
-  const key = /** @type {string} */ (button.dataset.remove);
-  settings.remove(key);
-  if (key === saved.key) forgetSaved();
-  showChange(t("storage.deleted"));
-  // Its button is gone: go on with the entry that took its place.
-  (removeButtons()[position] ?? removeButtons().at(-1) ?? $("clearAllData")).focus();
+/** Shows that a choice is stored. */
+export function showSaved() { showChange(t("settings.saved")); }
+
+// Not window.confirm: it cannot name the data in a list, and embedded browsers
+// may suppress it.
+/**
+ * Asks before something is deleted.
+ *
+ * @param {string[]} items What would be deleted.
+ * @param {() => void} onConfirm
+ */
+function confirmDelete(items, onConfirm) {
+  const dialog = createDialog("confirmDialog", "confirmHead");
+  dialog.setAttribute("aria-describedby", "confirmItems");
+  setHtml(dialog, html`
+    <h2 id="confirmHead">${t("storage.confirm")}</h2>
+    <div id="confirmItems"><ul>${items.map((item) => html`<li>${item}</li>`)}</ul>
+    <p class="dialog__hint">${t("storage.confirmHint")}</p></div>
+    <form method="dialog"><button class="btn" value="cancel">${t("common.cancel")}</button>
+      <button class="btn btn--danger" value="delete">${t("storage.delete")}</button></form>`);
+  // By then the focus is back on the button that asked.
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (dialog.returnValue === "delete") onConfirm();
+  });
+  openDialog(dialog);
 }
 
 function forgetSaved() {
@@ -121,24 +150,45 @@ function forgetSaved() {
   syncSavedCount();
 }
 
+/** @param {string} key */
+function removeEntry(key) {
+  const removeButtons = () => [.../** @type {NodeListOf<HTMLElement>} */ (el.viewAbout.querySelectorAll("[data-remove]"))];
+  const position = removeButtons().findIndex((button) => button.dataset.remove === key);
+  settings.remove(key);
+  if (key === saved.key) forgetSaved();
+  showChange(t("storage.deleted"));
+  // Its button is gone: go on with the entry that took its place.
+  (removeButtons()[position] ?? removeButtons().at(-1) ?? $("clearAllData")).focus();
+}
+
+/** @param {string} key */
+function askRemove(key) {
+  const entry = settings.entries().find((each) => each.key === key);
+  if (entry) confirmDelete([entryLabel(entry)], () => removeEntry(key));
+  else syncSettings(); // another tab was faster
+}
+
+async function clearAll() {
+  await settings.clearAll();
+  forgetSaved();
+  showChange(t("storage.cleared"));
+}
+
 /** Binds the choices and the delete buttons. */
 export function bindSettings() {
-  el.viewSettings.addEventListener("change", (e) => {
+  el.viewAbout.addEventListener("change", (e) => {
     const radio = /** @type {HTMLInputElement | null} */ (/** @type {Element} */ (e.target).closest("input[type=radio]"));
     const group = /** @type {HTMLElement | null | undefined} */ (radio?.closest("[data-setting]"));
     if (!radio || !group) return;
     settings.set(/** @type {Setting} */ (group.dataset.setting), radio.value);
-    showChange(t("settings.saved"));
+    showSaved();
   });
-  el.viewSettings.addEventListener("click", (e) => {
+  el.viewAbout.addEventListener("click", (e) => {
     const target = /** @type {Element} */ (e.target);
     const remove = /** @type {HTMLElement | null} */ (target.closest("[data-remove]"));
-    if (remove) removeEntry(remove);
-    else if (target.closest("#clearAllData") && window.confirm(t("storage.clearConfirm"))) {
-      settings.clearAll().then(() => {
-        forgetSaved();
-        showChange(t("storage.cleared"));
-      });
+    if (remove) askRemove(/** @type {string} */ (remove.dataset.remove));
+    else if (target.closest("#clearAllData")) {
+      confirmDelete([...settings.entries().map(entryLabel), t("storage.offlineEntry")], clearAll);
     }
   });
 }
