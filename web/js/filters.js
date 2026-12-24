@@ -4,6 +4,7 @@ import { periodStart, stepDay } from "./lib/dates.js";
 import { toggleCategory } from "./lib/filter.js";
 import { debounce } from "./lib/search.js";
 import { $, currentRange, el, nextEventAfterRange, state, todayISO } from "./state.js";
+import { eventSuggestions } from "./ui/event-suggestions.js";
 import { syncFilters, toggleFilterPanel } from "./ui/filter-panel.js";
 import { moveLostFocus } from "./ui/focus.js";
 import { scrollToNow } from "./ui/layout.js";
@@ -121,10 +122,14 @@ export function canStepRange(dir) {
 /** @param {1 | -1} dir */
 export function stepRange(dir) { setRange(state.period, stepDay(state.period, currentRange(), dir)); }
 
-/** @param {string} text */
-function setSearch(text) {
+/**
+ * @param {string} text
+ * @param {import("./lib/search.js").SearchField} [field]
+ */
+function setSearch(text, field = "") {
   el.searchInput.value = text;
-  state.search = text.toLowerCase();
+  state.search = text.trim();
+  state.searchField = field;
   el.searchClear.hidden = !text;
 }
 
@@ -154,29 +159,50 @@ function toggleSearch() {
   else if (state.search) clearGroup("search");
 }
 
+// Typing in another view leads to the list; a suggestion can also be picked
+// there from the text of an earlier search.
+function openList() {
+  if (state.view !== "list") location.hash = "";
+}
+
+/** @type {import("./ui/event-suggestions.js").Targets} */
+const suggestionTargets = {
+  openPlace: (id) => {
+    setSearch("");
+    showList();
+    syncToolbar();
+    location.hash = `ort/${encodeURIComponent(id)}`;
+  },
+  // A filter instead of a search text. One that is on stays on.
+  filterCategory: (name) => {
+    if (!state.categoriesOn.has(name)) switchCategory(name);
+    setSearch("");
+    openList();
+    applyFilters();
+  },
+  showHits: (text, field) => {
+    setSearch(text, field);
+    openList();
+    syncToolbar();
+    showList();
+  }
+};
+
 function bindSearch() {
   const suggestions = new Suggest(el.searchInput, $("searchSuggest"), {
-    onSubmit: () => searchRedraw.flush(),
-    onPick: ({ type, label }) => {
-      // A type is a category: it becomes a filter instead of a search text.
-      const isCategory = type === "type";
-      if (isCategory) state.categoriesOn.add(label);
-      setSearch(isCategory ? "" : label);
-      suggestions.close();
-      syncToolbar();
-      if (isCategory) applyFilters();
-      else showList();
-    }
+    source: (text) => eventSuggestions(text, suggestionTargets),
+    onSubmit: () => searchRedraw.flush()
   });
   el.searchToggle.addEventListener("click", toggleSearch);
   // Typed before the app was ready.
   setSearch(el.searchInput.value);
   el.searchInput.addEventListener("input", () => {
-    state.search = el.searchInput.value.trim().toLowerCase();
+    state.search = el.searchInput.value.trim();
+    state.searchField = "";
     el.searchClear.hidden = !state.search;
     searchRedraw.schedule();
     if (!state.search) searchRedraw.flush();
-    if (state.search && state.view !== "list") location.hash = "";
+    if (state.search) openList();
     suggestions.update();
   });
   el.searchClear.addEventListener("click", () => {
@@ -216,6 +242,12 @@ function bindToolbar() {
   });
 }
 
+/** @param {string} name */
+function switchCategory(name) {
+  const members = (state.groupMembers.get(name) || []).map((c) => c.name);
+  toggleCategory(state.categoriesOn, name, state.categoryGroup, members);
+}
+
 /** @param {Event} e */
 function onPanelClick(e) {
   const target = /** @type {Element} */ (e.target);
@@ -225,10 +257,8 @@ function onPanelClick(e) {
   if (period) setRange(/** @type {import("./lib/dates.js").Period} */ (period), currentRange().from);
   else if (distance) near.toggle(distance);
   else if (category || attr) {
-    if (category) {
-      const members = (state.groupMembers.get(category) || []).map((c) => c.name);
-      toggleCategory(state.categoriesOn, category, state.categoryGroup, members);
-    } else if (!state.attrsOn.delete(/** @type {Attribute} */ (attr))) state.attrsOn.add(/** @type {Attribute} */ (attr));
+    if (category) switchCategory(category);
+    else if (!state.attrsOn.delete(/** @type {Attribute} */ (attr))) state.attrsOn.add(/** @type {Attribute} */ (attr));
     applyFilters({ scroll: false });
   }
 }
