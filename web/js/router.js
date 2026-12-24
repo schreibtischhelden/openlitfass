@@ -146,5 +146,6 @@ export function route() {
   if (shown && shown !== current) moveFocus(view, from);
   shown = current;
   if (view !== "detail") state.cameFromList = false;
+  if (view !== "place") state.cameFromPlaces = false;
   measureSticky();
 }
