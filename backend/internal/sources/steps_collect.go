@@ -57,7 +57,7 @@ func (c compiledCollect) finish(raw []string) []string {
 	return out
 }
 
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func collectHTML(body []byte, pageURL string, rules map[string]config.CollectRule) (map[string][]string, error) {
 	if err := checkMarkupSize(body, maxHTMLTags); err != nil {
 		return nil, err

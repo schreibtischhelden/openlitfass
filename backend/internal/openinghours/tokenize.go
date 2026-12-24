@@ -26,7 +26,8 @@ type token struct {
 	n    int // tNum: value; tTime: minutes
 }
 
-//nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
+//revive:disable:max-control-nesting accepted: nested too deeply, reduced when next changed
 func tokenize(s string) ([]token, error) {
 	var out []token
 	r := []rune(s)
@@ -96,3 +97,5 @@ func tokenize(s string) ([]token, error) {
 	}
 	return out, nil
 }
+
+//revive:enable:max-control-nesting

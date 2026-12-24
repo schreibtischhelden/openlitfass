@@ -198,7 +198,8 @@ type headMeta struct {
 // name="robots"> (or name="openlitfass"). The bytes read are put back in
 // front of resp.Body, so the source still gets the whole page.
 //
-//nolint:gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
+//revive:disable:max-control-nesting accepted: nested too deeply, reduced when next changed
 func scanHead(resp *http.Response) headMeta {
 	var buf bytes.Buffer
 	z := html.NewTokenizer(io.TeeReader(io.LimitReader(resp.Body, headMaxBytes), &buf))
@@ -253,6 +254,8 @@ scan:
 	resp.Body = replayBody{Reader: io.MultiReader(&buf, resp.Body), Closer: resp.Body}
 	return m
 }
+
+//revive:enable:max-control-nesting
 
 type replayBody struct {
 	io.Reader

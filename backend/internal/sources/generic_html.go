@@ -65,7 +65,7 @@ type compiledExtract struct {
 	re   *regexp.Regexp
 }
 
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func parseHTMLEvents(body string, cfg config.Source, clk model.Clock, maxEvents int) ([]model.Event, error) {
 	if cfg.ItemSelector == "" {
 		return nil, fmt.Errorf(`html source %q: "itemSelector" is required`, cfg.Name)
@@ -181,7 +181,7 @@ func precedingSections(doc *html.Node, items []*html.Node, sec htmlsel.Selector)
 	return out
 }
 
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func extractValue(item *html.Node, r compiledExtract, base *url.URL) string {
 	var nodes []*html.Node
 	switch {

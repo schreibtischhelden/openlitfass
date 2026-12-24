@@ -90,7 +90,8 @@ func readIdent(s string) (string, string) {
 	return s[:i], s[i:]
 }
 
-//nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
+//revive:disable:max-control-nesting accepted: nested too deeply, reduced when next changed
 func parseCompound(s string) (compound, string, error) {
 	var c compound
 	if strings.HasPrefix(s, "*") {
@@ -170,6 +171,8 @@ func parseCompound(s string) (compound, string, error) {
 	return c, s, nil
 }
 
+//revive:enable:max-control-nesting
+
 func attr(n *html.Node, name string) (string, bool) {
 	for _, a := range n.Attr {
 		if strings.EqualFold(a.Key, name) {
@@ -185,7 +188,7 @@ func Attr(n *html.Node, name string) string {
 	return v
 }
 
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func (c compound) match(n *html.Node) bool {
 	if n.Type != html.ElementNode {
 		return false

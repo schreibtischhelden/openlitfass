@@ -4,7 +4,7 @@ import "testing"
 
 // A non-finite amount is no amount: unknown, never "free" by itself and never
 // a value events.json cannot hold (#367).
-func TestPriceNonFinite(t *testing.T) { //nolint:funlen // one table, one row per case
+func TestPriceNonFinite(t *testing.T) {
 	const regex = `Eintritt: (\S+)`
 	const unknown = "free=false amount=- advance=- door=-"
 	const free = "free=true amount=- advance=- door=-"

@@ -80,7 +80,8 @@ type staticPage struct {
 // Missing templates (an older or customised web dir) only skip the pages.
 // clk gives the "Stand" line and the zone of the structured data.
 //
-//nolint:funlen,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen // accepted: over the size or complexity limit, split when next changed
+//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
 func buildStatic(inst instance.Instance, webDir, out string, logo template.HTML, events []staticEvent, clk model.Clock, l *slog.Logger) error {
 	tdir := filepath.Join(webDir, templatesDir)
 	if _, err := os.Stat(filepath.Join(tdir, "event.html")); errors.Is(err, fs.ErrNotExist) {
@@ -209,7 +210,7 @@ func (r *pageRenderer) render(t *template.Template, name string, data any, dst s
 	if err := t.ExecuteTemplate(&r.buf, name, data); err != nil {
 		return err
 	}
-	return os.WriteFile(dst, r.buf.Bytes(), 0o666) //nolint:gosec // public web page, the umask applies
+	return os.WriteFile(dst, r.buf.Bytes(), 0o666)
 }
 
 // aliasPage forwards an earlier event id (model.Event.Aliases) to the

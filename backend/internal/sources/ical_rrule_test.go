@@ -110,7 +110,7 @@ func TestICalOldSeriesStillShowsItsDates(t *testing.T) {
 // Skipping ahead to the window must give the same dates as walking through
 // the series from DTSTART.
 //
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func TestExpandRRuleSkipsAheadWithoutChangingTheDates(t *testing.T) {
 	t.Parallel()
 	berlin, err := time.LoadLocation("Europe/Berlin")
@@ -191,7 +191,7 @@ func TestICalUnsupportedMonthlyRulesFallBack(t *testing.T) {
 	}
 }
 
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func TestExpandRRuleMonthly(t *testing.T) {
 	t.Parallel()
 	berlin, err := time.LoadLocation("Europe/Berlin")

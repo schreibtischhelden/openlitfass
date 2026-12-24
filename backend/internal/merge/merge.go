@@ -73,7 +73,7 @@ func EventID(key, title string) string {
 // already handled same-source repeats; equal keys within one source are
 // genuinely different events, e.g. two rooms).
 //
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func AcrossSources(events []model.Event, priority map[string]int) []model.Event {
 	byKey := map[string][]int{}
 	var order []string

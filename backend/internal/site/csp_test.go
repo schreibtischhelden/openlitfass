@@ -94,7 +94,7 @@ var (
 	inlineScript = regexp.MustCompile(`<script(?:\s+type="([^"]*)")?\s*>`)
 )
 
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func TestBuiltPagesCarryPolicyAndNoInlineScripts(t *testing.T) {
 	// Arrange
 	inst, webDir, out := embedInstance(t)

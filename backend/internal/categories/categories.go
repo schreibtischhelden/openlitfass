@@ -84,7 +84,7 @@ type rawFile struct {
 // run until the file is fixed - the same reasoning writer.WriteCategories
 // already applies to data/categories.json itself (see internal/app).
 //
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -199,7 +199,7 @@ const MaxNewPerSource = 50
 // whose main category is a further one moves to the fallback category, and
 // further names are removed from Event.Categories.
 //
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func (c Config) LimitNew(source string, events []model.Event, limit int, l *slog.Logger) {
 	admitted := map[string]bool{}
 	refused := map[string]bool{}

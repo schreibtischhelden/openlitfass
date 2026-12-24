@@ -203,7 +203,7 @@ func (p *ruleParser) rules() ([]Rule, error) {
 
 // rule parses one rule; more reports a "," that starts an additional rule.
 //
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func (p *ruleParser) rule() (r Rule, more bool, err error) {
 	if t := p.peek(); t != nil && t.kind == tNum && len(t.text) == 4 {
 		year := p.next().n
@@ -299,7 +299,8 @@ func (p *ruleParser) day(month int) (int, bool, error) {
 	return t.n, true, nil
 }
 
-//nolint:funlen,gocognit,nestif,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit,nestif // accepted: over the size or complexity limit, split when next changed
+//revive:disable:max-control-nesting accepted: nested too deeply, reduced when next changed
 func (p *ruleParser) dates(year int) ([]DateRange, error) {
 	var out []DateRange
 	for {
@@ -366,6 +367,8 @@ func (p *ruleParser) dates(year int) ([]DateRange, error) {
 	}
 }
 
+//revive:enable:max-control-nesting
+
 // commaThen reports whether the token after the current "," is one of names.
 func (p *ruleParser) commaThen(names map[string]int) bool {
 	if p.pos+1 >= len(p.toks) {
@@ -376,7 +379,8 @@ func (p *ruleParser) commaThen(names map[string]int) bool {
 	return t.kind == tWord && ok
 }
 
-//nolint:gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
+//revive:disable:max-control-nesting accepted: nested too deeply, reduced when next changed
 func (p *ruleParser) weekdays(r *Rule) error {
 	seen := map[int]bool{}
 	for {
@@ -426,7 +430,9 @@ func (p *ruleParser) weekdays(r *Rule) error {
 	return nil
 }
 
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//revive:enable:max-control-nesting
+
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func (p *ruleParser) times() ([]Span, error) {
 	var out []Span
 	for {

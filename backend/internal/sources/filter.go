@@ -100,7 +100,8 @@ func compileFilterRules(cfg config.Source, l *slog.Logger) (filterRules, error) 
 	return r, nil
 }
 
-//nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
+//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
 func applyFilters(events []model.Event, cfg config.Source, rules filterRules, clk model.Clock, dropped func(model.Event, string), l *slog.Logger) []model.Event {
 	l = logging.OrDiscard(l)
 	drop := func(e model.Event, reason string) {

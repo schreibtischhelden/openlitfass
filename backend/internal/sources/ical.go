@@ -93,7 +93,8 @@ func (s *icalSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	return parseICal(string(body), s.cfg, from, to, clk, s.run.MaxEvents, s.run.Log)
 }
 
-//nolint:funlen,gocognit,revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
+//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
 func parseICal(body string, cfg config.Source, from, to time.Time, clk model.Clock, maxEvents int, l *slog.Logger) ([]model.Event, error) {
 	l = logging.OrDiscard(l)
 	if err := checkICalSize(body); err != nil {
@@ -225,7 +226,7 @@ func exdates(v vevent, calTZ string, loc *time.Location, zones zoneCache) map[in
 	return out
 }
 
-//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
 func buildICalEvent(v vevent, cfg config.Source, start time.Time, length time.Duration, allDay bool, clk model.Clock) model.Event {
 	ev := model.Event{
 		Title:          textclean.CleanText(v.text("SUMMARY")),
@@ -367,7 +368,7 @@ func icalImage(v vevent) string {
 // A timed event shorter than 24 hours (a party 22:00 - 03:00) stays one
 // event on its start day.
 //
-//nolint:revive // existing code over the size and complexity limits, reduced on its next change (#238)
+//revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
 func splitDays(ev model.Event, start time.Time, length time.Duration, allDay bool, from, to time.Time, loc *time.Location) []model.Event {
 	var first, last time.Time
 	if allDay {

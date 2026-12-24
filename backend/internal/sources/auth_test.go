@@ -64,7 +64,7 @@ func (s *countingSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	return nil, nil
 }
 
-//nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func TestAuthSourceVariable(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -107,7 +107,7 @@ func TestAuthSourceVariable(t *testing.T) {
 	}
 }
 
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func TestSourceWithAuthEnvEndToEnd(t *testing.T) {
 	tests := []struct {
 		name, value string
@@ -238,7 +238,7 @@ func TestAllLogsMissingAuthEveryRun(t *testing.T) {
 	}
 }
 
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
+//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func TestAuthSourceFile(t *testing.T) {
 	t.Parallel()
 	const feed = "https://events.example.org/feed"
