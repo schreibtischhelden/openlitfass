@@ -4,6 +4,8 @@
   background: transparent;
   border: none;
   color: inherit;
+  min-width: var(--control-min);
+  min-height: var(--control-min);
   padding: var(--space-2);
   display: inline-flex;
   align-items: center;
@@ -11,9 +13,9 @@
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
-.icon-btn:hover { background: rgba(127,127,127,0.15); }
+.icon-btn:hover { background: var(--color-hover); }
 .icon-btn svg { width: 22px; height: 22px; }
-.header-actions { display: flex; align-items: center; gap: 2px; }
+.header-actions { display: flex; align-items: center; gap: var(--space-1); }
 /* Colour scheme switch: moon = switch to dark, sun = switch to light */
 #themeToggle .theme-icon--sun { display: none; }
 #themeToggle.is-dark .theme-icon--sun { display: block; }
@@ -24,48 +26,49 @@
   width: 100%;
   border: none;
   border-radius: var(--radius-pill);
-  padding: var(--space-3) var(--space-4);
-  font-size: 1rem;
-  background: rgba(255,255,255,0.94);
-  color: #1c1c1b;
+  height: var(--control-min);
+  padding: 0 var(--space-4);
+  font-size: var(--text-base);
+  background: var(--color-search-bg);
+  color: var(--color-search-text);
 }
 
 .chip {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 4px 12px;
+  gap: var(--space-2);
+  min-height: var(--control-min);
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   white-space: nowrap;
   cursor: pointer;
 }
 .chip svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .chip:hover { border-color: var(--color-primary-text); }
 .chip.is-active {
-  background: var(--accent-primary, var(--color-primary));
-  border-color: var(--accent-primary, var(--color-primary));
-  color: var(--accent-primary-text, #fff);
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary-text);
 }
 
 /* ---------- Clear buttons per filter row ----------
    Only visible while something is set in that row
    (see syncFilters in js/ui/filter-panel.js). */
 .search-bar { position: relative; }
-.search-bar input { padding-right: 48px; }
+.search-bar input { padding-right: calc(var(--control-min) + var(--space-1)); }
 .search-bar input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
 .search-clear {
   position: absolute;
-  top: 3px;
-  right: calc(var(--space-4) + 4px);
-  color: #1c1c1b;
+  top: 0;
+  right: var(--space-4);
+  color: var(--color-search-text);
 }
-.search-clear:hover { background: rgba(0,0,0,0.08); }
+.search-clear:hover { background: var(--color-search-hover); }
 .search-bar .search-clear svg { width: 20px; height: 20px; }
 
 /* ---------- Date bar: [‹] [date 📅] [›] [day|weekend|week] ----------
@@ -75,14 +78,14 @@
 .date-nav {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   padding: var(--space-2) var(--space-4);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
 .date-step,
 .date-label {
-  height: 36px;
+  height: var(--control-min);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-primary-text);
@@ -92,17 +95,17 @@
   justify-content: center;
   cursor: pointer;
 }
-.date-step { flex: 0 0 36px; padding: 0; }
+.date-step { flex: 0 0 var(--control-min); padding: 0; }
 .date-step:disabled { opacity: 0.35; cursor: default; }
 .date-step svg { width: 20px; height: 20px; }
 .date-label {
   position: relative;
   flex: 0 0 auto; /* never shorten: the active filters give way first */
   min-width: 0;
-  gap: 5px;
-  padding: 0 6px;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 /* Fixed width for the longest label ("dd.mm.–dd.mm."), so that arrows and
    buttons stay in place while paging and switching. */
@@ -114,12 +117,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.date-label:focus-within { outline: 2px solid var(--focus-ring, var(--color-accent)); outline-offset: 2px; }
+.date-label:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .date-label svg { width: 16px; height: 16px; flex: 0 0 auto; }
-/* Very narrow phones: drop the calendar icon in the date, otherwise the
-   width is not enough for the fixed label. */
+/* Very narrow phones: drop the calendar icon in the date and narrow the
+   spacing, otherwise the width is not enough for the fixed label. */
 @media (max-width: 359px) {
   .date-label svg { display: none; }
+  .date-nav { padding-inline: var(--space-2); }
+  .date-label { padding-inline: var(--space-1); }
+  .date-nav .active-filters { padding-left: 0; }
 }
 /* Invisible native date field over the label: browsers without
    showPicker() open the picker by a direct click on it. */
@@ -138,6 +144,7 @@
 .date-step:not(:disabled):hover, .date-label:hover { border-color: var(--color-primary-text); }
 
 .link-btn {
+  position: relative;
   border: 0;
   background: none;
   padding: 0;
@@ -145,6 +152,17 @@
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
+}
+/* Looks like text; only the hit area has the size of a control. */
+.link-btn::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  min-width: var(--control-min);
+  height: var(--control-min);
+  transform: translate(-50%, -50%);
 }
 
 /* ---------- Toolbar + filter panel ----------
@@ -154,13 +172,13 @@
 .toolbar {
   position: sticky;
   top: var(--hdr, calc(var(--header-h) + var(--safe-top)));
-  z-index: 19;
+  z-index: calc(var(--z-header) - 1);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
-/* One row of 36 px buttons: keeps its height while js/ui/toolbar.js has not
+/* One row of buttons: keeps its height while js/ui/toolbar.js has not
    filled it yet, or the page would jump. */
-.toolbar .date-nav { border-bottom: 0; min-height: calc(36px + 2 * var(--space-2)); }
+.toolbar .date-nav { border-bottom: 0; min-height: calc(var(--control-min) + 2 * var(--space-2)); }
 
 /* Active filters: small icons between period and filter button, aligned
    to the right; what does not fit is cut off (the filter button shows the
@@ -170,36 +188,37 @@
   min-width: 0;
   display: flex;
   justify-content: flex-end;
-  gap: 2px;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 12px);
   mask-image: linear-gradient(to right, transparent, #000 12px);
-  padding-left: 12px;
+  padding-left: var(--space-3);
 }
 .active-filter {
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  padding: 0;
+  /* A 28px circle inside a hit area of the control size. */
+  width: var(--control-min);
+  height: var(--control-min);
+  padding: calc((var(--control-min) - 28px) / 2);
+  background-clip: content-box;
   border: 0;
   border-radius: var(--radius-pill);
   /* Like an active chip in the panel: the same colour pair, which contrasts
    in light and dark (in dark mode primary-light and -text are both a light
    petrol, so the icon was invisible). */
-  background: var(--accent-primary, var(--color-primary));
-  color: var(--accent-primary-text, #fff);
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
 .active-filter svg { width: 16px; height: 16px; }
-.active-filter:hover { background: var(--color-accent); color: #fff; }
+.active-filter:hover { background-color: var(--color-accent); color: var(--color-on-accent); }
 
 .filter-toggle {
   position: relative;
-  flex: 0 0 36px;
-  height: 36px;
+  flex: 0 0 var(--control-min);
+  height: var(--control-min);
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-s);
@@ -213,14 +232,14 @@
 .filter-toggle svg { width: 20px; height: 20px; }
 .filter-toggle.has-filters { border-color: var(--color-accent); color: var(--color-accent); }
 .filter-toggle.is-active {
-  background: var(--accent-primary, var(--color-primary));
-  border-color: var(--accent-primary, var(--color-primary));
-  color: var(--accent-primary-text, #fff);
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary-text);
 }
 .filter-toggle .badge {
   position: absolute;
-  top: -6px;
-  right: -6px;
+  top: calc(-1 * var(--space-2));
+  right: calc(-1 * var(--space-2));
 }
 
 .filter-panel {
@@ -240,15 +259,15 @@
 }
 .fp-head h2 {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
-.fp-head .link-btn { font-size: 0.82rem; }
-.fp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.fp-hint { margin: var(--space-2) 0 0; font-size: 0.78rem; color: var(--color-text-muted); }
+.fp-head .link-btn { font-size: var(--text-sm); }
+.fp-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fp-hint { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .fp-hint.is-error { color: var(--color-text); font-weight: 600; }
 .chip[aria-disabled="true"] { cursor: progress; opacity: 0.6; }
 
@@ -268,9 +287,9 @@
   top: calc(100% - var(--space-2));
   left: var(--space-4);
   right: var(--space-4);
-  z-index: 40;
+  z-index: var(--z-dialog);
   margin: 0;
-  padding: 4px 0;
+  padding: var(--space-1) 0;
   list-style: none;
   max-height: min(60vh, 420px);
   overflow-y: auto;
@@ -278,26 +297,27 @@
   color: var(--color-text);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-m);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 8px 24px var(--color-shadow);
 }
 .sg-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 14px;
+  gap: var(--space-3);
+  min-height: var(--control-min);
+  padding: var(--space-2) var(--space-4);
   cursor: pointer;
 }
 .sg-item svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--color-text-muted); }
 .sg-item:hover, .sg-item.is-active { background: color-mix(in srgb, var(--color-primary-text) 10%, var(--color-surface)); }
 .sg-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sg-label mark { background: none; color: inherit; font-weight: 700; }
-.sg-type { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted); }
+.sg-type { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted); }
 .sg-count {
   min-width: 1.8em;
-  padding: 1px 6px;
+  padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--color-bg);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   text-align: center;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
@@ -310,16 +330,16 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  padding: 3px;
+  gap: var(--space-1);
+  padding: var(--space-1);
   border: 1px dashed color-mix(in srgb, var(--color-text-muted) 60%, transparent);
-  border-radius: calc(var(--radius-pill) + 4px);
+  border-radius: var(--radius-pill);
 }
-.chip--sub { min-height: 30px; padding: 2px 10px; font-size: 0.8rem; }
+.chip--sub { padding: var(--space-1) var(--space-3); }
 .chip--sub svg { width: 16px; height: 16px; }
 .chip.is-implied {
-  background: color-mix(in srgb, var(--accent-primary, var(--color-primary)) 35%, var(--color-surface));
-  border-color: var(--accent-primary, var(--color-primary));
+  background: color-mix(in srgb, var(--accent-primary) 35%, var(--color-surface));
+  border-color: var(--accent-primary);
   border-style: dashed;
   color: var(--color-text);
 }

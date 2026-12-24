@@ -1,75 +1,13 @@
 /* ---------------------------------------------------------
    openLitfass – shared by the app, the static pages, the embed and the
    legal pages of instances (which link only this file, so keep its name).
-   Load order: style, toolbar, list, views, detail.
+   Load order: tokens, theme, style, toolbar, list, views, detail.
    --------------------------------------------------------- */
 :root {
-  --color-bg: #f6f5f1;
-  --color-surface: #ffffff;
-  /* Primary/Accent kommen aus dem
-     Farbsystem (css/tokens.css, von der Instanz per css/theme.css
-     überschreibbar): Primärfarbe + Warm-Akzent (--color-accent-500).
-     Bewusst als Bridge auf die bestehenden Variablennamen, statt jede
-     Regel in dieser Datei einzeln umzuschreiben. */
-  --color-primary: var(--color-primary-500, #17383D);
-  --color-primary-mid: var(--color-primary-700, #112A2E);
-  --color-primary-light: var(--color-primary-50, #E3E7E8);
-  --color-accent: var(--color-accent-500, #B5502F);
-  /* Für Text/Icons in Markenfarbe direkt auf --color-surface (Preis,
-     "Zurücksetzen"-Link, aktiver Bottom-Nav-Eintrag): bewusst getrennt
-     von --color-primary, weil --color-primary im Dark Mode absichtlich
-     dunkel bleibt (Header/Menü-Hintergrund) und als Text auf einer
-     ebenfalls dunklen Karte unlesbar wäre. tokens.css liefert dafür
-     bereits die passende, hell/dunkel-abhängige --accent-primary. */
-  --color-primary-text: var(--accent-primary, var(--color-primary-500, #17383D));
-  --color-text: #232323;
-  --color-text-muted: #6b6b6b;
-  --color-border: #e4e2db;
-
-  --radius-s: 8px;
-  --radius-m: 14px;
-  --radius-pill: 999px;
-
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-
   --header-h: 56px;
-
   --bottom-nav-h: 60px;
-
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-/* ---------- Dark Mode ----------
-   Nutzt die bereits im Farbsystem definierten Dark-Tokens aus
-   tokens.css (--bg-page/--bg-surface/--text-primary/... unter
-   [data-theme="dark"] bzw. prefers-color-scheme). Header und
-   Kategorie-Menü bleiben bewusst unverändert dunkel (--color-primary/
-   -mid sind schon dunkles Petrol) - nur Seite, Karten und Text wechseln.
-   --color-primary-light wird auf ein helleres Petrol umgemappt, damit
-   das Datums-Badge auf der Event-Karte weiterhin lesbar bleibt (dunkler
-   Text auf hellerem Chip statt dunkel-auf-dunkel). */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --color-bg: var(--bg-page, #0A1B1E);
-    --color-surface: var(--bg-surface, #112A2E);
-    --color-primary-light: var(--color-primary-200, #9EABAE);
-    --color-text: var(--text-primary, #F3ECDD);
-    --color-text-muted: var(--text-secondary, #9EABAE);
-    --color-border: var(--border-color, #2B4448);
-  }
-}
-[data-theme="dark"] {
-  --color-bg: var(--bg-page, #0A1B1E);
-  --color-surface: var(--bg-surface, #112A2E);
-  --color-primary-light: var(--color-primary-200, #9EABAE);
-  --color-text: var(--text-primary, #F3ECDD);
-  --color-text-muted: var(--text-secondary, #9EABAE);
-  --color-border: var(--border-color, #2B4448);
 }
 
 * { box-sizing: border-box; }
@@ -83,10 +21,11 @@ html, body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  line-height: 1.45;
+  line-height: var(--leading-normal);
   -webkit-tap-highlight-color: transparent;
 }
 
+h1, h2, h3 { line-height: var(--leading-tight); }
 a { color: var(--color-primary-text); }
 button { font: inherit; }
 [hidden] { display: none !important; }
@@ -96,14 +35,14 @@ button { font: inherit; }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-:focus-visible { outline: 2px solid var(--focus-ring, var(--color-accent)); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* First element of the page, visible only with the keyboard focus. */
 .skip-link {
   position: fixed;
   top: calc(var(--safe-top) + var(--space-2));
   left: var(--space-2);
-  z-index: 50;
+  z-index: var(--z-skip-link);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-s);
   background: var(--color-surface);
@@ -124,9 +63,9 @@ button { font: inherit; }
 .app-header {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--z-header);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   padding-top: var(--safe-top);
 }
 .app-header__inner {
@@ -141,14 +80,15 @@ button { font: inherit; }
 .logo {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 1.15rem;
+  gap: var(--space-2);
+  min-height: var(--control-min);
+  font-size: var(--text-lg);
   font-weight: 700;
-  color: #fff;
+  color: var(--color-on-primary);
   text-decoration: none;
   letter-spacing: 0.01em;
 }
-.logo-mark { flex: 0 0 auto; color: #fff; }
+.logo-mark { flex: 0 0 auto; color: var(--color-on-primary); }
 .logo-mark__accent { fill: var(--color-accent); }
 
 /* ---------- Content ---------- */
@@ -164,8 +104,8 @@ button { font: inherit; }
 
 .result-count {
   margin: 0 0 var(--space-2);
-  min-height: 1.45em; /* one line, filled late by js/views/list.js */
-  font-size: 0.8rem;
+  min-height: calc(var(--leading-normal) * 1em); /* one line, filled late by js/views/list.js */
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
@@ -173,15 +113,14 @@ button { font: inherit; }
 .day-group { margin-bottom: var(--space-4); }
 .day-heading {
   position: sticky;
-  top: calc(var(--hdr, calc(var(--header-h) + var(--safe-top))) + var(--tb, 53px));
-  z-index: 5;
+  top: calc(var(--hdr, calc(var(--header-h) + var(--safe-top))) + var(--tb, calc(var(--control-min) + 2 * var(--space-2) + 1px)));
+  z-index: var(--z-sticky);
   margin: 0 calc(-1 * var(--space-4)) var(--space-2);
   padding: var(--space-2) var(--space-4);
   background: var(--color-bg);
-  font-size: 0.78rem;
+  font-size: var(--text-base);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  line-height: var(--leading-tight);
   color: var(--color-primary-text);
 }
 /* minmax(0, 1fr): lange Wörter im Titel ("KINDERPHILHARMONIE") dürfen
@@ -204,33 +143,31 @@ button { font: inherit; }
 .event-card__time {
   flex: 0 0 54px;
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   color: var(--color-primary-text);
   font-variant-numeric: tabular-nums;
 }
-.event-card__time small { display: block; font-weight: 400; font-size: 0.78rem; color: var(--color-text-muted); }
+.event-card__time small { display: block; font-weight: 400; font-size: var(--text-xs); color: var(--color-text-muted); }
 .event-card__body { flex: 1; min-width: 0; }
-.event-card__title { margin: 2px 0; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+.event-card__title { margin: var(--space-1) 0; font-size: var(--text-base); line-height: var(--leading-tight); overflow-wrap: anywhere; }
 .event-card__meta {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 8px;
+  gap: var(--space-1) var(--space-2);
 }
 .event-card__meta svg { width: 15px; height: 15px; vertical-align: -3px; }
 
 .category-label {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 0.7rem;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
   font-weight: 700;
   color: var(--color-accent);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 .category-label svg { width: 14px; height: 14px; }
 
@@ -239,21 +176,21 @@ button { font: inherit; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 42px;
-  padding: 8px 14px;
+  gap: var(--space-2);
+  min-height: var(--control-min);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-s);
   background: var(--color-surface);
   color: var(--color-primary-text);
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
   text-decoration: none;
   cursor: pointer;
 }
 .btn:hover { border-color: var(--color-primary-text); }
 .btn svg { width: 18px; height: 18px; }
-.btn--primary { background: var(--accent-primary, var(--color-primary)); border-color: var(--accent-primary, var(--color-primary)); color: var(--accent-primary-text, #fff); }
+.btn--primary { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--accent-primary-text); }
 .btn--primary:hover { filter: brightness(1.1); }
 .btn-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .btn-row .btn { flex: 1 1 140px; }
@@ -262,7 +199,7 @@ button { font: inherit; }
 /* ---------- Footer ---------- */
 .site-footer {
   margin-top: var(--space-5);
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   text-align: center;
   display: flex;
@@ -287,15 +224,15 @@ button { font: inherit; }
 /* ---------- Abgesagte Termine ----------
    Bleiben sichtbar, sind aber eindeutig markiert: Text-Etikett (nicht nur
    Farbe, für Screenreader und Farbfehlsichtige), durchgestrichener Titel,
-   gedämpfte Karte. Farben aus den Fehler-Tokens (tokens.css). */
+   gedämpfte Karte. Farben aus den Danger-Tokens (tokens.css). */
 .cancelled-badge {
   display: inline-block;
-  margin-right: 6px;
-  padding: 1px 7px;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--color-fehler-500, #C1392B);
-  color: var(--color-fehler-text-on-500, #fff);
-  font-size: 0.68rem;
+  background: var(--color-danger-500);
+  color: var(--color-danger-text-on-500);
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -316,12 +253,12 @@ button { font: inherit; }
    unverändert. */
 .soldout-badge {
   display: inline-block;
-  margin-right: 6px;
-  padding: 1px 7px;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--color-warnung-500, #C98A2E);
-  color: var(--color-warnung-text-on-500, #1C1C1B);
-  font-size: 0.68rem;
+  background: var(--color-warning-500);
+  color: var(--color-warning-text-on-500);
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -337,6 +274,6 @@ button { font: inherit; }
 .static-page .content { padding-bottom: var(--space-5); }
 .static-page .day-heading { position: static; margin-top: var(--space-4); }
 .static-page .site-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-4); }
-.static-title { margin: 0 0 var(--space-2); font-size: 1.45rem; }
+.static-title { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
 .static-back { margin: 0 0 var(--space-3); }
 .static-more { margin: var(--space-4) 0; text-align: center; }
