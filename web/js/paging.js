@@ -36,6 +36,7 @@ function slideRange(dir) {
 function onKey(e) {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (document.querySelector("dialog[open]")) return; // not behind a dialog
   if (e.target instanceof Element &&
       (e.target.closest("input, textarea, select, [contenteditable]") || inHorizontalScroller(e.target, document.body))) return;
   const dir = e.key === "ArrowRight" ? 1 : -1;
