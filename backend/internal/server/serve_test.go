@@ -113,6 +113,41 @@ func TestServerServesAndSwapsBuilds(t *testing.T) {
 	}
 }
 
+func TestRebuildDiscardsTheBuildWhenThePoliciesFail(t *testing.T) {
+	// Arrange: a live build, then a failing policy step
+	inst, web := testInstance(t)
+	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
+	if err := s.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	live := *s.current.Load()
+	broken := errors.New("broken policy")
+	s.policiesOf = func(instance.Instance, string, string) (site.Policies, error) {
+		return site.Policies{}, broken
+	}
+
+	// Act
+	err := s.Rebuild()
+
+	// Assert
+	if !errors.Is(err, broken) {
+		t.Errorf("Rebuild = %v, want %v", err, broken)
+	}
+	if got := *s.current.Load(); got != live {
+		t.Errorf("live build = %s, want still %s", got, live)
+	}
+	entries, err := os.ReadDir(s.PublicDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Errorf("%d build directories, want only the live one", len(entries))
+	}
+	if got := s.metrics.builds["failed"]; got != 1 {
+		t.Errorf("failed builds = %d, want 1", got)
+	}
+}
+
 func TestPublicHealthzSaysOnlyWhetherTheSiteIsUp(t *testing.T) {
 	// Arrange: a server whose status holds details an attacker could use.
 	inst, web := testInstance(t)
