@@ -169,9 +169,7 @@
      Content-Security-Policy allows it. In the page, because the first view
      needs them at once, offline too. -->
 <script type="application/json" id="texts" data-locale="{{textsLocale}}">{{texts}}</script>
-{{if .Versions}}<!-- This page in every language, for js/ui/languages.js. -->
-<script type="application/json" id="languages">{{.Versions}}</script>
-{{end}}<!-- Requests the data at once, see js/data.js. -->
+<!-- Requests the data at once, see js/data.js. -->
 <script type="module" src="{{.Assets}}js/data.js"></script>
 <!-- The import chain of main.js, so the browser fetches it in one go
      (modules.test.js keeps the list complete). -->
@@ -198,7 +196,6 @@
 <link rel="modulepreload" href="{{.Assets}}js/ui/filter-panel.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/focus.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/image.js">
-<link rel="modulepreload" href="{{.Assets}}js/ui/languages.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/layout.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/links.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/map.js">

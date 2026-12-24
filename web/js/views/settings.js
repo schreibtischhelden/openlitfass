@@ -9,11 +9,11 @@ import { html, setHtml } from "../lib/html.js";
 import { $, el, saved } from "../state.js";
 import { syncSavedCount } from "../ui/cards.js";
 import { createDialog, openDialog } from "../ui/dialog.js";
-import { languageLinks } from "../ui/languages.js";
+import { languageVersions, switchLanguage, versionAddress } from "../ui/language-menu.js";
 import { syncThemeToggle } from "../ui/theme.js";
 import { toast } from "../ui/toast.js";
 
-// The language is chosen with links, see ui/languages.js.
+// The language is chosen with links, see ui/language-menu.js.
 /** @typedef {Exclude<import("../device-settings.js").Setting, "language">} Setting */
 
 const EXTERNAL = [["click", t("settings.externalClick")], ["auto", t("settings.externalAuto")], ["off", t("settings.externalOff")]];
@@ -39,7 +39,9 @@ function settingHtml(name, label, hint) {
 }
 
 function languageHtml() {
-  const links = languageLinks("chip");
+  const links = languageVersions().map(({ code, name, url, current }) =>
+    html`<a class="chip${current ? " is-active" : ""}" href="${versionAddress(url, location)}" hreflang="${code}" lang="${code}"${
+      current ? html` aria-current="true"` : ""}>${name}</a>`);
   if (!links.length) return "";
   return html`<fieldset class="setting"><legend>${t("settings.language")}</legend><div class="fp-chips">${links}</div></fieldset>`;
 }
@@ -117,8 +119,7 @@ function showChange(message) {
   toast(message);
 }
 
-/** Shows that a choice is stored. */
-export function showSaved() { showChange(t("settings.saved")); }
+const showSaved = () => showChange(t("settings.saved"));
 
 // Not window.confirm: it cannot name the data in a list, and embedded browsers
 // may suppress it.
@@ -174,6 +175,13 @@ async function clearAll() {
   showChange(t("storage.cleared"));
 }
 
+// The page of the chosen language opens; for the present one only the choice is stored.
+/** @param {HTMLAnchorElement} link */
+function chooseLanguage(link) {
+  switchLanguage(link.hreflang);
+  if (link.hasAttribute("aria-current")) showSaved();
+}
+
 /** Binds the choices and the delete buttons. */
 export function bindSettings() {
   el.viewAbout.addEventListener("change", (e) => {
@@ -185,6 +193,12 @@ export function bindSettings() {
   });
   el.viewAbout.addEventListener("click", (e) => {
     const target = /** @type {Element} */ (e.target);
+    const language = /** @type {HTMLAnchorElement | null} */ (target.closest("a[hreflang]"));
+    if (language && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      chooseLanguage(language);
+      return;
+    }
     const remove = /** @type {HTMLElement | null} */ (target.closest("[data-remove]"));
     if (remove) askRemove(/** @type {string} */ (remove.dataset.remove));
     else if (target.closest("#clearAllData")) {

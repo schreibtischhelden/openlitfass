@@ -66,7 +66,7 @@ func TestBuildInOneGermanLanguageHasNoPrefixesRedirectsOrDetection(t *testing.T)
 	requireMissing(t, out, "en", "de", "events", "places", "js/language.js", "js/redirect.js")
 	for _, file := range []string{"index.html", "termine/lesung-1.html", "sw.js"} {
 		body := readFile(t, filepath.Join(out, filepath.FromSlash(file)))
-		for _, unwanted := range []string{"language.js", "data-root", "data-versions", `id="languages"`, "en/manifest"} {
+		for _, unwanted := range []string{"language.js", "data-root", "data-versions", "en/manifest"} {
 			if strings.Contains(body, unwanted) {
 				t.Errorf("%s contains %q", file, unwanted)
 			}
@@ -174,15 +174,4 @@ func TestDirsOfRefusesAWordThatIsNoDirectory(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestBuildListsEveryLanguageOfThePageForTheScripts(t *testing.T) {
-	// Act
-	out := buildLanguages(t, "de", "en")
-
-	// Assert
-	requireContains(t, out, "index.html",
-		`<script type="application/json" id="languages">[{"lang":"de","name":"Deutsch","url":"./","current":true},{"lang":"en","name":"English","url":"en/"}]</script>`)
-	requireContains(t, out, "en/index.html",
-		`<script type="application/json" id="languages">[{"lang":"de","name":"Deutsch","url":"../"},{"lang":"en","name":"English","url":"../en/","current":true}]</script>`)
 }
