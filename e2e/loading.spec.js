@@ -1,6 +1,6 @@
 // The first visit: requests, a dead connection and a stable layout. Without
 // the service worker, which would answer or repeat the requests.
-import { cardHeading, EVENTS, expect, test } from './fixtures.js';
+import { cardHeading, EVENTS, expect, test, t } from './fixtures.js';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -36,7 +36,7 @@ test('a dead connection ends in a message', async ({ page }) => {
   });
   await page.route('**/data/events.json', () => {}); // never answered
   await page.goto('/', { waitUntil: 'commit' });
-  await expect(page.getByText('konnten nicht geladen werden')).toBeVisible();
+  await expect(page.getByText(t('common.loadError'))).toBeVisible();
 });
 
 test('the page does not jump when the app fills the toolbar', async ({ page, browserName }) => {
@@ -53,7 +53,7 @@ test('the page does not jump when the app fills the toolbar', async ({ page, bro
     await route.continue();
   });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: t('filter.label'), exact: true })).toBeVisible();
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
 
   expect(await page.evaluate(() => window.layoutShift)).toBeLessThan(0.01);

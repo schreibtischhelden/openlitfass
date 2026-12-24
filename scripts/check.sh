@@ -39,7 +39,9 @@
 #   scripts/check.sh e2e        browser tests (e2e/, Playwright on Chromium,
 #                               Firefox and WebKit) against a site built
 #                               from example-instance/ and served by the
-#                               image; npm runs in the container only.
+#                               image, once per interface language
+#                               (E2E_LANGUAGES, default "de en"); npm runs
+#                               in the container only.
 #                               E2E_ARGS goes to playwright test, e.g.
 #                               E2E_ARGS="--project=firefox list.spec.js"
 #
@@ -355,7 +357,23 @@ check_e2e() {
 	docker build -q -t "$e2e_image" --label "$checkout_label" -f "$host_repo/Containerfile" "$host_repo" >/dev/null
 	e2e_site=ol-e2e-site-$CHECK_ID-$$
 	trap 'docker rm -f "$e2e_site" >/dev/null 2>&1 || true' EXIT
+
+	# Every interface language in turn, all of them also after a failure.
+	failed=""
+	for language in ${E2E_LANGUAGES:-de en}; do
+		echo "--- interface language $language"
+		e2e_language "$language" || failed="$failed $language"
+	done
+	if [ -n "$failed" ]; then
+		echo "browser tests failed in:$failed" >&2
+		return 1
+	fi
+}
+
+# Serves the prepared instance in one language and runs the suite against it.
+e2e_language() {
 	docker run -d --name "$e2e_site" --label "$checkout_label" -e OL_STATIC_PAGES=true -e OL_EMBED=true \
+		-e OL_LANGUAGE="$1" \
 		-v "$host_repo/e2e/.instance:/instance:ro" \
 		"$e2e_image" serve -interval 0 -public /tmp/public /instance >/dev/null
 	tries=60
@@ -363,6 +381,7 @@ check_e2e() {
 		tries=$((tries - 1))
 		if [ "$tries" -eq 0 ]; then
 			docker logs "$e2e_site" >&2
+			docker rm -f "$e2e_site" >/dev/null
 			return 1
 		fi
 		sleep 1
@@ -372,7 +391,7 @@ check_e2e() {
 	# the service worker needs.
 	status=0
 	# shellcheck disable=SC2086 # word splitting of E2E_ARGS is wanted
-	docker run --rm --ipc=host --network "container:$e2e_site" -e CI -e E2E_DATE \
+	docker run --rm --ipc=host --network "container:$e2e_site" -e CI -e E2E_DATE -e E2E_LANGUAGE="$1" \
 		-v "$host_repo:/src" -v /src/e2e/node_modules -w /src/e2e \
 		"$playwright_image" \
 		sh -c 'npm ci --ignore-scripts && npm audit signatures && npx playwright test "$@"' e2e ${E2E_ARGS:-} || status=$?

@@ -1,7 +1,22 @@
 // Shared setup of all specs: the browser clock stands still on the first day
 // of the prepared instance, and an uncaught error on any page fails the test,
-// as does anything the Content-Security-Policy blocks.
+// as does anything the Content-Security-Policy blocks. The suite runs once per
+// interface language (E2E_LANGUAGE), so the specs take interface texts from
+// the catalogues with t(); content of the instance stays as it is.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test as base, expect } from '@playwright/test';
+
+const language = process.env.E2E_LANGUAGE || 'de';
+const texts = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'web', 'locales', `${language}.json`), 'utf8'));
+
+// The text of a key, like t() of the app; a count chooses the plural form.
+export function t(key, params = {}) {
+  const form = typeof params.count === 'number' ? `${key}.${new Intl.PluralRules(language).select(params.count)}` : key;
+  const text = texts[form] ?? texts[key];
+  if (text === undefined) throw new Error(`no text for ${key} in ${language}.json`);
+  return text.replace(/\{(\w+)\}/g, (placeholder, name) => String(params[name] ?? placeholder));
+}
 
 const date = process.env.E2E_DATE;
 if (!date) throw new Error('E2E_DATE is not set: run the suite with scripts/check.sh e2e');
