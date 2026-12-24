@@ -117,27 +117,6 @@ export function timeState(ev, now) {
 }
 
 /**
- * Long events (#42): running now and ending later than the next event that
- * starts after them. When the list scrolls to the current time they would be
- * above it although they still run, so they float along with the day heading.
- *
- * @param {CalendarEvent[]} events Events of one day.
- * @param {Date} now
- * @returns {CalendarEvent[]}
- */
-export function longRunning(events, now) {
-  const startOf = (/** @type {CalendarEvent} */ ev) => minutes(ev.startTime) ?? -1;
-  const held = events.filter((ev) => !ev.cancelled);
-  return held.filter((ev) => {
-    if (timeState(ev, now) !== "running") return false;
-    const next = held
-      .filter((n) => startOf(n) > startOf(ev))
-      .reduce((a, n) => (!a || startOf(n) < startOf(a) ? n : a), /** @type {CalendarEvent | null} */ (null));
-    return next !== null && endMinutes(ev) > endMinutes(next);
-  });
-}
-
-/**
  * First day of the period around a day: the day itself, for a weekend its
  * Saturday (on a Sunday the one before). "woche" means seven days from the
  * chosen day, not a calendar week.

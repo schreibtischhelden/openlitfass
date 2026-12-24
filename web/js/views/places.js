@@ -47,7 +47,7 @@ export function renderPlaces() {
   if (!types.some((type) => type.name === state.placeType)) state.placeType = "";
   const chips = [typeChip("", t("place.all"), ICON.pin), ...types.map((type) => typeChip(type.name, type.name, type.icon))];
   setHtml(el.viewPlaces, html`
-    <h1 class="sr-only" id="placesHeading">${t("place.heading")}</h1>
+    <h1 class="page-heading" id="placesHeading">${t("place.heading")}</h1>
     <div class="fp-chips place-types" role="group" aria-label="${t("place.heading")}">${chips}</div>
     <div id="placeGroups">${groupsHtml(types)}</div>`);
 }

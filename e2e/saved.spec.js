@@ -7,7 +7,8 @@ test('a starred event shows under "Gemerkt" and survives a reload', async ({ pag
   await expect(page.getByRole('button', { name: `${t('event.unsave')}: ${EVENTS.market}` })).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByRole('navigation', { name: t('backend.nav.label') }).getByRole('link', { name: new RegExp(t('list.savedHeading')) }).click();
-  await expect(page.getByRole('status').filter({ hasText: t('list.savedHeading') })).toHaveText(`${t('list.savedHeading')} · ${t('list.eventCount', { count: 1 })}`);
+  await expect(page.locator('#resultCount')).toHaveText(t('list.eventCount', { count: 1 }));
+  await expect(page.getByRole('heading', { level: 1, name: t('list.savedHeading') })).toBeInViewport();
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   await expect(cardHeading(page, EVENTS.sport)).toBeHidden();
 

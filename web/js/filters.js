@@ -6,7 +6,7 @@ import { debounce } from "./lib/search.js";
 import { $, currentRange, el, nextEventAfterRange, state, todayISO } from "./state.js";
 import { syncFilters, toggleFilterPanel } from "./ui/filter-panel.js";
 import { moveLostFocus } from "./ui/focus.js";
-import { measureSticky, scrollToNow } from "./ui/layout.js";
+import { scrollToNow } from "./ui/layout.js";
 import { Near } from "./ui/near.js";
 import { Suggest } from "./ui/suggest.js";
 import { syncToolbar } from "./ui/toolbar.js";
@@ -80,7 +80,7 @@ function applyFilters({ scroll = true } = {}) {
   redraw(() => {
     syncFilters();
     showList();
-    if (scroll) scrollToNow();
+    if (scroll && isListView()) scrollToNow();
   });
 }
 
@@ -145,20 +145,13 @@ function resetFilters() {
   applyFilters();
 }
 
+// The button in the header of narrow windows; from 48rem on the field is
+// always there (toolbar.css).
 function toggleSearch() {
-  const open = el.searchBar.hidden;
-  el.searchBar.hidden = !open;
-  el.searchToggle.setAttribute("aria-expanded", String(open));
-  if (open) {
-    if (!isListView()) location.hash = "";
-    el.searchInput.focus();
-  } else if (state.search) {
-    state.search = "";
-    el.searchInput.value = "";
-    syncToolbar();
-    showList();
-  }
-  measureSticky();
+  const isOpen = el.searchBar.classList.toggle("is-open");
+  el.searchToggle.setAttribute("aria-expanded", String(isOpen));
+  if (isOpen) el.searchInput.focus();
+  else if (state.search) clearGroup("search");
 }
 
 function bindSearch() {
@@ -176,11 +169,14 @@ function bindSearch() {
     }
   });
   el.searchToggle.addEventListener("click", toggleSearch);
+  // Typed before the app was ready.
+  setSearch(el.searchInput.value);
   el.searchInput.addEventListener("input", () => {
     state.search = el.searchInput.value.trim().toLowerCase();
     el.searchClear.hidden = !state.search;
     searchRedraw.schedule();
     if (!state.search) searchRedraw.flush();
+    if (state.search && state.view !== "list") location.hash = "";
     suggestions.update();
   });
   el.searchClear.addEventListener("click", () => {

@@ -27,9 +27,7 @@ test('a category filter narrows the list', async ({ page }) => {
 });
 
 test('the text search offers suggestions and narrows the list', async ({ page }) => {
-  await page.getByRole('button', { name: t('backend.search.open') }).click();
   const search = page.getByRole('combobox', { name: t('backend.search.label') });
-  await expect(search).toBeFocused();
   await search.fill('flohm');
 
   const suggestion = page.getByRole('listbox', { name: t('backend.search.suggestions') }).getByRole('option', { name: EVENTS.market });
@@ -45,23 +43,21 @@ test('the text search offers suggestions and narrows the list', async ({ page })
 });
 
 test('the search finds events on later days', async ({ page }) => {
-  await page.getByRole('button', { name: t('backend.search.open') }).click();
   await page.getByRole('combobox', { name: t('backend.search.label') }).fill('pflanzentausch');
 
   await expect(cardHeading(page, EVENTS.tomorrow)).toBeVisible();
   await expect(cardHeading(page, EVENTS.market)).toBeHidden();
 });
 
-test('closing the search brings the toolbar back to today', async ({ page }) => {
+test('emptying the search brings the toolbar back to today', async ({ page }) => {
   await page.goto('/');
   const later = page.getByRole('button', { name: t('period.later') });
-  await page.getByRole('button', { name: t('backend.search.open') }).click();
   await page.getByRole('combobox', { name: t('backend.search.label') }).fill('pflanzentausch');
   // Only now has the delayed redraw run.
   await expect(cardHeading(page, EVENTS.tomorrow)).toBeVisible();
   await expect(later).toBeDisabled();
 
-  await page.locator('#searchToggle').click();
+  await page.getByRole('button', { name: t('search.clear') }).click();
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   await expect(later).toBeEnabled();
   await expect(page.locator('#dateText')).not.toHaveText(t('period.allDates'));

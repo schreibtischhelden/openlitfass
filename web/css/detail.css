@@ -95,8 +95,6 @@
   color: var(--color-primary-text);
 }
 .place-none { color: var(--color-text-muted); }
-.is-wide .view.places { max-width: 1960px; }
-.is-wide #viewPlace { max-width: 760px; margin-left: auto; margin-right: auto; }
 
 /* ---------- Event image (js/ui/image.js) ----------
    A button first (setting "images"), then the image from the source. */

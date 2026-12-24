@@ -1,4 +1,4 @@
-/* openLitfass – app only: favourite star, time status, column view, long events. */
+/* openLitfass – app only: favourite star, time status, column view. */
 
 /* Favourite star: its own button over the top right corner of the card (not
    inside the link, so that tapping it does not open the detail view).
@@ -62,7 +62,11 @@
 .event-card--ended:hover { opacity: 0.8; }
 .event-card--ended + .card-star:not(.is-active) { opacity: 0.35; }
 
+/* Days in columns: wider than the container, as wide as the window allows
+   (js/ui/layout.js sets both properties). */
 #eventGroups.is-columns {
+  width: var(--cols-width);
+  margin-inline: calc((100% - var(--cols-width)) / 2);
   display: grid;
   grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
   gap: var(--space-2) var(--space-4);
@@ -70,71 +74,5 @@
 }
 .is-columns .day-heading {
   margin: 0 0 var(--space-2);
-  padding: var(--space-2) var(--space-1);
+  padding: var(--space-1);
 }
-
-/* Compact card: time, "Läuft" and category in one line, title and place
-   below. The time floats left, the title starts underneath. */
-.is-columns .event-card {
-  display: block;
-  padding: var(--space-2) var(--space-3);
-  padding-right: calc(var(--control-min) + var(--space-1));
-}
-.is-columns .event-card__time {
-  float: left;
-  margin-right: var(--space-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
-}
-.is-columns .event-card__time small { display: inline; margin-left: var(--space-1); }
-.is-columns .event-card__body { line-height: var(--leading-normal); }
-.is-columns .event-card__title { clear: both; margin-top: var(--space-1); font-size: var(--text-base); }
-.is-columns .event-card__meta { font-size: var(--text-sm); }
-
-/* Long events of today (#42, #50): heading and strip stick together. The
-   strip floats transparently above the list, only the entries have a
-   background; they appear once their card has scrolled under the heading. */
-.day-sticky {
-  position: sticky;
-  top: calc(var(--hdr, calc(var(--header-h) + var(--safe-top))) + var(--tb, calc(var(--control-min) + 2 * var(--space-2) + 1px)));
-  z-index: var(--z-sticky);
-  margin: 0 calc(-1 * var(--space-4)) var(--space-2);
-}
-.day-sticky > .day-heading { position: static; margin: 0; }
-.long-strip {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  list-style: none;
-  margin: 0;
-  padding: var(--space-1) var(--space-4) 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  pointer-events: none;
-}
-.long-strip li { pointer-events: auto; }
-.long-strip__item {
-  display: flex;
-  gap: var(--space-2);
-  align-items: baseline;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-s);
-  background: color-mix(in srgb, var(--color-success-500) 12%, var(--color-surface));
-  box-shadow: inset 3px 0 0 var(--color-success-500), 0 2px 6px var(--color-shadow);
-  color: var(--color-text);
-  font-size: var(--text-sm);
-  text-decoration: none;
-}
-.long-strip__time {
-  flex: none;
-  font-weight: 700;
-  color: var(--color-primary-text);
-  font-variant-numeric: tabular-nums;
-}
-.long-strip__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.is-columns .day-sticky { margin: 0 0 var(--space-2); }
-.is-columns .day-sticky > .day-heading { margin: 0; }
-.is-columns .long-strip { padding: var(--space-1) 0 0; }
-.is-columns .card-star { top: 0; right: 0; }

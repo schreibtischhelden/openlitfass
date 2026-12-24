@@ -19,10 +19,11 @@ import { siteUnderRoot } from "./lib/site-path.js";
 import { bindPaging } from "./paging.js";
 import { route } from "./router.js";
 import { $, bindElements, el, feeds, saved, state, todayISO } from "./state.js";
-import { syncSavedCount, syncStars, toggleStar, updateLongStrip } from "./ui/cards.js";
+import { syncSavedCount, syncStars, toggleStar } from "./ui/cards.js";
 import { buildFilterPanel, syncFilters } from "./ui/filter-panel.js";
 import { focusText } from "./ui/focus.js";
 import { measureSticky, scrollToNow, updateColumns } from "./ui/layout.js";
+import { bindNavigation } from "./ui/navigation.js";
 import { buildNearMenu } from "./ui/near.js";
 import { openSubscribe } from "./ui/share.js";
 import { bindThemeToggle } from "./ui/theme.js";
@@ -101,9 +102,9 @@ function bindList() {
     if (star) toggleStar(star);
     else if (target.closest(".event-card")) state.cameFromList = true;
   });
-  // "Termine" in the bottom navigation starts over with today and the current
+  // "Termine" in the navigation starts over with today and the current
   // time, also when the list is already open.
-  /** @type {HTMLElement} */ (document.querySelector('.bottom-nav__item[data-view="list"]')).addEventListener("click", (e) => {
+  /** @type {HTMLElement} */ (document.querySelector('.app-nav__item[data-view="list"]')).addEventListener("click", (e) => {
     e.preventDefault();
     state.period = "tag";
     state.anchor = "";
@@ -114,11 +115,17 @@ function bindList() {
   });
 }
 
-// "#main" is no address of a view, so the skip link must not change the hash.
-function bindSkipLink() {
-  /** @type {HTMLElement} */ (document.querySelector(".skip-link")).addEventListener("click", (e) => {
+// "#main" and "#appNav" are no addresses of a view, so the skip links must not
+// change the hash.
+function bindSkipLinks() {
+  const [toContent, toNavigation] = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".skip-link"));
+  toContent.addEventListener("click", (e) => {
     e.preventDefault();
     focusText(el.main);
+  });
+  toNavigation.addEventListener("click", (e) => {
+    e.preventDefault();
+    el.navItems[0].focus();
   });
 }
 
@@ -142,17 +149,8 @@ function bindWindow() {
     resizeTimer = setTimeout(() => {
       updateColumns();
       measureSticky();
-      updateLongStrip({ remeasure: true });
     }, RESIZE_DELAY_MS);
   });
-  let frame = 0;
-  window.addEventListener("scroll", () => {
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      updateLongStrip();
-    });
-  }, { passive: true });
   window.addEventListener("hashchange", route);
   window.addEventListener("storage", onStorage);
 }
@@ -189,7 +187,8 @@ async function start() {
   bindPaging();
   bindList();
   bindWindow();
-  bindSkipLink();
+  bindSkipLinks();
+  bindNavigation();
   route();
   keepCurrent();
 }

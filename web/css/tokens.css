@@ -27,10 +27,14 @@
   --radius-m: 14px;
   --radius-pill: 999px;
 
+  /* ---------- Widths ---------- */
+  --container: 72rem;        /* header, date bar and content share its edges */
+  --container-narrow: 45rem; /* text pages */
+
   /* ---------- Layers (z-index), lowest first ---------- */
   --z-sticky: 10;    /* day headings */
-  --z-header: 20;    /* header, the toolbar just below it */
-  --z-sheet: 30;     /* bottom navigation, sheets */
+  --z-header: 20;    /* header with the navigation, the toolbar just below it */
+  --z-sheet: 30;     /* sheets */
   --z-dialog: 40;    /* popups such as the search suggestions */
   --z-toast: 50;
   --z-skip-link: 60;

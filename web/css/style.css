@@ -4,17 +4,33 @@
    Load order: tokens, theme, style, toolbar, list, views, detail.
    --------------------------------------------------------- */
 :root {
-  --header-h: 56px;
-  --bottom-nav-h: 60px;
+  --header-h: 3.5rem;
+  --bottom-nav-h: 0px; /* only phones have a bar at the bottom, see .app-nav */
+  --day-heading-h: calc(var(--text-base) * var(--leading-tight) + 2 * var(--space-1));
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Heights of the bars that stay at the top while scrolling: header and
+     toolbar. js/ui/layout.js sets the real ones. */
+  --hdr: 0px;
+  --tb: 0px;
 }
+
+/* Widths for media queries, which take no custom properties: 40, 48, 64 and
+   80rem, no others. 48rem: search field and navigation in the header, the
+   header stays at the top. 64rem: room for a sidebar. 80rem: days in columns.
+   A window lower than 31.25rem (500px, e.g. a zoomed page) has no sticky or
+   fixed bars, or they would leave no room for the content. Cards and the date
+   bar follow the width of their container instead. */
 
 * { box-sizing: border-box; }
 
 /* Platz für die Scrollleiste immer freihalten: sonst rückt der Kopf auf
    dem Desktop um ihre Breite, wenn ein Tag nur wenige Termine hat. */
-html { scrollbar-gutter: stable; }
+html {
+  scrollbar-gutter: stable;
+  /* What gets the focus or is jumped to must not end up below a sticky bar. */
+  scroll-padding: calc(max(var(--hdr), var(--safe-top)) + var(--tb) + var(--day-heading-h)) 0 calc(var(--bottom-nav-h) + var(--safe-bottom));
+}
 html, body {
   margin: 0;
   padding: 0;
@@ -37,7 +53,7 @@ button { font: inherit; }
 
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-/* First element of the page, visible only with the keyboard focus. */
+/* First elements of the page, visible only with the keyboard focus. */
 .skip-link {
   position: fixed;
   top: calc(var(--safe-top) + var(--space-2));
@@ -49,8 +65,6 @@ button { font: inherit; }
   color: var(--color-text);
 }
 .skip-link:not(:focus) { transform: translateY(-200%); }
-/* The sticky header must not cover the start of the content. */
-#main { scroll-margin-top: calc(var(--header-h) + var(--safe-top)); }
 
 .app {
   display: flex;
@@ -59,48 +73,124 @@ button { font: inherit; }
   min-height: 100dvh;
 }
 
-/* ---------- Header ---------- */
+/* ---------- Header: logo, search, colour scheme, below them the navigation ---------- */
 .app-header {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: var(--z-header);
   background: var(--color-primary);
   color: var(--color-on-primary);
   padding-top: var(--safe-top);
 }
+.app-header :focus-visible { outline-color: var(--color-on-primary); }
 .app-header__inner {
-  height: var(--header-h);
+  min-height: var(--header-h);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  column-gap: var(--space-1);
   padding: 0 var(--space-4);
-  max-width: 960px;
+  max-width: var(--container);
   margin: 0 auto;
 }
 .logo {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--control-min);
   font-size: var(--text-lg);
   font-weight: 700;
+  line-height: var(--leading-tight);
   color: var(--color-on-primary);
   text-decoration: none;
   letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
 }
 .logo-mark { flex: 0 0 auto; color: var(--color-on-primary); }
 .logo-mark__accent { fill: var(--color-accent); }
+@media (width >= 48rem) {
+  .app-header__inner { flex-wrap: nowrap; column-gap: var(--space-5); }
+  .logo { flex: 0 1 auto; }
+}
+@media (width >= 48rem) and (height >= 31.25rem) {
+  :root { --hdr: calc(var(--header-h) + var(--safe-top)); }
+  .app-header { position: sticky; top: 0; }
+}
+
+/* ---------- Navigation ----------
+   A row of texts below the logo; on phones a bar at the bottom. Before the
+   content in the source in both cases. */
+.app-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  padding: 0 var(--space-4);
+  max-width: var(--container);
+  margin: 0 auto;
+}
+.app-nav__item {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-min);
+  /* The same at the top, so that the text stays in the middle. */
+  border: solid transparent;
+  border-width: 3px 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-on-primary);
+  text-decoration: none;
+}
+.app-nav__item svg { display: none; }
+.app-nav__item:hover { border-bottom-color: color-mix(in srgb, currentColor 40%, transparent); }
+.app-nav__item.is-active { border-bottom-color: currentColor; }
+
+@media (width < 48rem) and (height >= 31.25rem) {
+  :root { --bottom-nav-h: 3.75rem; }
+  .app-nav {
+    position: fixed;
+    inset: auto 0 0;
+    height: calc(var(--bottom-nav-h) + var(--safe-bottom));
+    padding: 0 0 var(--safe-bottom);
+    flex-wrap: nowrap;
+    gap: 0;
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+  }
+  .app-nav__item {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1);
+    border: 0;
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--color-text-muted);
+  }
+  .app-nav__item svg { display: block; width: 22px; height: 22px; }
+  .app-nav__item.is-active { color: var(--color-primary-text); font-weight: 700; }
+  .app-nav :focus-visible { outline-color: var(--focus-ring); outline-offset: -2px; }
+  /* Out of the way while scrolling down (js/ui/navigation.js), but never with
+     the keyboard focus on it. */
+  .app-nav.is-away:not(:has(:focus-visible)) { transform: translateY(100%); }
+}
+
 
 /* ---------- Content ---------- */
 .content {
   flex: 1;
   padding: var(--space-4);
   padding-bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + var(--space-4));
-  max-width: 760px;
+  max-width: var(--container);
   width: 100%;
   margin: 0 auto;
   outline: none;
 }
+
+/* Text stays readably narrow, at the left edge of the container. */
+.view.detail, .view.about, .view.settings, .static-page .content > * { max-width: var(--container-narrow); }
+
+.page-heading, .static-title { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
 
 .result-count {
   margin: 0 0 var(--space-2);
@@ -112,21 +202,25 @@ button { font: inherit; }
 /* Tagesgruppen */
 .day-group { margin-bottom: var(--space-4); }
 .day-heading {
-  position: sticky;
-  top: calc(var(--hdr, calc(var(--header-h) + var(--safe-top))) + var(--tb, calc(var(--control-min) + 2 * var(--space-2) + 1px)));
-  z-index: var(--z-sticky);
-  margin: 0 calc(-1 * var(--space-4)) var(--space-2);
-  padding: var(--space-2) var(--space-4);
+  margin: 0 calc(-1 * var(--space-4)) var(--space-1);
+  padding: var(--space-1) var(--space-4);
   background: var(--color-bg);
   font-size: var(--text-base);
   font-weight: 700;
   line-height: var(--leading-tight);
   color: var(--color-primary-text);
 }
+@media (height >= 31.25rem) {
+  .day-heading {
+    position: sticky;
+    top: calc(max(var(--hdr), var(--safe-top)) + var(--tb));
+    z-index: var(--z-sticky);
+  }
+}
 /* minmax(0, 1fr): lange Wörter im Titel ("KINDERPHILHARMONIE") dürfen
    die Liste nicht breiter als den Bildschirm machen - sonst wird die ganze
    Seite samt Kopf auf dem Handy je nach Tag unterschiedlich breit. */
-.event-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.event-list { container: cards / inline-size; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 
 /* Event-Karte (ganze Karte ist ein Link auf die Detailansicht) */
 .event-card {
@@ -160,6 +254,16 @@ button { font: inherit; }
   gap: var(--space-1) var(--space-2);
 }
 .event-card__meta svg { width: 15px; height: 15px; vertical-align: -3px; }
+
+/* Compact card in a narrow list (day columns, very small phones): time, badges
+   and category in one line, title and place below. The time floats left, the
+   title starts underneath. */
+@container cards (width < 20rem) {
+  .event-card { display: block; padding: var(--space-2) var(--space-3); }
+  .event-card__time { float: left; margin-right: var(--space-2); font-size: var(--text-sm); line-height: var(--leading-normal); }
+  .event-card__time small { display: inline; margin-left: var(--space-1); }
+  .event-card__title { clear: both; }
+}
 
 .category-label {
   display: inline-flex;
@@ -209,16 +313,9 @@ button { font: inherit; }
 }
 .site-footer a { color: inherit; }
 
-/* ---------- Breite Bildschirme ---------- */
-@media (min-width: 900px) {
-  .content { max-width: 820px; }
-  /* The rest of this selector list is in toolbar.css; the static and legal
-     pages load only this file and need the header width. */
-  .app-header__inner { max-width: 1960px; margin: 0 auto; }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .event-card, .chip, .btn { transition: border-color .15s, background-color .15s; }
+  .app-nav { transition: transform .2s ease-out; }
 }
 
 /* ---------- Abgesagte Termine ----------
@@ -274,6 +371,5 @@ button { font: inherit; }
 .static-page .content { padding-bottom: var(--space-5); }
 .static-page .day-heading { position: static; margin-top: var(--space-4); }
 .static-page .site-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-4); }
-.static-title { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
 .static-back { margin: 0 0 var(--space-3); }
 .static-more { margin: var(--space-4) 0; text-align: center; }

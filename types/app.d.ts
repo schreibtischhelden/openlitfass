@@ -68,6 +68,7 @@ interface AppElements {
   viewPlaces: HTMLElement;
   viewPlace: HTMLElement;
   navPlaces: HTMLElement;
+  appNav: HTMLElement;
   navItems: NodeListOf<HTMLElement>;
   savedCount: HTMLElement;
   // Added by ui/filter-panel.js and ui/toolbar.js when they build their parts.

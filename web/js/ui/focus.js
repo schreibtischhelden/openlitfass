@@ -1,6 +1,6 @@
 /* openLitfass – keyboard focus when a part of the page changes */
 
-/** @typedef {{ selector: string, fallback: string, top: number }} FocusKey */
+/** @typedef {{ selector: string, top: number }} FocusKey */
 
 // Attributes that name a control across a redraw.
 const NAMES = ["id", "data-star", "href", "data-day"];
@@ -16,31 +16,26 @@ export function focusKey(root) {
   if (!active || active === root || !root.contains(active)) return null;
   const name = NAMES.find((attribute) => active.hasAttribute(attribute));
   if (!name) return null;
-  // The strip of long events links to the same addresses as the cards.
   const value = CSS.escape(/** @type {string} */ (active.getAttribute(name)));
   const type = active.classList[0] ? `.${CSS.escape(active.classList[0])}` : "";
   return {
     selector: `${type}[${name}="${value}"]`,
-    fallback: `[${name}="${value}"]`,
     top: active.getBoundingClientRect().top
   };
 }
 
 /**
- * Focuses the same control again, at the same place on the screen. When it is
- * gone, another link to the same address gets the focus, without scrolling:
- * the card, when its entry in the strip of long events has ended.
+ * Focuses the same control again, at the same place on the screen, if it is
+ * still there.
  *
  * @param {HTMLElement} root
  * @param {FocusKey} key
  */
-export function restoreFocus(root, { selector, fallback, top }) {
-  const visible = (/** @type {string} */ query) => [.../** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(query))].find((e) => e.getClientRects().length > 0);
-  const same = visible(selector);
-  const target = same ?? visible(fallback);
+export function restoreFocus(root, { selector, top }) {
+  const target = [.../** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(selector))].find((e) => e.getClientRects().length > 0);
   if (!target || target === document.activeElement) return;
   focusElement(target);
-  if (same) window.scrollBy({ top: target.getBoundingClientRect().top - top });
+  window.scrollBy({ top: target.getBoundingClientRect().top - top });
 }
 
 /**
