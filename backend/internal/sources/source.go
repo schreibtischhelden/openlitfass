@@ -45,6 +45,9 @@ type Run struct {
 	// InstanceDir is the instance directory; a credentials file (authEnv
 	// with _FILE) must not lie inside it. Empty skips that check.
 	InstanceDir string
+	// Hours are the places and holidays for events over several days; nil:
+	// only the hours of the event and the source are known.
+	Hours *HoursBook
 }
 
 // logger is r.Log, or a logger that drops everything.

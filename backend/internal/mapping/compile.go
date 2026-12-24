@@ -22,6 +22,7 @@ func (m *Rules) Compile() error {
 		{"locationLng", &m.LocationLng}, {"placeRef", &m.PlaceRef},
 		{"start", &m.Start}, {"end", &m.End}, {"date", &m.Date},
 		{"startTime", &m.StartTime}, {"endTime", &m.EndTime},
+		{"dateRange", &m.DateRange}, {"endDate", &m.EndDate}, {"hours", &m.Hours},
 	}
 	for _, f := range fields {
 		re, err := compileRule(f.name, "regex", f.rule.Regex)

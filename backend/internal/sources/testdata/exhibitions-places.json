@@ -1,0 +1,12 @@
+{
+  "types": [{ "name": "Kultur", "icon": ["M0 0"] }],
+  "publicHolidays": "feiertage",
+  "places": [
+    {
+      "id": "galerie-am-teich",
+      "name": "Galerie am Teich",
+      "type": "Kultur",
+      "hours": "Th-Mo 12:00-19:00; PH off"
+    }
+  ]
+}

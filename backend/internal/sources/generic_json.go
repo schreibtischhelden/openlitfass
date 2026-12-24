@@ -47,6 +47,10 @@ func (s *jsonSource) fetch(ctx context.Context, client *http.Client, clk model.C
 	if err != nil {
 		return nil, err
 	}
+	exp, err := newExpander(s.cfg, s.run.Hours, s.run.logger())
+	if err != nil {
+		return nil, err
+	}
 
 	maxPages := 1
 	if s.cfg.NextPath != "" {
@@ -76,13 +80,10 @@ func (s *jsonSource) fetch(ctx context.Context, client *http.Client, clk model.C
 		if err := checkItemCount(len(events)+len(list), s.run.MaxEvents); err != nil {
 			return nil, err
 		}
-		beyond := len(list) > 0
-		for _, item := range list {
-			ev := mapping.BuildEvent(item, &m, s.cfg.Name, clk)
-			events = append(events, ev)
-			if maxDate == "" || ev.Date == "" || ev.Date <= maxDate {
-				beyond = false
-			}
+		var beyond bool
+		events, beyond, err = s.addPage(events, list, &m, exp, maxDate, clk)
+		if err != nil {
+			return nil, err
 		}
 		if beyond {
 			break // whole page outside the daysAhead window: stop paginating
@@ -100,6 +101,25 @@ func (s *jsonSource) fetch(ctx context.Context, client *http.Client, clk model.C
 		}
 	}
 	return events, nil
+}
+
+// addPage appends the events of the items of one page. beyond reports that
+// the page is not empty and every item of it is after maxDate.
+//
+//revive:disable-next-line:argument-limit accepted: the parts of one page
+func (s *jsonSource) addPage(events []model.Event, list []interface{}, m *mapping.Rules, exp *expander, maxDate string, clk model.Clock) (all []model.Event, beyond bool, err error) {
+	beyond = len(list) > 0
+	for _, item := range list {
+		ev := mapping.BuildEvent(item, m, s.cfg.Name, clk)
+		events = append(events, exp.expand(ev, m.LastDay(item, ev, clk), m.EventHours(item), clk)...)
+		if err := checkItemCount(len(events), s.run.MaxEvents); err != nil {
+			return nil, false, err
+		}
+		if maxDate == "" || ev.Date == "" || ev.Date <= maxDate {
+			beyond = false
+		}
+	}
+	return events, beyond, nil
 }
 
 func (s *jsonSource) fetchPage(ctx context.Context, client *http.Client, url string) (interface{}, []interface{}, error) {

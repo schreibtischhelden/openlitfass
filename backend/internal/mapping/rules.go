@@ -232,6 +232,10 @@ func (r BoolRule) resolve(item interface{}) bool {
 // Rules declare, per source, how to translate one generic item into
 // a model.Event.
 //
+// Events over several days (exhibitions) get their last day from DateRange,
+// EndDate or an End on a later day (see LastDay); the sources then make one
+// event per day of them.
+//
 // For timing, either:
 //   - set Start (with Format) and optionally End, for sources that give a
 //     single parseable timestamp — this is the recommended path, since it
@@ -270,6 +274,16 @@ type Rules struct {
 	Date      FieldRule `json:"date"`
 	StartTime FieldRule `json:"startTime"`
 	EndTime   FieldRule `json:"endTime"`
+
+	// DateRange resolves a value holding "start – end" (or a single date),
+	// see ParseDateRange. A match sets Date, over Start and Date.
+	DateRange FieldRule `json:"dateRange"`
+	// EndDate resolves the last day of an event starting on Date or Start.
+	// Without format it is read like DateRange (ISO or German).
+	EndDate FieldRule `json:"endDate"`
+	// Hours resolves the event's own opening hours in OpenStreetMap
+	// opening_hours syntax, used for events over several days.
+	Hours FieldRule `json:"hours"`
 
 	Price PriceRule `json:"price"`
 
@@ -347,6 +361,11 @@ func BuildEvent(item interface{}, m *Rules, sourceName string, clk model.Clock) 
 		ev.StartTime = m.StartTime.resolveString(item)
 		ev.EndTime = m.EndTime.resolveString(item)
 	}
+	if s := m.DateRange.resolveString(item); s != "" {
+		if first, _, ok := ParseDateRange(s, clk); ok {
+			ev.Date = first
+		}
+	}
 
 	return ev
 }
@@ -389,6 +408,9 @@ func (m Rules) MarshalJSON() ([]byte, error) { //nolint:gocritic // value receiv
 		Date                 *FieldRule `json:"date,omitempty"`
 		StartTime            *FieldRule `json:"startTime,omitempty"`
 		EndTime              *FieldRule `json:"endTime,omitempty"`
+		DateRange            *FieldRule `json:"dateRange,omitempty"`
+		EndDate              *FieldRule `json:"endDate,omitempty"`
+		Hours                *FieldRule `json:"hours,omitempty"`
 		Price                *PriceRule `json:"price,omitempty"`
 		TicketRequired       *BoolRule  `json:"ticketRequired,omitempty"`
 		RegistrationRequired *BoolRule  `json:"registrationRequired,omitempty"`
@@ -399,7 +421,7 @@ func (m Rules) MarshalJSON() ([]byte, error) { //nolint:gocritic // value receiv
 	}{
 		fr(m.SourceID), fr(m.Title), fr(m.Description), fr(m.Category), fr(m.Organizer), fr(m.URL), fr(m.Image),
 		fr(m.LocationName), fr(m.LocationAddress), fr(m.LocationLat), fr(m.LocationLng), fr(m.PlaceRef), fr(m.Start), fr(m.End),
-		fr(m.Date), fr(m.StartTime), fr(m.EndTime), price,
+		fr(m.Date), fr(m.StartTime), fr(m.EndTime), fr(m.DateRange), fr(m.EndDate), fr(m.Hours), price,
 		br(m.TicketRequired), br(m.RegistrationRequired), br(m.FamilyFriendly), br(m.Cancelled), br(m.Postponed), br(m.SoldOut),
 	})
 }

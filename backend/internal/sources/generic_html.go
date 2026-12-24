@@ -55,7 +55,7 @@ func (s *htmlSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
-	return parseHTMLEvents(string(body), s.cfg, s.run.Clock.Frozen(), s.run.MaxEvents)
+	return parseHTMLEvents(string(body), s.cfg, s.run.Clock.Frozen(), s.run.MaxEvents, s.run.Hours)
 }
 
 type compiledExtract struct {
@@ -66,7 +66,7 @@ type compiledExtract struct {
 }
 
 //nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
-func parseHTMLEvents(body string, cfg config.Source, clk model.Clock, maxEvents int) ([]model.Event, error) {
+func parseHTMLEvents(body string, cfg config.Source, clk model.Clock, maxEvents int, book *HoursBook) ([]model.Event, error) {
 	if cfg.ItemSelector == "" {
 		return nil, fmt.Errorf(`html source %q: "itemSelector" is required`, cfg.Name)
 	}
@@ -115,6 +115,10 @@ func parseHTMLEvents(body string, cfg config.Source, clk model.Clock, maxEvents 
 	if err != nil {
 		return nil, err
 	}
+	exp, err := newExpander(cfg, book, nil)
+	if err != nil {
+		return nil, err
+	}
 
 	items := itemSel.QueryAll(doc)
 	if len(items) == 0 {
@@ -145,7 +149,11 @@ func parseHTMLEvents(body string, cfg config.Source, clk model.Clock, maxEvents 
 		for _, r := range rules {
 			values[r.name] = extractValue(it, r, base)
 		}
-		events = append(events, mapping.BuildEvent(values, &m, cfg.Name, clk))
+		ev := mapping.BuildEvent(values, &m, cfg.Name, clk)
+		events = append(events, exp.expand(ev, m.LastDay(values, ev, clk), m.EventHours(values), clk)...)
+		if err := checkItemCount(len(events), maxEvents); err != nil {
+			return nil, err
+		}
 	}
 	return events, nil
 }

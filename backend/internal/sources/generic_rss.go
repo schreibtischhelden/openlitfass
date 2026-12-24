@@ -72,11 +72,11 @@ func (s *rssSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
-	return parseRSS(body, s.cfg, s.run.Clock.Frozen(), s.run.MaxEvents)
+	return parseRSS(body, s.cfg, s.run.Clock.Frozen(), s.run.MaxEvents, s.run.Hours)
 }
 
 // parseRSS maps the items of an RSS feed through cfg.Mapping.
-func parseRSS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([]model.Event, error) {
+func parseRSS(body []byte, cfg config.Source, clk model.Clock, maxEvents int, book *HoursBook) ([]model.Event, error) {
 	if err := checkMarkupSize(body, maxXMLTags); err != nil {
 		return nil, err
 	}
@@ -90,6 +90,10 @@ func parseRSS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([
 	// always set it, but fall back to the zero value defensively rather
 	// than panicking on a config mistake.
 	m, err := compiledMapping(cfg)
+	if err != nil {
+		return nil, err
+	}
+	exp, err := newExpander(cfg, book, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +114,11 @@ func parseRSS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([
 				putRSSValue(item, key+"@"+strings.ToLower(a.Name.Local), a.Value)
 			}
 		}
-		events = append(events, mapping.BuildEvent(item, &m, cfg.Name, clk))
+		ev := mapping.BuildEvent(item, &m, cfg.Name, clk)
+		events = append(events, exp.expand(ev, m.LastDay(item, ev, clk), m.EventHours(item), clk)...)
+		if err := checkItemCount(len(events), maxEvents); err != nil {
+			return nil, err
+		}
 	}
 	return events, nil
 }

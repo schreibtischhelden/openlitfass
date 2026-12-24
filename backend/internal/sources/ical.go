@@ -90,14 +90,18 @@ func (s *icalSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, clk.Loc)
 	to := from.AddDate(0, 0, days+1)
 
-	return parseICal(string(body), s.cfg, from, to, clk, s.run.MaxEvents, s.run.Log)
+	return parseICal(string(body), s.cfg, from, to, clk, s.run.MaxEvents, s.run.Log, s.run.Hours)
 }
 
 //nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 //revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
-func parseICal(body string, cfg config.Source, from, to time.Time, clk model.Clock, maxEvents int, l *slog.Logger) ([]model.Event, error) {
+func parseICal(body string, cfg config.Source, from, to time.Time, clk model.Clock, maxEvents int, l *slog.Logger, book *HoursBook) ([]model.Event, error) {
 	l = logging.OrDiscard(l)
 	if err := checkICalSize(body); err != nil {
+		return nil, err
+	}
+	exp, err := newExpander(cfg, book, l)
+	if err != nil {
 		return nil, err
 	}
 	vevents, calTZ := parseCalendar(body)
@@ -200,7 +204,7 @@ func parseICal(body string, cfg config.Source, from, to time.Time, clk model.Clo
 			case plainUIDs[uid] > 1:
 				ev.Source.SourceID = uid + "|" + occ.UTC().Format("20060102T150405")
 			}
-			events = append(events, splitDays(ev, occ, length, allDay, from, to, clk.Loc)...)
+			events = append(events, exp.splitDays(ev, occ, length, allDay, from, to, clk.Loc)...)
 			// Recurring and multi-day events count with every day they add,
 			// for the calendar as a whole: maxOccurrences only bounds one
 			// event.
@@ -359,17 +363,16 @@ func icalImage(v vevent) string {
 
 // splitDays turns an occurrence that spans several days (an exhibition
 // 2 Oct - 31 Dec, a weekend festival) into one event per day inside the
-// fetch window, the way sources such as infomax report them. As a single
-// event it would carry only its start date and be dropped as past once
-// that day is over, although it is still running. The first day keeps the
-// start time; the following days are all-day. Each day gets its own stable
-// id (<occurrence id>|YYYY-MM-DD).
+// fetch window, the way sources such as infomax report them: the opening
+// days with their hours (see expander.perDay), or without any hours every
+// day, the first keeping the start time. Each day gets its own stable id
+// (<occurrence id>|YYYY-MM-DD).
 //
 // A timed event shorter than 24 hours (a party 22:00 - 03:00) stays one
 // event on its start day.
 //
 //revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
-func splitDays(ev model.Event, start time.Time, length time.Duration, allDay bool, from, to time.Time, loc *time.Location) []model.Event {
+func (x *expander) splitDays(ev model.Event, start time.Time, length time.Duration, allDay bool, from, to time.Time, loc *time.Location) []model.Event {
 	var first, last time.Time
 	if allDay {
 		// DTEND of an all-day event is exclusive; round so a DURATION in
@@ -387,25 +390,18 @@ func splitDays(ev model.Event, start time.Time, length time.Duration, allDay boo
 		last = start.Add(length - time.Nanosecond).In(loc)
 	}
 
-	fromDay := from.In(loc).Format("2006-01-02")
-	toDay := to.In(loc).Format("2006-01-02") // exclusive
-	lastDay := last.Format("2006-01-02")
-	id := ev.Source.SourceID
-	var out []model.Event
-	for d := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, loc); ; d = d.AddDate(0, 0, 1) {
-		day := d.Format("2006-01-02")
-		if day > lastDay || day >= toDay {
-			break
-		}
-		if day < fromDay {
-			continue
-		}
-		e := ev
-		if day != ev.Date {
-			e.Date, e.StartTime, e.EndTime = day, "", ""
-		}
-		e.Source.SourceID = id + "|" + day
-		out = append(out, e)
+	day := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
+	r := dayRange{first: day(first), last: day(last)}
+	r.from, r.to = r.first, r.last
+	if f := day(from.In(loc)); f.After(r.from) {
+		r.from = f
 	}
-	return out
+	// The window's end is exclusive.
+	if t := day(to.In(loc)).AddDate(0, 0, -1); t.Before(r.to) {
+		r.to = t
+	}
+	if limit := r.from.AddDate(0, 0, maxOccurrences-1); limit.Before(r.to) {
+		r.to = limit
+	}
+	return x.perDay(ev, r, ev.Source.SourceID, x.rules(ev, ""))
 }

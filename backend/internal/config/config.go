@@ -214,6 +214,11 @@ type Source struct {
 	// single venue; events that carry their own reference (mapping
 	// "placeRef") keep it. Applied in withCommonFilters.
 	Place string `json:"place,omitempty"`
+	// Hours are the opening hours of the source's venue in OpenStreetMap
+	// opening_hours syntax (see openinghours.Parse). An event over several
+	// days is split into its opening days, with that day's hours; the hours
+	// of the event (mapping "hours") and of its place go first.
+	Hours string `json:"hours,omitempty"`
 	// Images keeps the event images this source provides (mapping "image",
 	// iCal IMAGE/ATTACH). Off by default because the licence of such images
 	// varies; turn it on only where the source allows the use. The image is
