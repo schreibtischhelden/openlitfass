@@ -1,0 +1,4 @@
+{"events":[
+  {"id":"kept-1","title":"Carried","date":"2099-01-05","startTime":"10:00","category":"Sonstiges","source":"broken","price":{"free":true}},
+  {"id":"kept-2","title":"Both","date":"2099-01-06","startTime":"10:00","category":"Sonstiges","source":"broken","price":{"free":true}}
+]}
