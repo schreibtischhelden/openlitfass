@@ -1,13 +1,14 @@
 /* openLitfass – filters of the embeddable list (embed.html)
    Pure functions without DOM. Days are strings (YYYY-MM-DD). */
 
-import { addDays, iso, zonedNow } from "./dates.js";
+import { addDays, isDay, iso, parseDate, zonedNow } from "./dates.js";
 
 /**
  * @typedef {object} EmbedOptions
  * @property {string[]} categories Lower-cased; empty = all.
  * @property {string} place Lower-cased place id or part of the name; "" = all.
- * @property {number} days Only the next n days; 0 = all.
+ * @property {string} start First day; "" = today.
+ * @property {number} days Only n days from the start; 0 = all.
  * @property {number} limit At most n events; Infinity = all.
  */
 
@@ -21,15 +22,17 @@ function positive(params, name) {
 }
 
 /**
- * Filters from the URL parameters kategorie, ort, tage and anzahl.
+ * Filters from the URL parameters kategorie, ort, beginn, tage and anzahl.
  *
  * @param {URLSearchParams} params
  * @returns {EmbedOptions}
  */
 export function parseOptions(params) {
+  const start = (params.get("beginn") ?? "").trim();
   return {
     categories: params.getAll("kategorie").map((c) => c.trim().toLowerCase()).filter(Boolean),
     place: (params.get("ort") || "").trim().toLowerCase(),
+    start: isDay(start) ? start : "",
     days: positive(params, "tage"),
     limit: positive(params, "anzahl") || Infinity,
   };
@@ -48,17 +51,33 @@ export function matches({ categories, place }, { kategorie = "", ort = "", ortna
 }
 
 /**
- * The days to show, counted from today in the time zone of the instance.
+ * The days to show, counted from the start or from today in the time zone of
+ * the instance. A fixed span that has begun keeps its end; days that are over
+ * are not shown.
  *
- * @param {number} days 0 = no end.
+ * @param {Pick<EmbedOptions, "start" | "days">} options
  * @param {string} timeZone "" or unknown: the device time.
  * @param {Date} [now]
  * @returns {{ from: string, until: string }} until is the first day after the
  *   range, "" = open.
  */
-export function dayRange(days, timeZone, now = new Date()) {
-  const today = zonedNow(timeZone, now);
-  return { from: iso(today), until: days ? iso(addDays(today, days)) : "" };
+export function dayRange({ start, days }, timeZone, now = new Date()) {
+  const today = iso(zonedNow(timeZone, now));
+  const first = start || today;
+  return { from: first < today ? today : first, until: days ? iso(addDays(parseDate(first), days)) : "" };
+}
+
+/**
+ * Whether the days go beyond those of the page, so that the file with the
+ * later ones is needed. Without a start and a number of days the page is
+ * enough: it lists what comes next.
+ *
+ * @param {Pick<EmbedOptions, "start">} options
+ * @param {{ until: string }} range
+ * @param {string} later First day that is not on the page, "" = none.
+ */
+export function needsLater({ start }, { until }, later) {
+  return later !== "" && (until ? until > later : start !== "");
 }
 
 /**

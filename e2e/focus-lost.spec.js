@@ -73,8 +73,8 @@ test('removing a chosen filter goes on at the next one, then at "Filter"', async
 test('Escape in the filter panel goes on at "Filter"', async ({ page }) => {
   await page.goto('/');
   await openFilters(page);
-  await button(page, t('period.week')).press('Escape');
-  await expect(button(page, t('period.week'))).toBeHidden();
+  await chip(page, t('backend.filter.categories'), 'Markt').press('Escape');
+  await expect(chip(page, t('backend.filter.categories'), 'Markt')).toBeHidden();
   await expect(button(page, t('filter.label'))).toBeFocused();
 });
 
@@ -86,8 +86,7 @@ test('an arrow key on an event goes on at the heading of the next day', async ({
 
 test('the time status keeps the focus on the heading of a day', async ({ page }) => {
   await page.goto('/');
-  await openFilters(page);
-  await activate(button(page, t('period.week')));
+  await page.getByRole('radio', { name: t('period.days', { count: 7 }) }).check();
   await tomorrow(page).evaluate((h2) => { h2.tabIndex = -1; h2.focus(); });
   // After midnight in Berlin everything is drawn again; "Morgen" is then "Heute".
   await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T23:30:00Z`));
