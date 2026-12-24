@@ -9,6 +9,18 @@
 # release is usually found and pulled before it reaches us. Security
 # updates (repository setting "Dependabot security updates") are not delayed.
 version: 2
+
+# The check tools and the browser tests are one pull request: @playwright/test
+# (e2e/) and the Playwright image (scripts/check-tools/Dockerfile) must have
+# the same version, and scripts/check.sh e2e fails on a mismatch.
+multi-ecosystem-groups:
+  check-tools:
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+
 updates:
   - package-ecosystem: gomod
     directory: /backend
@@ -21,13 +33,11 @@ updates:
       include: scope
 
   # Base images in Containerfile (golang, alpine), and the openLitfass image
-  # the template workflow runs (example-instance/.github/openlitfass/Dockerfile),
-  # and the check tool images pinned by digest (scripts/check-tools/Dockerfile).
+  # the template workflow runs (example-instance/.github/openlitfass/Dockerfile).
   - package-ecosystem: docker
     directories:
       - /
       - /example-instance/.github/openlitfass
-      - /scripts/check-tools
     schedule:
       interval: weekly
     cooldown:
@@ -36,18 +46,21 @@ updates:
       prefix: chore
       include: scope
 
-  # Browser tests and type check (typescript). @playwright/test and the Playwright image in
-  # scripts/check-tools/Dockerfile must have the same version: merge both
-  # updates together (scripts/check.sh e2e fails on a mismatch).
-  - package-ecosystem: npm
-    directory: /e2e
-    schedule:
-      interval: weekly
+  # Check tool images pinned by digest (scripts/check-tools/Dockerfile).
+  - package-ecosystem: docker
+    directory: /scripts/check-tools
+    patterns: ['*']
+    multi-ecosystem-group: check-tools
     cooldown:
       default-days: 7
-    commit-message:
-      prefix: chore
-      include: scope
+
+  # Browser tests and type check (typescript).
+  - package-ecosystem: npm
+    directory: /e2e
+    patterns: ['*']
+    multi-ecosystem-group: check-tools
+    cooldown:
+      default-days: 7
 
   # Actions are pinned to commit SHAs; Dependabot updates the SHA and the
   # version comment next to it. One pull request for all of them.
