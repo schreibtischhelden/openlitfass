@@ -11,9 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"openlitfass/backend/internal/httpfetch"
 	"openlitfass/backend/internal/instance"
-	"openlitfass/backend/internal/sources"
 )
 
 // Environment variables: all start with OL_ (openLitfass), so they don't
@@ -291,7 +289,7 @@ func resolveFetch(r *resolver, c instance.Config, file fileValues, s *Settings) 
 	s.HTTPCacheMaxMB = resolve(r, layers[int]{
 		env: EnvHTTPCacheMaxMB, parse: intParser(1, maxHTTPCacheMaxMB),
 		key: "httpCacheMaxMB", file: file.httpCacheMaxMB,
-		def: Setting[int]{Value: httpfetch.DefaultHTTPCacheMaxBytes >> 20, Source: "default"},
+		def: Setting[int]{Value: instance.DefaultHTTPCacheMaxBytes >> 20, Source: "default"},
 	})
 	contactDefault := Setting[string]{Value: strings.TrimSpace(c.BaseURL), Source: "instance.json baseUrl"}
 	if contactDefault.Value == "" {
@@ -310,7 +308,7 @@ func resolveFetch(r *resolver, c instance.Config, file fileValues, s *Settings) 
 	s.MaxEvents = resolve(r, layers[int]{
 		env: EnvMaxEvents, parse: intParser(1, maxEventsPerSourceCap),
 		key: "maxEventsPerSource", file: file.maxEvents,
-		def: Setting[int]{Value: sources.DefaultMaxEventsPerSource, Source: "default"},
+		def: Setting[int]{Value: instance.DefaultMaxEventsPerSource, Source: "default"},
 	})
 }
 

@@ -66,7 +66,7 @@ func FuzzCleanMultiline(f *testing.F) {
 	})
 }
 
-// FuzzSanitise checks the helpers writer.Write applies to every event: no
+// FuzzSanitise checks the helpers writer.WriteWith applies to every event: no
 // control characters survive, clean text is returned unchanged, and a URL
 // is kept only as a plain http(s) URL or mailto address.
 func FuzzSanitise(f *testing.F) {

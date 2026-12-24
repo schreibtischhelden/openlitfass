@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/logging"
 )
 
@@ -49,9 +50,6 @@ const (
 	cacheExt     = ".entry"
 	cacheTmp     = ".tmp-"
 
-	// DefaultHTTPCacheMaxBytes is the size limit of the cache unless the
-	// instance sets one.
-	DefaultHTTPCacheMaxBytes = 256 << 20
 	// HTTPCacheMaxAge is how long an entry is kept unused while runs end
 	// before every source got its turn.
 	HTTPCacheMaxAge = 7 * 24 * time.Hour
@@ -70,7 +68,7 @@ type HTTPCache struct {
 }
 
 // OpenHTTPCache creates dir if needed and returns a cache stored there,
-// which Prune keeps at most maxBytes large (DefaultHTTPCacheMaxBytes if
+// which Prune keeps at most maxBytes large (instance.DefaultHTTPCacheMaxBytes if
 // maxBytes is not positive). Entries it cannot read or write are logged to
 // l (nil: not logged).
 func OpenHTTPCache(dir string, maxBytes int64, l *slog.Logger) (*HTTPCache, error) {
@@ -78,7 +76,7 @@ func OpenHTTPCache(dir string, maxBytes int64, l *slog.Logger) (*HTTPCache, erro
 		return nil, fmt.Errorf("http cache: %w", err)
 	}
 	if maxBytes <= 0 {
-		maxBytes = DefaultHTTPCacheMaxBytes
+		maxBytes = instance.DefaultHTTPCacheMaxBytes
 	}
 	return &HTTPCache{dir: dir, maxBytes: maxBytes, log: logging.OrDiscard(l), used: map[string]bool{}}, nil
 }

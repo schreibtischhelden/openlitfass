@@ -1,7 +1,6 @@
 package merge
 
 import (
-	"regexp"
 	"sort"
 	"strings"
 
@@ -304,10 +303,6 @@ func foldGroup(events []model.Event, g []int, priority map[string]int) model.Eve
 	return m
 }
 
-// validAlias matches ids usable as link anchor and file name (the same
-// rule as the static event pages, site.validPageID).
-var validAlias = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,150}(@[0-9]{4}-[0-9]{2}-[0-9]{2})?$`)
-
 // CleanAliases keeps the aliases that can lead to their event: sorted,
 // without duplicates and without ids that are an event's own id (which
 // wins) or not usable in a link or file name.
@@ -322,7 +317,7 @@ func CleanAliases(events []model.Event) {
 		var keep []string
 		for _, a := range e.Aliases {
 			a = textclean.SingleLine(a)
-			if primary[a] || claimed[a] || !validAlias.MatchString(a) {
+			if primary[a] || claimed[a] || !model.UsableID(a) {
 				continue
 			}
 			claimed[a] = true

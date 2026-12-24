@@ -23,7 +23,7 @@ func publicIDs(t *testing.T, name, content string, l *slog.Logger) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := writer.Write(filepath.Join(dir, "out", "events.json"), evs, "", nil)
+	out, err := writer.WriteWith(filepath.Join(dir, "out", "events.json"), evs, writer.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

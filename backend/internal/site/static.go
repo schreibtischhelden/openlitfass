@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -36,12 +35,6 @@ import (
 const StaticDir = "termine"
 
 const templatesDir = "templates"
-
-// validPageID limits which event IDs become file names: the slugs of
-// merge.EventID and of the inbox, the latter with "@<date>" for repeating
-// files. Anything else is skipped instead of escaped, so a page name can
-// never leave StaticDir.
-var validPageID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,150}(@[0-9]{4}-[0-9]{2}-[0-9]{2})?$`)
 
 type staticEvent struct {
 	model.Event
@@ -168,7 +161,9 @@ func loadStaticEvents(inst instance.Instance, clk model.Clock, l *slog.Logger) (
 		if e.Date < today {
 			continue
 		}
-		if !validPageID.MatchString(e.ID) {
+		// Ids unusable as file name are skipped instead of escaped, so a
+		// page name can never leave StaticDir.
+		if !model.UsableID(e.ID) {
 			l.Warn("static pages: event id not usable as file name, skipped", logging.Text("id", e.ID))
 			continue
 		}
@@ -236,7 +231,7 @@ var aliasPage = template.Must(template.New("alias").Parse(`<!DOCTYPE html>
 
 func writeAliasPages(r *pageRenderer, dir string, ev staticEvent, canonical string) error {
 	for _, a := range ev.Aliases {
-		if !validPageID.MatchString(a) || a == "index" {
+		if !model.UsableID(a) || a == "index" {
 			continue
 		}
 		data := struct{ Title, Page, Canonical string }{ev.Title, ev.Page, canonical}

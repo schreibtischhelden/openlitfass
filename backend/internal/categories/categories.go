@@ -80,9 +80,9 @@ type rawFile struct {
 //
 // This is load-bearing, not best-effort, deliberately: a missing or broken
 // category registry would mean every event silently loses its icon in the
-// frontend, which is a much worse failure mode than cmd/fetch refusing to
+// frontend, which is a much worse failure mode than the fetch run refusing to
 // run until the file is fixed - the same reasoning writer.WriteCategories
-// already applies to data/categories.json itself (see cmd/fetch/main.go).
+// already applies to data/categories.json itself (see internal/app).
 //
 //nolint:gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
 func Load(path string) (Config, error) {

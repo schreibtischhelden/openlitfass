@@ -111,7 +111,7 @@ type Event struct {
 	// visitor's "images" setting allows. Kept only for sources with
 	// "images": true (see config.Source.Images).
 	Image string `json:"image,omitempty"`
-	// SourceName is the public copy of Source.Name (set by writer.Write),
+	// SourceName is the public copy of Source.Name (set by writer.WriteWith),
 	// so the frontend can look up the source's label in data/sources.json.
 	// "inbox" for hand-authored events.
 	SourceName string `json:"source,omitempty"`

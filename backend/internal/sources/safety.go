@@ -14,7 +14,7 @@ import (
 // defaultSourceTimeout bounds a single source's Fetch, independent of how
 // many other sources run in the same process. Without this, a single slow
 // or hanging endpoint could consume the entire run's shared context budget
-// (see cmd/fetch/main.go) and starve every source queued after it.
+// (see internal/app) and starve every source queued after it.
 const defaultSourceTimeout = 20 * time.Second
 
 // maxSourceTimeout caps config.Source.TimeoutSeconds, leaving the other
@@ -51,10 +51,10 @@ func (t *timeoutSource) Fetch(ctx context.Context) ([]model.Event, error) {
 
 // withPanicRecovery turns a panic anywhere inside inner.Fetch (a malformed
 // response tripping up a parser, an unexpected nil, ...) into an ordinary
-// error instead of crashing cmd/fetch outright. Without this, one buggy or
+// error instead of crashing the fetch run outright. Without this, one buggy or
 // surprised-by-bad-data source would take the whole run down with it,
 // discarding every other source's already-successful results along the way
-// (see the per-source error handling in cmd/fetch/main.go, which is
+// (see the per-source error handling in internal/app, which is
 // otherwise resilient to individual sources failing).
 func withPanicRecovery(inner Source, l *slog.Logger) Source {
 	return &recoveringSource{inner: inner, log: logging.OrDiscard(l)}

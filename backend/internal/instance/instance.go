@@ -105,7 +105,7 @@ type Config struct {
 	// MaxEventsPerSource is the number of events one source may contribute
 	// to a run; a source with more keeps the ones with the earliest dates,
 	// and one that delivers more than ten times as many items fails.
-	// Defaults to 5000 (sources.DefaultMaxEventsPerSource);
+	// Defaults to DefaultMaxEventsPerSource;
 	// OL_MAX_EVENTS_PER_SOURCE overrides it.
 	MaxEventsPerSource int `json:"maxEventsPerSource,omitempty"`
 	// MaxConnections is the number of connections serve holds open at a
@@ -185,6 +185,15 @@ type Config struct {
 // DefaultFetchTimeout is the time limit of a fetch run when neither
 // OL_FETCH_TIMEOUT nor fetchTimeoutMinutes is set.
 const DefaultFetchTimeout = 5 * time.Minute
+
+// DefaultMaxEventsPerSource is the number of events one source may
+// contribute to a run unless the instance sets another one
+// (instance.json maxEventsPerSource, OL_MAX_EVENTS_PER_SOURCE).
+const DefaultMaxEventsPerSource = 5000
+
+// DefaultHTTPCacheMaxBytes is the size limit of the HTTP response cache
+// unless the instance sets one.
+const DefaultHTTPCacheMaxBytes = 256 << 20
 
 // Instance is a loaded instance directory.
 type Instance struct {

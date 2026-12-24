@@ -93,21 +93,16 @@ type Options struct {
 	Log *slog.Logger
 }
 
-// Write is WriteWith without the fuzzy merge.
-func Write(path string, events []model.Event, baseURL string, priority map[string]int) ([]model.Event, error) {
-	return WriteWith(path, events, Options{BaseURL: baseURL, Priority: priority})
-}
-
 // WriteWith cleans the events (see sanitise), assigns stable ids, validates, dedupes, sorts and writes events as
 // pretty JSON to path. Parent directories are created as needed. It returns
 // the final, validated/deduped/sorted event list - the same one written to
 // path - so callers can feed the exact same set into WriteCategories
-// instead of a stale pre-validation copy (see cmd/fetch/main.go).
+// instead of a stale pre-validation copy (see internal/app).
 //
 // It refuses to write an empty event list: a source outage, a not-yet-
 // implemented All() (see sources.All), or every event failing validation
 // should never wipe out the last known good data/events.json. Callers
-// should check for this case (see cmd/fetch/main.go) and skip the write
+// should check for this case (see internal/app) and skip the write
 // entirely rather than treating it as an error.
 func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, error) {
 	baseURL, priority := opts.BaseURL, opts.Priority
@@ -198,10 +193,10 @@ func mergeAll(events []model.Event, priority map[string]int, fuzzy bool) []model
 // around - see https://docs.openlitfass.org/?page=categories.
 //
 // cfg is the loaded <instance>/categories.json (see categories.Load,
-// called once in cmd/fetch/main.go) - the hand-edited registry this
+// called once in internal/app) - the hand-edited registry this
 // generated file is built from.
 //
-// Pass Write's returned event list here, not the raw pre-validation one, so
+// Pass WriteWith's returned event list here, not the raw pre-validation one, so
 // data/categories.json reflects exactly what's in data/events.json.
 // generated is its "generatedAt" stamp.
 func WriteCategories(path string, cfg categories.Config, events []model.Event, generated time.Time, l *slog.Logger) error {

@@ -128,7 +128,7 @@ func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.C
 	if pl != nil && len(pl.Places) > 0 {
 		idx.Places = FeedsDir + "/ort/"
 		for _, p := range pl.Places {
-			if !validPageID.MatchString(p.ID) {
+			if !model.UsableID(p.ID) {
 				continue
 			}
 			var evs []model.Event
@@ -144,7 +144,7 @@ func buildFeeds(inst instance.Instance, out string, pl *places.File, clk model.C
 	}
 
 	for _, e := range events {
-		if !validPageID.MatchString(e.ID) {
+		if !model.UsableID(e.ID) {
 			continue
 		}
 		cal := base

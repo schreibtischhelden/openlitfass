@@ -23,7 +23,7 @@ func TestWriteDerivesIDsForSourcesWithout(t *testing.T) {
 		{Title: "B", Date: day, StartTime: "12:00", Source: model.SourceRef{Name: "html"}, LastSeen: now},
 		{Title: "A", Date: day, StartTime: "10:00", Source: model.SourceRef{Name: "html"}, LastSeen: now}, // real duplicate
 	}
-	out, err := Write(filepath.Join(t.TempDir(), "events.json"), evs, "", nil)
+	out, err := WriteWith(filepath.Join(t.TempDir(), "events.json"), evs, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,9 +35,9 @@ func TestWriteDerivesIDsForSourcesWithout(t *testing.T) {
 	}
 
 	// Stable across runs.
-	again, _ := Write(filepath.Join(t.TempDir(), "events.json"), []model.Event{
+	again, _ := WriteWith(filepath.Join(t.TempDir(), "events.json"), []model.Event{
 		{Title: "A", Date: day, StartTime: "10:00", Source: model.SourceRef{Name: "html"}, LastSeen: now},
-	}, "", nil)
+	}, Options{})
 	if again[0].ID != out[0].ID {
 		t.Errorf("id not stable: %q vs %q", again[0].ID, out[0].ID)
 	}
@@ -58,7 +58,7 @@ func TestWriteCleansURLsAndControlCharacters(t *testing.T) {
 	}
 
 	// Act
-	out, err := Write(filepath.Join(t.TempDir(), "events.json"), evs, "https://kalender.example/", nil)
+	out, err := WriteWith(filepath.Join(t.TempDir(), "events.json"), evs, Options{BaseURL: "https://kalender.example/"})
 
 	// Assert
 	if err != nil {
@@ -139,7 +139,7 @@ func TestMergeNeverWithinOneSource(t *testing.T) {
 	b := ev("fz", "Yoga", "2027-01-10", "18:00")
 	b.Location.Name = "Raum 2"
 	b.Source.SourceID = "other"
-	out, err := Write(filepath.Join(t.TempDir(), "e.json"), []model.Event{a, b}, "", nil)
+	out, err := WriteWith(filepath.Join(t.TempDir(), "e.json"), []model.Event{a, b}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestEventIDIsSourceIndependent(t *testing.T) {
 	run := func(src string) string {
 		e := ev(src, "Lesung im Hof", d, "19:00")
 		e.LastSeen = now
-		out, err := Write(filepath.Join(t.TempDir(), "e.json"), []model.Event{e}, "", nil)
+		out, err := WriteWith(filepath.Join(t.TempDir(), "e.json"), []model.Event{e}, Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -255,7 +255,7 @@ func TestWriteKeepsFileWhenEncodingFails(t *testing.T) {
 	events := []model.Event{{Title: "x", Date: "2030-06-20", Price: model.Price{Amount: &amount}}}
 
 	// Act
-	_, err := Write(path, events, "", nil)
+	_, err := WriteWith(path, events, Options{})
 
 	// Assert
 	if err == nil {

@@ -19,7 +19,7 @@ func TestCarryOverFailedSource(t *testing.T) {
 		{Title: "Lesung", Date: tomorrow, StartTime: "19:00", Source: model.SourceRef{Name: "slow", SourceID: "1"}, LastSeen: now},
 		{Title: "Konzert", Date: tomorrow, StartTime: "20:00", Source: model.SourceRef{Name: "ok", SourceID: "2"}, LastSeen: now},
 	}
-	run1, err := Write(path, first, "", nil)
+	run1, err := WriteWith(path, first, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestCarryOverFailedSource(t *testing.T) {
 		{Title: "Konzert", Date: tomorrow, StartTime: "20:00", Source: model.SourceRef{Name: "ok", SourceID: "2"}, LastSeen: now},
 	}
 	second = append(second, CarryOver(prev, map[string]bool{"slow": true}, today)...)
-	run2, err := Write(path, second, "", nil)
+	run2, err := WriteWith(path, second, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

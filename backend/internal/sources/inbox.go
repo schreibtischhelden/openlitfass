@@ -34,7 +34,7 @@ import (
 // entries forever.
 //
 // That cleanup is deliberately tied to "this event is now in the past",
-// not to "this file was processed once": cmd/fetch recomputes
+// not to "this file was processed once": a fetch run (internal/app) recomputes
 // data/events.json fresh from every source's current Fetch() result on
 // every run, nothing is merged in from the previous file. Deleting the
 // file right after the first successful run would make the event vanish
