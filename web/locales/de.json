@@ -24,7 +24,10 @@
 
   "period.day": "Tag",
   "period.weekend": "Wochenende",
-  "period.week": "7 Tage",
+  "period.days.one": "{count} Tag",
+  "period.days.other": "{count} Tage",
+  "period.label": "Zeitraum",
+  "period.length": "Anzahl Tage",
   "period.earlier": "Früher",
   "period.later": "Später",
   "period.pickDate": "Datum wählen",
@@ -232,7 +235,6 @@
 
   "backend.toolbar.label": "Zeitraum und Filter",
 
-  "backend.filter.period": "Zeitraum",
   "backend.filter.near": "In der Nähe",
   "backend.filter.categories": "Kategorien",
   "backend.filter.attributes": "Merkmale",

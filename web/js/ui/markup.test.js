@@ -36,6 +36,6 @@ test("a page in another language marks the content, and its own texts inside it"
 test("only the chips of categories carry the language of the content", () => {
   onPage("en", "de", () => {
     assert.match(String(filterChip("category", "Musik", "Musik", [])), /<span lang="de">Musik<\/span>/);
-    assert.match(String(filterChip("period", "tag", "Day", [])), /<span>Day<\/span>/);
+    assert.match(String(filterChip("near", "1", "1 km", [])), /<span>1 km<\/span>/);
   });
 });

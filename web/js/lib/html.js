@@ -100,6 +100,19 @@ export function setHtml(element, markup) { element.innerHTML = markupOnly(markup
  */
 export function appendHtml(element, markup) { element.insertAdjacentHTML("beforeend", markupOnly(markup)); }
 
+/**
+ * Reads another page of the site, to take elements from it with importNode.
+ * Its scripts do not run. Never for text from elsewhere.
+ *
+ * @param {string} url Relative, on this site.
+ * @returns {Promise<Document>}
+ */
+export async function loadPage(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return new DOMParser().parseFromString(await response.text(), "text/html");
+}
+
 const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 // Only to resolve relative links; the result is never used.
 const ANY_BASE = "https://base.invalid/";

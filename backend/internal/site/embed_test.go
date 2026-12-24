@@ -63,7 +63,7 @@ func TestBuildEmbed(t *testing.T) {
 		`<meta name="robots" content="noindex">`,
 		`<base target="_blank">`,
 		`<script type="module" src="js/embed.js"></script>`,
-		`<main class="embed" data-timezone="Europe/Berlin">`,
+		`<main class="embed" data-timezone="Europe/Berlin" data-later="` + testNow.AddDate(0, 0, 90).Format("2006-01-02") + `"`,
 		`Film &lt;am&gt; Hof`,
 		`data-kategorie="Kino|Kultur" data-ort="hof" data-ortname="KINO Hof"`,
 		`data-kategorie="Markt" data-ort="" data-ortname="Platz"`,
@@ -128,15 +128,13 @@ func TestBuildEmbedCapsEvents(t *testing.T) {
 	// Arrange
 	inst, webDir, out := embedInstance(t)
 	tomorrow := testNow.AddDate(0, 0, 1).Format("2006-01-02")
+	dayAfter := testNow.AddDate(0, 0, 2).Format("2006-01-02")
 	var b strings.Builder
 	b.WriteString(`{"events":[`)
 	for i := 0; i < maxEmbedEvents+3; i++ {
-		if i > 0 {
-			b.WriteString(",")
-		}
-		b.WriteString(`{"id":"e-` + strconv.Itoa(i) + `","title":"T","date":"` + tomorrow + `","location":{"name":""},"price":{"free":false,"amount":null}}`)
+		b.WriteString(`{"id":"e-` + strconv.Itoa(i) + `","title":"T","date":"` + tomorrow + `","location":{"name":""},"price":{"free":false,"amount":null}},`)
 	}
-	b.WriteString(`]}`)
+	b.WriteString(`{"id":"next-day","title":"T","date":"` + dayAfter + `","location":{"name":""},"price":{"free":false,"amount":null}}]}`)
 	writeFile(t, inst.EventsOutput(), b.String())
 
 	// Act
@@ -146,8 +144,34 @@ func TestBuildEmbedCapsEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(readFile(t, filepath.Join(out, EmbedFile)), `<li data-kategorie=`); n != maxEmbedEvents {
-		t.Errorf("embed.html lists %d events, want %d", n, maxEmbedEvents)
+	page, later := readFile(t, filepath.Join(out, EmbedFile)), readFile(t, filepath.Join(out, embedLaterFile))
+	if n := strings.Count(page, `<li data-kategorie=`); n != maxEmbedEvents+3 {
+		t.Errorf("embed.html lists %d events, want the whole day with %d", n, maxEmbedEvents+3)
+	}
+	if n := strings.Count(later, `<li data-kategorie=`); n != 1 || !strings.Contains(later, "#next-day") {
+		t.Errorf("%s lists %d events, want the one of the next day", embedLaterFile, n)
+	}
+}
+
+func TestBuildEmbedLaterDays(t *testing.T) {
+	// Arrange
+	inst, webDir, out := embedInstance(t)
+
+	// Act
+	err := Build(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := readFile(t, filepath.Join(out, embedLaterFile))
+	if !strings.Contains(later, `href="./#spaeter-1"`) || strings.Contains(later, "#film-1") {
+		t.Errorf("%s must hold the days after the embed window only", embedLaterFile)
+	}
+	for _, unwanted := range []string{"data-later", CustomScriptFile} {
+		if strings.Contains(later, unwanted) {
+			t.Errorf("%s contains %q", embedLaterFile, unwanted)
+		}
 	}
 }
 

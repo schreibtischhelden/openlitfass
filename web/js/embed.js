@@ -2,7 +2,8 @@
    Filters and appearance come from the URL parameters of the embedding page:
      kategorie=Musik   (repeatable; a group includes its members)
      ort=<id>          (place from places.json, or part of the place name)
-     tage=14           (only the next n days)
+     beginn=2027-06-11 (first day, otherwise today)
+     tage=14           (only n days from the first one)
      anzahl=10         (at most n events)
      design=hell|dunkel|auto
      akzent=%23B4532A  (accent colour, #rgb or #rrggbb)
@@ -11,10 +12,12 @@
    With calendar feeds the footer shows a subscribe link: to the feed of the
    one filtered category or place, otherwise to all events.
    "Today" is the day in the time zone of the instance (data-timezone, written
-   by build-site), not on the device. Nothing is stored and no data is loaded
-   later. */
+   by build-site), not on the device. Nothing is stored. The page holds the
+   days that come next; only when beginn and tage go beyond them, the later
+   ones are loaded from embed-later.html. */
 
-import { dayRange, inRange, matches, parseOptions } from "./lib/embed.js";
+import { dayRange, inRange, matches, needsLater, parseOptions } from "./lib/embed.js";
+import { loadPage } from "./lib/html.js";
 
 const params = new URLSearchParams(location.search);
 
@@ -31,11 +34,14 @@ function applyDesign() {
 const options = parseOptions(params);
 const { categories: cats, place } = options;
 
-// build-site sets data-timezone on the list and data-kategorie, data-ort and
-// data-ortname on every entry (templates/embed.html).
+// build-site sets data-timezone and data-later on the list and data-kategorie,
+// data-ort and data-ortname on every entry (templates/embed.html).
+const list = /** @type {HTMLElement} */ (document.querySelector("main"));
+const emptyMessage = /** @type {HTMLElement} */ (document.getElementById("embedEmpty"));
+const range = dayRange(options, list.dataset.timezone ?? "");
+
+/** @returns {number} Events shown. */
 function filter() {
-  const timeZone = document.querySelector("main")?.dataset.timezone ?? "";
-  const range = dayRange(options.days, timeZone);
   let shown = 0;
   for (const day of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".day-group"))) {
     const dayInRange = inRange(day.dataset.date ?? "", range);
@@ -47,7 +53,27 @@ function filter() {
     }
     day.hidden = inDay === 0;
   }
-  /** @type {HTMLElement} */ (document.getElementById("embedEmpty")).hidden = shown > 0;
+  emptyMessage.hidden = shown > 0;
+  return shown;
+}
+
+// The later days are a page made from the same template by the same build.
+async function addLaterDays() {
+  const page = await loadPage("embed-later.html");
+  for (const day of page.querySelectorAll(".day-group")) emptyMessage.before(document.importNode(day, true));
+}
+
+async function showEvents() {
+  if (filter() >= options.limit || !needsLater(options, range, list.dataset.later ?? "")) return;
+  emptyMessage.hidden = true;
+  try {
+    await addLaterDays();
+    filter();
+  } catch (err) {
+    console.warn(err);
+    emptyMessage.textContent = list.dataset.error ?? "";
+    emptyMessage.hidden = false;
+  }
 }
 
 // Path of the feed for exactly one category or one place, or "".
@@ -89,8 +115,10 @@ function reportHeight() {
 }
 
 applyDesign();
-filter();
+const eventsShown = showEvents();
 subscribeLink();
 reportHeight();
 if ("ResizeObserver" in window) new ResizeObserver(reportHeight).observe(document.body);
 else /** @type {Window} */ (window).addEventListener("resize", reportHeight);
+// A place may have events on the later days only.
+eventsShown.then(subscribeLink);

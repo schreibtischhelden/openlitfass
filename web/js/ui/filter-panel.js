@@ -1,6 +1,6 @@
 /* openLitfass – panel with the filters
-   Period, "In der Nähe" (near.js), categories and attributes as chips. Each
-   group has its own "zurücksetzen". */
+   "In der Nähe" (near.js), categories and attributes as chips. Each group has
+   its own "zurücksetzen". */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { appendHtml, html, setHtml } from "../lib/html.js";
@@ -10,13 +10,6 @@ import { measureSticky } from "./layout.js";
 import { contentLang, filterChip, resetLink, setPressed } from "./markup.js";
 import { syncNearMenu } from "./near.js";
 import { syncActiveFilters, syncToolbar } from "./toolbar.js";
-
-// The arrows of the toolbar move by exactly one of these.
-const PERIODS = [
-  { key: "tag", label: t("period.day"), icon: ICON.periodDay },
-  { key: "wochenende", label: t("period.weekend"), icon: ICON.periodWeekend },
-  { key: "woche", label: t("period.week"), icon: ICON.periodWeek }
-];
 
 // Members of a group (categories.json "group") share a frame with it. The
 // group chooses all of them, a member narrows the group down.
@@ -36,7 +29,6 @@ function searchClearButton() {
 
 /** Builds the panel and the button that empties the search. */
 export function buildFilterPanel() {
-  setHtml($("periodMenu"), html`${PERIODS.map((p) => filterChip("period", p.key, p.label, p.icon))}`);
   const topLevel = state.categories.filter((c) => !c.group || !state.categoryIcons.has(c.group));
   setHtml(el.categoryMenu, html`${topLevel.map(categoryHtml)}`);
   setHtml($("catClearSlot"), resetLink("categories"));
