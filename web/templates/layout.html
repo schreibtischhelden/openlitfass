@@ -24,25 +24,37 @@
 <meta name="twitter:card" content="summary_large_image">
 {{else}}<meta name="twitter:card" content="summary">{{end}}
 <link rel="icon" href="{{.Root}}favicon.svg" type="image/svg+xml">
-{{/* Farbschema vor dem ersten Zeichnen (wie index.html); settings.js
-     zieht alte Einträge um und bindet die Karten an die Einstellung. */}}
-<script src="{{.Root}}js/theme-init.js"></script>
-<script src="{{.Root}}js/settings.js" defer></script>
 <link rel="stylesheet" href="{{.Root}}css/tokens.css">
 <link rel="stylesheet" href="{{.Root}}css/theme.css">
 <link rel="stylesheet" href="{{.Root}}css/style.css">
 <link rel="stylesheet" href="{{.Root}}css/detail.css">
+{{/* Colour scheme before the first paint, after the stylesheets (see index.html). */}}
+<script src="{{.Root}}js/theme-init.js"></script>
+{{/* device-settings.js moves old entries and applies the theme; the event and place
+     pages also need the map, the image and the share button. */}}
+{{if or .Event .Place}}<link rel="modulepreload" href="{{.Root}}js/device-settings.js">
+<link rel="modulepreload" href="{{.Root}}js/i18n.js">
+<link rel="modulepreload" href="{{.Root}}js/icons.js">
+<link rel="modulepreload" href="{{.Root}}js/lib/html.js">
+<link rel="modulepreload" href="{{.Root}}js/strings.de.js">
+<link rel="modulepreload" href="{{.Root}}js/ui/focus.js">
+<link rel="modulepreload" href="{{.Root}}js/ui/image.js">
+<link rel="modulepreload" href="{{.Root}}js/ui/map.js">
+<link rel="modulepreload" href="{{.Root}}js/ui/share-button.js">
+<script type="module" src="{{.Root}}js/static-page.js"></script>
+{{else}}<script type="module" src="{{.Root}}js/device-settings.js"></script>{{end}}
 {{if .JSONLD}}<script type="application/ld+json">{{.JSONLD}}</script>{{end}}
 {{if .CustomScript}}<script src="{{.Root}}custom-script.js" defer></script>{{end}}
 </head>
 <body>
+<a class="skip-link" href="#main">Zum Inhalt springen</a>
 <div class="app static-page">
   <header class="app-header">
     <div class="app-header__inner">
       <a class="logo" href="{{.Root}}">{{.Logo}}<span>{{.Name}}</span></a>
     </div>
   </header>
-  <main class="content" id="main">
+  <main class="content" id="main" tabindex="-1">
 {{end}}
 
 {{define "bottom"}}

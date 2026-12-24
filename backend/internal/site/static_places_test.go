@@ -44,8 +44,8 @@ func TestBuildPlaces(t *testing.T) {
 	if strings.Contains(page, "Woanders") {
 		t.Error("place page lists an event held elsewhere")
 	}
-	// Map snippet (loaded on request by js/map.js) and share button.
-	for _, want := range []string{`class="map-snippet" data-lat="52.55" data-lon="13.45"`, `js/map.js`, `id="staticShare"`} {
+	// Map snippet and share button, both bound by js/static-page.js.
+	for _, want := range []string{`class="map-snippet" data-lat="52.55" data-lon="13.45"`, `js/static-page.js`, `id="staticShare"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("place page lacks %q", want)
 		}
@@ -54,7 +54,7 @@ func TestBuildPlaces(t *testing.T) {
 	if ev := readFile(t, filepath.Join(out, StaticDir, "film-1.html")); !strings.Contains(ev, `data-lat="52.55" data-lon="13.45"`) {
 		t.Error("event at a known place lacks the map snippet")
 	}
-	if ev := readFile(t, filepath.Join(out, StaticDir, "anders-1.html")); strings.Contains(ev, "map-snippet") || strings.Contains(ev, "map.js") {
+	if ev := readFile(t, filepath.Join(out, StaticDir, "anders-1.html")); strings.Contains(ev, "map-snippet") {
 		t.Error("event without coordinates has a map snippet")
 	}
 	if list := readFile(t, filepath.Join(out, PlacesDir, "index.html")); !strings.Contains(list, `href="hof.html"`) {
@@ -220,5 +220,47 @@ func TestBuildPlaceHoursUnknownHolidayList(t *testing.T) {
 	}
 	if err := Build(inst, webDir, filepath.Join(root, "out"), settings.SiteOptions{}, fixedNow, nil); err == nil || !strings.Contains(err.Error(), "feiertage") {
 		t.Errorf("got %v, want an error about the missing day list", err)
+	}
+}
+
+// The entry of the navigation is there from the start, so the others do not
+// move once the app has loaded the places.
+func TestNavigationEntryForPlaces(t *testing.T) {
+	const hiddenEntry = `id="navPlaces" hidden`
+	tests := []struct {
+		name   string
+		places string
+		want   bool
+	}{
+		{"with places.json", `{"types":[{"name":"Kultur","icon":["M0 0"]}],"places":[{"id":"hof","name":"Hof","type":"Kultur"}]}`, true},
+		{"without places.json", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			root := t.TempDir()
+			instDir := filepath.Join(root, "inst")
+			writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez"}`)
+			if tt.places != "" {
+				writeFile(t, filepath.Join(instDir, "places.json"), tt.places)
+			}
+			inst, err := instance.Load(instDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := filepath.Join(root, "out")
+
+			// Act
+			err = Build(inst, filepath.Join("..", "..", "..", "web"), out, settings.SiteOptions{}, fixedNow, nil)
+
+			// Assert
+			if err != nil {
+				t.Fatal(err)
+			}
+			index := readFile(t, filepath.Join(out, "index.html"))
+			if got := !strings.Contains(index, hiddenEntry); got != tt.want {
+				t.Errorf("navigation entry visible: %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

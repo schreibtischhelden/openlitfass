@@ -21,7 +21,7 @@ func TestMakeFavicon(t *testing.T) {
 		`viewBox="0 0 24 24"`,
 		`fill="#17383D"`,
 		`.logo-mark__accent{fill:` + faviconAccent,
-		`style="color:#fff"`,
+		`color="#fff"`,
 		`<path d="M1 1h2" stroke="currentColor"/>`,
 	} {
 		if !strings.Contains(s, want) {

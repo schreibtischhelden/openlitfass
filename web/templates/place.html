@@ -32,7 +32,5 @@
       {{if .More}}<p class="static-more">… und {{.More}} weitere Termine</p>{{end}}
       {{end}}
     </article>
-    <script src="{{$.Root}}js/share.js" defer></script>
-    {{if or .Lat .Lon}}<script src="{{$.Root}}js/map.js" defer></script>{{end}}
 {{end}}{{template "bottom" .}}
 {{define "origin"}}{{if .Unconfirmed}}<span class="origin-unconfirmed">Unbestätigt</span> · {{end}}Quelle: {{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{.Name}}{{template "ext"}}</a>{{else}}{{.Name}}{{end}}{{with .CheckedDE}}, geprüft am {{.}}{{end}}{{end}}

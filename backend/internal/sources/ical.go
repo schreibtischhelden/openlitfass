@@ -279,8 +279,10 @@ func buildICalEvent(v vevent, cfg config.Source, start time.Time, length time.Du
 	if length > 0 {
 		end := start.Add(length)
 		endDate, endTime := clk.LocalParts(end)
-		if endDate == ev.Date {
-			ev.EndTime = endTime
+		// The second case is a party past midnight; an end days later is
+		// left to splitDays.
+		if endDate == ev.Date || length < 24*time.Hour {
+			ev.EndTime = model.EndClock(ev.Date, ev.StartTime, endDate, endTime)
 		}
 	}
 	return ev

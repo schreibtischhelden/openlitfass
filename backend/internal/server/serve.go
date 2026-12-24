@@ -27,7 +27,6 @@ import (
 	"openlitfass/backend/internal/settings"
 	"openlitfass/backend/internal/site"
 	"openlitfass/backend/internal/sources"
-	"openlitfass/backend/internal/update"
 )
 
 // Server runs one instance self-contained: it fetches on an interval,
@@ -79,6 +78,9 @@ type Server struct {
 	// LogClientIP is how client addresses appear in the log:
 	// settings.LogClientIPFull, ...Truncated or ...Off; empty means truncated.
 	LogClientIP string
+	// ShutdownDelay is how long the site still serves after ctx of Run is
+	// cancelled, while /healthz already answers 503 (see Run); 0: not at all.
+	ShutdownDelay time.Duration
 	// Log receives the log of the server, its fetch runs and builds; nil:
 	// nothing is logged.
 	Log *slog.Logger
@@ -86,18 +88,24 @@ type Server struct {
 	// limits override Limits in tests.
 	limits serverLimits
 
-	current atomic.Pointer[string] // live build directory
-	policy  atomic.Pointer[string] // ContentPolicy of the live build
-	conns   atomic.Pointer[connLimiter]
+	current  atomic.Pointer[string]        // live build directory
+	policies atomic.Pointer[site.Policies] // policies of the live build
+	conns    atomic.Pointer[connLimiter]
 	// draining is set when shutdown starts: /healthz then answers 503 so a
-	// load balancer stops sending visitors while open requests finish.
+	// load balancer stops sending visitors while the site still serves them.
 	draining atomic.Bool
 
-	// lifetime ends when Run shuts down; background goroutines (the cleanup
-	// of old builds) stop with it. nil means they only stop on their own.
+	// lifetime ends when Run has closed the site's listener, so no request
+	// reads an old build any more; the cleanup of old builds stops waiting
+	// then. nil means it only stops on its own.
 	lifetime context.Context
 	// tasks owns every goroutine Run starts; Run waits for it.
 	tasks sync.WaitGroup
+
+	// listen and after replace net.ListenConfig.Listen and time.After in
+	// tests.
+	listen func(ctx context.Context, addr string) (net.Listener, error)
+	after  func(time.Duration) <-chan time.Time
 
 	// fetch replaces app.Fetch in tests.
 	fetch func(context.Context, instance.Instance, settings.Fetch, func() time.Time) (app.FetchResult, error)
@@ -170,12 +178,11 @@ func (s *Server) Rebuild() error {
 		// The files without a .gz version are served as they are.
 		s.log().Warn("build not fully compressed", slog.String("dir", dir), logging.Err(err))
 	}
-	_, statErr := os.Stat(filepath.Join(dir, site.CustomScriptFile))
-	policy := site.ContentPolicy()
-	if statErr == nil {
-		policy = site.ContentPolicyWithCustomScript()
+	policies, err := site.PoliciesOf(s.Instance, s.WebDir, dir)
+	if err != nil {
+		return fmt.Errorf("content security policy: %w", err)
 	}
-	s.policy.Store(&policy)
+	s.policies.Store(&policies)
 	old := s.current.Swap(&dir)
 	ev := s.loadEventStats()
 	s.mu.Lock()
@@ -190,7 +197,7 @@ func (s *Server) Rebuild() error {
 	s.mu.Unlock()
 	if old != nil && *old != dir {
 		// Give in-flight requests a moment before removing the old build;
-		// on shutdown there are none left, so it goes at once.
+		// once the site is closed there are none left, so it goes at once.
 		p := *old
 		s.tasks.Go(func() {
 			select {
@@ -285,149 +292,6 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 		s.log().Error("rebuild failed, keeping the previous version online", logging.Err(err))
 		s.setStatus(func(st *Status) { st.LastError = "build: " + err.Error() })
 	}
-}
-
-// shutdownTimeout bounds the shutdown of Run. Shorter than the 10 s grace
-// period Docker gives a container before SIGKILL, so the process ends on
-// its own terms.
-const shutdownTimeout = 8 * time.Second
-
-// oldBuildGrace is how long the previous build stays on disk after a new
-// one went live, for requests still being served from it.
-const oldBuildGrace = 30 * time.Second
-
-// lifetimeDone is closed when Run shuts down; never, if Run is not running.
-func (s *Server) lifetimeDone() <-chan struct{} {
-	if s.lifetime == nil {
-		return nil
-	}
-	return s.lifetime.Done()
-}
-
-// Run serves on addr until ctx is cancelled. It builds from existing data
-// first (so the site is up within seconds), then fetches right away and
-// every Interval.
-//
-// On shutdown a running fetch is cancelled and writes nothing (see
-// app.Fetch); Run waits for every goroutine it started and returns within
-// shutdownTimeout.
-//
-//nolint:funlen,gocognit // existing code over the size and complexity limits, reduced on its next change (#238)
-func (s *Server) Run(ctx context.Context, addr string) error {
-	if s.PublicDir == "" {
-		// Not "public": that is build-site's default output, which wipes
-		// its directory on every run.
-		s.PublicDir = s.Instance.Path(".openlitfass-serve")
-	}
-	// Ends with Run, also on an error of a listener, and stops everything
-	// started below.
-	ctx, stopAll := context.WithCancel(ctx)
-	defer stopAll()
-	s.lifetime = ctx
-	if err := s.Rebuild(); err != nil {
-		s.log().Error("initial build from existing data failed", logging.Err(err))
-	}
-
-	var lc net.ListenConfig
-	ln, err := lc.Listen(ctx, "tcp", addr)
-	if err != nil {
-		s.tasks.Wait()
-		return fmt.Errorf("listen on %s: %w", addr, err)
-	}
-	var healthLn net.Listener
-	if s.HealthAddr != "" {
-		if healthLn, err = lc.Listen(ctx, "tcp", s.HealthAddr); err != nil {
-			_ = ln.Close()
-			s.tasks.Wait()
-			return fmt.Errorf("listen on %s: %w", s.HealthAddr, err)
-		}
-	}
-
-	srv, limited := s.publicServer(ln)
-	s.logProxyAdvice(ln.Addr())
-	errc := make(chan error, 3)
-	s.tasks.Go(func() {
-		s.log().Info("serving", slog.String("instance", s.Instance.Config.Name), slog.String("addr", addr), slog.Int("max_connections", s.conns.Load().limit))
-		if err := srv.Serve(limited); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errc <- err
-		}
-	})
-	s.logEndpoints()
-	var metricsSrv *http.Server
-	if s.metricsListenerOn() {
-		metricsSrv = internalServer(s.MetricsAddr, s.MetricsHandler(), s.log(), s.LogClientIP)
-		s.tasks.Go(func() {
-			if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				errc <- err
-			}
-		})
-	}
-
-	var healthSrv *http.Server
-	if healthLn != nil {
-		healthSrv = internalServer(s.HealthAddr, s.HealthHandler(), s.log(), s.LogClientIP)
-		s.tasks.Go(func() {
-			s.log().Info("health check listening", slog.String("addr", s.HealthAddr), slog.String("paths", "/healthz /livez"))
-			if err := healthSrv.Serve(healthLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				errc <- err
-			}
-		})
-	}
-
-	if update.Enabled(s.log()) {
-		s.tasks.Go(func() { update.Run(ctx, s.log()) })
-	}
-
-	if s.Interval > 0 {
-		s.tasks.Go(func() {
-			timer := time.NewTimer(0)
-			defer timer.Stop()
-			for {
-				s.FetchAndRebuild(ctx)
-				next := time.Now().Add(s.Interval)
-				s.setStatus(func(st *Status) { st.NextFetch = &next })
-				timer.Reset(s.Interval)
-				select {
-				case <-ctx.Done():
-					return
-				case <-timer.C:
-				}
-			}
-		})
-	}
-
-	var runErr error
-	select {
-	case runErr = <-errc:
-	case <-ctx.Done():
-	}
-	s.log().Info("shutting down")
-	s.draining.Store(true)
-	stopAll()
-	shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-	for _, hs := range []*http.Server{metricsSrv, healthSrv, srv} {
-		if hs == nil {
-			continue
-		}
-		if err := hs.Shutdown(shutdown); err != nil && runErr == nil {
-			runErr = err
-		}
-	}
-	done := make(chan struct{})
-	go func() {
-		s.tasks.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-shutdown.Done():
-		s.log().Warn("shutdown: background tasks still running, giving up", slog.Duration("timeout", shutdownTimeout))
-		if runErr == nil {
-			runErr = shutdown.Err()
-		}
-	}
-	return runErr
 }
 
 // logProxyAdvice says at start-up that serve belongs behind a reverse proxy
@@ -573,12 +437,11 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		setCacheHeaders(w, r.URL.Path)
-		policy := s.policy.Load()
-		if policy == nil {
-			strict := site.ContentPolicy()
-			policy = &strict
+		policies := s.policies.Load()
+		if policies == nil {
+			policies = &site.Policies{}
 		}
-		securityHeaders(w, r.URL.Path, *policy)
+		securityHeaders(w, r.URL.Path, policies.For(r.URL.Path))
 		serveFile(w, r, noListing{http.Dir(*dir)})
 	})
 	return s.countRequests(checkRequest(mux))

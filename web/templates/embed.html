@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/embed.css">
-<script src="js/embed.js" defer></script>
+<script type="module" src="js/embed.js"></script>
 </head>
 <body class="embed-page">
 {{if .Icons}}<svg hidden aria-hidden="true">{{range .Icons}}<symbol id="{{.ID}}" viewBox="0 0 24 24">{{range .Paths}}<path d="{{.}}"/>{{end}}</symbol>{{end}}</svg>
@@ -32,6 +32,6 @@
 {{end}}</ul></section>
 {{end}}<p class="embed-empty" id="embedEmpty"{{if .Days}} hidden{{end}}>Keine passenden Termine.</p>
 </main>
-<footer class="embed-footer"><a href="{{.AppURL}}" rel="noopener">Alle Termine bei {{.Name}}</a>{{if .Feed}}<a class="embed-subscribe" id="embedSubscribe" href="{{.Feed}}" data-kategorien="{{.FeedCategories}}" data-orte="{{.FeedPlaces}}">Alle Termine abonnieren</a>{{end}}</footer>
+<footer class="embed-footer"><a href="{{.AppURL}}" rel="noopener">Alle Termine bei {{.Name}}</a>{{if .Feed}}<a class="embed-subscribe" id="embedSubscribe" href="{{.Feed}}" data-kategorien="{{.FeedCategories}}" data-orte="{{.FeedPlaces}}" data-filtered-label="Diese Termine abonnieren">Alle Termine abonnieren</a>{{end}}</footer>
 </body>
 </html>

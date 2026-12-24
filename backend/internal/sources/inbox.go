@@ -2,12 +2,15 @@ package sources
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -100,7 +103,7 @@ func (s *inboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 		}
 		path := filepath.Join(s.dir, name)
 
-		evs, last, err := parseInboxFile(path, now, today, lists)
+		evs, last, err := parseInboxFile(path, now, today, lists, s.log)
 		if err != nil {
 			s.log.Error("inbox file invalid, left in place: fix and re-commit", slog.String("file", path), logging.Err(err))
 			continue
@@ -138,7 +141,7 @@ func (s *inboxSource) Fetch(_ context.Context) ([]model.Event, error) {
 // "dates" and "except" take day patterns (see days.Pattern) and names of
 // lists from <instance>/holidays.json. "until" is optional; without it the
 // series is open-ended. "date" is not needed then. Each occurrence gets its
-// own stable ID (<file name>@<date>). The file is deleted once "until" (or
+// own stable ID (<file name>@<date>, see inboxID). The file is deleted once "until" (or
 // the last of "dates") has passed; open-ended, seasonal and pattern-based
 // files never expire.
 type inboxRepeat struct {
@@ -154,7 +157,9 @@ type inboxRepeat struct {
 type inboxFile struct {
 	model.Event
 	Repeat *inboxRepeat `json:"repeat"`
-	// LastSeen is ignored (an event copied from data/events.json may have it).
+	// ID and LastSeen are ignored (an event copied from data/events.json may
+	// have them).
+	ID       json.RawMessage `json:"id"`
 	LastSeen json.RawMessage `json:"lastSeen"`
 }
 
@@ -300,23 +305,28 @@ func (r inboxRepeat) occurrences(today string, lists days.Lists) (dates []string
 // no timezone conversion, since a human is typing instance-local wall-clock
 // time directly - location, price, organizer, url, ticketRequired,
 // registrationRequired, familyFriendly, cancelled, postponed, soldOut).
-// id/source/lastSeen are ignored if present and always set here.
+// id/source/lastSeen are ignored if present and always set here; an "id"
+// is logged as a warning.
 //
 // With "repeat" (see inboxRepeat) the file yields one event per occurrence.
 // last is the date after which the file can be deleted.
-func parseInboxFile(path string, now time.Time, today string, lists days.Lists) (evs []model.Event, last string, err error) {
+func parseInboxFile(path string, now time.Time, today string, lists days.Lists, l *slog.Logger) (evs []model.Event, last string, err error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, "", fmt.Errorf("read: %w", err)
 	}
 	var wrap struct {
-		Repeat *inboxRepeat `json:"repeat"`
+		Repeat *inboxRepeat    `json:"repeat"`
+		ID     json.RawMessage `json:"id"`
 	}
 	if err := json.Unmarshal(data, &wrap); err != nil {
 		return nil, "", fmt.Errorf("invalid json: %w", err)
 	}
 	if err := strictjson.Check(data, &inboxFile{}); err != nil {
 		return nil, "", err
+	}
+	if wrap.ID != nil {
+		l.Warn(`inbox file has an "id" field, ignored: the id comes from the file name`, slog.String("file", path))
 	}
 	if wrap.Repeat == nil {
 		ev, err := parseInboxEvent(data, path, now)
@@ -336,6 +346,7 @@ func parseInboxFile(path string, now time.Time, today string, lists days.Lists) 
 	for _, d := range dates {
 		ev := tmpl
 		ev.Date = d
+		ev.ID = tmpl.ID + "@" + d
 		ev.Source.SourceID = tmpl.Source.SourceID + "@" + d
 		evs = append(evs, ev)
 	}
@@ -371,10 +382,16 @@ func parseInboxTemplate(data []byte, path string, now time.Time) (model.Event, e
 		return model.Event{}, fmt.Errorf("invalid json: %w", err)
 	}
 
-	var ev model.Event
-	if err := json.Unmarshal(data, &ev); err != nil {
+	// The outer ID shadows model.Event's, so that a file's "id" of any type
+	// is ignored.
+	var file struct {
+		model.Event
+		ID json.RawMessage `json:"id"`
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
 		return model.Event{}, fmt.Errorf("invalid json: %w", err)
 	}
+	ev := file.Event
 	if _, ok := raw["price"]; !ok {
 		ev.Price = model.Price{Free: true, Amount: nil}
 	}
@@ -386,13 +403,53 @@ func parseInboxTemplate(data []byte, path string, now time.Time) (model.Event, e
 	if strings.TrimSpace(ev.Title) == "" {
 		return model.Event{}, errors.New(`missing "title"`)
 	}
-	// The filename (without extension) is this event's stable identity
-	// across runs within the inbox (Dedupe) - if the file itself sets "id"
-	// explicitly, writer.Write respects that instead (only fills it in if
-	// still empty).
+	// The file name (without extension) is this event's identity: inside the
+	// inbox as it is (Dedupe), in public as inboxID makes it.
 	base := strings.TrimSuffix(filepath.Base(path), ".json")
+	ev.ID = inboxID(base)
 	ev.Source = model.SourceRef{Name: "inbox", SourceID: base}
 	ev.LastSeen = now
 
 	return ev, nil
+}
+
+// The public id of an inbox event is made from the file name without
+// ".json", never from its content, so that editing the event keeps shared
+// links, saved events and calendar entries. It is used in links and as a
+// file name (static pages, calendar feeds):
+//
+//   - A name of up to maxInboxSlug lower-case ASCII letters, digits, "-"
+//     and "_", starting with a letter or digit, is the id as it is.
+//   - Any other name, and one the app or Windows reserves, becomes a slug
+//     (model.NormalizeTitle, words joined with "-") followed by a hash of
+//     the name, so that names which differ only in case or punctuation
+//     keep apart.
+//
+// A repeating file appends "@<date>" for each occurrence.
+const maxInboxSlug = 100
+
+var (
+	plainInboxName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+	// reservedInboxName are the app's views (web/js/lib/route.js), the
+	// overview page of the static pages and the device names of Windows.
+	reservedInboxName = regexp.MustCompile(`^(index|gemerkt|ueber|einstellungen|orte|con|prn|aux|nul|com[0-9]|lpt[0-9])$`)
+)
+
+func inboxID(name string) string {
+	if len(name) <= maxInboxSlug && plainInboxName.MatchString(name) && !reservedInboxName.MatchString(name) {
+		return name
+	}
+	slug := strings.ReplaceAll(model.NormalizeTitle(name), " ", "-")
+	if len(slug) > maxInboxSlug {
+		slug = strings.TrimRight(slug[:maxInboxSlug], "-")
+	}
+	if slug == "" {
+		slug = "termin"
+	}
+	return slug + "-" + nameHash(name)
+}
+
+func nameHash(name string) string {
+	sum := sha256.Sum256([]byte(name))
+	return hex.EncodeToString(sum[:4])
 }

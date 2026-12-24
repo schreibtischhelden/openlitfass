@@ -5,7 +5,7 @@
       {{if .Category}}<p class="category-label">{{.Category}}</p>{{end}}
       <h1 class="detail__title{{if .Cancelled}} is-cancelled{{end}}">{{.Title}}</h1>
       {{/* Bild von der Quelle: nur mit JavaScript und je nach Einstellung
-           (js/image.js); ohne JavaScript wird nichts nachgeladen. */}}
+           (js/ui/image.js); ohne JavaScript wird nichts nachgeladen. */}}
       {{if .Image}}<figure class="event-image" data-src="{{.Image}}" data-alt="Bild zu „{{.Title}}“" hidden></figure>{{end}}
       <ul class="facts static-facts">
         <li><strong>Datum:</strong> <time datetime="{{.Date}}">{{.DateLong}}</time></li>
@@ -22,7 +22,4 @@
         {{if .URL}}<a class="btn btn--primary" href="{{.URL}}" target="_blank" rel="noopener">Zur Veranstaltung{{template "ext"}}</a>{{end}}
       </div>
     </article>
-    <script src="{{$.Root}}js/share.js" defer></script>
-    {{if and .Lat .Lon}}<script src="{{$.Root}}js/map.js" defer></script>{{end}}
-    {{if .Image}}<script src="{{$.Root}}js/image.js" defer></script>{{end}}
 {{end}}{{template "bottom" .}}

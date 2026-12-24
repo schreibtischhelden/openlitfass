@@ -20,6 +20,7 @@ const (
 	EnvMinRate             = "OL_MIN_RATE"              // serve: minimum average bytes per second of a response; instance.json minRateBytesPerSecond
 	EnvMaxHeaderBytes      = "OL_MAX_HEADER_BYTES"      // serve: size limit of the request line and headers; instance.json maxHeaderBytes
 	EnvLogClientIP         = "OL_LOG_CLIENT_IP"         // serve: client addresses in the log: full, truncated or off; instance.json logClientIp
+	EnvShutdownDelay       = "OL_SHUTDOWN_DELAY"        // serve: time the site still serves after a stop signal; instance.json shutdownDelaySeconds
 )
 
 // Defaults of the limits of the public listener. A fixed write timeout
@@ -37,6 +38,10 @@ const (
 	DefaultMinRate             = 8 << 10
 	DefaultMaxHeaderBytes      = 64 << 10
 )
+
+// MaxShutdownDelay bounds the shutdown delay: a minute covers slow health
+// probes, and a longer one would outlast any sensible stop timeout.
+const MaxShutdownDelay = time.Minute
 
 // Upper and lower bounds of the limits: far above any sensible value, low
 // enough that a mistake (seconds for minutes, bytes for KiB) is caught.
@@ -79,6 +84,9 @@ type serveSettings struct {
 	MaxHeaderBytes      Setting[int]
 	// LogClientIP is LogClientIPFull, LogClientIPTruncated or LogClientIPOff.
 	LogClientIP Setting[string]
+	// ShutdownDelay is how long the site still serves after a stop signal,
+	// while /healthz already answers 503; 0 closes the site at once.
+	ShutdownDelay Setting[time.Duration]
 }
 
 // Serve are the limits of serve's public listener.
@@ -91,7 +99,7 @@ func (s Settings) Serve() ServeLimits {
 }
 
 func (s serveSettings) String() string {
-	return fmt.Sprintf("header timeout %s (%s), body timeout %s (%s), idle timeout %s (%s), stall timeout %s (%s), crowded stall timeout %s (%s), minimum rate grace %s (%s), minimum rate %d B/s (%s), header limit %d B (%s), client address in log %s (%s)",
+	return fmt.Sprintf("header timeout %s (%s), body timeout %s (%s), idle timeout %s (%s), stall timeout %s (%s), crowded stall timeout %s (%s), minimum rate grace %s (%s), minimum rate %d B/s (%s), header limit %d B (%s), client address in log %s (%s), shutdown delay %s (%s)",
 		s.HeaderTimeout.Value, s.HeaderTimeout.Source,
 		s.BodyTimeout.Value, s.BodyTimeout.Source,
 		s.IdleTimeout.Value, s.IdleTimeout.Source,
@@ -100,7 +108,8 @@ func (s serveSettings) String() string {
 		s.MinRateGrace.Value, s.MinRateGrace.Source,
 		s.MinRate.Value, s.MinRate.Source,
 		s.MaxHeaderBytes.Value, s.MaxHeaderBytes.Source,
-		s.LogClientIP.Value, s.LogClientIP.Source)
+		s.LogClientIP.Value, s.LogClientIP.Source,
+		s.ShutdownDelay.Value, s.ShutdownDelay.Source)
 }
 
 func parseLogClientIP(s string) (string, error) {
@@ -131,9 +140,29 @@ func timeoutLayers(r *resolver, env string, file *int, key string, def time.Dura
 	})
 }
 
-// resolveServe resolves the limits of the public listener and the client
-// address logging; logFlag is the value of -log-client-ip, nil if not given.
-func resolveServe(r *resolver, c instance.Config, logFlag *string) serveSettings {
+// resolveShutdownDelay resolves the shutdown delay; flag is the value of
+// -shutdown-delay, nil if not given.
+func resolveShutdownDelay(r *resolver, c instance.Config, flag *time.Duration) Setting[time.Duration] {
+	if flag != nil {
+		r.checkFlag("-shutdown-delay", *flag, 0, MaxShutdownDelay)
+	}
+	var file *time.Duration
+	if n := intFile(r, c.ShutdownDelaySeconds, "shutdownDelaySeconds", 0, int(MaxShutdownDelay/time.Second)); n != nil {
+		d := time.Duration(*n) * time.Second
+		file = &d
+	}
+	return resolve(r, layers[time.Duration]{
+		flagName: "shutdown-delay", flag: flag,
+		env: EnvShutdownDelay, parse: durationParser(0, MaxShutdownDelay),
+		key: "shutdownDelaySeconds", file: file,
+		def: Setting[time.Duration]{Value: 0, Source: "default"},
+	})
+}
+
+// resolveServe resolves the limits of the public listener, the client
+// address logging and the shutdown delay; the flag values are those of f.
+func resolveServe(r *resolver, c instance.Config, f Flags) serveSettings {
+	logFlag := f.LogClientIP
 	var fileLog *string
 	if c.LogClientIP != "" {
 		if v, err := parseLogClientIP(c.LogClientIP); err != nil {
@@ -151,6 +180,7 @@ func resolveServe(r *resolver, c instance.Config, logFlag *string) serveSettings
 		}
 	}
 	return serveSettings{
+		ShutdownDelay:       resolveShutdownDelay(r, c, f.ShutdownDelay),
 		HeaderTimeout:       timeoutLayers(r, EnvHeaderTimeout, c.HeaderTimeoutSeconds, "headerTimeoutSeconds", DefaultHeaderTimeout),
 		BodyTimeout:         timeoutLayers(r, EnvBodyTimeout, c.BodyTimeoutSeconds, "bodyTimeoutSeconds", DefaultBodyTimeout),
 		IdleTimeout:         timeoutLayers(r, EnvIdleTimeout, c.IdleTimeoutSeconds, "idleTimeoutSeconds", DefaultIdleTimeout),

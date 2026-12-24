@@ -48,7 +48,7 @@ func makeFavicon(logo template.HTML, themeColor string) ([]byte, error) {
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="%s" width="32" height="32">`, viewBox)
 	fmt.Fprintf(&b, `<style>.logo-mark__accent{fill:%s}</style>`, faviconAccent)
 	fmt.Fprintf(&b, `<rect x="0" y="0" width="100%%" height="100%%" rx="5" fill="%s"/>`, bg)
-	b.WriteString(`<g style="color:#fff">`)
+	b.WriteString(`<g color="#fff">`)
 	b.WriteString(strings.TrimSpace(s[open[1]:end]))
 	b.WriteString("</g></svg>\n")
 	return []byte(b.String()), nil

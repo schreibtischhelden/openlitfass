@@ -287,6 +287,7 @@ func (f *fetchRun) carryOver(res *FetchResult) {
 			continue // blocked: no carry-over
 		}
 		carried := writer.CarryOver(f.prev, map[string]bool{name: true}, today)
+		f.categoryConfig.ClearFallback(carried)
 		for i := range res.PerSource {
 			if res.PerSource[i].Name == name {
 				res.PerSource[i].Carried = len(carried)
@@ -307,6 +308,7 @@ func (f *fetchRun) write(res *FetchResult) error {
 		BaseURL:     inst.Config.BaseURL,
 		Priority:    sourcePriorities(f.loaded.Configs),
 		FuzzyMerge:  inst.Config.FuzzyMerge,
+		Categories:  f.categoryConfig,
 		Previous:    f.prev,
 		GeneratedAt: f.clk.Now(),
 		Log:         l,

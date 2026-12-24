@@ -98,6 +98,21 @@ button { font: inherit; }
 
 :focus-visible { outline: 2px solid var(--focus-ring, var(--color-accent)); outline-offset: 2px; }
 
+/* First element of the page, visible only with the keyboard focus. */
+.skip-link {
+  position: fixed;
+  top: calc(var(--safe-top) + var(--space-2));
+  left: var(--space-2);
+  z-index: 50;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.skip-link:not(:focus) { transform: translateY(-200%); }
+/* The sticky header must not cover the start of the content. */
+#main { scroll-margin-top: calc(var(--header-h) + var(--safe-top)); }
+
 .app {
   display: flex;
   flex-direction: column;
@@ -149,6 +164,7 @@ button { font: inherit; }
 
 .result-count {
   margin: 0 0 var(--space-2);
+  min-height: 1.45em; /* one line, filled late by js/views/list.js */
   font-size: 0.8rem;
   color: var(--color-text-muted);
 }
@@ -241,6 +257,7 @@ button { font: inherit; }
 .btn--primary:hover { filter: brightness(1.1); }
 .btn-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .btn-row .btn { flex: 1 1 140px; }
+.btn-row + .btn-row { margin-top: var(--space-2); }
 
 /* ---------- Footer ---------- */
 .site-footer {

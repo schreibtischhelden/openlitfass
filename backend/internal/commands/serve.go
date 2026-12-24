@@ -22,7 +22,7 @@ func Serve(args []string, stdout, stderr io.Writer) int {
 	o := addServeFlags(fs)
 	setSiteFlags := siteFlags(fs)
 	setLogFlags := cli.LogFlags(fs)
-	if done, code := cli.Parse(fs, "Serves an openLitfass instance and refreshes it on an interval.", "serve [-addr :8080] [-interval 6h] [-metrics-addr ADDR] [-health-addr ADDR] [-web DIR] [-public DIR] [-static-pages] [-sitemap] [-embed] [-log-client-ip MODE] [-log-format FORMAT] [-log-level LEVEL] [INSTANCE_DIR]", args, stdout, stderr); done {
+	if done, code := cli.Parse(fs, "Serves an openLitfass instance and refreshes it on an interval.", "serve [-addr :8080] [-interval 6h] [-metrics-addr ADDR] [-health-addr ADDR] [-web DIR] [-public DIR] [-static-pages] [-sitemap] [-embed] [-log-client-ip MODE] [-shutdown-delay 10s] [-log-format FORMAT] [-log-level LEVEL] [INSTANCE_DIR]", args, stdout, stderr); done {
 		return code
 	}
 	var flags settings.Flags
@@ -55,8 +55,9 @@ func Serve(args []string, stdout, stderr io.Writer) int {
 		Interval: resolved.FetchInterval.Value, Options: resolved.SiteOptions(), FetchSettings: resolved.Fetch(),
 		MaxConnections: resolved.MaxConnections.Value, MaxConnectionsPerClient: resolved.MaxConnectionsPerClient.Value,
 		Limits: resolved.Serve(), LogClientIP: resolved.LogClientIP.Value,
-		Disable: resolved.Disabled(),
-		Log:     logger,
+		Disable:       resolved.Disabled(),
+		ShutdownDelay: resolved.ShutdownDelay.Value,
+		Log:           logger,
 	}
 	logger.Info("starting", slog.String("version", settings.VersionString()), slog.String("instance", inst.Config.Name), slog.String("dir", inst.Dir))
 	cli.LogSettings(logger, resolved)
@@ -70,18 +71,19 @@ func Serve(args []string, stdout, stderr io.Writer) int {
 // serveFlags are the values of the flags that only serve has.
 type serveFlags struct {
 	addr, webDir, publicDir, metricsAddr, healthAddr, logClientIP *string
-	interval                                                      *time.Duration
+	interval, shutdownDelay                                       *time.Duration
 }
 
 func addServeFlags(fs *flag.FlagSet) serveFlags {
 	return serveFlags{
-		addr:        fs.String("addr", settings.EnvOr(settings.EnvListenAddr, ":8080"), "listen address"),
-		interval:    fs.Duration("interval", 0, "fetch interval, 0 = never fetch (default: $OL_FETCH_INTERVAL, else instance.json fetchIntervalMinutes, else 6h)"),
-		webDir:      fs.String("web", "", "core frontend directory (default: $OL_WEB_DIR, else /opt/openlitfass/web if it exists)"),
-		publicDir:   fs.String("public", os.Getenv(settings.EnvPublicDir), "build directory (default <instance>/.openlitfass-serve)"),
-		metricsAddr: fs.String("metrics-addr", os.Getenv(settings.EnvMetricsAddr), "listen address for /metrics and the detailed /healthz, e.g. :9090 (default: neither is served)"),
-		healthAddr:  fs.String("health-addr", "", "listen address for a /healthz outside the connection cap (default: $OL_HEALTH_ADDR if set, else 127.0.0.1:8081; empty: only the site's own /healthz)"),
-		logClientIP: fs.String("log-client-ip", "", "how client addresses appear in the log: full, truncated (IPv4 /24, IPv6 /48) or off (default: $OL_LOG_CLIENT_IP, else instance.json logClientIp, else truncated)"),
+		addr:          fs.String("addr", settings.EnvOr(settings.EnvListenAddr, ":8080"), "listen address"),
+		interval:      fs.Duration("interval", 0, "fetch interval, 0 = never fetch (default: $OL_FETCH_INTERVAL, else instance.json fetchIntervalMinutes, else 6h)"),
+		webDir:        fs.String("web", "", "core frontend directory (default: $OL_WEB_DIR, else /opt/openlitfass/web if it exists)"),
+		publicDir:     fs.String("public", os.Getenv(settings.EnvPublicDir), "build directory (default <instance>/.openlitfass-serve)"),
+		metricsAddr:   fs.String("metrics-addr", os.Getenv(settings.EnvMetricsAddr), "listen address for /metrics and the detailed /healthz, e.g. :9090 (default: neither is served)"),
+		healthAddr:    fs.String("health-addr", "", "listen address for a /healthz outside the connection cap (default: $OL_HEALTH_ADDR if set, else 127.0.0.1:8081; empty: only the site's own /healthz)"),
+		logClientIP:   fs.String("log-client-ip", "", "how client addresses appear in the log: full, truncated (IPv4 /24, IPv6 /48) or off (default: $OL_LOG_CLIENT_IP, else instance.json logClientIp, else truncated)"),
+		shutdownDelay: fs.Duration("shutdown-delay", 0, "time the site still serves after a stop signal while /healthz answers 503, at most 1m (default: $OL_SHUTDOWN_DELAY, else instance.json shutdownDelaySeconds, else 0)"),
 	}
 }
 
@@ -96,6 +98,8 @@ func (o serveFlags) set(fs *flag.FlagSet, f *settings.Flags) (healthAddrSet bool
 			f.FetchInterval = o.interval
 		case "log-client-ip":
 			f.LogClientIP = o.logClientIP
+		case "shutdown-delay":
+			f.ShutdownDelay = o.shutdownDelay
 		}
 	})
 	return healthAddrSet

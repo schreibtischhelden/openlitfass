@@ -14,13 +14,14 @@
 .about h1 { font-size: 1.45rem; margin: 0 0 var(--space-3); }
 .about h2 { font-size: 1rem; margin: var(--space-5) 0 var(--space-2); }
 .about p { margin: 0 0 var(--space-3); }
+.about .about__core { margin-top: var(--space-5); }
 .source-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--color-border); }
 .source-list li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); font-size: 0.92rem; }
 .source-list small { color: var(--color-text-muted); white-space: nowrap; }
 .feedback h3 { font-size: 0.92rem; font-weight: 600; margin: var(--space-3) 0 var(--space-1); }
 .feedback p { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: 0.92rem; }
 
-/* ---------- Settings (app.js renderSettings) ---------- */
+/* ---------- Settings (js/views/settings.js) ---------- */
 .settings h1 { font-size: 1.45rem; margin: 0 0 var(--space-3); }
 .settings h2 { font-size: 1rem; margin: var(--space-5) 0 var(--space-2); }
 .settings p { margin: 0 0 var(--space-3); }
@@ -86,11 +87,13 @@
   color: var(--color-bg);
   font-size: 0.88rem;
 }
+/* Not display: none, or screen readers miss the next message. */
+.toast:empty { padding: 0; }
 
 .noscript { padding: var(--space-4); text-align: center; }
 
 /* ---------- Columns: several days side by side ----------
-   app.js (updateColumns) sets --cols and .is-columns/.is-wide according to
+   js/ui/layout.js (updateColumns) sets --cols and .is-columns/.is-wide according to
    the width (at least 260 px per column). The page then gets wider; detail
    and about page stay readably narrow. */
 .is-wide .content { max-width: 1960px; }
@@ -114,3 +117,13 @@
 .subscribe-dialog__intro, .subscribe-dialog__hint { margin: 0 0 var(--space-3); color: var(--color-text-muted); font-size: 0.92rem; }
 .subscribe-feed { margin-bottom: var(--space-3); }
 .subscribe-dialog form { display: flex; justify-content: flex-end; }
+.link-field {
+  width: 100%;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-s);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
