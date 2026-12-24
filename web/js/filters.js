@@ -194,8 +194,9 @@ function bindSearch() {
     onSubmit: () => searchRedraw.flush()
   });
   el.searchToggle.addEventListener("click", toggleSearch);
-  // Typed before the app was ready.
+  // Typed before the app was ready: searched for, with suggestions as well.
   setSearch(el.searchInput.value);
+  suggestions.update();
   el.searchInput.addEventListener("input", () => {
     state.search = el.searchInput.value.trim();
     state.searchField = "";

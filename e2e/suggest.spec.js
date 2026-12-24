@@ -100,3 +100,17 @@ test('a search names its term, the number of hits and the days', async ({ page }
   await expect(heading).toHaveClass(/sr-only/);
   await expect(page.getByText(t('search.allDays'))).toHaveCount(0);
 });
+
+test.describe('on a slow connection', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('a term typed before the app is ready gets its suggestions', async ({ page }) => {
+    let answer;
+    const typed = new Promise((resolve) => { answer = resolve; });
+    await page.route('**/data/events.json', async (route) => { await typed; await route.continue(); });
+    await page.goto('/', { waitUntil: 'commit' });
+    await page.getByRole('combobox', { name: t('backend.search.label') }).fill('flohm');
+    answer();
+    await expect(page.getByRole('option', { name: EVENTS.market })).toBeVisible();
+  });
+});
