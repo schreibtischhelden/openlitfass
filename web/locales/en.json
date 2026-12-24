@@ -75,8 +75,8 @@
   "list.eventCount.other": "{count} events",
   "list.cancelledCount": "{count} of them cancelled",
   "list.heading": "Events",
+  "list.headingPeriod": "Events: {period}",
   "list.savedHeading": "Saved",
-  "list.longRunning": "Still running",
   "list.nextEvent": "Next event: {day}",
   "list.emptyRange": "No events in this period",
   "list.emptyFiltered": "No events match this selection",
@@ -232,6 +232,7 @@
   "backend.ogLocale": "en_GB",
 
   "backend.skipLink": "Skip to content",
+  "backend.skipLinkNavigation": "Skip to navigation",
 
   "backend.search.open": "Open search",
   "backend.search.placeholder": "Place, type or name …",

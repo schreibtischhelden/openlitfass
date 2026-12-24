@@ -7,7 +7,7 @@ import { debounce } from "./lib/search.js";
 import { $, currentRange, el, nextEventAfterRange, state, todayISO } from "./state.js";
 import { syncFilters, toggleFilterPanel } from "./ui/filter-panel.js";
 import { moveLostFocus } from "./ui/focus.js";
-import { measureSticky, scrollToNow } from "./ui/layout.js";
+import { scrollToNow } from "./ui/layout.js";
 import { Near } from "./ui/near.js";
 import { Suggest } from "./ui/suggest.js";
 import { syncToolbar } from "./ui/toolbar.js";
@@ -84,7 +84,7 @@ function applyFilters({ scroll = true } = {}) {
   redraw(() => {
     syncFilters();
     showList();
-    if (scroll) scrollToNow();
+    if (scroll && isListView()) scrollToNow();
   });
 }
 
@@ -181,21 +181,19 @@ function resetFilters() {
   applyFilters();
 }
 
+// The button in the header of narrow windows; from 48rem on the field is
+// always there (toolbar.css).
 function toggleSearch() {
-  const open = el.searchBar.hidden;
-  el.searchBar.hidden = !open;
-  el.searchToggle.setAttribute("aria-expanded", String(open));
-  if (open) {
-    if (!isListView() && state.view !== "places") location.hash = "";
-    el.searchInput.focus();
-  } else if (state.search || state.placeSearch) {
+  const isOpen = el.searchBar.classList.toggle("is-open");
+  el.searchToggle.setAttribute("aria-expanded", String(isOpen));
+  if (isOpen) el.searchInput.focus();
+  else if (state.search || state.placeSearch) {
     // Both: without the field nobody sees what the other view is searched for.
     Object.assign(typed, { events: "", places: "" });
     Object.assign(state, { search: "", placeSearch: "" });
     setSearch("");
     redrawSearch();
   }
-  measureSticky();
 }
 
 function bindSearch() {
@@ -216,10 +214,15 @@ function bindSearch() {
     }
   });
   el.searchToggle.addEventListener("click", toggleSearch);
+  // Typed before the app was ready.
+  setSearch(el.searchInput.value);
   el.searchInput.addEventListener("input", () => {
     takeSearch();
     searchRedraw.schedule();
     if (el.searchClear.hidden) searchRedraw.flush(); // emptied
+    else if (searched === "places") {
+      if (state.view === "place") location.hash = "orte";
+    } else if (state.view !== "list") location.hash = "";
     suggestions.update();
   });
   el.searchClear.addEventListener("click", () => {

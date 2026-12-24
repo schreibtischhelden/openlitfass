@@ -15,13 +15,20 @@
 }
 .icon-btn:hover { background: var(--color-hover); }
 .icon-btn svg { width: 22px; height: 22px; }
-.header-actions { display: flex; align-items: center; gap: var(--space-1); }
 /* Colour scheme switch: moon = switch to dark, sun = switch to light */
 #themeToggle .theme-icon--sun { display: none; }
 #themeToggle.is-dark .theme-icon--sun { display: block; }
 #themeToggle.is-dark .theme-icon--moon { display: none; }
 
-.search-bar { padding: 0 var(--space-4) var(--space-3); max-width: 960px; margin: 0 auto; }
+/* Behind the button with the lens on narrow windows, then in a row of its own;
+   from 48rem on always there. */
+.search-bar { position: relative; display: none; order: 1; flex: 1 0 100%; padding-bottom: var(--space-3); }
+.search-bar.is-open { display: block; }
+@media (width >= 48rem) {
+  .search-bar { display: block; order: 0; flex: 1 1 0; min-width: 16rem; max-width: 40rem; padding-bottom: 0; }
+  #searchToggle { display: none; }
+  #themeToggle { margin-left: auto; }
+}
 .search-bar input {
   width: 100%;
   border: none;
@@ -33,8 +40,10 @@
   color: var(--color-search-text);
 }
 
+/* Next to each other as far as the container allows; a chip wider than the
+   container wraps its text. */
 .chip {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -45,7 +54,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--text-sm);
-  white-space: nowrap;
+  text-align: start;
   cursor: pointer;
 }
 .chip svg { width: 18px; height: 18px; flex: 0 0 auto; }
@@ -59,29 +68,32 @@
 /* ---------- Clear buttons per filter row ----------
    Only visible while something is set in that row
    (see syncFilters in js/ui/filter-panel.js). */
-.search-bar { position: relative; }
 .search-bar input { padding-right: calc(var(--control-min) + var(--space-1)); }
 .search-bar input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
 .search-clear {
   position: absolute;
   top: 0;
-  right: var(--space-4);
+  right: 0;
   color: var(--color-search-text);
 }
+.search-bar .search-clear:focus-visible { outline-color: var(--focus-ring); outline-offset: -2px; }
 .search-clear:hover { background: var(--color-search-hover); }
 .search-bar .search-clear svg { width: 20px; height: 20px; }
 
 /* ---------- Date bar: [‹] [date 📅] [›] [day|weekend|week] ----------
-   Stays at the top while scrolling (below the category menu). One line
+   Stays at the top while scrolling. One line
    down to 320 px: arrows and period switch have fixed widths, the date
    takes the rest and is cut off with "…" if necessary. */
 .date-nav {
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  /* One row of buttons: keeps its height while js/ui/toolbar.js has not
+     filled it yet, or the page would jump. */
+  min-height: calc(var(--control-min) + 2 * var(--space-2));
   padding: var(--space-2) var(--space-4);
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  max-width: var(--container);
+  margin: 0 auto;
 }
 .date-step,
 .date-label {
@@ -119,9 +131,9 @@
 }
 .date-label:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .date-label svg { width: 16px; height: 16px; flex: 0 0 auto; }
-/* Very narrow phones: drop the calendar icon in the date and narrow the
+/* Very narrow: drop the calendar icon in the date and narrow the
    spacing, otherwise the width is not enough for the fixed label. */
-@media (max-width: 359px) {
+@container toolbar (width < 22.5rem) {
   .date-label svg { display: none; }
   .date-nav { padding-inline: var(--space-2); }
   .date-label { padding-inline: var(--space-1); }
@@ -166,19 +178,23 @@
 }
 
 /* ---------- Toolbar + filter panel ----------
-   Header and toolbar stay at the top while scrolling; the panel opens
-   below them and belongs to the fixed block, so that the filters stay
-   within reach while scrolling. */
+   The toolbar stays at the top while scrolling, below the header where that
+   stays, too; the panel opens inside it, so that the filters stay within
+   reach. */
 .toolbar {
-  position: sticky;
-  top: var(--hdr, calc(var(--header-h) + var(--safe-top)));
-  z-index: calc(var(--z-header) - 1);
+  container: toolbar / inline-size;
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
-/* One row of buttons: keeps its height while js/ui/toolbar.js has not
-   filled it yet, or the page would jump. */
-.toolbar .date-nav { border-bottom: 0; min-height: calc(var(--control-min) + 2 * var(--space-2)); }
+@media (height >= 31.25rem) {
+  .toolbar {
+    position: sticky;
+    top: max(var(--hdr), var(--safe-top));
+    z-index: calc(var(--z-header) - 1);
+    /* Covers the strip above it that belongs to the notch. */
+    box-shadow: 0 calc(-1 * var(--safe-top)) 0 var(--color-surface);
+  }
+}
 
 /* Active filters: small icons between period and filter button, aligned
    to the right; what does not fit is cut off (the filter button shows the
@@ -247,7 +263,7 @@
   overflow-y: auto;
   padding: var(--space-1) var(--space-4) var(--space-3);
   border-top: 1px solid var(--color-border);
-  max-width: 960px;
+  max-width: var(--container);
   margin: 0 auto;
 }
 .fp-group + .fp-group { margin-top: var(--space-3); }
@@ -271,22 +287,12 @@
 .fp-hint.is-error { color: var(--color-text); font-weight: 600; }
 .chip[aria-disabled="true"] { cursor: progress; opacity: 0.6; }
 
-/* Header, search, toolbar and filter panel have one fixed width per screen
-   size, independent of the view: full width below 900 px, above that up to
-   1960 px (as wide as the column view). Otherwise the header jumps between
-   960 and 1960 px when switching day ↔ week. */
-@media (min-width: 900px) {
-  .search-bar,
-  .filter-panel,
-  .toolbar .date-nav { max-width: 1960px; margin: 0 auto; }
-}
-
 /* ---------- Search suggestions (combobox below the search field) ---------- */
 .search-suggest {
   position: absolute;
   top: calc(100% - var(--space-2));
-  left: var(--space-4);
-  right: var(--space-4);
+  left: 0;
+  right: 0;
   z-index: var(--z-dialog);
   margin: 0;
   padding: var(--space-1) 0;
@@ -321,6 +327,10 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
+}
+
+@media (width >= 48rem) {
+  .search-suggest { top: calc(100% + var(--space-1)); }
 }
 
 /* ---------- Category groups in the filter panel ----------

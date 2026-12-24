@@ -7,7 +7,8 @@ import { decodeHash, parseRoute } from "./lib/route.js";
 import { el, pageTitle, state } from "./state.js";
 import { toggleFilterPanel } from "./ui/filter-panel.js";
 import { focusShown, focusText } from "./ui/focus.js";
-import { measureSticky, scrollToNow } from "./ui/layout.js";
+import { measureSticky, scrollToNow, scrollToTop } from "./ui/layout.js";
+import { settleNavigation } from "./ui/navigation.js";
 import { syncToolbar } from "./ui/toolbar.js";
 import { renderAbout } from "./views/about.js";
 import { renderDetail } from "./views/detail.js";
@@ -22,7 +23,7 @@ import { renderSettings } from "./views/settings.js";
 const shownEvent = () => /** @type {CalendarEvent} */ (state.byId.get(state.detailId));
 const shownPlace = () => /** @type {Place} */ (state.placeById.get(state.placeId));
 
-// Per view: its element, the entry of the bottom navigation, how to draw it,
+// Per view: its element, the entry of the navigation, how to draw it,
 // its name in the title of the page.
 /** @type {Record<View, { element: ViewElement, nav: string, render: () => void, label: () => string }>} */
 const VIEWS = {
@@ -63,7 +64,7 @@ function scrollFor(view, from) {
   if (view === "list" || view === "saved") {
     if (from !== "detail") scrollToNow();
   } else if (view !== "places" || from !== "place") {
-    window.scrollTo({ top: 0 });
+    scrollToTop();
   }
 }
 
@@ -102,8 +103,8 @@ function openerLink(view, from) {
  * @param {View} from
  */
 function moveFocus(view, from) {
-  // Opening the search from another view leads to the list.
-  if (view === "list" && document.activeElement === el.searchInput) return;
+  // Typing in the search field leads to the list of events or of places.
+  if ((view === "list" || view === "places") && document.activeElement === el.searchInput) return;
   const link = openerLink(view, from);
   if (!link) { focusText(/** @type {HTMLElement} */ (el[VIEWS[view].element].querySelector("h1"))); return; }
   focusShown(link);
@@ -149,4 +150,5 @@ export function route() {
   if (view !== "detail") state.cameFromList = false;
   if (view !== "place") state.cameFromPlaces = false;
   measureSticky();
+  settleNavigation();
 }

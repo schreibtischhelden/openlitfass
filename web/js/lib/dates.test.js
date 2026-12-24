@@ -55,18 +55,6 @@ for (const [name, ev, time, want] of [
   test(`timeState: ${name}`, () => assert.equal(D.timeState(ev, at(time)), want));
 }
 
-test("longRunning returns running events that outlast the next one", () => {
-  const fair = { id: "fair", date: day, startTime: "10:00", endTime: "20:00" };
-  const short = { id: "short", date: day, startTime: "10:00", endTime: "13:00" };
-  const next = { id: "next", date: day, startTime: "14:00", endTime: "15:00" };
-  const cancelled = { ...fair, id: "off", cancelled: true };
-  const allDay = { id: "all", date: day };
-
-  assert.deepEqual(D.longRunning([allDay, fair, cancelled, short, next], at("12:00")).map((e) => e.id), ["all", "fair"]);
-  assert.deepEqual(D.longRunning([fair], at("12:00")), []);
-  assert.deepEqual(D.longRunning([fair, next], at("09:00")), []);
-});
-
 test("periodStart: a weekend starts on its Saturday, other periods on the day", () => {
   assert.equal(D.periodStart("wochenende", "2026-12-23"), "2026-12-26");
   assert.equal(D.periodStart("wochenende", "2026-12-26"), "2026-12-26");

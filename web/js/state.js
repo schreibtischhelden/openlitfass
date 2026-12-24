@@ -66,14 +66,14 @@ export const el = /** @type {AppElements} */ ({});
 export function bindElements() {
   for (const id of ["searchToggle", "searchBar", "searchInput", "toolbar", "categoryMenu", "dateNav", "quickFilters",
     "filterPanel", "main", "viewList", "viewDetail", "viewAbout", "viewSettings", "viewPlaces", "viewPlace",
-    "navPlaces", "listHeading", "resultCount", "savedCount"]) {
+    "navPlaces", "listHeading", "resultCount", "savedCount", "appNav"]) {
     /** @type {Record<string, HTMLElement>} */ (/** @type {unknown} */ (el))[id] = $(id);
   }
   el.header = /** @type {HTMLElement} */ (document.querySelector(".app-header"));
   el.groups = $("eventGroups");
   el.empty = $("emptyState");
   el.footer = $("siteFooter");
-  el.navItems = document.querySelectorAll(".bottom-nav__item");
+  el.navItems = document.querySelectorAll(".app-nav__item");
 }
 
 // The title of index.html, before router.js sets the one of a view.

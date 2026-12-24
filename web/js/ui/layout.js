@@ -1,11 +1,12 @@
 /* openLitfass – columns, sticky offsets and scrolling of the list */
 import { minutesOfDay } from "../lib/dates.js";
 import { el, instanceNow, state } from "../state.js";
-import { updateLongStrip } from "./cards.js";
+import { settleNavigation } from "./navigation.js";
 
-// Several days next to each other, as many as fit with COLUMN_MIN px each and
-// at most as many as there are days. More days go into the next row. With
-// columns the page gets wider (up to WIDE_MAX) and the cards compact.
+// Several days next to each other from 80rem on, as many as fit with COLUMN_MIN
+// px each and at most as many as there are days. More days go into the next
+// row. The columns get wider than the rest of the page (up to WIDE_MAX).
+const columnsFit = window.matchMedia("(width >= 80rem)");
 const COLUMN_MIN = 260;
 const COLUMN_GAP = 16;
 const WIDE_MAX = 1960;
@@ -15,35 +16,25 @@ let shownDays = 1;
 export function updateColumns(days = shownDays) {
   shownDays = days;
   const available = Math.min(document.documentElement.clientWidth, WIDE_MAX) - 2 * COLUMN_GAP;
-  const fitting = Math.floor((available + COLUMN_GAP) / (COLUMN_MIN + COLUMN_GAP));
+  const fitting = columnsFit.matches ? Math.floor((available + COLUMN_GAP) / (COLUMN_MIN + COLUMN_GAP)) : 1;
   const columns = Math.max(1, Math.min(days, fitting));
-  document.body.classList.toggle("is-wide", columns > 1);
   el.groups.classList.toggle("is-columns", columns > 1);
   el.groups.style.setProperty("--cols", String(columns));
+  el.groups.style.setProperty("--cols-width", `${available}px`);
 }
 
-const toolbarHeight = () => (el.toolbar.hidden ? 0 : el.toolbar.offsetHeight);
+// The CSS decides by the size of the window what stays at the top.
+/** @param {HTMLElement} bar */
+const stuckHeight = (bar) => (getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0);
 
-/** Passes the real heights of header and toolbar to the CSS. */
+/** @returns {number} Height of the bars that stay at the top while scrolling. */
+export function coveredHeight() { return stuckHeight(el.header) + stuckHeight(el.toolbar); }
+
+/** Passes the real heights of the bars at the top to the CSS. */
 export function measureSticky() {
   const root = document.documentElement.style;
-  root.setProperty("--hdr", `${el.header.offsetHeight}px`);
-  root.setProperty("--tb", `${toolbarHeight()}px`);
-}
-
-// Height of the strip for the entries whose cards end up above the target.
-/**
- * @param {Element} group
- * @param {Element} target
- */
-function stripHeight(group, target) {
-  const strip = /** @type {HTMLElement | null} */ (group.querySelector(".long-strip"));
-  if (!strip) return 0;
-  for (const item of strip.querySelectorAll("li")) {
-    const card = group.querySelector(`.event-card[href="${item.dataset.card}"]`);
-    item.hidden = !card || !(card.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING);
-  }
-  return strip.offsetHeight;
+  root.setProperty("--hdr", `${stuckHeight(el.header)}px`);
+  root.setProperty("--tb", `${stuckHeight(el.toolbar)}px`);
 }
 
 /**
@@ -57,17 +48,19 @@ export function scrollToNow() {
   const target = cards.find((card) => !("start" in card.dataset) || Number(card.dataset.start) >= current);
   // Sorted by distance the cards are not in the order of time.
   const isByDistance = state.near.sort && state.near.origin;
-  if (isByDistance || !target || target === cards[0]) { window.scrollTo({ top: 0 }); return; }
+  if (isByDistance || !target || target === cards[0]) { scrollToTop(); return; }
   measureSticky();
   const item = /** @type {HTMLElement} */ (target.closest("li"));
   const group = /** @type {HTMLElement} */ (target.closest(".day-group"));
   const isFirst = group.querySelector("li") === item;
-  const heading = /** @type {HTMLElement} */ (group.querySelector(".day-sticky") || group.querySelector(".day-heading"));
-  // First the strip: it is part of the heading and changes its height.
-  const strip = isFirst ? 0 : stripHeight(group, target);
-  const covered = isFirst ? 0 : heading.offsetHeight + strip;
-  const offset = el.header.offsetHeight + toolbarHeight() + covered + 8;
-  const top = (isFirst ? group : item).getBoundingClientRect().top + window.scrollY - offset;
+  const heading = isFirst ? 0 : stuckHeight(/** @type {HTMLElement} */ (group.querySelector(".day-heading")));
+  const top = (isFirst ? group : item).getBoundingClientRect().top + window.scrollY - coveredHeight() - heading - 8;
   window.scrollTo({ top: Math.max(0, top) });
-  updateLongStrip();
+  settleNavigation();
+}
+
+/** Scrolls to the top of the page. */
+export function scrollToTop() {
+  window.scrollTo({ top: 0 });
+  settleNavigation();
 }

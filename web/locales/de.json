@@ -75,8 +75,8 @@
   "list.eventCount.other": "{count} Termine",
   "list.cancelledCount": "davon {count} abgesagt",
   "list.heading": "Termine",
+  "list.headingPeriod": "Termine: {period}",
   "list.savedHeading": "Gemerkt",
-  "list.longRunning": "Läuft noch",
   "list.nextEvent": "Nächster Termin: {day}",
   "list.emptyRange": "Keine Termine in diesem Zeitraum.",
   "list.emptyFiltered": "Keine Termine für diese Auswahl.",
@@ -232,6 +232,7 @@
   "backend.ogLocale": "de_DE",
 
   "backend.skipLink": "Zum Inhalt springen",
+  "backend.skipLinkNavigation": "Zur Navigation springen",
 
   "backend.search.open": "Suche öffnen",
   "backend.search.placeholder": "Ort, Art oder Name …",

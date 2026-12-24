@@ -1,8 +1,8 @@
 /* openLitfass – HTML and URL helpers
    Pure functions without a DOM of their own. Texts and URLs come from feeds
    of other sites: all markup is written with the html tag, which escapes
-   every value, and reaches the page through setHtml, appendHtml or
-   replaceHtml. There is deliberately no way to declare a string as markup. */
+   every value, and reaches the page through setHtml or appendHtml. There is
+   deliberately no way to declare a string as markup. */
 
 /** @type {Record<string, string>} */
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -99,14 +99,6 @@ export function setHtml(element, markup) { element.innerHTML = markupOnly(markup
  * @param {Html} markup Anything else throws.
  */
 export function appendHtml(element, markup) { element.insertAdjacentHTML("beforeend", markupOnly(markup)); }
-
-/**
- * Puts markup in the place of an element.
- *
- * @param {Element} element
- * @param {Html} markup Anything else throws.
- */
-export function replaceHtml(element, markup) { element.outerHTML = markupOnly(markup); }
 
 const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 // Only to resolve relative links; the result is never used.

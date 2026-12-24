@@ -2,10 +2,8 @@
 import { expect, test, t } from './fixtures.js';
 
 const names = (page) => page.locator('.place-card h3');
-const search = async (page, text) => {
-  await page.getByRole('button', { name: t('backend.search.open') }).click();
-  await page.getByRole('combobox', { name: t('search.placesLabel') }).fill(text);
-};
+const field = (page) => page.getByRole('combobox', { name: t('search.placesLabel') });
+const heading = (page, count) => page.getByRole('heading', { level: 1, name: `${t('place.heading')} (${count})` });
 
 test('a card has its facts in a fixed order, a missing one leaves its line out', async ({ page }) => {
   await page.goto('/#orte');
@@ -18,6 +16,7 @@ test('a card has its facts in a fixed order, a missing one leaves its line out',
   await expect(lines('Gemeinschaftsgarten')).toHaveText([
     'Gartenweg 3, 10115 Berlin', t('hours.closedToday'), t('place.upcomingCount', { count: 1 })
   ]);
+  await expect(heading(page, 3)).toBeVisible();
   await expect(page.locator('#placeCount')).toHaveText(t('place.count', { count: 3 }));
 });
 
@@ -32,8 +31,9 @@ test('the opening hours follow the clock', async ({ page }) => {
 
 test('the search field searches the places and keeps the search of the events apart', async ({ page }) => {
   await page.goto('/#orte');
-  await search(page, 'gartenweg');
+  await field(page).fill('gartenweg');
   await expect(names(page)).toHaveText(['Gemeinschaftsgarten']);
+  await expect(heading(page, 1)).toBeVisible();
   await expect(page).toHaveURL(/#orte$/);
   await expect(page.getByRole('listbox')).toBeHidden();
 
@@ -41,19 +41,41 @@ test('the search field searches the places and keeps the search of the events ap
   const events = page.getByRole('combobox', { name: t('backend.search.label') });
   await expect(events).toHaveValue('');
   await page.getByRole('link', { name: t('place.heading'), exact: true }).click();
-  await expect(page.getByRole('combobox', { name: t('search.placesLabel') })).toHaveValue('gartenweg');
+  await expect(field(page)).toHaveValue('gartenweg');
   await expect(names(page)).toHaveText(['Gemeinschaftsgarten']);
 
-  // Closing the field ends the search.
-  await page.getByRole('button', { name: t('backend.search.open') }).click();
+  await page.getByRole('button', { name: t('search.clear') }).click();
   await expect(names(page)).toHaveCount(3);
+  await expect(field(page)).toBeFocused();
+});
+
+test('on a phone closing the search field shows all places again', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto('/#orte');
+  const lens = page.getByRole('button', { name: t('backend.search.open') });
+  await lens.click();
+  await field(page).fill('gartenweg');
+  await expect(names(page)).toHaveCount(1);
+  await lens.click();
+  await expect(field(page)).toBeHidden();
+  await expect(names(page)).toHaveCount(3);
+});
+
+test('typing on the page of a place leads to the list of places and keeps the focus', async ({ page }) => {
+  await page.goto('/#ort/marktplatz');
+  await expect(page.getByRole('heading', { level: 1, name: 'Marktplatz' })).toBeVisible();
+  await field(page).pressSequentially('linde');
+  await expect(page).toHaveURL(/#orte$/);
+  await expect(names(page)).toHaveText(['Alte Linde']);
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue('linde');
 });
 
 test('a search without matches names the term and leads back to all places', async ({ page }) => {
   await page.goto('/#orte');
   await page.getByRole('button', { name: 'Garten', exact: true }).click();
   await expect(names(page)).toHaveText(['Gemeinschaftsgarten']);
-  await search(page, 'Linde');
+  await field(page).fill('Linde');
   await expect(page.getByText(t('place.noneFound', { term: 'Linde' }))).toBeVisible();
   await expect(page.locator('#placeCount')).toHaveText(t('place.count', { count: 0 }));
 

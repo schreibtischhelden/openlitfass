@@ -1,4 +1,4 @@
-/* openLitfass – event cards, their star and the strip of long events */
+/* openLitfass – event cards and their star */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { minutes, timeState } from "../lib/dates.js";
@@ -168,59 +168,4 @@ function showStar(star) {
   setPressed(star, isSaved);
   star.setAttribute("aria-label", ev ? `${action}: ${ev.title}` : action);
   star.title = action;
-}
-
-/**
- * Strip with the events that run longer than the next one, see longRunning.
- *
- * @param {CalendarEvent[]} events
- * @returns {import("../lib/html.js").Html}
- */
-export function longStripHtml(events) {
-  const items = events.map((ev) => {
-    const time = !ev.startTime ? t("time.allDay") : ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
-    const href = `#${encodeURIComponent(ev.id)}`;
-    return html`<li hidden data-card="${href}"><a class="long-strip__item" href="${href}">
-      <span class="long-strip__time">${time}</span>
-      <span class="long-strip__title"${contentLang()}>${ev.title}</span></a></li>`;
-  });
-  return html`<ul class="long-strip" aria-label="${t("list.longRunning")}">${items}</ul>`;
-}
-
-/** @typedef {{ li: HTMLElement, card: Element | null, slot: number }} StripEntry */
-
-// Per strip its entries with their cards and places; a redraw makes new strips.
-const strips = /** @type {WeakMap<Element, StripEntry[]>} */ (new WeakMap());
-
-// Cards and entries have the same order, so the visible entries are always
-// the first ones; that is why the places are measured with the whole strip
-// open. They are relative to the strip, so scrolling does not change them.
-/** @param {Element} strip */
-function measureStrip(strip) {
-  const group = /** @type {Element} */ (strip.closest(".day-group"));
-  const items = [...strip.querySelectorAll("li")];
-  for (const li of items) li.hidden = false;
-  const { top } = strip.getBoundingClientRect();
-  return items.map((li) => ({
-    li,
-    card: group.querySelector(`.event-card[href="${li.dataset.card}"]`),
-    slot: li.getBoundingClientRect().bottom - top
-  }));
-}
-
-/**
- * Shows an entry of the strip once its card has scrolled under its place in
- * the strip (#50). Runs on every frame while scrolling: it reads all
- * positions first and writes only what changes.
- *
- * @param {{ remeasure?: boolean }} [options] remeasure after a change of the width.
- */
-export function updateLongStrip({ remeasure = false } = {}) {
-  for (const strip of el.groups.querySelectorAll(".day-sticky .long-strip")) {
-    if (remeasure || !strips.has(strip)) strips.set(strip, measureStrip(strip));
-    const entries = /** @type {StripEntry[]} */ (strips.get(strip));
-    const { top } = strip.getBoundingClientRect();
-    const hidden = entries.map(({ card, slot }) => !card || card.getBoundingClientRect().bottom > top + slot);
-    entries.forEach(({ li }, i) => { if (li.hidden !== hidden[i]) li.hidden = hidden[i]; });
-  }
 }

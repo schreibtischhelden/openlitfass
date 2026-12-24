@@ -14,7 +14,6 @@ test('a search without matches is announced', async ({ page }) => {
   const status = page.locator('#resultCount');
   await expect(status).toHaveText(t('list.eventCount', { count: 2 }));
 
-  await page.getByRole('button', { name: t('backend.search.open') }).click();
   await page.getByRole('combobox', { name: t('backend.search.label') }).fill('gibtesnicht');
 
   // In the accessibility tree, but out of sight: the message below is what shows.

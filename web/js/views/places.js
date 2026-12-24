@@ -85,9 +85,8 @@ function timeStatus() {
 /** Draws the cards again after the search, the type or the order has changed. */
 export function drawPlaces() {
   const places = shownPlaces();
-  const count = $("placeCount");
-  count.textContent = t("place.count", { count: places.length });
-  count.classList.toggle("sr-only", !places.length); // the message below says it
+  $("placesHeading").textContent = `${t("place.heading")} (${places.length})`;
+  $("placeCount").textContent = t("place.count", { count: places.length });
   setHtml($("placeGroups"), places.length ? groupsHtml(places) : emptyHtml());
   shownStatus = timeStatus();
   syncPlacesMap($("placesMap"), places);
@@ -108,14 +107,14 @@ export function renderPlaces() {
   if (!types.some((type) => type.name === state.placeType)) state.placeType = "";
   const hasCoords = pointsOf(state.places).length > 0;
   setHtml(el.viewPlaces, html`
-    <h1 class="sr-only" id="placesHeading">${t("place.heading")}</h1>
+    <h1 class="page-heading" id="placesHeading">${t("place.heading")}</h1>
     <div class="fp-chips place-types" role="group" aria-label="${t("place.heading")}">${
       filterChip("place-type", "", t("place.all"), ICON.pin)}${
       types.map((type) => filterChip("place-type", type.name, type.name, type.icon))}</div>
     ${hasCoords && canLocate() ? html`<div class="place-order">${filterChip("near", "places", t("near.sort"), ICON.sort)}
       <p class="fp-hint" id="placeNearHint" aria-live="polite"></p></div>` : ""}
     <div class="map-snippet places-map" id="placesMap" hidden></div>
-    <p class="result-count" id="placeCount" role="status"></p>
+    <p class="sr-only" id="placeCount" role="status"></p>
     <div id="placeGroups"></div>`);
   choosePlaceType(state.placeType);
   syncNearMenu();

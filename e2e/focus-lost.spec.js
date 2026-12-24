@@ -38,7 +38,6 @@ test('"Nächster Termin" in the empty list goes on at the heading of that day', 
 
 test('"Filter zurücksetzen" in the empty list goes on at the heading of today', async ({ page }) => {
   await page.goto('/');
-  await activate(button(page, t('backend.search.open')));
   await page.getByRole('combobox', { name: t('backend.search.label') }).fill('gibtesnicht');
   await activate(page.locator('#emptyReset'));
   await expect(today(page)).toBeFocused();
