@@ -1,25 +1,26 @@
 // Unit tests for the routing in ../sw.js, run against stubs of the worker
 // globals. Run with `node --test "web/js/*.test.js"` or `scripts/check.sh js`.
-"use strict";
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
 
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-
-const source = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
+const source = fs.readFileSync(path.join(import.meta.dirname, "..", "sw.js"), "utf8");
 const base = "https://example.org/kiez/";
 
 // Dispatches a GET to the worker whose cache holds `entries` (URL → response)
 // and reports the answer, the fetched requests and the renewed cache entries.
-async function dispatch(url, { mode = "navigate", entries = {} } = {}) {
+async function dispatch(url, { mode = "navigate", entries = {}, network = async () => ({ ok: true, redirected: false }) } = {}) {
   const fetched = [];
   const stored = [];
   const listeners = {};
   const urlOf = (req) => new URL(typeof req === "string" ? req : req.url, base).href;
   vm.runInNewContext(source, {
     URL,
+    AbortSignal,
+    // Only the patience with a slow network uses it: over at once.
+    setTimeout: (fn) => setImmediate(fn),
     self: { location: new URL("sw.js", base), addEventListener: (name, fn) => { listeners[name] = fn; } },
     caches: {
       match: async (req) => entries[urlOf(req).split("#")[0]],
@@ -27,7 +28,7 @@ async function dispatch(url, { mode = "navigate", entries = {} } = {}) {
     },
     fetch: async (req) => {
       fetched.push(urlOf(req));
-      return { ok: true, redirected: false };
+      return network();
     },
   });
   let answer;
@@ -38,13 +39,14 @@ async function dispatch(url, { mode = "navigate", entries = {} } = {}) {
     waitUntil: (p) => waits.push(p),
   });
   const response = await answer;
-  await Promise.all(waits);
+  // A hanging request keeps the worker busy; nothing to wait for here.
+  await Promise.race([Promise.all(waits), new Promise((resolve) => { setTimeout(resolve, 20); })]);
   return { response, fetched, stored };
 }
 
 const startPage = { redirected: false };
 
-for (const url of [base, base + "index.html", base + "index.html#top"]) {
+for (const url of [base, base + "index.html", base + "index.html#top", base + "?utm_source=flyer", base + "index.html?a=1#top"]) {
   test(`a navigation to ${url} gets the cached start page and renews it`, async () => {
     // Act
     const { response, stored } = await dispatch(url, { entries: { [base]: startPage } });
@@ -73,6 +75,67 @@ test("a redirected response is never served for a navigation", async () => {
   assert.deepEqual(fetched, [base, base]); // the answer and the renewal
 });
 
+const events = base + "data/events.json";
+const olderCopy = { older: true };
+
+// A response of the network, with what the worker uses of it.
+function answer(status) {
+  const res = { ok: status < 400, status, arrayBuffer: async () => {}, clone: () => res };
+  return res;
+}
+
+test("data comes from the network and renews the copy", async () => {
+  // Arrange
+  const res = answer(200);
+
+  // Act: setImmediate comes after the promises, so the network is in time
+  const { response, stored } = await dispatch(events, { mode: "cors", entries: { [events]: olderCopy }, network: async () => res });
+
+  // Assert
+  assert.equal(response, res);
+  assert.deepEqual(stored, [events]);
+});
+
+test("a server error does not replace the older data", async () => {
+  // Act
+  const { stored } = await dispatch(events, { mode: "cors", entries: { [events]: olderCopy }, network: async () => answer(503) });
+
+  // Assert
+  assert.deepEqual(stored, []);
+});
+
+const failures = {
+  "is gone": async () => { throw new TypeError("offline"); },
+  "hangs": () => new Promise(() => {}),
+  "hangs after the headers": async () => ({ ...answer(200), clone: () => ({ arrayBuffer: () => new Promise(() => {}) }) }),
+};
+for (const [name, network] of Object.entries(failures)) {
+  test(`the older data answers when the network ${name}`, async () => {
+    // Act
+    const { response, stored } = await dispatch(events, { mode: "cors", entries: { [events]: olderCopy }, network });
+
+    // Assert
+    assert.equal(response, olderCopy);
+    assert.deepEqual(stored, []);
+  });
+}
+
+test("without an older copy a slow answer still counts", async () => {
+  // Arrange
+  const res = answer(200);
+  const network = () => new Promise((resolve) => { setTimeout(() => resolve(res), 10); });
+
+  // Act
+  const { response } = await dispatch(events, { mode: "cors", network });
+
+  // Assert
+  assert.equal(response, res);
+});
+
+test("without an older copy the error of the network reaches the page", async () => {
+  await assert.rejects(dispatch(events, { mode: "cors", network: failures["is gone"] }), /offline/);
+});
+
 // Runs the install step with `respond` answering the data requests and
 // returns the data files that end up in the data cache.
 async function install(respond) {
@@ -80,6 +143,7 @@ async function install(respond) {
   const listeners = {};
   vm.runInNewContext(source, {
     URL,
+    AbortSignal,
     Request: class { constructor(url) { this.url = url; } },
     self: {
       location: new URL("sw.js", base),
@@ -100,8 +164,8 @@ async function install(respond) {
   return stored.sort();
 }
 
-// The data files js/app.js requests.
-const appData = [...fs.readFileSync(path.join(__dirname, "app.js"), "utf8")
+// The data files js/data.js requests.
+const appData = [...fs.readFileSync(path.join(import.meta.dirname, "data.js"), "utf8")
   .matchAll(/getJSON\("(data\/[^"]+)"\)/g)].map((m) => m[1]).sort();
 
 test("install caches every data file the app loads", async () => {

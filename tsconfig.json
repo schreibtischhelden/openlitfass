@@ -1,0 +1,6 @@
+// For editors: which project a file belongs to. scripts/check.sh types runs
+// the two projects.
+{
+  "files": [],
+  "references": [{ "path": "./tsconfig.web.json" }, { "path": "./tsconfig.sw.json" }]
+}

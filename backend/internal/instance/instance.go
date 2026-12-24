@@ -84,8 +84,8 @@ type Config struct {
 	// UserAgentContact is added to the User-Agent of every source request,
 	// so site operators can see which instance is fetching, e.g.
 	// "openLitfass/0.9.0 (+https://openlitfass.org; +https://weissens.ee)".
-	// A URL or mailto: address. Defaults to BaseURL;
-	// OL_USER_AGENT_CONTACT overrides it.
+	// A URL or mailto: address; other text is sent too, with a warning.
+	// Defaults to BaseURL; OL_USER_AGENT_CONTACT overrides it.
 	UserAgentContact string `json:"userAgentContact,omitempty"`
 	// HTTPCache keeps source responses in cache/http/ and asks the
 	// servers whether they changed (conditional requests), so unchanged
@@ -151,6 +151,11 @@ type Config struct {
 	// "truncated" (IPv4 to /24, IPv6 to /48) or "off". Defaults to
 	// "truncated"; OL_LOG_CLIENT_IP and -log-client-ip override it.
 	LogClientIP string `json:"logClientIp,omitempty"`
+	// ShutdownDelaySeconds is how long serve keeps serving the site after
+	// SIGTERM or SIGINT while /healthz already answers 503, so a load
+	// balancer can take the instance out first (0 to 60, default 0);
+	// OL_SHUTDOWN_DELAY and -shutdown-delay override it.
+	ShutdownDelaySeconds *int `json:"shutdownDelaySeconds,omitempty"`
 	// LogFormat is the format of the log of every command: "text"
 	// (key=value lines, the default) or "json" (one object per line);
 	// OL_LOG_FORMAT and -log-format override it.

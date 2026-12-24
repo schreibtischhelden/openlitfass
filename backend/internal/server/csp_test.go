@@ -111,6 +111,51 @@ func TestServePolicyFollowsCustomScript(t *testing.T) {
 	}
 }
 
+// The legal pages of existing instances have style attributes.
+func TestServeAllowsInlineStylesOnlyOnInstancePages(t *testing.T) {
+	// Arrange
+	inst, webDir := scriptInstance(t)
+	if err := os.Remove(filepath.Join(inst.Dir, "site", site.CustomScriptFile)); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"impressum.html", "hilfe/index.html", "index.txt"} {
+		p := filepath.Join(inst.Dir, "site", filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(`<p style="color:red">x</p>`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := &Server{Instance: inst, WebDir: webDir, PublicDir: inst.Path("public"), Options: settings.SiteOptions{StaticPages: true}}
+	if err := s.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	h := s.Handler()
+
+	for path, inline := range map[string]bool{
+		"/": false, "/termine/": false, "/js/main.js": false, "/index.txt": false,
+		"/impressum.html": true, "/hilfe/": true,
+	} {
+		t.Run(path, func(t *testing.T) {
+			// Act
+			r := get(t, h, path)
+
+			// Assert
+			if r.StatusCode != 200 {
+				t.Fatalf("status %d", r.StatusCode)
+			}
+			csp := r.Header.Get("Content-Security-Policy")
+			if strings.Contains(csp, "style-src 'self' 'unsafe-inline'") != inline {
+				t.Errorf("Content-Security-Policy = %q, want inline styles %v", csp, inline)
+			}
+			if !strings.Contains(csp, "script-src 'self';") {
+				t.Errorf("Content-Security-Policy = %q, want scripts from the site only", csp)
+			}
+		})
+	}
+}
+
 func TestEmbedPageMayBeFramed(t *testing.T) {
 	// Arrange
 	inst, webDir := scriptInstance(t)

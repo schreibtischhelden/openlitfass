@@ -3,6 +3,7 @@ package site
 import (
 	"time"
 
+	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/openinghours"
 )
 
@@ -24,7 +25,10 @@ func eventJSONLD(e staticEvent, canonical string, loc *time.Location) map[string
 		"eventStatus":         status,
 		"eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
 	}
-	if e.EndTime != "" && e.EndTime > e.StartTime {
+	switch {
+	case model.EndsNextDay(e.StartTime, e.EndTime):
+		ld["endDate"] = isoDateTime(model.NextDay(e.Date), e.EndTime, loc)
+	case e.EndTime != "" && e.EndTime > e.StartTime:
 		ld["endDate"] = isoDateTime(e.Date, e.EndTime, loc)
 	}
 	if e.Description != "" {

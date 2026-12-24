@@ -55,7 +55,7 @@
 
 /* ---------- Clear buttons per filter row ----------
    Only visible while something is set in that row
-   (see syncFilterButtons in app.js). */
+   (see syncFilters in js/ui/filter-panel.js). */
 .search-bar { position: relative; }
 .search-bar input { padding-right: 48px; }
 .search-bar input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
@@ -157,7 +157,9 @@
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
-.toolbar .date-nav { border-bottom: 0; }
+/* One row of 36 px buttons: keeps its height while js/ui/toolbar.js has not
+   filled it yet, or the page would jump. */
+.toolbar .date-nav { border-bottom: 0; min-height: calc(36px + 2 * var(--space-2)); }
 
 /* Active filters: small icons between period and filter button, aligned
    to the right; what does not fit is cut off (the filter button shows the
@@ -247,7 +249,7 @@
 .fp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .fp-hint { margin: var(--space-2) 0 0; font-size: 0.78rem; color: var(--color-text-muted); }
 .fp-hint.is-error { color: var(--color-text); font-weight: 600; }
-.chip:disabled { cursor: progress; opacity: 0.6; }
+.chip[aria-disabled="true"] { cursor: progress; opacity: 0.6; }
 
 /* Header, search, toolbar and filter panel have one fixed width per screen
    size, independent of the view: full width below 900 px, above that up to

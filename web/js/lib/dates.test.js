@@ -1,0 +1,92 @@
+// Unit tests for lib/dates.js. Run with `scripts/check.sh js`.
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as D from "./dates.js";
+
+// 2026-12-23 is a Wednesday.
+const at = (time, day = "2026-12-23") => {
+  const [h, m] = time.split(":").map(Number);
+  const d = D.parseDate(day);
+  d.setHours(h, m);
+  return d;
+};
+
+test("iso and parseDate use local parts and are inverse", () => {
+  assert.equal(D.iso(new Date(2026, 0, 5, 23, 59)), "2026-01-05");
+  assert.equal(D.iso(D.parseDate("2026-03-29")), "2026-03-29");
+});
+
+test("addDays crosses months and years and keeps its argument", () => {
+  const d = D.parseDate("2026-12-31");
+  assert.equal(D.iso(D.addDays(d, 1)), "2027-01-01");
+  assert.equal(D.iso(D.addDays(d, -31)), "2026-11-30");
+  assert.equal(D.iso(d), "2026-12-31");
+});
+
+test("minutes reads a time and returns null for anything else", () => {
+  assert.equal(D.minutes("20:15"), 1215);
+  assert.equal(D.minutes("9:05"), 545);
+  for (const none of [undefined, "", "abends"]) assert.equal(D.minutes(none), null);
+});
+
+test("zonedNow returns the wall clock of the zone", () => {
+  const instant = new Date("2026-12-22T23:30:00Z");
+  const berlin = D.zonedNow("Europe/Berlin", instant);
+  assert.equal(D.iso(berlin), "2026-12-23");
+  assert.equal(D.minutesOfDay(berlin), 30);
+});
+
+test("zonedNow falls back to the device time for an unknown zone", () => {
+  const instant = new Date("2026-12-22T23:30:00Z");
+  assert.equal(D.zonedNow("Nirgendwo/Hier", instant), instant);
+});
+
+const day = "2026-12-23";
+for (const [name, ev, time, want] of [
+  ["another day", { date: "2026-12-24", startTime: "10:00" }, "10:30", ""],
+  ["all day", { date: day }, "03:00", "running"],
+  ["before the start", { date: day, startTime: "20:00" }, "19:59", ""],
+  ["at the start", { date: day, startTime: "20:00" }, "20:00", "running"],
+  ["without an end: two hours", { date: day, startTime: "10:00" }, "11:59", "running"],
+  ["without an end: over after two hours", { date: day, startTime: "10:00" }, "12:00", "ended"],
+  ["at the end", { date: day, startTime: "10:00", endTime: "11:00" }, "11:00", "ended"],
+  ["past midnight", { date: day, startTime: "22:00", endTime: "02:00" }, "23:59", "running"]
+]) {
+  test(`timeState: ${name}`, () => assert.equal(D.timeState(ev, at(time)), want));
+}
+
+test("longRunning returns running events that outlast the next one", () => {
+  const fair = { id: "fair", date: day, startTime: "10:00", endTime: "20:00" };
+  const short = { id: "short", date: day, startTime: "10:00", endTime: "13:00" };
+  const next = { id: "next", date: day, startTime: "14:00", endTime: "15:00" };
+  const cancelled = { ...fair, id: "off", cancelled: true };
+  const allDay = { id: "all", date: day };
+
+  assert.deepEqual(D.longRunning([allDay, fair, cancelled, short, next], at("12:00")).map((e) => e.id), ["all", "fair"]);
+  assert.deepEqual(D.longRunning([fair], at("12:00")), []);
+  assert.deepEqual(D.longRunning([fair, next], at("09:00")), []);
+});
+
+test("periodStart: a weekend starts on its Saturday, other periods on the day", () => {
+  assert.equal(D.periodStart("wochenende", "2026-12-23"), "2026-12-26");
+  assert.equal(D.periodStart("wochenende", "2026-12-26"), "2026-12-26");
+  assert.equal(D.periodStart("wochenende", "2026-12-27"), "2026-12-26");
+  assert.equal(D.periodStart("tag", "2026-12-27"), "2026-12-27");
+  assert.equal(D.periodStart("woche", "2026-12-27"), "2026-12-27");
+});
+
+for (const [name, period, anchor, today, want] of [
+  ["today by default", "tag", "", day, { start: day, from: day, to: day }],
+  ["an old anchor counts as today", "tag", "2026-01-01", day, { start: day, from: day, to: day }],
+  ["seven days from the anchor", "woche", "2026-12-30", day, { start: "2026-12-30", from: "2026-12-30", to: "2027-01-05" }],
+  ["on a Sunday the weekend shows from today", "wochenende", "", "2026-12-27", { start: "2026-12-26", from: "2026-12-27", to: "2026-12-27" }]
+]) {
+  test(`periodRange: ${name}`, () => assert.deepEqual(D.periodRange(period, anchor, today), want));
+}
+
+test("stepDay moves by the length of the period", () => {
+  const range = { start: "2026-12-26", from: "2026-12-27" };
+  assert.equal(D.stepDay("tag", { start: day, from: day }, 1), "2026-12-24");
+  assert.equal(D.stepDay("wochenende", range, 1), "2027-01-02");
+  assert.equal(D.stepDay("wochenende", range, -1), "2026-12-20");
+});

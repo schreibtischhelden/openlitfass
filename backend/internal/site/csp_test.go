@@ -2,6 +2,7 @@ package site
 
 import (
 	"html"
+	"html/template"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -18,9 +19,10 @@ func TestContentPolicies(t *testing.T) {
 		policy  func() string
 		script  string
 		connect string
+		style   string
 	}{
-		{"site only", ContentPolicy, "script-src 'self';", "connect-src 'self';"},
-		{"with custom script", ContentPolicyWithCustomScript, "script-src 'self' https:;", "connect-src 'self' https:;"},
+		{"site only", ContentPolicy, "script-src 'self';", "connect-src 'self';", "style-src 'self';"},
+		{"with custom script", ContentPolicyWithCustomScript, "script-src 'self' https:;", "connect-src 'self' https:;", "style-src 'self' 'unsafe-inline';"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -28,7 +30,7 @@ func TestContentPolicies(t *testing.T) {
 			got := tt.policy() + ";"
 
 			// Assert
-			for _, want := range []string{tt.script, tt.connect, "default-src 'self';", "object-src 'none';", "base-uri 'self';", "img-src 'self' data: https:;"} {
+			for _, want := range []string{tt.script, tt.connect, tt.style, "default-src 'self';", "object-src 'none';", "base-uri 'self';", "img-src 'self' data: https:;"} {
 				if !strings.Contains(got, want) {
 					t.Errorf("policy %q lacks %q", got, want)
 				}
@@ -39,6 +41,49 @@ func TestContentPolicies(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPagePolicyAllowsInlineStylesOnlyForTheLogo(t *testing.T) {
+	tests := []struct {
+		name   string
+		logo   template.HTML
+		inline bool
+	}{
+		{"attributes only", `<svg class="logo-mark" stroke-width="2"><path fill="none"/></svg>`, false},
+		{"style attribute", `<svg><path STYLE = "fill:red"/></svg>`, true},
+		{"style element", `<svg><style>path{fill:red}</style></svg>`, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := page{Logo: tt.logo}.CSP()
+			if strings.Contains(got, "style-src 'self' 'unsafe-inline'") != tt.inline {
+				t.Errorf("policy %q, want inline styles %v", got, tt.inline)
+			}
+		})
+	}
+}
+
+// Styles in the web files would be blocked by ContentPolicy.
+func TestWebFilesHaveNoInlineStyles(t *testing.T) {
+	webDir := filepath.Join("..", "..", "..", "web")
+	checked := 0
+	err := filepath.WalkDir(webDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || (filepath.Ext(p) != ".html" && filepath.Ext(p) != ".svg") {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		checked++
+		if m := inlineStyle.Find(b); m != nil {
+			t.Errorf("%s: inline style %q", p, m)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if checked < 5 {
+		t.Errorf("checked %d files, want index.html, the templates and the logo", checked)
 	}
 }
 

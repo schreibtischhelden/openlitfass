@@ -3,6 +3,7 @@ package site
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"openlitfass/backend/internal/model"
 )
@@ -90,6 +91,35 @@ func TestPriceTextAndOffers(t *testing.T) {
 			}
 			if free := ld["isAccessibleForFree"] == true; free != tt.price.Free {
 				t.Errorf("isAccessibleForFree = %v, want %v", free, tt.price.Free)
+			}
+		})
+	}
+}
+
+func TestEventJSONLDEndDate(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, date, start, end string
+		want                   any // nil = no endDate
+	}{
+		{"same day", "2026-12-20", "19:00", "21:00", "2026-12-20T21:00:00+01:00"},
+		{"past midnight at the end of the year", "2026-12-31", "22:00", "02:00", "2027-01-01T02:00:00+01:00"},
+		{"spring clock change", "2027-03-27", "22:00", "04:00", "2027-03-28T04:00:00+02:00"},
+		{"autumn clock change", "2027-10-30", "22:00", "04:00", "2027-10-31T04:00:00+01:00"},
+		{"end equals start", "2026-12-20", "22:00", "22:00", nil},
+		{"no end", "2026-12-20", "22:00", "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ev := model.Event{Title: "a", Date: tt.date, StartTime: tt.start, EndTime: tt.end}
+
+			ld := eventJSONLD(staticEvent{Event: ev}, "", berlin)
+
+			if ld["endDate"] != tt.want {
+				t.Errorf("endDate = %v, want %v", ld["endDate"], tt.want)
 			}
 		})
 	}

@@ -9,13 +9,13 @@
   margin: calc(-1 * var(--space-2)) 0 var(--space-3);
 }
 /* Horizontal swiping pages: through the events in the detail view, through
-   the periods in the list (app.js bindSwipe). Zooming stays possible; when
+   the periods in the list (js/ui/swipe.js). Zooming stays possible; when
    zoomed in (.is-zoomed), swiping pans the visible area again. The view
    shifted while swiping produces no horizontal scrollbar. */
 #viewList, .view.detail { touch-action: pan-y pinch-zoom; }
 .is-zoomed #viewList, .is-zoomed .view.detail { touch-action: auto; }
 .content:has(> .is-sliding) { overflow-x: clip; }
-.detail__actions { display: flex; align-items: center; gap: var(--space-1); }
+.detail__actions, .detail__paging { display: flex; align-items: center; gap: var(--space-1); }
 .detail__nav { color: var(--color-primary-text); }
 .detail__nav:disabled { color: var(--color-text-muted); opacity: 0.4; cursor: default; background: transparent; }
 .detail__back { display: inline-flex; align-items: center; gap: 4px; padding: 6px 8px 6px 0; border: none; background: none; color: var(--color-primary-text); font-weight: 600; cursor: pointer; }
@@ -103,18 +103,19 @@
 .is-wide .view.places { max-width: 1960px; }
 .is-wide #viewPlace { max-width: 760px; margin-left: auto; margin-right: auto; }
 
-/* ---------- Event image (js/image.js) ----------
+/* ---------- Event image (js/ui/image.js) ----------
    A button first (setting "images"), then the image from the source. */
 .event-image { margin: 0 0 var(--space-4); max-width: 720px; }
 .event-image img {
   display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain;
+  aspect-ratio: auto 3 / 2; /* reserved until the real size is known */
   border: 1px solid var(--color-border); border-radius: var(--radius-s); background: var(--color-surface);
 }
 .event-image__load svg { width: 18px; height: 18px; }
 .event-image__note { margin: var(--space-1) 0 0; font-size: 0.8rem; color: var(--color-text-muted); }
 .event-image__credit { margin: 2px 0 0; font-size: 0.75rem; color: var(--color-text-muted); text-align: right; }
 
-/* ---------- Map snippet (js/map.js) ----------
+/* ---------- Map snippet (js/ui/map.js) ----------
    A button first; after the click 5 x 3 OSM tiles with the point in the
    middle; the frame crops them. */
 .map-snippet { margin: 0 0 var(--space-4); max-width: 720px; }

@@ -2,10 +2,10 @@
 
 ## Supported versions
 
-Security fixes go into `main` and the next release. The container image
-`ghcr.io/schreibtischhelden/openlitfass:latest` is rebuilt from `main`, so
-instances on `:latest` receive fixes automatically; instances pinned to a
-version tag should move to the newest release.
+Security fixes go into `main` and the next release. The container image tags
+`latest` and `x.y` of `ghcr.io/schreibtischhelden/openlitfass` change only with
+a release; `main` and `edge` follow `main`. Instances pinned to a version tag
+should move to the newest release.
 
 ## Reporting a vulnerability
 

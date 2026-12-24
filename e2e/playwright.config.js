@@ -12,8 +12,7 @@ export default defineConfig({
   fullyParallel: true,
   reporter: ci ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
-    // "localhost", not 127.0.0.1: the app registers its service worker only
-    // on https or localhost.
+    // The service worker needs a secure context: https or this machine.
     baseURL: process.env.BASE_URL || 'http://localhost:8080',
     locale: 'de-DE',
     timezoneId: 'Europe/Berlin',

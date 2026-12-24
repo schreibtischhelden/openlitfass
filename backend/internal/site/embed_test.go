@@ -62,7 +62,7 @@ func TestBuildEmbed(t *testing.T) {
 		`<title>Termine – Testkiez</title>`,
 		`<meta name="robots" content="noindex">`,
 		`<base target="_blank">`,
-		`<script src="js/embed.js" defer></script>`,
+		`<script type="module" src="js/embed.js"></script>`,
 		`Film &lt;am&gt; Hof`,
 		`data-kategorie="Kino|Kultur" data-ort="hof" data-ortname="KINO Hof"`,
 		`data-kategorie="Markt" data-ort="" data-ortname="Platz"`,
@@ -162,7 +162,7 @@ func TestBuildEmbedSubscribeLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := readFile(t, filepath.Join(out, EmbedFile))
-	m := regexp.MustCompile(`<a class="embed-subscribe" id="embedSubscribe" href="([^"]*)" data-kategorien="([^"]*)" data-orte="([^"]*)">Alle Termine abonnieren</a>`).FindStringSubmatch(page)
+	m := regexp.MustCompile(`<a class="embed-subscribe" id="embedSubscribe" href="([^"]*)" data-kategorien="([^"]*)" data-orte="([^"]*)" data-filtered-label="Diese Termine abonnieren">Alle Termine abonnieren</a>`).FindStringSubmatch(page)
 	if m == nil {
 		t.Fatalf("embed.html lacks the subscribe link")
 	}

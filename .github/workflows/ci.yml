@@ -1,7 +1,7 @@
 name: CI
 
-# Checks the Go backend and lints and unit-tests the front end on every push
-# and pull request. Every step calls
+# Checks the Go backend and lints, type-checks and unit-tests the front end on
+# every push and pull request. Every step calls
 # scripts/check.sh, which runs the tools in pinned Docker images - the same
 # command works locally, so a green local run means a green CI run.
 # What has been verified beyond CI: https://docs.openlitfass.org/?page=development#verified-against-real-sources
@@ -14,6 +14,19 @@ permissions:
   contents: read
 
 jobs:
+  # A job of its own: it installs npm packages (e2e/package-lock.json), which
+  # the Go job does not need.
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: front-end type check
+        run: scripts/check.sh types
+
   go:
     runs-on: ubuntu-latest
     env:
