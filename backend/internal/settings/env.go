@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -93,6 +94,9 @@ type Settings struct {
 	// Conflicts are the OL_ variables that differ from a value set in
 	// instance.json (the variable wins); see LogConflicts.
 	Conflicts []Conflict
+	// OddContacts names the places whose User-Agent contact is neither a URL
+	// nor a mailto: address; see LogOddContacts.
+	OddContacts []string
 }
 
 // Endpoints names the monitoring endpoints serve leaves out. The zero
@@ -205,6 +209,7 @@ func Resolve(c instance.Config, f Flags) (Settings, error) {
 		return Settings{}, err
 	}
 	s.Conflicts = r.conflicts
+	s.OddContacts = oddContacts(c)
 	return s, nil
 }
 
@@ -303,6 +308,26 @@ func resolveFetch(r *resolver, c instance.Config, file fileValues, s *Settings) 
 		key: "maxEventsPerSource", file: file.maxEvents,
 		def: Setting[int]{Value: sources.DefaultMaxEventsPerSource, Source: "default"},
 	})
+}
+
+// contactForm is what openlitfass-configui accepts as userAgentContact;
+// \p{Z} and U+FEFF are what \s covers there beyond ASCII.
+var contactForm = regexp.MustCompile(`(?i)^(https?://|mailto:)[^\s\p{Z}\x{feff}()]+$`)
+
+// oddContacts lists the places with a contact that is not of contactForm.
+// The contact is sent all the same: it is free text to the core. baseUrl is
+// not looked at, as the config UI does not check it either.
+func oddContacts(c instance.Config) []string {
+	var odd []string
+	for _, v := range []struct{ source, value string }{
+		{EnvUserAgentContact, os.Getenv(EnvUserAgentContact)},
+		{"instance.json userAgentContact", c.UserAgentContact},
+	} {
+		if s := strings.TrimSpace(v.value); s != "" && !contactForm.MatchString(s) {
+			odd = append(odd, v.source)
+		}
+	}
+	return odd
 }
 
 // resolveMonitoring resolves the connection limits and the monitoring

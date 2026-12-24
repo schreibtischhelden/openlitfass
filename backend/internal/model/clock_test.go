@@ -83,3 +83,39 @@ func TestClockFrozen(t *testing.T) {
 		t.Errorf("frozen clock moved: %v, %v (%d calls)", a, b, calls)
 	}
 }
+
+func TestEndsNextDay(t *testing.T) {
+	cases := []struct {
+		start, end string
+		want       bool
+	}{
+		{"22:00", "02:00", true},
+		{"20:00", "00:00", true},
+		{"22:00", "22:00", false},
+		{"20:00", "22:00", false},
+		{"", "02:00", false},
+		{"22:00", "", false},
+		{"22:00", "26:00", false},
+	}
+	for _, tc := range cases {
+		if got := EndsNextDay(tc.start, tc.end); got != tc.want {
+			t.Errorf("EndsNextDay(%q, %q) = %v, want %v", tc.start, tc.end, got, tc.want)
+		}
+	}
+}
+
+func TestEndClock(t *testing.T) {
+	cases := []struct {
+		name, endDate, endTime, want string
+	}{
+		{"same day", "2026-12-31", "23:00", "23:00"},
+		{"past midnight", "2027-01-01", "02:00", "02:00"},
+		{"later time days later", "2027-01-03", "23:00", "23:00"},
+		{"earlier time days later", "2027-01-03", "18:00", ""},
+	}
+	for _, tc := range cases {
+		if got := EndClock("2026-12-31", "22:00", tc.endDate, tc.endTime); got != tc.want {
+			t.Errorf("%s: EndClock = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

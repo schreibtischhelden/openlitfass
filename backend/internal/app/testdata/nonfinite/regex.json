@@ -1,0 +1,8 @@
+[
+  {"id":"x0","title":"regex 9","start":"2030-06-20 13:00","text":"Eintritt: 9 €"},
+  {"id":"x1","title":"regex NaN","start":"2030-06-20 13:00","text":"Eintritt: NaN €"},
+  {"id":"x2","title":"regex Inf","start":"2030-06-20 13:00","text":"Eintritt: Inf €"},
+  {"id":"x3","title":"regex -Inf","start":"2030-06-20 13:00","text":"Eintritt: -Inf €"},
+  {"id":"x4","title":"regex +Infinity","start":"2030-06-20 13:00","text":"Eintritt: +Infinity €"},
+  {"id":"x5","title":"regex 1e999","start":"2030-06-20 13:00","text":"Eintritt: 1e999 €"}
+]

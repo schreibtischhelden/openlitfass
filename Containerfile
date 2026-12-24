@@ -52,7 +52,7 @@ RUN cd /out && for cmd in fetch build-site serve; do ln -s openlitfass "$cmd"; d
 # apk upgrade: the base image is rebuilt only now and then, so security
 # fixes for its own packages (busybox, OpenSSL, ...) would otherwise only
 # arrive with the next alpine release.
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 # The directory, not its files: that keeps the symlinks.
 COPY --from=build /out/ /usr/local/bin/

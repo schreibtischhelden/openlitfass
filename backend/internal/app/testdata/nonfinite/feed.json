@@ -1,0 +1,10 @@
+[
+  {"id":"good","title":"json good","start":"2030-06-20 10:00","price":12.5},
+  {"id":"token","title":"json token 1e999","start":"2030-06-20 10:00","price":1e999},
+  {"id":"neg-token","title":"json token -1e999","start":"2030-06-20 10:00","price":-1e999},
+  {"id":"nan","title":"json string NaN","start":"2030-06-20 10:00","price":"NaN"},
+  {"id":"inf","title":"json string Inf","start":"2030-06-20 10:00","price":"Inf"},
+  {"id":"neg-inf","title":"json string -Inf","start":"2030-06-20 10:00","price":"-Inf"},
+  {"id":"infinity","title":"json string +Infinity","start":"2030-06-20 10:00","price":"+Infinity"},
+  {"id":"overflow","title":"json string 1e999","start":"2030-06-20 10:00","price":"1e999"}
+]

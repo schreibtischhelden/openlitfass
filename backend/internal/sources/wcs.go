@@ -144,12 +144,14 @@ func parseWCS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([
 		date, startTime := clk.LocalParts(start)
 		endTime := ""
 		if end, err := parseWCSLocal(e.End, clk.Loc); err == nil {
-			_, endTime = clk.LocalParts(end)
+			var endDate string
+			endDate, endTime = clk.LocalParts(end)
+			endTime = model.EndClock(date, startTime, endDate, endTime)
 		}
 
 		category := ""
 		if len(e.Terms.WcsType) > 0 {
-			category = e.Terms.WcsType[0].Name
+			category = textclean.CleanText(e.Terms.WcsType[0].Name)
 			if mapped, ok := cfg.CategoryMap[e.Terms.WcsType[0].Slug]; ok {
 				category = mapped
 			}
@@ -157,21 +159,22 @@ func parseWCS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([
 
 		room := ""
 		if len(e.Terms.WcsRoom) > 0 {
-			room = e.Terms.WcsRoom[0].Name
+			room = textclean.CleanText(e.Terms.WcsRoom[0].Name)
 		}
 		location := wcsLocation(cfg.LocationDefault, room)
 
 		events = append(events, model.Event{
-			Title:       e.Title,
+			Title:       textclean.CleanText(e.Title),
 			Description: textclean.CleanMultiline(e.Excerpt),
 			Category:    category,
 			Date:        date,
 			StartTime:   startTime,
 			EndTime:     endTime,
 			Location:    location,
-			Price:       model.Price{Free: true, Amount: nil},
-			Organizer:   cfg.Organizer,
-			URL:         e.Permalink,
+			// Unknown: the plugin's API exposes no price.
+			Price:     model.Price{},
+			Organizer: cfg.Organizer,
+			URL:       wcsLink(cfg.URL, e.Permalink),
 			// The plugin's API exposes no per-event signal for either of
 			// these, so both are always false here - a known limitation,
 			// not a claim that no wcs class ever requires booking. Revisit
@@ -190,6 +193,25 @@ func parseWCS(body []byte, cfg config.Source, clk model.Clock, maxEvents int) ([
 		})
 	}
 	return events, nil
+}
+
+// wcsLink is the event's link: permalink, resolved against the site's URL if
+// it is relative (as the html source does for href), and kept only if
+// textclean.SafeLinkOrMailto accepts it.
+func wcsLink(siteURL, permalink string) string {
+	permalink = strings.TrimSpace(permalink)
+	if permalink == "" {
+		return "" // resolving "" would link every such event to the site
+	}
+	base, err := url.Parse(strings.TrimSuffix(siteURL, "/") + "/")
+	if err != nil {
+		return ""
+	}
+	u, err := base.Parse(permalink)
+	if err != nil {
+		return ""
+	}
+	return textclean.SafeLinkOrMailto(u.String())
 }
 
 // wcsLocation builds the event location from locationDefault ("Venue,

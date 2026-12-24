@@ -1,12 +1,16 @@
 package writer
 
 import (
+	"math"
+	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 
+	"openlitfass/backend/internal/categories"
 	"openlitfass/backend/internal/merge"
 	"openlitfass/backend/internal/model"
 )
@@ -205,5 +209,59 @@ func TestWriteKeepsIDsWhenTheFuzzyMergeWinnerChanges(t *testing.T) {
 	}
 	if back.ID != venueID || strings.Join(back.Aliases, ",") != aggID {
 		t.Errorf("winner back: id %s aliases %v", back.ID, back.Aliases)
+	}
+}
+
+func TestWriteAssignsFallbackCategoryAfterTheMerge(t *testing.T) {
+	// Arrange: an event only the preferred source has without a category,
+	// and one no source gives a category.
+	cfg := categories.Config{Fallback: "Sonstiges"}
+	both := ev("venue", "Lesung", "2030-12-20", "19:00")
+	other := ev("aggregator", "Lesung", "2030-12-20", "19:00")
+	other.Category, other.Categories = "Kultur", []string{"Kultur"}
+	bare := ev("venue", "Treffen", "2030-12-21", "19:00")
+	events := []model.Event{both, other, bare}
+	path := filepath.Join(t.TempDir(), "events.json")
+	priority := map[string]int{"venue": 1}
+	without, err := WriteWith(path, slices.Clone(events), Options{Priority: priority})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	got, err := WriteWith(path, events, Options{Priority: priority, Categories: cfg})
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Category != "Kultur" || got[1].Category != "Sonstiges" || got[1].Categories != nil {
+		t.Fatalf("events = %+v", got)
+	}
+	if without[1].Category != "" || got[0].ID != without[0].ID || got[1].ID != without[1].ID {
+		t.Errorf("without a fallback the category stays empty and ids are the same: %+v", without)
+	}
+}
+
+// The second line of defence behind the mapping (#367): the file is encoded in
+// full before anything is written, so a value JSON cannot hold leaves the last
+// events.json as it was.
+func TestWriteKeepsFileWhenEncodingFails(t *testing.T) {
+	// Arrange
+	path := filepath.Join(t.TempDir(), "events.json")
+	if err := os.WriteFile(path, []byte("previous"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	amount := math.NaN()
+	events := []model.Event{{Title: "x", Date: "2030-06-20", Price: model.Price{Amount: &amount}}}
+
+	// Act
+	_, err := Write(path, events, "", nil)
+
+	// Assert
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "previous" {
+		t.Errorf("events.json = %q, %v, want it unchanged", data, err)
 	}
 }

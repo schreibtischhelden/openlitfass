@@ -56,7 +56,7 @@ function renderResultCount(events, noCoords) {
  * @param {Date} now
  */
 function headHtml(day, events, now) {
-  const heading = html`<h2 class="day-heading">${dayHeading(day, now)}</h2>`;
+  const heading = html`<h2 class="day-heading" data-day="${day}">${dayHeading(day, now)}</h2>`;
   const long = day === iso(now) ? longRunning(events, now) : [];
   return long.length ? html`<div class="day-sticky">${heading}${longStripHtml(long)}</div>` : heading;
 }
@@ -111,6 +111,19 @@ export function renderList() {
   updateColumns(days.size || 1);
   updateLongStrip();
   renderEmpty(events.length === 0);
+}
+
+/**
+ * @returns {HTMLElement} Where to go on in a list drawn for other days or
+ *   filters: the heading of the day at the top of the screen; without events
+ *   the message, otherwise the heading of the view.
+ */
+export function listStart() {
+  if (!el.empty.hidden) return el.empty;
+  const covered = el.header.offsetHeight + (el.toolbar.hidden ? 0 : el.toolbar.offsetHeight);
+  const groups = /** @type {NodeListOf<HTMLElement>} */ (el.groups.querySelectorAll(".day-group"));
+  const group = [...groups].find((day) => day.getBoundingClientRect().bottom > covered);
+  return group?.querySelector("h2") ?? el.listHeading;
 }
 
 // Runs a change of the list; the focused control keeps the focus and its

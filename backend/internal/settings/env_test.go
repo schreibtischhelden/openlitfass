@@ -2,6 +2,8 @@ package settings
 
 import (
 	"bytes"
+	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -175,6 +177,44 @@ func TestResolveUserAgentContact(t *testing.T) {
 			// Assert
 			if got.Value != tt.want || got.Source != tt.wantSource {
 				t.Errorf("UserAgentContact = %q from %q, want %q from %q", got.Value, got.Source, tt.want, tt.wantSource)
+			}
+		})
+	}
+}
+
+func TestResolveNamesOddUserAgentContacts(t *testing.T) {
+	const fromFile = "instance.json userAgentContact"
+	tests := []struct {
+		name string
+		env  string
+		cfg  instance.Config
+		want []string
+	}{
+		{"URL and mailto", "HTTPS://example.org/a?b=1", instance.Config{UserAgentContact: " mailto:a@example.org "}, nil},
+		{"baseUrl is not looked at", "", instance.Config{BaseURL: "example.org"}, nil},
+		{"browser token", "Mozilla/5.0 (X11)", instance.Config{}, []string{EnvUserAgentContact}},
+		{"URL with a space", "", instance.Config{UserAgentContact: "https://example.org x"}, []string{fromFile}},
+		{"no-break space", "", instance.Config{UserAgentContact: "https://example.org/\u00a0x"}, []string{fromFile}},
+		{"brackets", "", instance.Config{UserAgentContact: "https://example.org/(x)"}, []string{fromFile}},
+		{"both", "a@example.org", instance.Config{UserAgentContact: "javascript:alert"}, []string{EnvUserAgentContact, fromFile}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			clearSettingsEnv(t)
+			t.Setenv(EnvUserAgentContact, tt.env)
+			var buf bytes.Buffer
+
+			// Act
+			s := mustResolve(t, tt.cfg, Flags{})
+			s.LogOddContacts(slog.New(slog.NewTextHandler(&buf, nil)))
+
+			// Assert
+			if !slices.Equal(s.OddContacts, tt.want) {
+				t.Errorf("OddContacts = %q, want %q", s.OddContacts, tt.want)
+			}
+			if n := strings.Count(buf.String(), "level=WARN"); n != len(tt.want) {
+				t.Errorf("log %q has %d warnings, want %d", buf.String(), n, len(tt.want))
 			}
 		})
 	}

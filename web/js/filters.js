@@ -5,11 +5,12 @@ import { toggleCategory } from "./lib/filter.js";
 import { debounce } from "./lib/search.js";
 import { $, currentRange, el, nextEventAfterRange, state, todayISO } from "./state.js";
 import { syncFilters, toggleFilterPanel } from "./ui/filter-panel.js";
+import { moveLostFocus } from "./ui/focus.js";
 import { measureSticky, scrollToNow } from "./ui/layout.js";
 import { Near } from "./ui/near.js";
 import { Suggest } from "./ui/suggest.js";
 import { syncToolbar } from "./ui/toolbar.js";
-import { refreshList, renderList } from "./views/list.js";
+import { listStart, refreshList, renderList } from "./views/list.js";
 
 /** @typedef {import("./lib/filter.js").Attribute} Attribute */
 
@@ -38,10 +39,44 @@ export function refreshShownList() {
   if (isListView() && !searchRedraw.pending()) refreshList();
 }
 
+const activeFilterButtons = () => /** @type {HTMLElement[]} */ ([...el.activeFilters.querySelectorAll(".active-filter")]);
+
+// Where the focus goes on when the control used is gone afterwards. Looked up
+// before the change: then the control is still in its place.
+/**
+ * @param {Element} control
+ * @returns {() => HTMLElement | null}
+ */
+function successorOf(control) {
+  // A chosen filter of the toolbar: the one that took its place.
+  const position = activeFilterButtons().indexOf(/** @type {HTMLElement} */ (control));
+  if (position >= 0) {
+    return () => {
+      const left = activeFilterButtons();
+      return left[position] ?? left.at(-1) ?? el.filterToggle;
+    };
+  }
+  // "Früher" and "zurück zu heute" end at today, where only "Später" goes on.
+  if (el.dateNav.contains(control)) return () => el.dateNav.querySelector('[data-step="1"]');
+  // "zurücksetzen" of a group: its first choice.
+  if (el.filterPanel.contains(control)) {
+    const group = control.closest(".fp-group");
+    return () => group?.querySelector(".chip") ?? null;
+  }
+  return el.viewList.contains(control) ? listStart : () => null;
+}
+
+/** @param {() => void} change */
+function redraw(change) {
+  moveLostFocus(change, successorOf(document.activeElement ?? document.body));
+}
+
 function applyFilters({ scroll = true } = {}) {
-  syncFilters();
-  showList();
-  if (scroll) scrollToNow();
+  redraw(() => {
+    syncFilters();
+    showList();
+    if (scroll) scrollToNow();
+  });
 }
 
 const near = new Near(() => applyFilters({ scroll: false }));
@@ -63,9 +98,11 @@ export function setRange(period, day) {
   // Today is kept as "", or yesterday would still count as today after midnight.
   state.anchor = isDefault ? "" : start;
   history.replaceState(null, "", isDefault ? location.pathname + location.search : `#${period}/${start}`);
-  syncToolbar();
-  showList();
-  scrollToNow();
+  redraw(() => {
+    syncToolbar();
+    showList();
+    scrollToNow();
+  });
 }
 
 /**
@@ -215,6 +252,6 @@ export function bindFilters() {
     if (id && Object.hasOwn(LIST_BUTTONS, id)) LIST_BUTTONS[/** @type {keyof typeof LIST_BUTTONS} */ (id)]();
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !el.filterPanel.hidden) toggleFilterPanel(false);
+    if (e.key === "Escape" && !el.filterPanel.hidden) moveLostFocus(() => toggleFilterPanel(false), () => el.filterToggle);
   });
 }

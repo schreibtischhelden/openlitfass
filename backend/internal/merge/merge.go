@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -146,10 +147,27 @@ func mergeCluster(cluster []model.Event) model.Event {
 		m.Sources = append(m.Sources, e.Source.Name)
 	}
 	for _, e := range cluster[1:] {
+		takeInboxID(&m, e)
 		fillGaps(&m, e)
 		m.Aliases = append(m.Aliases, e.Aliases...)
 	}
 	return m
+}
+
+// takeInboxID gives m the id of e if e is or contains an inbox event, also
+// when another source wins the merge: the id from the file name is the one
+// that does not change. The id m would have had stays as an alias.
+func takeInboxID(m *model.Event, e model.Event) {
+	if e.ID == "" || e.ID == m.ID || !hasInbox(e) {
+		return
+	}
+	m.Aliases = append(m.Aliases, publicID(*m))
+	m.ID = e.ID
+}
+
+// hasInbox reports whether e is an inbox event or was merged with one.
+func hasInbox(e model.Event) bool {
+	return e.Source.Name == "inbox" || slices.Contains(e.Sources, "inbox")
 }
 
 // fillGaps fills m's empty fields from e. Imported stays only if every

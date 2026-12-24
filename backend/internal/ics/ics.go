@@ -146,8 +146,14 @@ func writeEvent(w *lineWriter, c Calendar, it item, stamp string) {
 		w.line("DTEND;VALUE=DATE:" + icsDate(nextDay(last)))
 	case start != "":
 		w.line("DTSTART;TZID=" + tz + ":" + icsDate(e.Date) + "T" + icsClock(start))
-		if end != "" && end > start {
-			w.line("DTEND;TZID=" + tz + ":" + icsDate(e.Date) + "T" + icsClock(end))
+		// DTEND must be later than DTSTART; without one the event ends
+		// when it starts.
+		if end != "" && end != start {
+			day := e.Date
+			if model.EndsNextDay(start, end) {
+				day = nextDay(day)
+			}
+			w.line("DTEND;TZID=" + tz + ":" + icsDate(day) + "T" + icsClock(end))
 		}
 	default:
 		w.line("DTSTART;VALUE=DATE:" + icsDate(e.Date))
@@ -280,7 +286,7 @@ func parseDate(d string) time.Time {
 	return t
 }
 
-func nextDay(d string) string { return parseDate(d).AddDate(0, 0, 1).Format("2006-01-02") }
+func nextDay(d string) string { return model.NextDay(d) }
 
 func daysBetween(a, b string) int { return int(parseDate(b).Sub(parseDate(a)).Hours()/24 + 0.5) }
 

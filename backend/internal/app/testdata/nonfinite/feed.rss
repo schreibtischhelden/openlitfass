@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>t</title>
+  <item><guid>r0</guid><title>rss 7</title><start>2030-06-20 11:00</start><price>7</price></item>
+  <item><guid>r1</guid><title>rss NaN</title><start>2030-06-20 11:00</start><price>NaN</price></item>
+  <item><guid>r2</guid><title>rss Inf</title><start>2030-06-20 11:00</start><price>Inf</price></item>
+  <item><guid>r3</guid><title>rss -Inf</title><start>2030-06-20 11:00</start><price>-Inf</price></item>
+  <item><guid>r4</guid><title>rss +Infinity</title><start>2030-06-20 11:00</start><price>+Infinity</price></item>
+  <item><guid>r5</guid><title>rss 1e999</title><start>2030-06-20 11:00</start><price>1e999</price></item>
+</channel></rss>
