@@ -25,8 +25,12 @@ test.describe('on a phone', () => {
   test('the sheet lies over the list and leaves it in its place', async ({ page }) => {
     const top = () => page.locator('#eventGroups').evaluate((groups) => groups.getBoundingClientRect().top);
     const opened = await top();
+    // It slides in: measure once it has arrived.
+    await expect.poll(async () => {
+      const { y, height } = await sheet(page).boundingBox();
+      return Math.round(y + height);
+    }).toBe(PHONE.height);
     const box = await sheet(page).boundingBox();
-    expect(Math.round(box.y + box.height)).toBe(PHONE.height);
     expect(box.y).toBeGreaterThan(PHONE.height * 0.1);
     await sheet(page).getByRole('button', { name: t('common.close') }).click();
     await expect(sheet(page)).toBeHidden();
