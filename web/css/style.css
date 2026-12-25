@@ -323,7 +323,7 @@ button { font: inherit; }
   gap: var(--space-1);
   font-size: var(--text-xs);
   font-weight: 700;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .category-label svg { width: 14px; height: 14px; }
 
@@ -373,7 +373,8 @@ button { font: inherit; }
 /* ---------- Abgesagte Termine ----------
    Bleiben sichtbar, sind aber eindeutig markiert: Text-Etikett (nicht nur
    Farbe, für Screenreader und Farbfehlsichtige), durchgestrichener Titel,
-   gedämpfte Karte. Farben aus den Danger-Tokens (tokens.css). */
+   Karte auf dem Seitengrund. Die Uhrzeit bleibt normal. Farben aus den
+   Danger-Tokens (tokens.css). */
 .cancelled-badge {
   display: inline-block;
   margin-right: var(--space-2);
@@ -394,19 +395,17 @@ button { font: inherit; }
   text-decoration-thickness: 2px;
   color: var(--color-text-muted);
 }
-.event-card--cancelled .event-card__time,
-.event-card--cancelled .category-label { opacity: 0.7; }
 
 /* ---------- Ausverkaufte Termine ----------
-   Finden statt, nur ohne Karten: Etikett in Warnfarbe, Karte bleibt sonst
+   Finden statt, nur ohne Karten: Etikett wie bei Absagen, Karte bleibt sonst
    unverändert. */
 .soldout-badge {
   display: inline-block;
   margin-right: var(--space-2);
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--color-warning-500);
-  color: var(--color-warning-text-on-500);
+  background: var(--color-danger-500);
+  color: var(--color-danger-text-on-500);
   font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -425,3 +424,17 @@ button { font: inherit; }
 .static-page .site-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-4); }
 .static-back { margin: 0 0 var(--space-3); }
 .static-more { margin: var(--space-4) 0; text-align: center; }
+
+/* ---------- Forced colours (e.g. contrast themes of Windows) ----------
+   The system replaces the colours and drops shadows and fills. What is selected
+   or has the focus gets a border in the system's selection colour, a badge its
+   outline; the parts of the app are in the other stylesheets. */
+@media (forced-colors: active) {
+  /* Stronger than the dark mode in tokens.css and in instance themes. */
+  :root:root:root { --focus-ring: Highlight; --color-disabled: GrayText; }
+  .app-header :focus-visible { outline-color: Highlight; }
+  /* Transparent borders would show. */
+  .app-nav__item { border: solid Canvas; border-width: 3px 0; }
+  .app-nav__item.is-active { border-bottom-color: Highlight; }
+  .cancelled-badge, .soldout-badge { border: 1px solid; }
+}

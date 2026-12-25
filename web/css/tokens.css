@@ -59,10 +59,12 @@
   --color-neutral-600: #BDBDBB;
   --color-neutral-900: #1C1C1B;
 
-  /* Accent (price, active filters, highlights) */
+  /* Accent: controls and selection. An instance should choose one that differs
+     from the state colours below. */
   --color-accent-500: #B4532A;
 
-  /* States */
+  /* States, independent of the accent: success = running, danger = cancelled
+     and sold out, warning = needs attention. Always with a text or an icon. */
   --color-success-100: #E2EBE4;
   --color-success-500: #4B8058;
   --color-success-text-on-500: #FFFFFF;
@@ -93,10 +95,18 @@
   --color-text: #232323;
   --color-text-muted: #6b6b6b;
   --color-border: #e4e2db;
+  /* Ended events: solid colours that step back, never opacity. */
+  --color-surface-ended: color-mix(in srgb, var(--color-bg) 97%, #000000);
+  --color-text-ended: var(--color-text-muted);
+  /* Text, icon and border of a control that cannot be used at the moment. */
+  --color-disabled: color-mix(in srgb, var(--color-text-muted) 80%, var(--color-surface));
   --color-primary: var(--color-primary-500);
   --color-primary-mid: var(--color-primary-700);
   --color-primary-light: var(--color-primary-50);
-  --color-accent: var(--color-accent-500);
+  --color-accent: var(--color-accent-500);  /* fills, with --color-on-accent on them */
+  /* Text and icons in the accent colour, 4.5:1 on the page and every card.
+     Follows the accent of the instance; darker in light, lighter in dark mode. */
+  --color-accent-text: color-mix(in srgb, var(--color-accent-500) 90%, #000000);
   /* Text and icons in the brand colour on a surface. Separate from
      --color-primary, which stays dark in dark mode (header background). */
   --color-primary-text: var(--accent-primary);
@@ -138,6 +148,10 @@
     --color-text: var(--text-primary);
     --color-text-muted: var(--text-secondary);
     --color-border: var(--border-color);
+    --color-surface-ended: color-mix(in srgb, var(--color-bg) 75%, #000000);
+    --color-disabled: color-mix(in srgb, var(--color-text-muted) 65%, var(--color-surface));
+    --color-accent-text: color-mix(in srgb, var(--color-accent-500) 60%, #ffffff);
+    --color-map-pin-outline: var(--color-primary-900);
     --color-danger-surface: #3a1d1a;
     --color-on-danger-surface: #f5dfdd;
   }
@@ -159,6 +173,10 @@
   --color-text: var(--text-primary);
   --color-text-muted: var(--text-secondary);
   --color-border: var(--border-color);
+  --color-surface-ended: color-mix(in srgb, var(--color-bg) 75%, #000000);
+  --color-disabled: color-mix(in srgb, var(--color-text-muted) 65%, var(--color-surface));
+  --color-accent-text: color-mix(in srgb, var(--color-accent-500) 60%, #ffffff);
+  --color-map-pin-outline: var(--color-primary-900);
   --color-danger-surface: #3a1d1a;
   --color-on-danger-surface: #f5dfdd;
 }

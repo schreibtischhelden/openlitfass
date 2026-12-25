@@ -25,7 +25,7 @@
   cursor: pointer;
 }
 .filter-toggle svg { width: 20px; height: 20px; }
-.filter-toggle.has-filters { border-color: var(--color-accent); color: var(--color-accent); }
+.filter-toggle.has-filters { border-color: currentColor; color: var(--color-accent-text); }
 .filter-toggle .badge {
   position: absolute;
   top: calc(-1 * var(--space-2));
@@ -43,7 +43,7 @@
 .fp-chips, .fp-fold { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .fp-hint { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .fp-hint.is-error { color: var(--color-text); font-weight: 600; }
-.chip[aria-disabled="true"] { cursor: progress; opacity: 0.6; }
+.chip[aria-disabled="true"]:not(.is-active) { border-style: dashed; color: var(--color-disabled); cursor: progress; }
 
 /* What a button with an arrow unfolds: a block of its own below its row. */
 .fp-fold { flex: 1 0 100%; }
