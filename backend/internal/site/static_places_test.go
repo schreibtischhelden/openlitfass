@@ -2,6 +2,7 @@ package site
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -262,5 +263,42 @@ func TestNavigationEntryForPlaces(t *testing.T) {
 				t.Errorf("navigation entry visible: %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// Coordinates that fetch found for the address of a place put it on the map,
+// as long as the address is still the same.
+func TestBuildPlacesWithLookedUpCoordinates(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
+	root := t.TempDir()
+	instDir := filepath.Join(root, "inst")
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez"}`)
+	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[]}`)
+	writeFile(t, filepath.Join(instDir, "places.json"), `{
+	  "types":[{"name":"Kultur","icon":["M0 0"]}],
+	  "places":[{"id":"hof","name":"Hof","type":"Kultur","address":"Musterstraße 4"},{"id":"neu","name":"Neu","type":"Kultur","address":"Musterstraße 6"}]}`)
+	writeFile(t, filepath.Join(instDir, "data", "place-coordinates.json"), `{
+	  "hof":{"address":"Musterstraße 4","lat":52.55,"lon":13.45},
+	  "neu":{"address":"Musterstraße 5","lat":52.56,"lon":13.46}}`)
+	inst, err := instance.Load(instDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(root, "out")
+
+	// Act
+	if err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert
+	pj := readFile(t, filepath.Join(out, "data", "places.json"))
+	if !strings.Contains(pj, `"lat": 52.55`) || strings.Contains(pj, "52.56") {
+		t.Errorf("data/places.json:\n%s", pj)
+	}
+	if _, err := os.Stat(filepath.Join(out, "data", "place-coordinates.json")); err == nil {
+		t.Error("the file of fetch is not part of the site")
 	}
 }

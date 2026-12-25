@@ -300,6 +300,11 @@ func (i Instance) CategoriesOutput() string { return i.Path("data", "categories.
 // committed (instances gitignore cache/) nor part of the built site.
 func (i Instance) HTTPCacheDir() string { return i.Path("cache", "http") }
 
+// AddressIndex is the index fetch looks addresses up in (see package
+// addresses). The workflow that renders the map makes it; like the rest of
+// cache/ it is neither committed nor published.
+func (i Instance) AddressIndex() string { return i.Path("cache", "addresses.json") }
+
 // Dir resolves the instance directory: the first command-line argument if
 // given, else $OL_INSTANCE_DIR, else the current directory.
 func Dir(args []string) string {

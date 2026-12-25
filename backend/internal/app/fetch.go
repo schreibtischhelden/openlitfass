@@ -151,7 +151,7 @@ type fetchRun struct {
 	unloaded       sources.Unloaded
 	all            []sources.Source
 	areas          map[string]*config.Area
-	areaPlaces     *places.File
+	locator        *locator
 	// failed are the sources that keep their previous events.
 	failed map[string]bool
 	events []model.Event
@@ -195,7 +195,7 @@ func prepareFetch(client *httpfetch.Client, inst instance.Instance, cfg settings
 // f.events and res.
 func (f *fetchRun) collect(outcomes []sources.Outcome, res *FetchResult) {
 	f.areas = sourceAreas(f.loaded.Configs)
-	f.areaPlaces = loadAreaPlaces(f.inst, f.areas, f.clk, f.l)
+	f.locator = f.newLocator()
 	for i, src := range f.all {
 		f.collectSource(src.Name(), outcomes[i], res)
 	}
@@ -227,7 +227,7 @@ func (f *fetchRun) collectSource(name string, o sources.Outcome, res *FetchResul
 		return
 	}
 	if area := f.areas[name]; area != nil {
-		got = keepInArea(name, got, area, f.areaPlaces, l)
+		got = keepInArea(name, got, area, f.locator, l)
 		res.PerSource[len(res.PerSource)-1].Events = len(got)
 	}
 	l.Info("source fetched", slog.String("source", name), slog.Int("events", len(got)), slog.Int("cache_hits", run.CacheHits), slog.Duration("duration", o.Duration))
@@ -311,6 +311,7 @@ func (f *fetchRun) write(res *FetchResult) error {
 		FuzzyMerge:  inst.Config.FuzzyMerge,
 		Categories:  f.categoryConfig,
 		Previous:    f.prev,
+		Locate:      func(events []model.Event) { f.locator.locateEvents(events, l) },
 		GeneratedAt: f.clk.Now(),
 		Log:         l,
 	})
@@ -318,6 +319,8 @@ func (f *fetchRun) write(res *FetchResult) error {
 		return fmt.Errorf("write output: %w", err)
 	}
 	l.Info("events written", slog.Int("events", len(final)), slog.String("file", outPath))
+
+	f.locator.writePlaces(inst.Path("data", places.CoordinatesFile), l)
 
 	// Load-bearing: the category menu and card icons depend on this file
 	// being in sync with events.json.

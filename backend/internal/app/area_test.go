@@ -1,6 +1,7 @@
 package app
 
 import (
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,7 +35,7 @@ func TestKeepInArea(t *testing.T) {
 	}
 
 	// Act
-	got := keepInArea("nachbar", events, area, pl, nil)
+	got := keepInArea("nachbar", events, area, &locator{places: pl}, nil)
 
 	// Assert
 	want := []string{"inside", "by reference", "by match"}
@@ -58,11 +59,11 @@ func TestKeepInAreaWithoutPlaces(t *testing.T) {
 		{Title: "inside", Location: model.Location{Lat: ptr(52.551), Lng: ptr(13.471)}},
 		{Title: "unlocated", Location: model.Location{Name: "Bibliothek"}},
 	}
-	got := keepInArea("s", events, area, nil, nil)
+	got := keepInArea("s", events, area, &locator{}, nil)
 	if len(got) != 1 || got[0].Title != "inside" {
 		t.Errorf("got %+v", got)
 	}
-	if out := keepInArea("s", events, nil, nil, nil); len(out) != 2 {
+	if out := keepInArea("s", events, nil, &locator{}, nil); len(out) != 2 {
 		t.Error("without an area every event stays")
 	}
 }
@@ -89,7 +90,8 @@ func TestSourceAreasAndPlaces(t *testing.T) {
 	// Act
 	loaded, _ := config.LoadDir(inst.SourcesDir())
 	areas := sourceAreas(loaded.Configs)
-	pl := loadAreaPlaces(inst, areas, model.FixedClock(time.UTC, testNow), nil)
+	f := &fetchRun{inst: inst, clk: model.FixedClock(time.UTC, testNow), l: slog.New(slog.DiscardHandler), areas: areas}
+	pl := f.newLocator().places
 
 	// Assert
 	if len(areas) != 1 || areas["nah"] == nil {
@@ -98,7 +100,8 @@ func TestSourceAreasAndPlaces(t *testing.T) {
 	if pl == nil || len(pl.Places) != 1 {
 		t.Errorf("places not loaded: %+v", pl)
 	}
-	if loadAreaPlaces(inst, nil, model.FixedClock(time.UTC, testNow), nil) != nil {
-		t.Error("places.json should only be read when a source sets an area")
+	f.areas = nil
+	if f.newLocator().places != nil {
+		t.Error("places.json should only be read for an area or an address index")
 	}
 }

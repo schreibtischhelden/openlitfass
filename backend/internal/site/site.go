@@ -124,7 +124,8 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 		return err
 	}
 	if err := copyTree(ctx, inst.DataDir(), filepath.Join(out, "data"), func(rel string) bool {
-		return !strings.HasSuffix(rel, "/") && !strings.HasSuffix(rel, ".json")
+		return !strings.HasSuffix(rel, "/") && !strings.HasSuffix(rel, ".json") ||
+			rel == places.CoordinatesFile // in places.json (writePlaces)
 	}); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("copy data: %w", err)
 	}

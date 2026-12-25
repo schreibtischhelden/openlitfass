@@ -86,6 +86,9 @@ type Options struct {
 	// stay valid as aliases of the events that continue them (see
 	// merge.KeepPreviousIDs).
 	Previous []model.Event
+	// Locate, if set, gets the events after the merges, to add coordinates
+	// (location.lat/lng) to those without.
+	Locate func([]model.Event)
 	// GeneratedAt is the "generatedAt" stamp of the file; zero means
 	// time.Now().
 	GeneratedAt time.Time
@@ -125,30 +128,11 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 
 	events = mergeAll(events, priority, opts.FuzzyMerge)
 	opts.Categories.AssignFallback(events)
-	SortEvents(events)
-
-	// Public ids from the source-independent match key (see merge.EventID);
-	// assigned after sorting so the suffix for genuinely different events
-	// with the same key (e.g. same title, same time, two rooms of one
-	// venue) is deterministic.
-	used := map[string]int{}
-	for i := range events {
-		e := &events[i]
-		if e.ID == "" { // set already: inbox events (from the file name) and carried-over ones
-			e.ID = merge.EventID(merge.MatchKey(*e), e.Title)
-		}
-		if n := used[e.ID]; n > 0 {
-			used[e.ID]++
-			e.ID = fmt.Sprintf("%s-%d", e.ID, n+1)
-		} else {
-			used[e.ID] = 1
-		}
-		e.SourceName = e.Source.Name
-		if e.URL == "" && baseURL != "" {
-			e.URL = strings.TrimRight(baseURL, "/") + "/#" + e.ID
-		}
+	if opts.Locate != nil {
+		opts.Locate(events)
 	}
-
+	SortEvents(events)
+	assignIDs(events, baseURL)
 	merge.KeepPreviousIDs(events, opts.Previous)
 	merge.CleanAliases(events)
 
@@ -173,6 +157,32 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	return events, nil
+}
+
+// assignIDs sets the public id, the source name and the fallback link of the
+// sorted events.
+func assignIDs(events []model.Event, baseURL string) {
+	// Public ids from the source-independent match key (see merge.EventID);
+	// assigned after sorting so the suffix for genuinely different events
+	// with the same key (e.g. same title, same time, two rooms of one
+	// venue) is deterministic.
+	used := map[string]int{}
+	for i := range events {
+		e := &events[i]
+		if e.ID == "" { // set already: inbox events (from the file name) and carried-over ones
+			e.ID = merge.EventID(merge.MatchKey(*e), e.Title)
+		}
+		if n := used[e.ID]; n > 0 {
+			used[e.ID]++
+			e.ID = fmt.Sprintf("%s-%d", e.ID, n+1)
+		} else {
+			used[e.ID] = 1
+		}
+		e.SourceName = e.Source.Name
+		if e.URL == "" && baseURL != "" {
+			e.URL = strings.TrimRight(baseURL, "/") + "/#" + e.ID
+		}
+	}
 }
 
 // mergeAll joins the repeats within a source and the same event from several
