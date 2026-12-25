@@ -179,25 +179,26 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if opts.StaticPages {
 		start = newStartDay(events, clk)
 	}
-	if err := b.index(start, opts); err != nil {
-		return fmt.Errorf("render index.html: %w", err)
-	}
-	if err := b.errorPage(opts); err != nil {
-		return err
-	}
 	// Places (<instance>/places.json, optional): data/places.json for the
 	// app, with OL_STATIC_PAGES also their pages.
 	pl, err := b.writePlaces()
 	if err != nil {
 		return fmt.Errorf("places: %w", err)
 	}
+	// Before the pages, which name the file only if there is one.
+	if err := b.writeTranslations(pl); err != nil {
+		return fmt.Errorf("translations: %w", err)
+	}
+	if err := b.index(start, opts); err != nil {
+		return fmt.Errorf("render index.html: %w", err)
+	}
+	if err := b.errorPage(opts); err != nil {
+		return err
+	}
 	if err := assignPlaces(out, pl, events, l); err != nil {
 		return fmt.Errorf("places: %w", err)
 	}
 	withPlaces(events, pl)
-	if err := b.writeTranslations(pl); err != nil {
-		return fmt.Errorf("translations: %w", err)
-	}
 	feeds, err := b.feeds(pl)
 	if err != nil {
 		return fmt.Errorf("calendar feeds: %w", err)
