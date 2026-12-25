@@ -1,7 +1,7 @@
 {
   "common.close": "Schließen",
   "common.cancel": "Abbrechen",
-  "common.reset": "zurücksetzen",
+  "common.reset": "Zurücksetzen",
   "common.remove": "entfernen",
   "common.newTab": "(öffnet externe Seite in neuem Tab)",
   "common.linkCopied": "Link kopiert",
@@ -38,6 +38,10 @@
   "filter.label": "Filter",
   "filter.active": "Gesetzte Filter",
   "filter.reset": "Filter zurücksetzen",
+  "filter.show.one": "{count} Termin anzeigen",
+  "filter.show.other": "{count} Termine anzeigen",
+  "filter.more": "Mehr",
+  "filter.subcategories": "Unterkategorien von {name}",
 
   "attribute.free": "Kostenlos",
   "attribute.family": "Familie & Kinder",
@@ -259,8 +263,6 @@
   "backend.filter.near": "In der Nähe",
   "backend.filter.categories": "Kategorien",
   "backend.filter.attributes": "Merkmale",
-  "backend.filter.calendar": "Kalender",
-  "backend.filter.subscribe": "Termine abonnieren",
 
   "backend.noscript.text": "Der interaktive Kalender braucht JavaScript.",
   "backend.noscript.list": "Alle Termine als einfache Liste",

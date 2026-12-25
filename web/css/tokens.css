@@ -30,6 +30,7 @@
   /* ---------- Widths ---------- */
   --container: 72rem;        /* header, date bar and content share its edges */
   --container-narrow: 45rem; /* text pages */
+  --sidebar: 17rem;          /* filters next to the list */
 
   /* ---------- Layers (z-index), lowest first ---------- */
   --z-sticky: 10;    /* day headings */

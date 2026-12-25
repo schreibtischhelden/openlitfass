@@ -1,0 +1,146 @@
+/* openLitfass – app only: the filters, in a sheet at the bottom of the window
+   or from 64rem on in a sidebar next to the list (js/ui/filter-sheet.js), and
+   the chosen ones above the list. */
+
+/* ---------- Chosen filters above the list ---------- */
+.active-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
+.active-filters:empty { display: none; }
+.chip--remove span { min-width: 0; overflow-wrap: anywhere; }
+.chip--remove svg:last-child { width: 16px; height: 16px; color: var(--color-text-muted); }
+
+/* ---------- Filter button in the date bar ---------- */
+.filter-toggle {
+  position: relative;
+  flex: 0 0 var(--control-min);
+  height: var(--control-min);
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-primary-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.filter-toggle svg { width: 20px; height: 20px; }
+.filter-toggle.has-filters { border-color: var(--color-accent); color: var(--color-accent); }
+.filter-toggle .badge {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  right: calc(-1 * var(--space-2));
+}
+
+/* ---------- Panel ---------- */
+.fp-group + .fp-group { margin-top: var(--space-4); }
+.fp-head {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+.fp-chips, .fp-fold { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fp-hint { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.fp-hint.is-error { color: var(--color-text); font-weight: 600; }
+.chip[aria-disabled="true"] { cursor: progress; opacity: 0.6; }
+
+/* What a button with an arrow unfolds: a block of its own below its row. */
+.fp-fold { flex: 1 0 100%; }
+.fp-fold--sub { margin-bottom: var(--space-1); padding-inline-start: var(--space-3); border-inline-start: 2px solid var(--color-border); }
+.fp-fold__head { flex: 1 0 100%; margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.fp-unfold { color: var(--color-primary-text); }
+.fp-unfold[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* A category and the arrow for its sub-categories, joined to one pill. */
+.chip-split { display: inline-flex; max-width: 100%; }
+.chip-split .chip:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
+.chip-split .fp-unfold {
+  min-width: var(--control-min);
+  justify-content: center;
+  margin-inline-start: -1px;
+  padding-inline: var(--space-1);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.chip-split .chip:is(:hover, :focus-visible) { z-index: 1; }
+/* Included, because the category above it is chosen. */
+.chip.is-implied {
+  background: color-mix(in srgb, var(--accent-primary) 35%, var(--color-surface));
+  border-color: var(--accent-primary);
+  border-style: dashed;
+  color: var(--color-text);
+}
+
+.filter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.filter-head h2 { margin: 0; font-size: var(--text-base); }
+.filter-head .link-btn { font-size: var(--text-sm); }
+
+/* ---------- Sheet ---------- */
+.filter-sheet {
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 40rem;
+  max-height: 85dvh;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-bottom: 0;
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.filter-sheet[open] { display: flex; flex-direction: column; }
+.filter-sheet::backdrop { background: var(--color-backdrop); }
+.filter-sheet .filter-head { padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); }
+.filter-sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+.filter-sheet__actions {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) calc(var(--space-3) + var(--safe-bottom));
+  border-top: 1px solid var(--color-border);
+}
+.filter-sheet__actions .btn--primary { flex: 1; font-variant-numeric: tabular-nums; }
+/* The list behind it stays where it is. */
+html:has(.filter-sheet[open]) { overflow: hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .filter-sheet[open] { animation: sheet-in .2s ease-out; }
+  @keyframes sheet-in { from { transform: translateY(100%); } }
+}
+
+/* ---------- Sidebar ----------
+   In a week it folds to the filter button (foldSidebar in
+   js/ui/filter-sheet.js). */
+.filter-sidebar { display: none; }
+@media (width >= 64rem) {
+  body:not(.has-folded-filters) .filter-toggle,
+  .has-folded-filters .filter-sidebar { display: none; }
+  body:not(.has-folded-filters) .frame:has(> .filter-sidebar:not([hidden])) {
+    flex-direction: row;
+    width: 100%;
+    max-width: var(--container);
+    margin: 0 auto;
+  }
+  body:not(.has-folded-filters) .filter-sidebar {
+    display: block;
+    flex: 0 0 var(--sidebar);
+    padding: var(--space-4) var(--space-2) var(--space-4) var(--space-4);
+  }
+  .filter-sidebar .filter-head { margin-bottom: var(--space-3); }
+}
+@media (width >= 64rem) and (height >= 31.25rem) {
+  .filter-sidebar {
+    position: sticky;
+    top: calc(max(var(--hdr), var(--safe-top)) + var(--tb));
+    align-self: flex-start;
+    max-height: calc(100dvh - max(var(--hdr), var(--safe-top)) - var(--tb));
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}

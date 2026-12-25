@@ -143,6 +143,27 @@ test('up to three days stay as wide as the page and show all events', async ({ p
   expect((await columns(page).first().boundingBox()).x).toBeGreaterThanOrEqual(header.left);
 });
 
+test('in a week the filters fold to their button and open in the sheet', async ({ page }) => {
+  const sidebar = page.getByRole('complementary', { name: t('filter.label') });
+  const sheet = page.getByRole('dialog', { name: t('filter.label') });
+  const toggle = page.locator('#filterToggle');
+  await open(page, 1280);
+  await expect(sidebar).toBeHidden();
+  await toggle.press('Enter');
+  const category = sheet.getByRole('group', { name: t('backend.filter.categories') }).getByRole('button', { name: 'Markt', exact: true });
+  await category.click();
+  await expect(category).toHaveAttribute('aria-pressed', 'true');
+  await expect(columns(page)).toHaveCount(7);
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+
+  await page.getByRole('radio', { name: t('period.day'), exact: true }).check();
+  await expect(sidebar).toBeVisible();
+  await expect(toggle).toBeHidden();
+  await expect(sidebar.getByRole('button', { name: 'Markt', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect(await hasNoOverflow(page)).toBe(true);
+});
+
 test('more than seven days and a search are a list', async ({ page }) => {
   await open(page, 1920, `/#zeitraum/${day(0)}/8`);
   await expect(columns(page)).toHaveCount(7); // the days with events

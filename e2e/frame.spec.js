@@ -36,7 +36,7 @@ async function open(page, width, height, address = '/') {
   await page.setViewportSize({ width, height });
   await page.goto(address);
   await expect(page.locator('.event-card').nth(20)).toBeAttached();
-  await expect(page.getByRole('button', { name: t('filter.label'), exact: true })).toBeAttached();
+  await expect(page.locator('#filterToggle')).toBeAttached();
 }
 
 for (const width of [375, 768, 1024, 1280]) {
@@ -44,7 +44,10 @@ for (const width of [375, 768, 1024, 1280]) {
     await open(page, width, 800);
     const header = await edges(page, '.app-header__inner');
     expect(await edges(page, '.date-nav')).toEqual(header);
-    expect(await edges(page, '.content')).toEqual(header);
+    const [left, right] = await edges(page, '.content');
+    // From 64rem on the filters are at the left edge, the list next to them.
+    const [start] = width < 1024 ? [left] : await edges(page, '.filter-sidebar');
+    expect([start, right]).toEqual(header);
   });
 }
 

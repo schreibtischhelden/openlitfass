@@ -1,0 +1,175 @@
+// The filters: a sheet below 64rem, a sidebar from there on, and the chosen
+// ones as chips above the list. The example day has two events, one in Markt
+// and one in Sport.
+import { cardHeading, EVENTS, expect, test, t } from './fixtures.js';
+
+const PHONE = { width: 375, height: 700 };
+const toggle = (page) => page.getByRole('button', { name: t('filter.label'), exact: true });
+const sheet = (page) => page.getByRole('dialog', { name: t('filter.label') });
+const sidebar = (page) => page.getByRole('complementary', { name: t('filter.label') });
+const chosen = (page) => page.getByRole('group', { name: t('filter.active') }).getByRole('button');
+const chip = (scope, name) => scope.getByRole('group', { name: t('backend.filter.categories') }).getByRole('button', { name, exact: true });
+const show = (page, count) => sheet(page).getByRole('button', { name: t('filter.show', { count }), exact: true });
+const count = (page) => page.locator('#resultCount');
+
+test.describe('on a phone', () => {
+  test.use({ viewport: PHONE });
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+    await expect(sidebar(page)).toBeHidden();
+    await toggle(page).press('Enter');
+    await expect(sheet(page)).toBeVisible();
+  });
+
+  test('the sheet lies over the list and leaves it in its place', async ({ page }) => {
+    const top = () => page.locator('#eventGroups').evaluate((groups) => groups.getBoundingClientRect().top);
+    const opened = await top();
+    // It slides in: measure once it has arrived.
+    await expect.poll(async () => {
+      const { y, height } = await sheet(page).boundingBox();
+      return Math.round(y + height);
+    }).toBe(PHONE.height);
+    const box = await sheet(page).boundingBox();
+    expect(box.y).toBeGreaterThan(PHONE.height * 0.1);
+    await sheet(page).getByRole('button', { name: t('common.close') }).click();
+    await expect(sheet(page)).toBeHidden();
+    expect(await top()).toBe(opened);
+  });
+
+  test('its button says how many events the list shows and leads to them', async ({ page }) => {
+    await expect(show(page, 2)).toBeVisible();
+    await expect(count(page)).toHaveText(t('list.eventCount', { count: 2 }));
+
+    await chip(sheet(page), 'Markt').click();
+    await expect(show(page, 1)).toBeVisible();
+    await expect(sheet(page).getByRole('status')).toHaveText(t('list.eventCount', { count: 1 }));
+
+    await show(page, 1).click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(count(page)).toHaveText(t('list.eventCount', { count: 1 }));
+    await expect(page.locator('.event-card')).toHaveCount(1);
+    await expect(toggle(page)).toHaveText('1');
+  });
+
+  test('"Zurücksetzen" takes back every choice and goes on at the first one', async ({ page }) => {
+    const reset = sheet(page).getByRole('button', { name: t('common.reset') });
+    await expect(reset).toBeHidden();
+    await chip(sheet(page), 'Markt').click();
+    await sheet(page).getByRole('button', { name: t('attribute.free') }).click();
+    await reset.press('Enter');
+
+    await expect(reset).toBeHidden();
+    await expect(show(page, 2)).toBeVisible();
+    await expect(sheet(page).locator('.filter-panel button').first()).toBeFocused();
+  });
+
+  test('the focus stays in the sheet, and Escape returns it to the filter button', async ({ page }) => {
+    // Further than the sheet has controls. The browser may take a turn itself.
+    const controls = await sheet(page).getByRole('button').count();
+    for (let i = 0; i < controls + 3; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => {
+        const { activeElement } = document;
+        return activeElement === document.body || activeElement.closest('dialog') !== null;
+      })).toBe(true);
+    }
+    // The arrow keys do not page the list behind the sheet.
+    await page.keyboard.press('ArrowRight');
+    expect(new URL(page.url()).hash).toBe('');
+    await page.keyboard.press('Escape');
+    await expect(sheet(page)).toBeHidden();
+    await expect(toggle(page)).toBeFocused();
+  });
+
+  test('a tap beside the sheet closes it', async ({ page }) => {
+    await page.mouse.click(PHONE.width / 2, 10);
+    await expect(sheet(page)).toBeHidden();
+  });
+
+  test('a wider window turns the sheet into the sidebar and keeps the choice', async ({ page }) => {
+    await chip(sheet(page), 'Markt').press('Enter');
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await expect(sheet(page)).toBeHidden();
+    await expect(chip(sidebar(page), 'Markt')).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle(page)).toBeHidden();
+
+    await page.setViewportSize(PHONE);
+    await toggle(page).click();
+    await expect(chip(sheet(page), 'Markt')).toBeVisible();
+  });
+});
+
+test('the sidebar is there from 64rem on, only next to the list', async ({ page }) => {
+  await page.setViewportSize({ width: 1023, height: 700 });
+  await page.goto('/');
+  await expect(toggle(page)).toBeVisible();
+  await expect(sidebar(page)).toBeHidden();
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await expect(sidebar(page)).toBeVisible();
+  await expect(toggle(page)).toBeHidden();
+  const { x, width } = await sidebar(page).boundingBox();
+  expect((await page.locator('#viewList').boundingBox()).x).toBeGreaterThanOrEqual(x + width);
+
+  for (const [address, heading] of [['/#gemerkt', t('list.savedHeading')], ['/#ueber', 'example.events']]) {
+    await page.goto(address);
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    await expect(sidebar(page)).toBeHidden();
+  }
+});
+
+test('a chosen filter is a chip above the list that removes it, but not in "Gemerkt"', async ({ page }) => {
+  await page.goto('/');
+  await chip(sidebar(page), 'Markt').click();
+  await expect(chosen(page)).toHaveText(['Markt']);
+  await expect(cardHeading(page, EVENTS.sport)).toBeHidden();
+
+  await page.goto('/#gemerkt');
+  await expect(chosen(page)).toHaveCount(0);
+  await page.goto('/#');
+  await chosen(page).click();
+  await expect(cardHeading(page, EVENTS.sport)).toBeVisible();
+  await expect(chip(sidebar(page), 'Markt')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a chosen chip carries a check mark and keeps its width', async ({ page }) => {
+  await page.goto('/');
+  const market = chip(sidebar(page), 'Markt');
+  const mark = () => market.evaluate((button) => getComputedStyle(button, '::before').content);
+  const { width } = await market.boundingBox();
+  expect(await mark()).toBe('none');
+  await market.click();
+  expect(await mark()).toBe('""');
+  expect(Math.abs((await market.boundingBox()).width - width)).toBeLessThan(1);
+});
+
+test('sub-categories unfold on demand, below their name', async ({ page }) => {
+  await page.goto('/');
+  const unfold = chip(sidebar(page), t('filter.subcategories', { name: 'Kultur' }));
+  const group = sidebar(page).getByRole('group', { name: t('filter.subcategories', { name: 'Kultur' }) });
+  await expect(unfold).toHaveAttribute('aria-expanded', 'false');
+  await expect(group).toBeHidden();
+  await unfold.press('Enter');
+  await expect(unfold).toHaveAttribute('aria-expanded', 'true');
+  await expect(unfold).toBeFocused();
+
+  // The category includes them, one of them narrows it down.
+  await chip(sidebar(page), 'Kultur').click();
+  await expect(group.getByRole('button', { name: 'Theater' })).toHaveAttribute('aria-pressed', 'true');
+  await group.getByRole('button', { name: 'Theater' }).click();
+  await expect(chosen(page)).toHaveText(['Theater']);
+});
+
+test('rare categories are behind "Mehr", a chosen one is in sight', async ({ page }) => {
+  await page.goto('/');
+  const more = chip(sidebar(page), t('filter.more'));
+  await expect(chip(sidebar(page), 'Unkategorisiert')).toBeVisible();
+  await expect(chip(sidebar(page), 'Beratung')).toBeHidden();
+  await more.click();
+  await chip(sidebar(page), 'Beratung').click();
+  await more.click();
+  await expect(chip(sidebar(page), 'Beratung')).toBeHidden();
+  // Any further choice shows again what is chosen.
+  await chip(sidebar(page), 'Markt').click();
+  await expect(chip(sidebar(page), 'Beratung')).toBeVisible();
+});

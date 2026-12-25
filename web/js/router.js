@@ -5,7 +5,7 @@ import { DEFAULT_DAYS, periodStart } from "./lib/dates.js";
 import { longDate } from "./lib/format.js";
 import { decodeHash, parseRoute } from "./lib/route.js";
 import { $, el, pageTitle, state } from "./state.js";
-import { toggleFilterPanel } from "./ui/filter-panel.js";
+import { closeFilterSheet } from "./ui/filter-sheet.js";
 import { focusShown, focusText, moveLostFocus } from "./ui/focus.js";
 import { measureSticky, scrollToNow, scrollToTop } from "./ui/layout.js";
 import { settleNavigation } from "./ui/navigation.js";
@@ -144,7 +144,8 @@ export function route() {
   for (const name of new Set(Object.values(VIEWS).map((v) => v.element))) el[name].hidden = name !== element;
   el.toolbar.hidden = view !== "list";
   el.footer.hidden = element === "viewAbout"; // the page ends with the same links
-  if (view !== "list") toggleFilterPanel(false);
+  el.filterSidebar.hidden = view !== "list";
+  if (view !== "list") closeFilterSheet();
   syncSearchTarget();
   syncToolbar();
   markNavigation(view, nav);

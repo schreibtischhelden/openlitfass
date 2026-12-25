@@ -68,6 +68,24 @@ export function filterNear(events, near, coordsOf, distanceOf) {
 }
 
 /**
+ * Categories that stay in sight in the panel: all of them, or when there are
+ * more than max the ones with the most events. A single one left over stays,
+ * too, as the button for the rest would take the same room.
+ *
+ * @param {string[]} names
+ * @param {string[]} used Category of each event.
+ * @param {number} max
+ * @returns {Set<string>}
+ */
+export function frequentCategories(names, used, max) {
+  if (names.length <= max + 1) return new Set(names);
+  const counts = new Map(names.map((name) => [name, 0]));
+  for (const name of used) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const byCount = [...names].sort((a, b) => /** @type {number} */ (counts.get(b)) - /** @type {number} */ (counts.get(a)));
+  return new Set(byCount.slice(0, max));
+}
+
+/**
  * Switches a category on or off. Categories can form a group (categories.json
  * "group"): the group stands for all its members, so choosing it drops single
  * ones; choosing a member while its group is on narrows down to that member.

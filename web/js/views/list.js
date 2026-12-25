@@ -9,6 +9,7 @@ import { periodHash } from "../lib/route.js";
 import { daysOf, excerpt, isWeek, MAX_COLUMNS } from "../lib/week.js";
 import { currentRange, el, hasActiveFilters, instanceNow, nextEventAfterRange, shownEvents, state, todayISO } from "../state.js";
 import { cardHtml, updateCardStatus } from "../ui/cards.js";
+import { foldSidebar, showCount } from "../ui/filter-sheet.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
 import { coveredHeight, hasColumns, updateColumns } from "../ui/layout.js";
 import { inContent } from "../ui/markup.js";
@@ -128,6 +129,8 @@ function renderHeading(count) {
   else if (isSavedView()) el.listHeading.textContent = t("list.savedHeading");
   else el.listHeading.textContent = t("list.headingPeriod", { period: rangeText(state.period, currentRange()) });
   el.listHeading.classList.toggle("sr-only", !isSavedView() && !isSearching());
+  // "Gemerkt" shows all saved events, whatever the filters.
+  el.activeFilters.hidden = isSavedView();
 }
 
 /**
@@ -160,6 +163,8 @@ export function renderList() {
   drawn.columns = columns.length;
   renderHeading(events.length);
   renderResultCount(events, noCoords);
+  showCount(events.length);
+  foldSidebar(isWeek(columns.length));
   setHtml(el.groups, html`${days.map((day) => {
     const shown = shownOf(day);
     return dayHtml(day, shown, now, (byDay.get(day)?.length ?? 0) - shown.length);
