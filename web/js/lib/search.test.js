@@ -184,5 +184,5 @@ test("the suggestion of a translated title says so", () => {
 
   const { titles } = S.suggestionIndex(events, "2000-01-01");
 
-  assert.deepEqual(titles.map(({ label, isTranslated }) => [label, Boolean(isTranslated)]), [["Reading", true], ["Konzert", false]]);
+  assert.deepEqual(titles.map(({ label, language }) => [label, language]), [["Reading", ""], ["Konzert", undefined]]);
 });

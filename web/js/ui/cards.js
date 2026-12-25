@@ -6,7 +6,7 @@ import { ATTRIBUTES } from "../lib/filter.js";
 import { distanceText, priceText } from "../lib/format.js";
 import { html, setHtml } from "../lib/html.js";
 import { requestPersistence } from "../lib/saved-list.js";
-import { isTranslated } from "../lib/translations.js";
+import { languageOf } from "../lib/translations.js";
 import { distanceTo, el, saved, state } from "../state.js";
 import { contentLang, setPressed } from "./markup.js";
 
@@ -51,7 +51,7 @@ export function cancelLabel(ev) { return ev.postponed ? t("event.postponed") : t
 /** @param {CalendarEvent} ev */
 function metaHtml(ev) {
   const meta = [];
-  if (ev.location?.name) meta.push(html`<span${contentLang()}>${svg(ICON.pin)} ${ev.location.name}</span>`);
+  if (ev.location?.name) meta.push(html`<span${contentLang(languageOf(ev))}>${svg(ICON.pin)} ${ev.location.name}</span>`);
   const distance = distanceText(distanceTo(ev));
   if (distance) meta.push(html`<span class="event-distance"><span class="sr-only">${t("distance.label")}: </span>${distance}</span>`);
   const price = priceText(ev.price);
@@ -109,7 +109,7 @@ export function cardHtml(ev, now, today) {
   return html`<li class="event-item"><a class="${cardClass(ev, status)}"${start} href="#${encodeURIComponent(ev.id)}">
     <div class="event-card__time">${timeHtml(ev)}</div>
     <div class="event-card__body"><span data-badges>${badgesHtml(ev, status)}</span>${categoryLabel(ev.category)}
-      <h3 class="event-card__title"${contentLang(isTranslated(ev, "title"))}>${ev.title}</h3>
+      <h3 class="event-card__title"${contentLang(languageOf(ev, "title"))}>${ev.title}</h3>
       <p class="event-card__meta">${metaHtml(ev)}</p></div></a>
     <button type="button" class="card-star${isSaved ? " is-active" : ""}" data-star="${ev.id}"
       aria-pressed="${isSaved}" aria-label="${action}: ${ev.title}"

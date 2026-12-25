@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "../german-page.test.js";
 import { html } from "../lib/html.js";
-import { contentLang, extLink, filterChip, inContent } from "./markup.js";
+import { contentLang, extLink, filterChip, inContent, textLink } from "./markup.js";
 
 // Sets what build-site writes on the <html> element of a page.
 function onPage(lang, contentTag, run) {
@@ -30,6 +30,19 @@ test("a page in another language marks the content, and its own texts inside it"
     assert.equal(String(inContent("<Hof>")), `<span lang="de">&lt;Hof&gt;</span>`);
     assert.equal(inContent(""), "");
     assert.match(String(extLink("https://example.org", "x")), /<span class="sr-only" lang="en">/);
+  });
+});
+
+test("content that names its language is marked with it, unless the page has the same", () => {
+  onPage("de", "", () => {
+    assert.equal(String(contentLang("en-GB")), ' lang="en-GB"');
+    assert.equal(String(contentLang("de-AT")), "");
+    assert.match(String(textLink("en")("https://example.org")), /<span class="sr-only" lang="de">/);
+    assert.doesNotMatch(String(textLink()("https://example.org")), / lang=/);
+  });
+  onPage("en", "de", () => {
+    assert.equal(String(contentLang("en-GB")), "");
+    assert.equal(String(contentLang("")), "");
   });
 });
 

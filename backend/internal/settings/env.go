@@ -61,10 +61,13 @@ type SiteOptions struct {
 	// instead of the minified bundles (see site/bundle.go): for working on
 	// the front end.
 	Unbundled bool
-	// Language is the language of the site, Languages are the further
-	// interface languages; an empty Language leaves those of instance.json.
+	// Language is the default interface language, Languages are the further
+	// ones; an empty Language leaves those of instance.json.
 	Language  string
 	Languages []string
+	// ContentLanguage is the language of the content; empty leaves that of
+	// instance.json, else Language.
+	ContentLanguage string
 	// MapTiles is the address of the map tiles; empty for the servers of
 	// OpenStreetMap.
 	MapTiles string
@@ -102,6 +105,8 @@ type Settings struct {
 	Language                Setting[string]
 	// Languages are the further interface languages, comma-separated.
 	Languages Setting[string]
+	// ContentLanguage is the language of content that names none itself.
+	ContentLanguage Setting[string]
 	// MapTiles is the address of the map tiles, empty for OpenStreetMap.
 	MapTiles  Setting[string]
 	LogFormat Setting[string]
@@ -147,6 +152,8 @@ type Flags struct {
 	// Language is -language, Languages is -languages (comma-separated).
 	Language  *string
 	Languages *string
+	// ContentLanguage is -content-language.
+	ContentLanguage *string
 	// MapTiles is -map-tiles.
 	MapTiles *string
 	// Addresses are the listen addresses of serve; unlike the fields above
@@ -168,19 +175,21 @@ type Fetch struct {
 	// MaxEventsPerSource is the number of events one source may contribute
 	// (sources.Run.MaxEvents); 0 selects the default.
 	MaxEventsPerSource int
-	// Languages are the further languages of the site, whose translations are
-	// fetched (sources.Run.Languages).
+	// Languages are the interface languages of the site, whose translations
+	// are fetched (sources.Run.Languages).
 	Languages []string
+	// ContentLanguage is the language of events whose source names none.
+	ContentLanguage string
 }
 
 // SiteOptions are the settings of a site build.
 func (s Settings) SiteOptions() SiteOptions {
-	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value, Embed: s.Embed.Value, Unbundled: !s.Bundle.Value, Language: s.Language.Value, Languages: s.languageList(), MapTiles: s.MapTiles.Value}
+	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value, Embed: s.Embed.Value, Unbundled: !s.Bundle.Value, Language: s.Language.Value, Languages: s.languageList(), ContentLanguage: s.ContentLanguage.Value, MapTiles: s.MapTiles.Value}
 }
 
 // Fetch returns the settings of a fetch run.
 func (s Settings) Fetch() Fetch {
-	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value, Languages: s.languageList()}
+	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value, Languages: s.siteLanguages(), ContentLanguage: s.ContentLanguage.Value}
 }
 
 // Disabled are the monitoring endpoints that are switched off.
@@ -191,7 +200,7 @@ func (s Settings) Disabled() Endpoints {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), bundle %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), map tiles %q (%s), %s",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), bundle %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), content language %s (%s), map tiles %q (%s), %s",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.Embed.Value, s.Embed.Source,
@@ -212,6 +221,7 @@ func (s Settings) String() string {
 		s.LogLevel.Value, s.LogLevel.Source,
 		s.Language.Value, s.Language.Source,
 		s.Languages.Value, s.Languages.Source,
+		s.ContentLanguage.Value, s.ContentLanguage.Source,
 		s.MapTiles.Value, s.MapTiles.Source, s.serveSettings)
 }
 

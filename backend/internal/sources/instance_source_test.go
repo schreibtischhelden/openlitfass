@@ -344,3 +344,34 @@ func TestParseInstanceEventsLimits(t *testing.T) {
 		t.Errorf("oversized places.json should be ignored, got %d places", len(geo))
 	}
 }
+
+func TestParseInstanceEventsKnowTheirLanguage(t *testing.T) {
+	t.Parallel()
+	body := `{"events":[{"id":"a","title":"A","date":"2030-01-01","language":"fr","descriptionLanguage":"en"},
+	  {"id":"b","title":"B","date":"2030-01-01","language":"<b>","descriptionLanguage":"<b>"}]}`
+	for name, tt := range map[string]struct {
+		source string
+		site   remoteSite
+		want   string
+	}{
+		"source file":              {"it", remoteSite{Language: "en", ContentLanguage: "de"}, "it"},
+		"content of the instance":  {"", remoteSite{Language: "en", ContentLanguage: "de"}, "de"},
+		"language of the instance": {"", remoteSite{Language: "en"}, "en"},
+		"unknown":                  {"", remoteSite{}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, err := parseInstanceEvents([]byte(body), config.Source{Name: "n", Language: tt.source}, tt.site, Run{Clock: testClock})
+
+			if err != nil || len(got) != 2 {
+				t.Fatalf("got %+v, %v", got, err)
+			}
+			if got[0].Language != "fr" || got[0].DescriptionLanguage != "en" {
+				t.Errorf("an event that names its language: %+v", got[0])
+			}
+			if got[1].Language != tt.want || got[1].DescriptionLanguage != "" {
+				t.Errorf("language %q, want %q", got[1].Language, tt.want)
+			}
+		})
+	}
+}

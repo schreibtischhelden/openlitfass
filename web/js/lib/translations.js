@@ -1,10 +1,10 @@
 /* openLitfass – texts of the content in the language of the page
    data/translations.<language>.json has the texts that exist in a further
-   language, by id. They take the place of those of the instance; which ones
-   did is kept in "translated", as the others need a lang attribute. */
+   language, by id. They take the place of the original ones; which ones did is
+   kept in "translated", as the others need a lang attribute. */
 
-/** @typedef {{ translated?: string[] }} Translatable
- *    The fields whose text is in the language of the page. */
+/** @typedef {{ translated?: string[], language?: string, descriptionLanguage?: string }} Translatable
+ *    translated: the fields whose text is in the language of the page. */
 
 /**
  * @template {Translatable & { id: string }} T
@@ -22,8 +22,14 @@ export function translate(items, texts = {}) {
 }
 
 /**
+ * The language of a text of an event or a place.
+ *
  * @param {Translatable} item
- * @param {string} field
- * @returns {boolean} Whether the text is in the language of the page.
+ * @param {string} [field]
+ * @returns {string | undefined} A language tag, "" for the language of the
+ *   page, undefined for that of the content of the instance.
  */
-export function isTranslated({ translated }, field) { return Boolean(translated?.includes(field)); }
+export function languageOf({ translated, language, descriptionLanguage }, field = "") {
+  if (translated?.includes(field)) return "";
+  return (field === "description" && descriptionLanguage) || language;
+}

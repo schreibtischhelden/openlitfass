@@ -11,7 +11,7 @@ import { html, safeUrl } from "../lib/html.js";
  */
 export const contentTag = () => globalThis.document?.documentElement?.dataset.contentLang;
 
-const pageLang = () => (contentTag() ? html` lang="${document.documentElement.lang}"` : "");
+const pageLang = (/** @type {boolean} */ isMarked) => (isMarked ? html` lang="${document.documentElement.lang}"` : "");
 
 /**
  * Link to another site: opens a new tab and says so, visibly and for screen
@@ -20,9 +20,11 @@ const pageLang = () => (contentTag() ? html` lang="${document.documentElement.la
  * @param {string} url
  * @param {import("../lib/html.js").Html | string} content
  * @param {string} [className]
+ * @param {boolean} [isMarked] The link is or may be inside text marked with
+ *   another language than that of the page.
  * @returns {import("../lib/html.js").Html}
  */
-export function extLink(url, content, className) {
+export function extLink(url, content, className, isMarked = Boolean(contentTag())) {
   return html`<a${className ? html` class="${className}"` : ""} href="${safeUrl(url)}" target="_blank" rel="noopener">${
-    content}<span class="ext-icon">${svg(ICON.external)}</span><span class="sr-only"${pageLang()}> ${t("common.newTab")}</span></a>`;
+    content}<span class="ext-icon">${svg(ICON.external)}</span><span class="sr-only"${pageLang(isMarked)}> ${t("common.newTab")}</span></a>`;
 }

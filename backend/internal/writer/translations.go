@@ -104,7 +104,9 @@ func keepTranslations(events, previous []model.Event, failed map[string][]string
 // language without any has no file, and files of languages the site no longer
 // offers are removed.
 func WriteTranslations(dir string, events []model.Event, languages []string) error {
-	for _, lang := range instance.InterfaceLanguages() {
+	all := slices.Concat(instance.InterfaceLanguages(), languages)
+	slices.Sort(all)
+	for _, lang := range slices.Compact(all) {
 		path := filepath.Join(dir, TranslationsFile(lang))
 		out := TranslationsOutput{Format: Format, Language: lang}
 		if slices.Contains(languages, lang) {

@@ -4,7 +4,7 @@ import { ICON, svg } from "../icons.js";
 import { eventIcsPath } from "../lib/feeds.js";
 import { addressWithoutName, distanceText, longDate, priceText, relativeTime, timeText } from "../lib/format.js";
 import { html, joinHtml, linkify, safeUrl, setHtml } from "../lib/html.js";
-import { isTranslated } from "../lib/translations.js";
+import { languageOf } from "../lib/translations.js";
 import { $, distanceTo, el, feeds, matchingEvents, saved, savedEvents, state, todayISO, upcomingAt } from "../state.js";
 import { cancelLabel, categoryLabel, toggleStar } from "../ui/cards.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
@@ -92,9 +92,11 @@ function placeHtml(ev) {
   const name = placeName(ev);
   const address = addressWithoutName(ev.location?.address || place?.address || "", name);
   const distance = distanceText(distanceTo(ev));
+  const nameLanguage = ev.location?.name ? languageOf(ev) : undefined;
+  const addressLanguage = ev.location?.address ? languageOf(ev) : undefined;
   return [
-    name && place ? html`<a href="#ort/${encodeURIComponent(place.id)}"${contentLang()}>${name}</a>` : inContent(name),
-    address ? html`<span class="fact-line"${contentLang()}>${address}</span>` : "",
+    name && place ? html`<a href="#ort/${encodeURIComponent(place.id)}"${contentLang(nameLanguage)}>${name}</a>` : inContent(name, nameLanguage),
+    address ? html`<span class="fact-line"${contentLang(addressLanguage)}>${address}</span>` : "",
     distance ? html`<small class="fact-line">${t("distance.away", { distance })}</small>` : ""
   ];
 }
@@ -130,7 +132,7 @@ export function factsHtml(ev) {
     price ? labelledFact(ICON.coin, t("fact.price"), price) : "",
     labelledFact(ICON.ticket, t("fact.registration"), registrationText(ev)),
     ev.familyFriendly ? labelledFact(ICON.family, t("fact.suitableFor"), t("attribute.family")) : "",
-    organiser ? labelledFact(ICON.users, t("fact.organiser"), inContent(organiser)) : ""
+    organiser ? labelledFact(ICON.users, t("fact.organiser"), inContent(organiser, languageOf(ev))) : ""
   ]}</dl>`;
 }
 
@@ -196,9 +198,9 @@ export function renderDetail(ev) {
   // The focus moves to the heading, which is below the notice.
   const notice = noticeHtml(ev);
   setHtml(el.viewDetail, html`${barHtml(ev)}${notice}${categoryLabel(ev.category)}
-    <h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${contentLang(isTranslated(ev, "title"))}${notice ? html` aria-describedby="detailNotice"` : ""}>${ev.title}</h1>
+    <h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${contentLang(languageOf(ev, "title"))}${notice ? html` aria-describedby="detailNotice"` : ""}>${ev.title}</h1>
     ${eventImage(ev)}${factsHtml(ev)}${mapHtml(ev)}
-    ${ev.description ? html`<p class="detail__desc"${contentLang(isTranslated(ev, "description"))}>${linkify(ev.description, textLink)}</p>` : ""}
+    ${ev.description ? html`<p class="detail__desc"${contentLang(languageOf(ev, "description"))}>${linkify(ev.description, textLink(languageOf(ev, "description")))}</p>` : ""}
     ${buttonsHtml(ev)}${sourceHtml(ev)}`);
   $("detailBack").addEventListener("click", () => {
     // Back keeps the scroll position of the list.

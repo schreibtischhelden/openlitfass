@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"openlitfass/backend/internal/langtag"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/textclean"
 )
@@ -64,6 +65,8 @@ func sanitise(events []model.Event, l *slog.Logger) {
 		e.Place = textclean.SingleLine(e.Place)
 		e.URL = countDropped(e.URL, textclean.SafeLinkOrMailto(e.URL))
 		e.Image = countDropped(e.Image, textclean.SafeURL(e.Image))
+		e.Language = validLanguage(e.Language)
+		e.DescriptionLanguage = validLanguage(e.DescriptionLanguage)
 		for lang, t := range e.Translations {
 			e.Translations[lang] = model.Translation{
 				Title:       textclean.SingleLine(t.Title),
@@ -75,6 +78,12 @@ func sanitise(events []model.Event, l *slog.Logger) {
 	if dropped > 0 {
 		l.Warn("dropping event links or images that are not plain http(s) URLs", slog.Int("count", dropped))
 	}
+}
+
+// validLanguage is tag, or "" if it is not a language tag.
+func validLanguage(tag string) string {
+	tag, _ = langtag.Parse(tag)
+	return tag
 }
 
 var dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)

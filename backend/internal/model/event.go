@@ -7,7 +7,10 @@
 // side changes.
 package model
 
-import "time"
+import (
+	"cmp"
+	"time"
+)
 
 // DefaultTimezone is used when an instance doesn't set "timezone" in its
 // instance.json.
@@ -193,6 +196,14 @@ type Event struct {
 	// one hop.
 	Imported bool `json:"imported,omitempty"`
 
+	// Language is the language of the texts, a tag such as "en". Within a
+	// fetch run every event has one; events.json leaves it out where it is
+	// that of the content of the instance (instance.json "contentLanguage").
+	Language string `json:"language,omitempty"`
+	// DescriptionLanguage is the language of the description if it came from
+	// a source in another language than the rest (merge.AcrossSources).
+	DescriptionLanguage string `json:"descriptionLanguage,omitempty"`
+
 	// Translations are the texts in further languages, by language. Not part
 	// of events.json, or every visitor would load all languages: they are in
 	// data/translations.<language>.json (writer.WriteTranslations).
@@ -200,4 +211,9 @@ type Event struct {
 
 	Source   SourceRef `json:"-"`
 	LastSeen time.Time `json:"-"`
+}
+
+// LanguageOfDescription is the language of the description.
+func (e *Event) LanguageOfDescription() string {
+	return cmp.Or(e.DescriptionLanguage, e.Language)
 }

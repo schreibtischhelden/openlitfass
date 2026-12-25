@@ -246,10 +246,15 @@ type Source struct {
 	// url must use https (see ValidateAuthEnv).
 	AuthEnv string `json:"authEnv,omitempty"`
 
+	// Language is the language of what the source delivers, a tag such as
+	// "en" or "de-AT". Empty: that of the content of the instance
+	// (instance.json "contentLanguage").
+	Language string `json:"language,omitempty"`
 	// Translations say where and how the texts of the events are found in
-	// further languages, by language ("en"). Only the languages the site
-	// offers (instance.json "languages") are fetched, each with requests of
-	// its own after those of the source; see sources.withTranslations.
+	// the other languages, by language ("en"). Only the languages the site
+	// offers (instance.json "language" and "languages") are fetched, each with
+	// requests of its own after those of the source; see
+	// sources.withTranslations.
 	Translations map[string]Translation `json:"translations,omitempty"`
 	// Translated is the source as it is read per language of Translations,
 	// set by the loader.
