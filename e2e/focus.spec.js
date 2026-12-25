@@ -190,9 +190,8 @@ test('copying in the subscribe dialog is announced inside the dialog', async ({ 
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } });
   });
-  await page.goto('/');
-  await page.getByRole('button', { name: t('filter.label'), exact: true }).click();
-  await page.getByRole('button', { name: t('backend.filter.subscribe') }).click();
+  await page.goto('/#ort/marktplatz');
+  await page.getByRole('button', { name: t('subscribe.button') }).click();
   const dialog = page.getByRole('dialog', { name: t('subscribe.title') });
   await dialog.getByRole('button', { name: t('subscribe.copy') }).first().click();
   await expect(dialog.getByRole('status')).toHaveText(t('common.linkCopied'));

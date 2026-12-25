@@ -56,6 +56,8 @@ interface AppElements {
   footer: HTMLElement;
   toolbar: HTMLElement;
   filterPanel: HTMLElement;
+  filterSidebar: HTMLElement;
+  activeFilters: HTMLElement;
   categoryMenu: HTMLElement;
   quickFilters: HTMLElement;
   dateNav: HTMLElement;
@@ -75,15 +77,15 @@ interface AppElements {
   appNav: HTMLElement;
   navItems: NodeListOf<HTMLElement>;
   savedCount: HTMLElement;
-  // Added by ui/filter-panel.js and ui/toolbar.js when they build their parts.
+  // Added by ui/filter-panel.js, ui/filter-sheet.js and ui/toolbar.js when they build their parts.
   searchClear: HTMLElement;
   dateText: HTMLElement;
   dateInput: HTMLInputElement;
+  filterSheet: HTMLDialogElement;
   periodSwitch: HTMLFieldSetElement;
   daysLabel: HTMLElement;
   daysField: HTMLElement;
   daysInput: HTMLInputElement;
-  activeFilters: HTMLElement;
   filterToggle: HTMLButtonElement;
   filterCount: HTMLElement;
 }

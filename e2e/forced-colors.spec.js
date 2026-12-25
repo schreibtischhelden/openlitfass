@@ -55,6 +55,11 @@ test('what is selected or has the focus shows in the selection colour', async ({
   await page.keyboard.press('Tab');
   await expect(page.locator(':focus-visible')).toHaveCSS('outline-color', highlight);
 
+  // A chosen filter in the sidebar.
+  const category = page.getByRole('group', { name: t('backend.filter.categories') }).getByRole('button', { name: 'Markt', exact: true });
+  await category.click();
+  await expect(category).toHaveCSS('border-top-color', highlight);
+
   await page.goto('/#einstellungen');
   const chosen = page.getByRole('group', { name: t('settings.theme') }).locator('.chip.is-active');
   await expect(chosen).toHaveCSS('border-top-color', highlight);

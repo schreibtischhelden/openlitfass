@@ -1,4 +1,4 @@
-import { cardHeading, EVENTS, expect, test, t } from './fixtures.js';
+import { EVENTS, expect, test, t } from './fixtures.js';
 
 const sources = (page) => page.locator('summary', { hasText: t('about.sourceCount', { count: 4 }) });
 
@@ -46,15 +46,4 @@ test('the subscribe dialog opens, and Escape closes only the dialog', async ({ p
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
   expect(new URL(page.url()).hash).toBe('#ueber');
-});
-
-test('the arrow keys do not page the list behind the subscribe dialog', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: t('filter.label'), exact: true }).click();
-  await page.getByRole('button', { name: t('backend.filter.subscribe') }).click();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: t('subscribe.title') })).toBeHidden();
-  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
-  expect(new URL(page.url()).hash).toBe('');
 });

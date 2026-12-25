@@ -1,4 +1,4 @@
-/* openLitfass – app only: header controls, search, chips, date bar, filters. */
+/* openLitfass – app only: header controls, search, chips, date bar. */
 
 .icon-btn {
   background: transparent;
@@ -66,10 +66,23 @@
   border-color: var(--accent-primary);
   color: var(--accent-primary-text);
 }
+/* Chosen: a check mark in place of the icon, so the chip keeps its width.
+   Drawn as a border, which stays in forced colours. */
+.chip.is-active > svg { display: none; }
+.chip.is-active::before {
+  content: "";
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 6px;
+  height: 11px;
+  margin: 0 6px 3px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
 
-/* ---------- Clear buttons per filter row ----------
-   Only visible while something is set in that row
-   (see syncFilters in js/ui/filter-panel.js). */
+/* ---------- Button that empties the search ----------
+   Only visible while there is a text (see syncFilters in js/ui/filter-panel.js). */
 .search-bar input { padding-right: calc(var(--control-min) + var(--space-1)); }
 .search-bar input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
 .search-clear {
@@ -121,7 +134,7 @@
 .date-step svg { width: 20px; height: 20px; }
 .date-label {
   position: relative;
-  flex: 0 0 auto; /* never shorten: the active filters give way first */
+  flex: 0 0 auto;
   min-width: 0;
   gap: var(--space-1);
   padding: 0 var(--space-2);
@@ -146,7 +159,6 @@
   .date-label svg { display: none; }
   .date-nav { padding-inline: var(--space-2); }
   .date-label { padding-inline: var(--space-1); }
-  .date-nav .active-filters { padding-left: 0; }
 }
 /* Invisible native date field over the label: browsers without
    showPicker() open the picker by a direct click on it. */
@@ -245,10 +257,8 @@
   transform: translate(-50%, -50%);
 }
 
-/* ---------- Toolbar + filter panel ----------
-   The toolbar stays at the top while scrolling, below the header where that
-   stays, too; the panel opens inside it, so that the filters stay within
-   reach. */
+/* ---------- Toolbar ----------
+   Stays at the top while scrolling, below the header where that stays, too. */
 .toolbar {
   container: toolbar / inline-size;
   background: var(--color-surface);
@@ -263,97 +273,6 @@
     box-shadow: 0 calc(-1 * var(--safe-top)) 0 var(--color-surface);
   }
 }
-
-/* Active filters: small icons between period and filter button, aligned
-   to the right; what does not fit is cut off (the filter button shows the
-   number). */
-.active-filters {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  justify-content: flex-end;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 12px);
-  mask-image: linear-gradient(to right, transparent, #000 12px);
-  padding-left: var(--space-3);
-}
-.active-filter {
-  flex: 0 0 auto;
-  /* A 28px circle inside a hit area of the control size. */
-  width: var(--control-min);
-  height: var(--control-min);
-  padding: calc((var(--control-min) - 28px) / 2);
-  background-clip: content-box;
-  border: 0;
-  border-radius: var(--radius-pill);
-  /* Like an active chip in the panel: the same colour pair, which contrasts
-   in light and dark (in dark mode primary-light and -text are both a light
-   petrol, so the icon was invisible). */
-  background-color: var(--accent-primary);
-  color: var(--accent-primary-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-.active-filter svg { width: 16px; height: 16px; }
-.active-filter:hover { background-color: var(--color-accent); color: var(--color-on-accent); }
-
-.filter-toggle {
-  position: relative;
-  flex: 0 0 var(--control-min);
-  height: var(--control-min);
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-s);
-  background: var(--color-surface);
-  color: var(--color-primary-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-.filter-toggle svg { width: 20px; height: 20px; }
-.filter-toggle.has-filters { border-color: currentColor; color: var(--color-accent-text); }
-.filter-toggle.is-active {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
-  color: var(--accent-primary-text);
-}
-.filter-toggle .badge {
-  position: absolute;
-  top: calc(-1 * var(--space-2));
-  right: calc(-1 * var(--space-2));
-}
-
-.filter-panel {
-  max-height: 60vh;
-  overflow-y: auto;
-  padding: var(--space-1) var(--space-4) var(--space-3);
-  border-top: 1px solid var(--color-border);
-  max-width: var(--container);
-  margin: 0 auto;
-}
-.fp-group + .fp-group { margin-top: var(--space-3); }
-.fp-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: var(--space-2) 0 var(--space-2);
-}
-.fp-head h2 {
-  margin: 0;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-.fp-head .link-btn { font-size: var(--text-sm); }
-.fp-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.fp-hint { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
-.fp-hint.is-error { color: var(--color-text); font-weight: 600; }
-.chip[aria-disabled="true"]:not(.is-active) { border-style: dashed; color: var(--color-disabled); cursor: progress; }
 
 /* ---------- Search suggestions (combobox below the search field) ---------- */
 .search-suggest {
@@ -400,25 +319,4 @@
 
 @media (width >= 48rem) {
   .search-suggest { top: calc(100% + var(--space-1)); }
-}
-
-/* ---------- Category groups in the filter panel ----------
-   Parent category and its subcategories in a shared frame. If the group is
-   selected, the subcategories appear as "included" (muted fill). */
-.chip-group {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: 1px dashed color-mix(in srgb, var(--color-text-muted) 60%, transparent);
-  border-radius: var(--radius-pill);
-}
-.chip--sub { padding: var(--space-1) var(--space-3); }
-.chip--sub svg { width: 16px; height: 16px; }
-.chip.is-implied {
-  background: color-mix(in srgb, var(--accent-primary) 35%, var(--color-surface));
-  border-color: var(--accent-primary);
-  border-style: dashed;
-  color: var(--color-text);
 }

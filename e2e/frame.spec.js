@@ -36,7 +36,7 @@ async function open(page, width, height, address = '/') {
   await page.setViewportSize({ width, height });
   await page.goto(address);
   await expect(page.locator('.event-card').nth(20)).toBeAttached();
-  await expect(page.getByRole('button', { name: t('filter.label'), exact: true })).toBeAttached();
+  await expect(page.locator('#filterToggle')).toBeAttached();
 }
 
 for (const width of [375, 768, 1024, 1280]) {
@@ -44,7 +44,10 @@ for (const width of [375, 768, 1024, 1280]) {
     await open(page, width, 800);
     const header = await edges(page, '.app-header__inner');
     expect(await edges(page, '.date-nav')).toEqual(header);
-    expect(await edges(page, '.content')).toEqual(header);
+    const [left, right] = await edges(page, '.content');
+    // From 64rem on the filters are at the left edge, the list next to them.
+    const [start] = width < 1024 ? [left] : await edges(page, '.filter-sidebar');
+    expect([start, right]).toEqual(header);
   });
 }
 
@@ -155,15 +158,15 @@ test('a focused card is not hidden below the date bar', async ({ page }) => {
   expect(await page.locator('.event-card').nth(8).evaluate((card) => card.getBoundingClientRect().top)).toBeGreaterThanOrEqual(covered - 1);
 });
 
-test('the days stand in columns from 80rem on only, wider than the header', async ({ page }) => {
+test('the days stand in columns from 80rem on only, wider than the header, next to the filters', async ({ page }) => {
   await open(page, 1279, 800, `/#woche/${process.env.E2E_DATE}`);
   const groups = page.locator('#eventGroups');
   await expect(groups).not.toHaveClass(/is-columns/);
   await page.setViewportSize({ width: 1440, height: 800 });
   await expect(groups).toHaveClass(/is-columns/);
   const [left, right] = await edges(page, '#eventGroups');
-  const [headerLeft, headerRight] = await edges(page, '.app-header__inner');
-  expect(left).toBeLessThan(headerLeft);
+  const [, headerRight] = await edges(page, '.app-header__inner');
+  expect(left).toBe((await edges(page, '.content'))[0]);
   expect(right).toBeGreaterThan(headerRight);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
