@@ -352,6 +352,21 @@ button { font: inherit; }
 .btn-row .btn { flex: 1 1 140px; }
 .btn-row + .btn-row { margin-top: var(--space-2); }
 
+/* ---------- Message without content ----------
+   Nothing found, nothing saved, not loaded, unknown address: what is the case,
+   what helps, one action (js/ui/message.js, templates/). */
+.empty-state {
+  max-width: var(--container-narrow);
+  margin-inline: auto;
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.empty-state__title { margin: 0; font-size: var(--text-base); font-weight: 700; }
+h1.empty-state__title { font-size: var(--text-lg); line-height: var(--leading-tight); }
+.empty-state__hint { margin: var(--space-1) 0 0; color: var(--color-text-muted); }
+.empty-state .btn { margin-top: var(--space-4); }
+
 /* ---------- Footer ---------- */
 .site-footer {
   margin-top: var(--space-5);
@@ -420,7 +435,8 @@ button { font: inherit; }
 :root[data-theme="dark"] { color-scheme: dark; }
 
 /* ---------- Statische Seiten (termine/, ohne JavaScript) ---------- */
-.static-page .content { padding-bottom: var(--space-5); }
+.static-page:not(:has(.app-nav)) .content { padding-bottom: var(--space-5); }
+.static-page .content > .empty-state { max-width: none; }
 .static-page .day-heading { position: static; margin-top: var(--space-4); }
 .static-page .site-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-4); }
 .static-back { margin: 0 0 var(--space-3); }

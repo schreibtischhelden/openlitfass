@@ -34,10 +34,10 @@ test('"Nächster Termin" in the empty list goes on at the heading of that day', 
   await expect(tomorrow(page)).toBeFocused();
 });
 
-test('"Filter zurücksetzen" in the empty list goes on at the heading of today', async ({ page }) => {
+test('"Suche leeren" in the empty list goes on at the heading of today', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('combobox', { name: t('backend.search.label') }).fill('gibtesnicht');
-  await activate(page.locator('#emptyReset'));
+  await activate(page.locator('#emptySearch'));
   await expect(today(page)).toBeFocused();
 });
 

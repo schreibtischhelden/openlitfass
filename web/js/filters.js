@@ -194,11 +194,6 @@ function clearGroup(group) {
   applyFilters();
 }
 
-function resetFilters() {
-  setSearch("");
-  clearGroup("panel");
-}
-
 // The button in the header of narrow windows; from 48rem on the field is
 // always there (toolbar.css).
 function toggleSearch() {
@@ -399,11 +394,22 @@ function onPanelClick(e) {
   }
 }
 
-// Buttons in the result line and in the empty state, see views/list.js.
+// The text also stays with the events, for the way back.
+function searchPlaces() {
+  typed.places = el.searchInput.value;
+  state.placeType = "";
+  location.hash = "orte";
+}
+
+// Buttons in the result line (views/list.js) and in the message without
+// events (views/empty-list.js).
 const LIST_BUTTONS = {
   backToToday: () => setRange(state.period, todayISO()),
   nearOff: () => clearGroup("near"),
-  emptyReset: resetFilters,
+  emptyReset: () => clearGroup("panel"),
+  emptySearch: () => clearGroup("search"),
+  emptyPlaces: searchPlaces,
+  emptyToday: () => setRange(state.period, todayISO()),
   emptyNext: () => {
     const next = nextEventAfterRange();
     if (next) setRange(state.period, next.date);

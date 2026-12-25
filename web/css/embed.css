@@ -7,6 +7,5 @@
 .embed .day-group:first-of-type .day-heading { margin-top: 0; }
 /* Kategorie-Icons als Verweis auf die Symbole am Seitenanfang. */
 .embed .icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.embed-empty { margin: var(--space-4) 0; color: var(--color-text-muted); text-align: center; }
 .embed-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-4); padding: var(--space-3); font-size: var(--text-sm); text-align: center; }
 .embed-footer a { color: var(--color-primary-text); }

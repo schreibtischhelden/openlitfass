@@ -1,0 +1,10 @@
+{{/* Error page (build-site, errorpage.go): serve and static hosting send it
+     for every unknown address, at any depth, so its links start at the root.
+     The markup of the message is that of js/ui/message.js. */}}
+{{template "top" .}}
+    <section class="view empty-state">
+      <h1 class="empty-state__title">{{t "missing.page"}}</h1>
+      <p class="empty-state__hint">{{t "missing.pageHint"}}</p>
+      <a class="btn" href="{{.Root}}">{{t "list.showEvents"}}</a>
+    </section>
+{{template "bottom" .}}

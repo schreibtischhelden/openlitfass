@@ -23,6 +23,7 @@ export const state = {
   holidays: new Set(),
   sources: new Map(),
   site: {},
+  placesFailed: false,        // the instance has places, but they did not load
 
   // Filters
   search: "",
@@ -45,7 +46,8 @@ export const state = {
   detailFrom: "list",         // view the detail view was opened from
   openedId: "",               // event the detail view was opened with, before paging
   cameFromList: false,        // "back" may use the history
-  cameFromPlaces: false
+  cameFromPlaces: false,
+  missing: "list"             // view the address asks for when it leads to nothing
 };
 
 // The directory above js/ is the site, whatever the address of the page.
@@ -68,7 +70,7 @@ export const el = /** @type {AppElements} */ ({});
 export function bindElements() {
   for (const id of ["searchToggle", "searchBar", "searchInput", "toolbar", "categoryMenu", "dateNav", "quickFilters",
     "filterPanel", "filterSidebar", "activeFilters", "main", "viewList", "viewDetail", "viewAbout", "viewPlaces", "viewPlace",
-    "navPlaces", "listHeading", "resultCount", "savedCount", "appNav"]) {
+    "viewMissing", "copyNotice", "navPlaces", "listHeading", "resultCount", "savedCount", "appNav"]) {
     /** @type {Record<string, HTMLElement>} */ (/** @type {unknown} */ (el))[id] = $(id);
   }
   el.header = /** @type {HTMLElement} */ (document.querySelector(".app-header"));
@@ -184,9 +186,4 @@ export function upcomingCounts() {
     if (placeId && date >= today) counts.set(placeId, (counts.get(placeId) ?? 0) + 1);
   }
   return counts;
-}
-
-/** @returns {boolean} */
-export function hasActiveFilters() {
-  return Boolean(state.search || state.categoriesOn.size || state.attrsOn.size || state.near.radius || state.near.sort);
 }

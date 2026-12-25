@@ -12,11 +12,12 @@ import { settleNavigation } from "./ui/navigation.js";
 import { syncToolbar } from "./ui/toolbar.js";
 import { renderAbout } from "./views/about.js";
 import { renderDetail } from "./views/detail.js";
+import { missingLabel, renderMissing } from "./views/missing.js";
 import { renderPlace } from "./views/place.js";
 import { renderPlaces } from "./views/places.js";
 
 /** @typedef {import("./lib/route.js").View} View */
-/** @typedef {"viewList" | "viewDetail" | "viewPlaces" | "viewPlace" | "viewAbout"} ViewElement */
+/** @typedef {"viewList" | "viewDetail" | "viewPlaces" | "viewPlace" | "viewAbout" | "viewMissing"} ViewElement */
 
 // Only for their views, so exists() has found the event or place.
 const shownEvent = () => /** @type {CalendarEvent} */ (state.byId.get(state.detailId));
@@ -35,10 +36,11 @@ const VIEWS = {
   places: { element: "viewPlaces", nav: "places", render: renderPlaces, label: () => t("place.heading") },
   place: { element: "viewPlace", nav: "places", render: () => renderPlace(shownPlace()), label: () => shownPlace().name },
   about: { element: "viewAbout", nav: "about", render: renderAbout, label: () => t("about.label") },
-  settings: { element: "viewAbout", nav: "about", render: renderAbout, label: () => t("settings.label") }
+  settings: { element: "viewAbout", nav: "about", render: renderAbout, label: () => t("settings.label") },
+  missing: { element: "viewMissing", nav: "", render: renderMissing, label: missingLabel }
 };
 
-// Links to events and places that are gone lead to the list.
+// False for links to events and places that are gone.
 /** @param {ReturnType<typeof parseRoute>} target */
 function exists({ view, id = "" }) {
   if (view === "detail") return state.byId.has(id);
@@ -122,7 +124,7 @@ let shown = ""; // view with its event or place, "" before the first one
 export function route() {
   const target = parseRoute(currentHash());
   const from = state.view;
-  const view = exists(target) ? target.view : "list";
+  const view = exists(target) ? target.view : "missing";
   // Without a period in the address the last one stays.
   if (target.period) {
     state.period = target.period;
@@ -130,6 +132,7 @@ export function route() {
     state.anchor = periodStart(target.period, /** @type {string} */ (target.day));
   }
   state.view = view;
+  state.missing = target.view;
   if (view === "place") state.placeId = /** @type {string} */ (target.id);
   if (view === "detail") {
     state.detailId = /** @type {string} */ (target.id);
@@ -153,7 +156,7 @@ export function route() {
   document.title = pageTitle(label());
   scrollFor(view, from);
   // The first view belongs to loading the page: there the focus starts at the top.
-  const current = view === "detail" || view === "place" ? `${view}/${target.id}` : view;
+  const current = view === "detail" || view === "place" || view === "missing" ? `${view}/${target.id}` : view;
   if (shown && shown !== current) moveFocus(view, from);
   shown = current;
   if (view !== "detail") state.cameFromList = false;

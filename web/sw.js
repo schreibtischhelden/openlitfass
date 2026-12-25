@@ -71,6 +71,7 @@ const SHELL = [
   "js/ui/links.js",
   "js/ui/map.js",
   "js/ui/markup.js",
+  "js/ui/message.js",
   "js/ui/navigation.js",
   "js/ui/near.js",
   "js/ui/places-map.js",
@@ -83,7 +84,9 @@ const SHELL = [
   "js/ui/toolbar.js",
   "js/views/about.js",
   "js/views/detail.js",
+  "js/views/empty-list.js",
   "js/views/list.js",
+  "js/views/missing.js",
   "js/views/place.js",
   "js/views/places.js",
   "js/views/settings.js",
@@ -170,6 +173,16 @@ async function keepData(req, res) {
   await (await caches.open(DATA_CACHE)).put(req, copy);
 }
 
+/* The older copy, marked so that the page can say that it is one (js/data.js). */
+/** @param {Request} req */
+async function olderCopy(req) {
+  const copy = await caches.match(req);
+  if (!copy) return undefined;
+  const headers = new Headers(copy.headers);
+  headers.set("X-Openlitfass-Copy", "1");
+  return new Response(copy.body, { status: copy.status, statusText: copy.statusText, headers });
+}
+
 /* New data, or the older copy when the network fails or takes too long. The
    request goes on in that case, so the next visit has the new data. */
 /** @param {FetchEvent} event */
@@ -177,7 +190,7 @@ function answerData(event) {
   const req = event.request;
   const fresh = loadFresh(req);
   event.waitUntil(fresh.then((res) => keepData(req, res)).catch(() => {}));
-  const older = caches.match(req);
+  const older = olderCopy(req);
   const late = new Promise((resolve) => { setTimeout(resolve, PATIENCE_MS); })
     .then(() => older)
     .then((copy) => copy ?? fresh);

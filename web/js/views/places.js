@@ -6,11 +6,12 @@ import { ICON, svg } from "../icons.js";
 import { distanceKm, validCoords } from "../lib/distance.js";
 import { addressWithoutName, distanceText, hoursTodayText } from "../lib/format.js";
 import { hoursToday } from "../lib/hours.js";
-import { html, joinHtml, setHtml } from "../lib/html.js";
+import { fillHtml, html, joinHtml, setHtml } from "../lib/html.js";
 import { findPlaces, sortPlaces } from "../lib/places.js";
 import { $, el, instanceNow, state, todayISO, upcomingCounts } from "../state.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
 import { contentLang, filterChip, inContent, setPressed } from "../ui/markup.js";
+import { messageHtml } from "../ui/message.js";
 import { canLocate, syncNearMenu } from "../ui/near.js";
 import { mountPlacesMap, pointsOf, syncPlacesMap } from "../ui/places-map.js";
 
@@ -71,12 +72,18 @@ function groupsHtml(places) {
 }
 
 // Only a search finds nothing: every type on offer has places.
-const emptyHtml = () => html`<div class="empty-state"><strong>${t("place.noneFound", { term: state.placeSearch })}</strong>
-  <p>${t("place.noneFoundHint")}</p>
-  <button type="button" class="btn" id="placesReset">${t("place.showAll")}</button></div>`;
+function emptyMessage() {
+  const { placeSearch: term, placeType } = state;
+  return {
+    title: placeType ? fillHtml(t("place.noneFoundOfType", { term }), { type: inContent(placeType) }) : t("place.noneFound", { term }),
+    hint: t("place.noneFoundHint"),
+    action: { label: t("place.showAll"), id: "placesReset" }
+  };
+}
 
 // What the cards say about the current time, see refreshPlaces.
 let shownStatus = "";
+let spoken = "";
 function timeStatus() {
   const now = instanceNow();
   return [todayISO(), ...state.places.map((place) => hoursLine(place, now))].join("\n");
@@ -86,8 +93,12 @@ function timeStatus() {
 export function drawPlaces() {
   const places = shownPlaces();
   $("placesHeading").textContent = `${t("place.heading")} (${places.length})`;
-  $("placeCount").textContent = t("place.count", { count: places.length });
-  setHtml($("placeGroups"), places.length ? groupsHtml(places) : emptyHtml());
+  const message = places.length ? null : emptyMessage();
+  // Only what is new is announced.
+  const status = message ? html`${message.title}` : html`${t("place.count", { count: places.length })}`;
+  if (String(status) !== spoken) setHtml($("placeCount"), status);
+  spoken = String(status);
+  setHtml($("placeGroups"), message ? html`<div class="empty-state">${messageHtml(message)}</div>` : groupsHtml(places));
   shownStatus = timeStatus();
   syncPlacesMap($("placesMap"), places);
 }
@@ -116,6 +127,7 @@ export function renderPlaces() {
     <div class="map-snippet places-map" id="placesMap" hidden></div>
     <p class="sr-only" id="placeCount" role="status"></p>
     <div id="placeGroups"></div>`);
+  spoken = "";
   choosePlaceType(state.placeType);
   syncNearMenu();
   mountPlacesMap($("placesMap"), state.places, shownPlaces);

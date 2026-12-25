@@ -28,6 +28,7 @@ interface AppState {
   holidays: Set<string>;
   sources: Map<string, SourceInfo>;
   site: SiteConfig;
+  placesFailed: boolean;
 
   search: string;
   searchField: import("../web/js/lib/search.js").SearchField;
@@ -47,6 +48,7 @@ interface AppState {
   openedId: string;
   cameFromList: boolean;
   cameFromPlaces: boolean;
+  missing: import("../web/js/lib/route.js").View;
 }
 
 /** Elements of index.html that stay as long as the page. */
@@ -73,6 +75,8 @@ interface AppElements {
   viewAbout: HTMLElement;
   viewPlaces: HTMLElement;
   viewPlace: HTMLElement;
+  viewMissing: HTMLElement;
+  copyNotice: HTMLElement;
   navPlaces: HTMLElement;
   appNav: HTMLElement;
   navItems: NodeListOf<HTMLElement>;

@@ -63,6 +63,7 @@ type staticPage struct {
 	Canonical    string // absolute URL of this page, "" without BaseURL
 	PageTitle    string
 	MetaDesc     string
+	Error        *errorInfo // error page, see errorpage.go
 	Event        *staticEvent
 	JSONLD       map[string]any
 	Days         []staticDay

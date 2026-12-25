@@ -10,6 +10,7 @@ import { html, linkify, setHtml } from "../lib/html.js";
 import { $, el, feeds, instanceNow, state, upcomingAt } from "../state.js";
 import { cardHtml, placeTypeLabel, toggleStar } from "../ui/cards.js";
 import { contentLang, extLink, fact, inContent, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
+import { messageHtml } from "../ui/message.js";
 import { openSubscribe, sharePlace } from "../ui/share.js";
 
 const MAX_EVENTS = 30;
@@ -88,7 +89,10 @@ function buttonsHtml(place) {
 function eventsHtml(place) {
   const events = upcomingAt(place);
   const heading = html`<h2 class="place-events-heading">${t("place.upcoming")}${events.length ? ` (${events.length})` : ""}</h2>`;
-  if (!events.length) return html`${heading}<p class="place-none">${t("place.noUpcoming")}</p>`;
+  if (!events.length) {
+    const action = { label: t("list.showEvents"), href: "#" };
+    return html`${heading}<div class="empty-state">${messageHtml({ title: t("place.noUpcoming"), hint: t("place.noUpcomingHint"), action })}</div>`;
+  }
   const now = instanceNow();
   const today = iso(now);
   const more = events.length - MAX_EVENTS;

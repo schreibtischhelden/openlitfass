@@ -1,14 +1,22 @@
-/* openLitfass – app only: empty state, about with the settings, toast,
-   dialogs. */
+/* openLitfass – app only: notice about older events, places, about with the
+   settings, toast, dialogs. */
 
-/* Empty state */
-.empty-state {
-  text-align: center;
-  padding: var(--space-5) var(--space-4);
-  color: var(--color-text-muted);
+/* Older events (js/main.js): above every view, for as long as the page is open. */
+.copy-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
 }
-.empty-state strong { display: block; color: var(--color-text); font-size: var(--text-base); margin-bottom: var(--space-1); }
-.empty-state .btn { margin-top: var(--space-3); }
+.copy-notice:empty { margin: 0; padding: 0; border: 0; }
+.copy-notice p { flex: 1 1 16rem; margin: 0; }
 
 /* ---------- List of places (js/views/places.js) ----------
    Chips by type, order, overview map, then cards in one to three columns. */

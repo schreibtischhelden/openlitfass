@@ -1,4 +1,4 @@
-import { cardHeading, EVENTS, expect, test } from './fixtures.js';
+import { cardHeading, EVENTS, expect, t, test } from './fixtures.js';
 
 async function visitOnline(page) {
   await page.goto('/');
@@ -22,6 +22,26 @@ test('starts offline after one online visit', async ({ page, context }) => {
   await page.reload();
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   await expect(cardHeading(page, EVENTS.sport)).toBeVisible();
+  // In every view, until the page is loaded again.
+  const notice = page.locator('#copyNotice');
+  await expect(notice).toContainText(t('list.olderCopy').split('{when}')[0].trim());
+  await page.goto('/#gemerkt');
+  await expect(notice).toBeVisible();
+
+  await context.setOffline(false);
+  await notice.getByRole('button', { name: t('common.retry') }).click();
+  await expect(page.getByText(t('list.emptySaved')).last()).toBeVisible();
+  await expect(notice).toBeEmpty();
+});
+
+test('without a copy of the events the message names the cause', async ({ page, context }) => {
+  await visitOnline(page);
+  await page.evaluate(() => caches.delete('openlitfass-data'));
+  await goOffline(page, context);
+
+  await page.reload();
+  await expect(page.locator('#emptyState')).toContainText(t('common.loadError'));
+  await expect(page.locator('#emptyState').getByRole('button', { name: t('common.retry') })).toBeVisible();
 });
 
 test('starts offline from a link with a query', async ({ page, context }) => {
@@ -42,5 +62,6 @@ test('shows the older data when the connection hangs', async ({ page, context, b
 
   await page.reload();
   await expect(cardHeading(page, EVENTS.market)).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#copyNotice')).toContainText(t('list.olderCopy').split('{when}')[0].trim());
   expect(hanging).toBeGreaterThan(0);
 });

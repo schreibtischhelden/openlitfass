@@ -9,6 +9,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>{{.PageTitle}}</title>
 {{if .MetaDesc}}<meta name="description" content="{{.MetaDesc}}">{{end}}
+{{with .Error}}<meta name="robots" content="noindex">{{with .Languages}}
+<script src="{{$.Assets}}js/error-language.js" data-base="{{$.Assets}}" data-languages="{{.}}"></script>{{end}}{{end}}
 {{if .ThemeColor}}<meta name="theme-color" content="{{.ThemeColor}}">{{end}}
 {{if .Canonical}}<link rel="canonical" href="{{.Canonical}}">
 <meta property="og:url" content="{{.Canonical}}">{{end}}{{range .Alternates}}
@@ -69,6 +71,7 @@
         </ul>
       </details>{{end}}
     </div>
+    {{if .Error}}{{template "nav" .}}{{end}}
   </header>
   <main class="content" id="main" tabindex="-1">
 {{end}}
@@ -76,7 +79,7 @@
 {{define "bottom"}}
     <footer class="site-footer">
       <a href="{{.Root}}">{{t "backend.nav.calendar"}}</a>
-      <a href="{{.Root}}{{.Dirs.Events}}/">{{t "backend.list.title"}}</a>
+      {{if or (not .Error) .Error.StaticPages}}<a href="{{.Root}}{{.Dirs.Events}}/">{{t "backend.list.title"}}</a>{{end}}
       {{if .Imprint}}<a href="{{.Imprint}}">{{t "about.imprint"}}</a>{{end}}
       {{if .Privacy}}<a href="{{.Privacy}}">{{t "about.privacy"}}</a>{{end}}
       <a href="{{.Root}}#einstellungen">{{t "settings.label"}}</a>
@@ -87,6 +90,26 @@
 </body>
 </html>
 {{end}}
+
+{{/* The navigation of the app, see index.html. */}}
+{{define "nav"}}<nav class="app-nav" aria-label="{{t "backend.nav.label"}}">
+      <a class="app-nav__item" href="{{.Root}}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg>
+        <span>{{t "list.heading"}}</span>
+      </a>
+      {{if .Error.Places}}<a class="app-nav__item" href="{{.Root}}#orte">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg>
+        <span>{{t "place.heading"}}</span>
+      </a>{{end}}
+      <a class="app-nav__item" href="{{.Root}}#gemerkt">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"/></svg>
+        <span>{{t "list.savedHeading"}}</span>
+      </a>
+      <a class="app-nav__item" href="{{.Root}}#ueber">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></svg>
+        <span>{{t "about.label"}}</span>
+      </a>
+    </nav>{{end}}
 
 {{/* Symbol für externe Links, wie in der App (ICON.external) */}}
 {{define "ext"}}<span class="ext-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/></svg></span><span class="sr-only"> {{t "common.newTab"}}</span>{{end}}

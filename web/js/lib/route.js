@@ -4,7 +4,7 @@
 
 import { DEFAULT_DAYS, isDay, MAX_DAYS } from "./dates.js";
 
-/** @typedef {"list" | "saved" | "about" | "settings" | "places" | "place" | "detail"} View */
+/** @typedef {"list" | "saved" | "about" | "settings" | "places" | "place" | "detail" | "missing"} View "missing" is the view for an address that leads to nothing. */
 
 const PERIOD = /^(tag|wochenende)\/([\d-]+)$/;
 // "woche" is the short form of a free period with the default length.

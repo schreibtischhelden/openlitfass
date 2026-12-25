@@ -84,7 +84,6 @@
   line-height: var(--leading-tight);
   color: var(--color-primary-text);
 }
-.place-none { color: var(--color-text-muted); }
 
 /* ---------- Event image (js/ui/image.js) ----------
    A button first (setting "images"), then the image from the source. */

@@ -19,6 +19,8 @@ async function dispatch(url, { code = source, mode = "navigate", entries = {}, n
   vm.runInNewContext(code, {
     URL,
     AbortSignal,
+    Headers,
+    Response,
     // Only the patience with a slow network uses it: over at once.
     setTimeout: (fn) => setImmediate(fn),
     self: { location: new URL("sw.js", base), addEventListener: (name, fn) => { listeners[name] = fn; } },
@@ -76,7 +78,8 @@ test("a redirected response is never served for a navigation", async () => {
 });
 
 const events = base + "data/events.json";
-const olderCopy = { older: true };
+const olderCopy = () => new Response("older", { headers: { "Content-Type": "application/json" } });
+const isMarked = (response) => response.headers.get("X-Openlitfass-Copy") === "1";
 
 // A response of the network, with what the worker uses of it.
 function answer(status) {
@@ -89,7 +92,7 @@ test("data comes from the network and renews the copy", async () => {
   const res = answer(200);
 
   // Act: setImmediate comes after the promises, so the network is in time
-  const { response, stored } = await dispatch(events, { mode: "cors", entries: { [events]: olderCopy }, network: async () => res });
+  const { response, stored } = await dispatch(events, { mode: "cors", entries: { [events]: olderCopy() }, network: async () => res });
 
   // Assert
   assert.equal(response, res);
@@ -98,7 +101,7 @@ test("data comes from the network and renews the copy", async () => {
 
 test("a server error does not replace the older data", async () => {
   // Act
-  const { stored } = await dispatch(events, { mode: "cors", entries: { [events]: olderCopy }, network: async () => answer(503) });
+  const { stored } = await dispatch(events, { mode: "cors", entries: { [events]: olderCopy() }, network: async () => answer(503) });
 
   // Assert
   assert.deepEqual(stored, []);
@@ -112,10 +115,12 @@ const failures = {
 for (const [name, network] of Object.entries(failures)) {
   test(`the older data answers when the network ${name}`, async () => {
     // Act
-    const { response, stored } = await dispatch(events, { mode: "cors", entries: { [events]: olderCopy }, network });
+    const { response, stored } = await dispatch(events, { mode: "cors", entries: { [events]: olderCopy() }, network });
 
     // Assert
-    assert.equal(response, olderCopy);
+    assert.equal(await response.text(), "older");
+    assert.ok(isMarked(response), "the page cannot tell that this is a copy");
+    assert.equal(response.headers.get("Content-Type"), "application/json");
     assert.deepEqual(stored, []);
   });
 }
@@ -201,12 +206,12 @@ test("the texts of another language are kept for the next time without a network
 
   // Act
   const online = await dispatch(texts, { mode: "cors", network: async () => res });
-  const offline = await dispatch(texts, { mode: "cors", entries: { [texts]: olderCopy }, network: failures["is gone"] });
+  const offline = await dispatch(texts, { mode: "cors", entries: { [texts]: olderCopy() }, network: failures["is gone"] });
 
   // Assert
   assert.equal(online.response, res);
   assert.deepEqual(online.stored, [texts]);
-  assert.equal(offline.response, olderCopy);
+  assert.equal(await offline.response.text(), "older");
 });
 
 // build-site adds the start page of each further language to SHELL.

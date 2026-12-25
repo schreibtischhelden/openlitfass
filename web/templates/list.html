@@ -14,7 +14,11 @@
         </a></li>{{end}}
       </ul>
       {{else}}
-      <p>{{t "backend.list.empty"}}</p>
+      <div class="empty-state">
+        <p class="empty-state__title">{{t "backend.list.empty"}}</p>
+        <p class="empty-state__hint">{{t "list.emptyNoDataHint"}}</p>
+        <a class="btn" href="{{.Root}}">{{t "backend.nav.calendar"}}</a>
+      </div>
       {{end}}
     </section>
 {{template "bottom" .}}

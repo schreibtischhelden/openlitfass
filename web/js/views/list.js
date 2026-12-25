@@ -1,16 +1,20 @@
 /* openLitfass – list of events, also used for "Gemerkt"
-   The buttons in the result line and in the empty state are bound in
-   filters.js. */
+   The buttons in the result line and in the message without events are bound
+   in filters.js. */
 import { t } from "../i18n.js";
 import { iso } from "../lib/dates.js";
 import { dayHeading, longDate, rangeText } from "../lib/format.js";
 import { html, joinHtml, setHtml } from "../lib/html.js";
-import { currentRange, el, hasActiveFilters, instanceNow, nextEventAfterRange, shownEvents, state, todayISO } from "../state.js";
+import { currentRange, el, instanceNow, shownEvents, state, todayISO } from "../state.js";
 import { cardHtml, updateCardStatus } from "../ui/cards.js";
 import { showCount } from "../ui/filter-sheet.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
 import { coveredHeight, updateColumns } from "../ui/layout.js";
 import { inContent } from "../ui/markup.js";
+import { messageHtml } from "../ui/message.js";
+import { emptyListMessage } from "./empty-list.js";
+
+/** @typedef {import("../ui/message.js").Message} Message */
 
 // What the list shows since the last renderList, for refreshList.
 const drawn = { today: "", events: /** @type {CalendarEvent[]} */ ([]), count: "" };
@@ -27,28 +31,28 @@ function linkButton(id, label) { return html`<button type="button" class="link-b
 /**
  * @param {CalendarEvent[]} events
  * @param {number} noCoords
+ * @param {Message | null} message Shown instead of events.
  */
-function renderResultCount(events, noCoords) {
+function renderResultCount(events, noCoords, message) {
   const isSearch = isSearching();
   const isLater = !isSavedView() && !isSearch && currentRange().from > todayISO();
   const cancelled = events.filter((ev) => ev.cancelled).length;
-  const hasCount = events.length > 0 || isLater;
   const count = t("list.eventCount", { count: events.length });
   const parts = [];
-  // The heading of a search shows the count: here it is for screen readers only.
-  if (!isSearch && (hasCount || !noCoords)) parts.push(count);
+  // For screen readers only: the count of a search, which its heading shows, and
+  // the title of the message, as a status that is hidden is not announced.
+  const spoken = message?.title ?? (isSearch ? count : "");
+  if (!isSearch && !message) parts.push(count);
   if (cancelled) parts.push(t("list.cancelledCount", { count: cancelled }));
   if (isSearch) parts.push(t("search.allDays"));
   if (isLater) parts.push(linkButton("backToToday", t("period.backToToday")));
   if (noCoords) parts.push(t("near.hidden", { count: noCoords }), linkButton("nearOff", t("near.off")));
   // Screen readers read the count again whenever it is written.
-  const line = html`${isSearch ? html`<span class="sr-only">${count} · </span>` : ""}${joinHtml(parts, " · ")}`;
+  const line = html`${spoken ? html`<span class="sr-only">${spoken}${parts.length ? " · " : ""}</span>` : ""}${joinHtml(parts, " · ")}`;
   if (String(line) !== drawn.count) setHtml(el.resultCount, line);
   drawn.count = String(line);
-  // Without matches the message below says so: the count stays for screen
-  // readers only, as a status that is hidden is not announced. A search says
-  // which days it covers, all the more without matches.
-  el.resultCount.classList.toggle("sr-only", !hasCount && !noCoords && !isSearch);
+  // No empty line above the message.
+  el.resultCount.classList.toggle("sr-only", !parts.length);
 }
 
 /**
@@ -63,24 +67,22 @@ function dayHtml(day, events, now) {
     <ul class="event-list">${events.map((ev) => cardHtml(ev, now, today))}</ul></section>`;
 }
 
-function emptyMessage() {
-  if (isSavedView()) return { title: t("list.emptySaved"), hint: t("list.emptySavedHint") };
-  const next = state.search ? undefined : nextEventAfterRange();
-  if (next) {
-    const day = dayHeading(next.date, instanceNow());
-    return { title: t("list.emptyRange"), button: { id: "emptyNext", label: t("list.nextEvent", { day }) } };
-  }
-  if (hasActiveFilters()) return { title: t("list.emptyFiltered"), button: { id: "emptyReset", label: t("filter.reset") } };
-  return { title: t("list.emptyNoData"), hint: t("list.emptyNoDataHint") };
+/** @param {Message | null} message */
+function renderMessage(message) {
+  el.empty.hidden = !message;
+  if (message) setHtml(el.empty, messageHtml(message));
 }
 
-/** @param {boolean} isEmpty */
-function renderEmpty(isEmpty) {
-  el.empty.hidden = !isEmpty;
-  if (!isEmpty) return;
-  const { title, hint, button } = emptyMessage();
-  setHtml(el.empty, html`<strong>${title}</strong>${hint ? html`<span>${hint}</span>` : ""}${
-    button ? html`<br><button type="button" class="btn" id="${button.id}">${button.label}</button>` : ""}`);
+/**
+ * Shows a message before there is a list: while the events are loading, or when
+ * that failed. Above the prerendered events, which may be many.
+ *
+ * @param {Message} message
+ */
+export function showStartMessage(message) {
+  el.groups.before(el.empty);
+  renderMessage(message);
+  renderResultCount([], 0, message);
 }
 
 // What was searched and the number of hits. A picked title or location is
@@ -119,12 +121,13 @@ export function renderList() {
   const now = instanceNow();
   drawn.today = iso(now);
   drawn.events = days.get(drawn.today) || [];
+  const message = events.length ? null : emptyListMessage();
   renderHeading(events.length);
-  renderResultCount(events, noCoords);
+  renderResultCount(events, noCoords, message);
   showCount(events.length);
   setHtml(el.groups, html`${[...days].map(([day, ofDay]) => dayHtml(day, ofDay, now))}`);
   updateColumns(days.size || 1);
-  renderEmpty(events.length === 0);
+  renderMessage(message);
 }
 
 /**
