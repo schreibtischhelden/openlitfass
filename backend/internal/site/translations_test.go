@@ -15,7 +15,7 @@ func buildTranslated(t *testing.T, further ...string) string {
 	t.Helper()
 	instDir := t.TempDir()
 	for file, body := range map[string]string{
-		"instance.json": `{"name":"Testkiez","baseUrl":"https://example.org"}`,
+		"instance.json": `{"name":"Testkiez","baseUrl":"https://musterstadt.test"}`,
 		"data/events.json": `{"events":[
 		  {"id":"lesung-1","aliases":["lesung-0"],"title":"Lesung","description":"Aus dem Buch.","url":"https://venue.example/1","date":"2030-06-15","location":{"name":"Hof"},"price":{"free":true,"amount":null}},
 		  {"id":"tanz-1","title":"Tanz","description":"Im Hof.","date":"2030-06-15","location":{"name":"Hof"},"price":{"free":true,"amount":null}},

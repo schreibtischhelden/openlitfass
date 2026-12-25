@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { isTranslated, translate } from "./translations.js";
 
 const events = [
-  { id: "lesung-1", title: "Lesung", description: "Aus dem Buch.", url: "https://example.org/lesung" },
+  { id: "lesung-1", title: "Lesung", description: "Aus dem Buch.", url: "https://musterstadt.test/lesung" },
   { id: "konzert-1", title: "Konzert", description: "Laut." }
 ];
 
