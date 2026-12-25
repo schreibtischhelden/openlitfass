@@ -10,7 +10,7 @@ test("dates are British, day before month", () => {
   assert.equal(F.dayHeading("2026-12-23", now), "Today · Wed 23 Dec");
   assert.equal(F.longDate("2026-12-24"), "Thursday, 24 December 2026");
   assert.equal(F.dateText("2027-03-01"), "01/03/2027");
-  assert.equal(F.rangeText("woche", { start: "2026-12-30", from: "2026-12-30", to: "2027-01-05" }), "30/12–05/01");
+  assert.equal(F.rangeText("zeitraum", { start: "2026-12-30", from: "2026-12-30", to: "2027-01-05" }), "30/12–05/01");
 });
 
 test("times use the 24-hour clock", () => {

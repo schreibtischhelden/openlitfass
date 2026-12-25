@@ -46,3 +46,43 @@ func TestBuildUsesTheResolvedLanguage(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildOffersALanguageMenuOnlyWithSeveralLanguages(t *testing.T) {
+	for name, tt := range map[string]struct {
+		languages []string
+		want      []string
+	}{
+		"one language": {nil, nil},
+		"two languages": {[]string{"en"}, []string{
+			`<details class="lang-menu" id="languageMenu">`,
+			`hreflang="de" lang="de" aria-current="true">Deutsch</a>`,
+			`href="en/" hreflang="en" lang="en">English</a>`,
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			inst, webDir, out := embedInstance(t)
+
+			// Act
+			err := Build(inst, webDir, out, settings.SiteOptions{Language: "de", Languages: tt.languages, StaticPages: true}, fixedNow, nil)
+
+			// Assert
+			if err != nil {
+				t.Fatal(err)
+			}
+			start := readFile(t, filepath.Join(out, "index.html"))
+			for _, want := range tt.want {
+				if !strings.Contains(start, want) {
+					t.Errorf("index.html does not contain %s", want)
+				}
+			}
+			list := readFile(t, filepath.Join(out, "termine", "index.html"))
+			if has := strings.Contains(list, `id="languageMenu"`); has != (tt.want != nil) {
+				t.Errorf("language menu on a static page: %v", has)
+			}
+			if tt.want == nil && strings.Contains(start, "lang-menu") {
+				t.Error("index.html has a language menu")
+			}
+		})
+	}
+}

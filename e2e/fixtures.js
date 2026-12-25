@@ -58,6 +58,7 @@ export const EVENTS = {
   market: 'Flohmarkt am Marktplatz',
   sport: 'Eltern-Kind-Turnen',
   tomorrow: 'Pflanzentausch im Gemeinschaftsgarten',
+  festival: 'Sommerfest im Park',
 };
 
 // Only the cards of the app: until it has started, the page shows prerendered

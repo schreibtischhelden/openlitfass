@@ -1,6 +1,6 @@
 /* openLitfass – shared state: data, chosen filters, elements of the page
    Views and controls read it; filters.js, router.js and main.js change it. */
-import { iso, periodRange, zonedNow } from "./lib/dates.js";
+import { DEFAULT_DAYS, iso, periodRange, zonedNow } from "./lib/dates.js";
 import { distanceKm, eventCoords } from "./lib/distance.js";
 import { filterEvents, filterNear } from "./lib/filter.js";
 import { SavedList, savedKeys } from "./lib/saved-list.js";
@@ -29,7 +29,8 @@ export const state = {
   searchField: "",            // "" = all texts, title | location = exactly this one
   categoriesOn: new Set(),
   attrsOn: new Set(),
-  period: "tag",              // tag | wochenende | woche
+  period: "tag",              // tag | wochenende | zeitraum
+  days: DEFAULT_DAYS,         // length of the period "zeitraum"
   anchor: "",                 // first day of the period, "" = today
   // origin is the position of the device: only in memory, never in the
   // address, in the storage or in a request.
@@ -66,7 +67,7 @@ export const el = /** @type {AppElements} */ ({});
 /** Looks up the fixed elements of index.html. */
 export function bindElements() {
   for (const id of ["searchToggle", "searchBar", "searchInput", "toolbar", "categoryMenu", "dateNav", "quickFilters",
-    "filterPanel", "main", "viewList", "viewDetail", "viewAbout", "viewSettings", "viewPlaces", "viewPlace",
+    "filterPanel", "main", "viewList", "viewDetail", "viewAbout", "viewPlaces", "viewPlace",
     "navPlaces", "listHeading", "resultCount", "savedCount", "appNav"]) {
     /** @type {Record<string, HTMLElement>} */ (/** @type {unknown} */ (el))[id] = $(id);
   }
@@ -98,7 +99,7 @@ export function instanceNow() { return zonedNow(state.site.timezone || DEFAULT_T
 export function todayISO() { return iso(instanceNow()); }
 
 /** @returns {{ start: string, from: string, to: string }} See periodRange. */
-export function currentRange() { return periodRange(state.period, state.anchor, todayISO()); }
+export function currentRange() { return periodRange(state.period, state.anchor, todayISO(), state.days); }
 
 /** @returns {import("./lib/feeds.js").Feeds | null} */
 export function feeds() { return state.site.feeds || null; }

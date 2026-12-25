@@ -137,8 +137,10 @@ type version struct{ Lang, Name, URL string }
 
 // pageLinks is what a page knows about its address and its other versions.
 type pageLinks struct {
-	Assets string    // relative path from the page to the site root, with the shared files
-	Others []version // the other language versions of the page
+	Assets string // relative path from the page to the site root, with the shared files
+	// Menu is every version, the page itself included, for the language menu
+	// of the header; nil on a site with one language.
+	Menu []menuEntry
 	// Alternates are the absolute addresses of all versions for hreflang,
 	// OGLocales the og:locale of the other languages; both nil on a site with
 	// one language, Alternates also without a baseUrl.
@@ -151,6 +153,12 @@ type pageLinks struct {
 	// of the default language load: "en=../en/events/ fr=../fr/…", "" else.
 	Detect         string
 	DetectLanguage string
+}
+
+// menuEntry is one language in the menu of the header.
+type menuEntry struct {
+	version
+	Current bool // the language of the page itself
 }
 
 // alternate is one hreflang entry of a page.
@@ -204,15 +212,17 @@ func linksOf(langs []siteLanguage, cur siteLanguage, sub func(Dirs) string) page
 	l := pageLinks{Assets: strings.Repeat("../", strings.Count(cur.Prefix+sub(cur.Dirs), "/"))}
 	var detect []string
 	for _, other := range langs {
-		if other.Code == cur.Code {
-			continue
-		}
 		url := l.Assets + other.Prefix + sub(other.Dirs)
 		if url == "" {
 			url = "./"
 		}
-		l.Others = append(l.Others, version{Lang: other.Code, Name: other.Name, URL: url})
-		detect = append(detect, other.Code+"="+url)
+		current := other.Code == cur.Code
+		if len(langs) > 1 {
+			l.Menu = append(l.Menu, menuEntry{version: version{Lang: other.Code, Name: other.Name, URL: url}, Current: current})
+		}
+		if !current {
+			detect = append(detect, other.Code+"="+url)
+		}
 	}
 	if cur.Prefix == "" && len(detect) > 0 {
 		l.Detect, l.DetectLanguage = strings.Join(detect, " "), cur.Code

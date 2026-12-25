@@ -124,7 +124,7 @@ func TestBuiltPagesCarryPolicyAndNoInlineScripts(t *testing.T) {
 			return nil
 		}
 		want := ContentPolicyWithCustomScript()
-		if rel == EmbedFile {
+		if rel == EmbedFile || rel == embedLaterFile {
 			want = ContentPolicy()
 		}
 		if got := html.UnescapeString(m[1]); got != want {

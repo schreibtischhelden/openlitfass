@@ -34,6 +34,7 @@ interface AppState {
   categoriesOn: Set<string>;
   attrsOn: Set<import("../web/js/lib/filter.js").Attribute>;
   period: import("../web/js/lib/dates.js").Period;
+  days: number;
   anchor: string;
   near: NearState;
   placeType: string;
@@ -68,7 +69,6 @@ interface AppElements {
   viewList: HTMLElement;
   viewDetail: HTMLElement;
   viewAbout: HTMLElement;
-  viewSettings: HTMLElement;
   viewPlaces: HTMLElement;
   viewPlace: HTMLElement;
   navPlaces: HTMLElement;
@@ -79,6 +79,10 @@ interface AppElements {
   searchClear: HTMLElement;
   dateText: HTMLElement;
   dateInput: HTMLInputElement;
+  periodSwitch: HTMLFieldSetElement;
+  daysLabel: HTMLElement;
+  daysField: HTMLElement;
+  daysInput: HTMLInputElement;
   activeFilters: HTMLElement;
   filterToggle: HTMLButtonElement;
   filterCount: HTMLElement;
