@@ -130,7 +130,7 @@
   cursor: pointer;
 }
 .date-step { flex: 0 0 var(--control-min); padding: 0; }
-.date-step:disabled { opacity: 0.35; cursor: default; }
+.date-step:disabled { border: 1px dashed; background: transparent; color: var(--color-disabled); cursor: default; }
 .date-step svg { width: 20px; height: 20px; }
 .date-label {
   position: relative;
@@ -178,7 +178,6 @@
 
 /* ---------- Period: one of three, with the length of the free one ---------- */
 .period { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
-.period:disabled { opacity: 0.35; }
 .period-switch {
   flex: 1 1 auto;
   display: flex;
@@ -208,8 +207,14 @@
 .period-switch__choice input:checked + span { background: var(--accent-primary); color: var(--accent-primary-text); }
 .period-switch__choice input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .period:disabled input { cursor: default; }
+.period:disabled .period-switch { border-style: dashed; background: transparent; }
+.period:disabled :is(.period-switch, .period-switch__choice span, .period-days__label, .period-days input) { border-color: var(--color-disabled); color: var(--color-disabled); }
+.period:disabled .period-switch__choice input:checked + span { background: none; font-weight: 700; }
 @media (forced-colors: active) {
-  .period-switch__choice input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .period:not(:disabled) .period-switch__choice input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .chip.is-active { border: 2px solid Highlight; }
+  .sg-item.is-active { outline: 2px solid Highlight; outline-offset: -2px; }
+  .search-bar input { border: 1px solid; }
 }
 .period-days { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
 .period-days[hidden] { display: none; }
