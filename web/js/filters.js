@@ -265,6 +265,25 @@ function openEvents({ radius, categories, attributes, period }) {
   near.toggle(String(radius));
 }
 
+// The search field of the static pages is a form that opens the app with its
+// text (templates/layout.html). Set by bindSearch.
+/** @type {(text: string) => void} */
+let submitSearch = () => {};
+
+/** Searches for the text in the address, as if it had been typed and submitted. */
+export function openSearchFromAddress() {
+  const address = new URL(location.href);
+  const text = address.searchParams.get("suche")?.trim();
+  if (text === undefined) return;
+  // Only once: the address of a view does not name the search.
+  address.searchParams.delete("suche");
+  history.replaceState(null, "", address);
+  if (!text) return;
+  el.searchBar.classList.add("is-open");
+  el.searchToggle.setAttribute("aria-expanded", "true");
+  submitSearch(text);
+}
+
 function bindSearch() {
   eventsLabels.placeholder = el.searchInput.placeholder;
   eventsLabels.name = el.searchInput.getAttribute("aria-label") ?? "";
@@ -288,6 +307,12 @@ function bindSearch() {
     onSubmit: () => searchRedraw.flush(),
     onEnter: (text) => (isCommand(text) ? runCommand(text, commandTargets) : [])
   });
+  submitSearch = (text) => {
+    if (isCommand(text)) {
+      setSearch(text);
+      runCommand(text, commandTargets);
+    } else suggestionTargets.showHits(text, "");
+  };
   el.searchToggle.addEventListener("click", toggleSearch);
   // Typed before the app was ready: searched for, with suggestions as well.
   setSearch(el.searchInput.value);

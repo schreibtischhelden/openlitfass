@@ -11,7 +11,7 @@
    lib/ holds logic without DOM, ui/ the controls, views/ the pages. filters.js
    changes what the list shows, router.js shows the view for the address. */
 import { data, olderCopies } from "./data.js";
-import { bindFilters, refreshSavedView, refreshShownList } from "./filters.js";
+import { bindFilters, openSearchFromAddress, refreshSavedView, refreshShownList } from "./filters.js";
 import { t } from "./i18n.js";
 import { relativeTime } from "./lib/format.js";
 import { siteUnderRoot } from "./lib/site-path.js";
@@ -211,6 +211,7 @@ async function start() {
   bindNavigation();
   route();
   showAge();
+  openSearchFromAddress();
   keepCurrent();
 }
 

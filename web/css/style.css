@@ -240,9 +240,9 @@ button { font: inherit; }
 }
 
 /* Text stays readably narrow, at the left edge of the container. */
-.view.detail, .view.about, .static-page .content > * { max-width: var(--container-narrow); }
+.view.detail, .view.about, body.static-page .content > * { max-width: var(--container-narrow); }
 
-.page-heading, .static-title { margin: 0 0 var(--space-2); font-size: var(--text-lg); overflow-wrap: anywhere; }
+.page-heading { margin: 0 0 var(--space-2); font-size: var(--text-lg); overflow-wrap: anywhere; }
 
 .result-count {
   margin: 0 0 var(--space-2);
@@ -433,12 +433,29 @@ h1.empty-state__title { font-size: var(--text-lg); line-height: var(--leading-ti
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 
-/* ---------- Statische Seiten (termine/, ohne JavaScript) ---------- */
-.static-page:not(:has(.app-nav)) .content { padding-bottom: var(--space-5); }
-.static-page .content > .empty-state { max-width: none; }
-.static-page .day-heading { position: static; margin-top: var(--space-4); }
-.static-page .site-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-4); }
-.static-back { margin: 0 0 var(--space-3); }
+/* ---------- Static pages (templates/, readable without JavaScript) ----------
+   The frame is that of the app; body.static-page are the legal pages of an
+   instance, which have only the text. */
+/* Search, colour scheme and the ways into the app do nothing without it. */
+@media (scripting: none) { .needs-script { display: none !important; } }
+/* No script measures the header here: the row of the logo and the navigation. */
+@media (width >= 48rem) and (height >= 31.25rem) {
+  :root:has(.static-page > .app-header) { --hdr: calc(var(--header-h) + var(--control-min) + var(--safe-top)); }
+}
+/* As wide as the list next to the filters in the app. */
+.static-list { max-width: calc(var(--container) - var(--sidebar)); }
+.month-steps { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin: var(--space-3) 0; }
+.month-steps__next { margin-left: auto; }
+.month-steps .btn { padding-inline: var(--space-2); }
+.chip-links { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
+.chip-links .chip { text-decoration: none; font-variant-numeric: tabular-nums; }
+/* Up to 31 days: one row to swipe instead of half a screen of them. */
+@media (width < 48rem) {
+  .chip-links--days { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--space-4)); padding: var(--space-1) var(--space-4); scrollbar-width: thin; }
+  .chip-links--days > li { flex: none; }
+}
+.month-list { margin-top: var(--space-5); }
+.month-list h2 { margin: 0 0 var(--space-2); font-size: var(--text-base); }
 .static-more { margin: var(--space-4) 0; text-align: center; }
 
 /* ---------- Forced colours (e.g. contrast themes of Windows) ----------

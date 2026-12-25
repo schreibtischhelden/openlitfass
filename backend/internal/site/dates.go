@@ -10,7 +10,7 @@ import (
 )
 
 // priceText is the price line of the static pages, like priceText
-// in web/js/lib/format.js: "free", "€12", "Advance €11.34 · Door €15", or ""
+// in web/js/lib/format.js: "Free", "€12", "Advance €11.34 · Door €15", or ""
 // when the price is unknown.
 func priceText(p model.Price, texts *i18n.Catalogue) string {
 	euro := func(v float64) string {
@@ -20,7 +20,7 @@ func priceText(p model.Price, texts *i18n.Catalogue) string {
 	}
 	switch {
 	case p.Free:
-		return texts.T("backend.price.free")
+		return texts.T("attribute.free")
 	case p.Labelled():
 		var parts []string
 		if p.Advance != nil {

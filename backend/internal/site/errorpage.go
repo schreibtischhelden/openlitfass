@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"openlitfass/backend/internal/places"
 	"openlitfass/backend/internal/settings"
 )
 
@@ -18,7 +17,6 @@ const ErrorFile = "404.html"
 // errorInfo is what only the error page has.
 type errorInfo struct {
 	StaticPages bool // the static list of events exists
-	Places      bool // the instance has places
 	// Languages are the prefixes that js/error-language.js looks for, "en fr";
 	// only on the page in the root, "" else.
 	Languages string
@@ -35,21 +33,20 @@ func (b *builder) errorPage(opts settings.SiteOptions) error {
 	if err != nil || tmpl == nil {
 		return err
 	}
-	links := b.links(func(Dirs) string { return ErrorFile })
+	p := b.staticPage(func(Dirs) string { return ErrorFile })
 	// The page answers addresses at any depth, so nothing on it may be relative.
 	root := b.rootPath()
-	for i, m := range links.Menu {
-		links.Menu[i].URL = root + strings.TrimPrefix(m.URL, links.Assets)
+	for i, m := range p.Menu {
+		p.Menu[i].URL = root + strings.TrimPrefix(m.URL, p.Assets)
 	}
-	links.Assets = root
+	p.Assets, p.Root = root, root+b.lang.Prefix
+	p.Imprint, p.Privacy = relToRoot(root, p.ImprintURL), relToRoot(root, p.PrivacyURL)
 	// It stands for no address of its own, and the language is that of the
 	// address asked for.
-	links.Alternates, links.OGLocales, links.Detect = nil, nil, ""
+	p.Canonical, p.Alternates, p.OGLocales, p.Detect = "", nil, nil, ""
 
-	p := b.staticPage(links)
-	p.Root = root + b.lang.Prefix
 	p.PageTitle = b.texts.T("missing.page") + " – " + p.Name
-	p.Error = &errorInfo{StaticPages: opts.StaticPages, Places: fileExists(filepath.Join(b.inst.Dir, places.FileName))}
+	p.Error = &errorInfo{StaticPages: opts.StaticPages}
 	if b.lang.Prefix == "" {
 		var codes []string
 		for _, l := range b.langs[1:] {

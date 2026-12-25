@@ -1,5 +1,5 @@
-/* openLitfass – app only: notice about older events, places, about with the
-   settings, toast, dialogs. */
+/* openLitfass – app and static pages: list of places; app only: notice about
+   older events, about with the settings, toast, dialogs. */
 
 /* Older events (js/main.js): above every view, for as long as the page is open. */
 .copy-notice {

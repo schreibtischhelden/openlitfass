@@ -1,17 +1,20 @@
-{{template "top" .}}
-    <section class="view">
-      <h1 class="static-title">{{t "place.heading"}}</h1>
-      <p class="result-count">{{t "backend.updated" "time" .Generated}} · <a href="{{.Root}}#orte">{{t "backend.places.interactive"}}</a></p>
+{{/* Same cards as js/views/places.js, without what depends on the hour. */}}{{template "top" .}}
+    <section class="view places">
+      <h1 class="page-heading">{{t "place.heading"}} ({{.Count}})</h1>
+      <p class="result-count">{{t "backend.updated" "time" .Generated}}<span class="needs-script"> · <a href="{{.Root}}#orte">{{t "backend.places.interactive"}}</a></span></p>
       {{range .PlaceGroups}}
-      <h2 class="day-heading static-day"{{contentLang}}>{{.Type}}</h2>
-      <ul class="event-list">
-        {{range .Places}}<li><a class="event-card place-card" href="{{.Page}}">
-          <div class="event-card__body">
-            <h3 class="event-card__title"{{contentLang}}>{{.Name}}</h3>
-            <p class="event-card__meta">{{if .Address}}<span{{contentLang}}>{{.Address}}</span>{{end}}{{if .Events}}<span>{{if .More}}{{t "backend.eventCountMore" "count" (len .Events)}}{{else}}{{n "backend.eventCount" (len .Events)}}{{end}}</span>{{end}}</p>
-          </div>
-        </a></li>{{end}}
-      </ul>
+      <section class="place-group">
+        <h2 class="day-heading"{{contentLang}}>{{.Type}}</h2>
+        <ul class="place-list">
+          {{range .Places}}<li><a class="event-card place-card" href="{{.Page}}">
+            <div class="event-card__body">
+              <h3 class="event-card__title"{{contentLang}}>{{.Name}}</h3>
+              {{with .AddressLine}}<p class="place-card__line">{{template "icon-pin"}}<span>{{inContent .}}</span></p>{{end}}
+              {{with .EventCount}}<p class="place-card__line">{{template "icon-calendar"}}<span>{{n "place.upcomingCount" .}}</span></p>{{end}}
+            </div>
+          </a></li>{{end}}
+        </ul>
+      </section>
       {{end}}
     </section>
 {{template "bottom" .}}

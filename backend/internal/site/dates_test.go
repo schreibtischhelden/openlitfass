@@ -18,7 +18,7 @@ func TestPriceTextInBothLanguages(t *testing.T) {
 		price  model.Price
 		en, de string
 	}{
-		"free":   {model.Price{Free: true}, "free", "kostenlos"},
+		"free":   {model.Price{Free: true}, "Free", "Kostenlos"},
 		"whole":  {model.Price{Amount: f(12)}, "€12", "12 €"},
 		"cents":  {model.Price{Amount: f(12.5)}, "€12.50", "12,50 €"},
 		"labels": {model.Price{Advance: f(11.34), Door: f(15)}, "Advance €11.34 · Door €15", "VVK 11,34 € · AK 15 €"},

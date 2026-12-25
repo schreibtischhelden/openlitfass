@@ -15,7 +15,7 @@ func TestBuildWritesAnErrorPagePerLanguage(t *testing.T) {
 	// Assert
 	requireContains(t, out, "404.html", `<html lang="de">`, "Diese Seite gibt es nicht", "Aktuelle Termine ansehen",
 		`<meta name="robots" content="noindex">`, `data-base="/" data-languages="en"`,
-		`class="btn" href="/"`, `href="/#orte"`, `href="/css/style.css"`, `href="/impressum.html"`, `href="/termine/"`,
+		`class="btn" href="/"`, `href="/orte/"`, `href="/css/style.css"`, `href="/impressum.html"`, `href="/termine/"`,
 		`href="/en/404.html" hreflang="en"`)
 	requireContains(t, out, "en/404.html", `<html lang="en">`, "This page does not exist", "Show current events",
 		`class="btn" href="/en/"`, `href="/css/style.css"`, `href="/en/events/"`, `href="/404.html" hreflang="de"`)
