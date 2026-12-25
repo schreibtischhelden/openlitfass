@@ -59,7 +59,7 @@ func TestLoadValidatesOrigin(t *testing.T) {
 		"names the key": {`"address":{"name":""}`, `place "a": origin "address"`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			body := originPlaces(`{"id":"a","name":"x","type":"Markt","address":"Antonplatz","hours":"Mo 10:00-12:00","origin":{` + tc.origin + `}}`)
+			body := originPlaces(`{"id":"a","name":"x","type":"Markt","address":"Marktplatz","hours":"Mo 10:00-12:00","origin":{` + tc.origin + `}}`)
 			_, err := Load(write(t, body), clk)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("error = %v, want it to contain %q", err, tc.want)

@@ -70,7 +70,7 @@ test("setHtml and appendHtml take only markup", () => {
 });
 
 for (const url of [
-  "https://example.org/a?b=c#d", "HTTP://example.org", "mailto:a@example.org?subject=x",
+  "https://musterstadt.test/a?b=c#d", "HTTP://musterstadt.test", "mailto:a@musterstadt.test?subject=x",
   "impressum.html", "../orte/", "/pfad", "#ueber", "?q=1", ""
 ]) {
   test(`safeUrl lets ${JSON.stringify(url)} through`, () => assert.equal(safeUrl(url), url));
@@ -85,16 +85,16 @@ for (const url of [
 }
 
 test("safeUrl trims and handles missing values", () => {
-  assert.equal(safeUrl("  https://example.org/ "), "https://example.org/");
+  assert.equal(safeUrl("  https://musterstadt.test/ "), "https://musterstadt.test/");
   assert.equal(safeUrl(undefined), "");
 });
 
 test("isExternal compares origins", () => {
-  const base = "https://example.org/kiez/";
+  const base = "https://musterstadt.test/kiez/";
   assert.equal(isExternal("impressum.html", base), false);
-  assert.equal(isExternal("https://example.org/x", base), false);
+  assert.equal(isExternal("https://musterstadt.test/x", base), false);
   assert.equal(isExternal("https://other.example/", base), true);
-  assert.equal(isExternal("mailto:a@example.org", base), true);
+  assert.equal(isExternal("mailto:a@musterstadt.test", base), true);
   assert.equal(isExternal("https://", base), false);
 });
 
@@ -118,7 +118,7 @@ test("linkify takes linear time for long runs of punctuation", () => {
 });
 
 test("highlight marks the first hit and escapes every part", () => {
-  assert.equal(String(highlight("<Kino> Toni", " kino ")), "&lt;<mark>Kino</mark>&gt; Toni");
+  assert.equal(String(highlight("<Kino> Lumen", " kino ")), "&lt;<mark>Kino</mark>&gt; Lumen");
   assert.equal(String(highlight("A & B", "x")), "A &amp; B");
   assert.equal(String(highlight("A & B", " ")), "A &amp; B");
 });

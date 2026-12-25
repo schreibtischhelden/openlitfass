@@ -26,7 +26,7 @@ var german = func() *i18n.Catalogue {
 var stamp = time.Date(2026, 12, 14, 5, 0, 0, 0, time.UTC)
 
 func cal(collapse bool, events ...model.Event) Calendar {
-	return Calendar{Host: "example.org", SiteURL: "https://example.org", Location: berlin, Stamp: stamp, Texts: german, Collapse: collapse, Events: events}
+	return Calendar{Host: "musterstadt.test", SiteURL: "https://musterstadt.test", Location: berlin, Stamp: stamp, Texts: german, Collapse: collapse, Events: events}
 }
 
 // unfold reverses line folding so tests can look at whole content lines.
@@ -63,7 +63,7 @@ func TestRender_TimedEvent(t *testing.T) {
 	lines := unfold(Render(cal(false, e)))
 
 	// Assert
-	has(t, lines, "UID:konzert-1a2b3c4d@example.org")
+	has(t, lines, "UID:konzert-1a2b3c4d@musterstadt.test")
 	has(t, lines, "DTSTAMP:20261214T050000Z")
 	has(t, lines, "DTSTART;TZID=Europe/Berlin:20261220T190000")
 	has(t, lines, "DTEND;TZID=Europe/Berlin:20261220T213000")
@@ -184,7 +184,7 @@ func TestRender_InjectionIsEscaped(t *testing.T) {
 	// Assert
 	has(t, lines, `SUMMARY:Titel\nBEGIN:VALARM\nX\;Y\,Z\\`)
 	has(t, lines, `DESCRIPTION:a\nbc\nd e`)
-	has(t, lines, "URL:https://example.org/#x-1")
+	has(t, lines, "URL:https://musterstadt.test/#x-1")
 	if count(lines, "BEGIN:VALARM") != 0 {
 		t.Error("injected component")
 	}
@@ -227,12 +227,12 @@ func TestRender_FoldsLongLinesWithoutSplittingUTF8(t *testing.T) {
 
 func TestRender_FeedHeader(t *testing.T) {
 	c := cal(true)
-	c.Name = "Weißensee; Kultur"
+	c.Name = "Musterstadt; Kultur"
 
 	lines := unfold(Render(c))
 
 	has(t, lines, "METHOD:PUBLISH")
-	has(t, lines, `X-WR-CALNAME:Weißensee\; Kultur`)
+	has(t, lines, `X-WR-CALNAME:Musterstadt\; Kultur`)
 	has(t, lines, "X-WR-TIMEZONE:Europe/Berlin")
 	has(t, lines, "REFRESH-INTERVAL;VALUE=DURATION:PT6H")
 }
@@ -398,7 +398,7 @@ func TestCollapse_CancelledDayLeavesSeries(t *testing.T) {
 		t.Fatalf("VEVENTs = %d, want series + cancelled single", n)
 	}
 	has(t, lines, "EXDATE;TZID=Europe/Berlin:20261216T090000")
-	has(t, lines, "UID:Hof-2026-12-16@example.org")
+	has(t, lines, "UID:Hof-2026-12-16@musterstadt.test")
 	has(t, lines, "STATUS:CANCELLED")
 }
 
@@ -421,8 +421,8 @@ func TestRender_UIDIsStableAcrossFuzzyMergeWinners(t *testing.T) {
 	la, lb := unfold(Render(cal(false, a))), unfold(Render(cal(false, b)))
 
 	// Assert
-	has(t, la, "UID:konzert-aaaa@example.org")
-	has(t, lb, "UID:konzert-aaaa@example.org")
+	has(t, la, "UID:konzert-aaaa@musterstadt.test")
+	has(t, lb, "UID:konzert-aaaa@musterstadt.test")
 }
 
 func TestRender_UIDSurvivesTheFuzzyMergeWinnerDroppingTheEvent(t *testing.T) {
@@ -451,7 +451,7 @@ func TestRender_UIDSurvivesTheFuzzyMergeWinnerDroppingTheEvent(t *testing.T) {
 	l1, l2 := unfold(Render(cal(false, first...))), unfold(Render(cal(false, second...)))
 
 	// Assert
-	uid := "UID:" + first[0].ID + "@example.org"
+	uid := "UID:" + first[0].ID + "@musterstadt.test"
 	has(t, l1, uid)
 	has(t, l2, uid)
 }

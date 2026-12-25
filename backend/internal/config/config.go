@@ -47,9 +47,9 @@ type Source struct {
 	// internal/sources/instance_source.go).
 	Type string `json:"type,omitempty"`
 	// URL is the feed/API endpoint to fetch. For "wcs" this is the site's
-	// base URL (e.g. "https://example.org"), not the ajax endpoint itself;
+	// base URL (e.g. "https://stadtteilzentrum.example"), not the ajax endpoint itself;
 	// for "openlitfass" the other instance's site (e.g.
-	// "https://weissens.ee").
+	// "https://termine.musterstadt.example").
 	URL string `json:"url,omitempty"`
 	// Disabled skips this source entirely (no fetch attempt, no status
 	// update) without deleting or renaming the file - useful when a source
@@ -143,7 +143,7 @@ type Source struct {
 	// Include keeps only events where at least one rule matches, Exclude
 	// drops events where any rule matches - e.g. to take from a source
 	// only what happens in the neighbourhood:
-	// "include": [{"field": "location", "regex": "(?i)weißensee|1308[68]"}].
+	// "include": [{"field": "location", "regex": "(?i)musterstadt|99999"}].
 	// Fields: title, location (name and address), organizer, description
 	// and (deprecated, use CategoryFilter) category, the main category.
 	// Applied after category mapping.

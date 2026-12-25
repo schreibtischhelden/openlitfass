@@ -40,11 +40,11 @@ func TestParseWCSMapsEvent(t *testing.T) {
 	// Arrange
 	body := `[
 		{"title":"Yoga","id":7,"timestamp":1765218600,"start":"2026-12-08T18:30:00+00:00","end":"2026-12-08T20:00:00+00:00","visible":false,
-		 "excerpt":"<!-- wp:paragraph --><p>Sanft &amp; ruhig</p><!-- /wp:paragraph -->","permalink":"https://example.org/yoga",
+		 "excerpt":"<!-- wp:paragraph --><p>Sanft &amp; ruhig</p><!-- /wp:paragraph -->","permalink":"https://musterstadt.test/yoga",
 		 "terms":{"wcs_type":[{"slug":"bewegung","name":"Bewegung"}],"wcs_room":[{"slug":"saal","name":"Saal"}]}},
 		{"title":"Ohne Beginn"}
 	]`
-	cfg := config.Source{Name: "wcs", LocationDefault: "Haus, Weg 1, 13086 Berlin", CategoryMap: map[string]string{"bewegung": "Sport"}}
+	cfg := config.Source{Name: "wcs", LocationDefault: "Haus, Weg 1, 99999 Musterstadt", CategoryMap: map[string]string{"bewegung": "Sport"}}
 
 	// Act
 	events, err := parseWCS([]byte(body), cfg, liveClock, 0)
@@ -64,8 +64,8 @@ func TestParseWCSMapsEvent(t *testing.T) {
 		"date":        {e.Date, "2026-12-08"},
 		"start":       {e.StartTime, "18:30"},
 		"end":         {e.EndTime, "20:00"},
-		"address":     {e.Location.Address, "Haus, Saal, Weg 1, 13086 Berlin"},
-		"url":         {e.URL, "https://example.org/yoga"},
+		"address":     {e.Location.Address, "Haus, Saal, Weg 1, 99999 Musterstadt"},
+		"url":         {e.URL, "https://musterstadt.test/yoga"},
 		"sourceId":    {e.Source.SourceID, "7-1765218600"},
 	}
 	for name, c := range checks {
@@ -112,7 +112,7 @@ func TestParseWCSCleansFieldsAndLeavesPriceUnknown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Source{Name: "wcs", URL: "https://example.org/site", LocationDefault: "Haus, Weg 1, 13086 Berlin"}
+	cfg := config.Source{Name: "wcs", URL: "https://musterstadt.test/site", LocationDefault: "Haus, Weg 1, 99999 Musterstadt"}
 
 	// Act
 	events, err := parseWCS(body, cfg, liveClock, 0)
@@ -122,8 +122,8 @@ func TestParseWCSCleansFieldsAndLeavesPriceUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantURLs := []string{
-		"https://example.org/class/eltern-kind/?wcs_timestamp=1798106400",
-		"https://example.org/site/class/relativ/",
+		"https://musterstadt.test/class/eltern-kind/?wcs_timestamp=1798106400",
+		"https://musterstadt.test/site/class/relativ/",
 		"", // javascript:
 		"", // space in the host
 		"", // no link: not the site's address
@@ -143,7 +143,7 @@ func TestParseWCSCleansFieldsAndLeavesPriceUnknown(t *testing.T) {
 	checks := map[string][2]string{
 		"title":    {first.Title, "Eltern & Kind – Café treff"},
 		"category": {first.Category, "Spiel & Spaß"},
-		"address":  {first.Location.Address, "Haus, Café (EG), Weg 1, 13086 Berlin"},
+		"address":  {first.Location.Address, "Haus, Café (EG), Weg 1, 99999 Musterstadt"},
 	}
 	for name, c := range checks {
 		if c[0] != c[1] {

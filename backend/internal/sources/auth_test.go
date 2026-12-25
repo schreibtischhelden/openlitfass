@@ -79,7 +79,7 @@ func TestAuthSourceVariable(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			inner := &countingSource{}
-			src := withAuth(inner, config.Source{URL: "https://events.example.org/feed", AuthEnv: "OL_AUTH_TEST"}, "")
+			src := withAuth(inner, config.Source{URL: "https://events.musterstadt.test/feed", AuthEnv: "OL_AUTH_TEST"}, "")
 			src.(*authSource).getenv = func(name string) string {
 				if name == "OL_AUTH_TEST_FILE" {
 					return ""
@@ -220,8 +220,8 @@ func TestLogMissingAuth(t *testing.T) {
 func TestAllLogsMissingAuthEveryRun(t *testing.T) {
 	// Arrange
 	t.Setenv("OL_AUTH_GONE", "")
-	cfg := config.Source{Name: "kulturamt", Type: "ical", URL: "https://example.org/a.ics", AuthEnv: "OL_AUTH_GONE"}
-	disabled := config.Source{Name: "paused", Type: "ical", URL: "https://example.org/b.ics", AuthEnv: "OL_AUTH_GONE", Disabled: true}
+	cfg := config.Source{Name: "kulturamt", Type: "ical", URL: "https://musterstadt.test/a.ics", AuthEnv: "OL_AUTH_GONE"}
+	disabled := config.Source{Name: "paused", Type: "ical", URL: "https://musterstadt.test/b.ics", AuthEnv: "OL_AUTH_GONE", Disabled: true}
 	logger, buf := captureLog()
 
 	// Act
@@ -241,7 +241,7 @@ func TestAllLogsMissingAuthEveryRun(t *testing.T) {
 //nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 func TestAuthSourceFile(t *testing.T) {
 	t.Parallel()
-	const feed = "https://events.example.org/feed"
+	const feed = "https://events.musterstadt.test/feed"
 	instance := t.TempDir()
 	outside := t.TempDir()
 	write := func(t *testing.T, dir, content string) string {

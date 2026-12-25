@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as S from "./search.js";
 
 test("fold ignores case and accents and treats ß as ss", () => {
-  assert.equal(S.fold("Weißensee"), "weissensee");
+  assert.equal(S.fold("Musterstraße"), "musterstrasse");
   assert.equal(S.fold("CAFÉ Über"), "cafe uber");
   assert.equal(S.fold(undefined), "");
 });
@@ -16,19 +16,19 @@ test("matcher finds the query in every searched field", () => {
     description: "Mit Musik",
     category: "Literatur",
     organizer: "Kiezverein",
-    location: { name: "Brotfabrik", address: "Caligariplatz 1" },
+    location: { name: "Beispielkino", address: "Musterstraße 15" },
   };
 
-  for (const q of ["lesung", "musik", "literatur", "kiez", "brotfabrik"]) {
+  for (const q of ["lesung", "musik", "literatur", "kiez", "beispielkino"]) {
     assert.equal(S.matcher(q)(ev), true, q);
   }
-  assert.equal(S.matcher("caligari")(ev), false, "address is not searched");
+  assert.equal(S.matcher("musterstr")(ev), false, "address is not searched");
 });
 
 test("matcher treats umlauts, accents and ß alike on both sides", () => {
-  const ev = { title: "Straßenfest in Weissensee", location: { name: "Café Müller" } };
+  const ev = { title: "Straßenfest in Musterstadt", location: { name: "Café Müller" } };
 
-  for (const q of ["STRASSE", "straße", "weißensee", "cafe muller", "Café Müller"]) {
+  for (const q of ["STRASSE", "straße", "STRASSENFEST", "cafe muller", "Café Müller"]) {
     assert.equal(S.matcher(q)(ev), true, q);
   }
 });
@@ -83,12 +83,12 @@ test("debounce cancel drops and flush runs the waiting call once", (t) => {
 
 test("matcher with a field finds exactly this title or location, in any spelling", () => {
   const events = [
-    { title: "Kino-Toni", location: { name: "Hof" } },
-    { title: "KINO Toni!", location: { name: "Kino Toni" } },
-    { title: "Kino Toni spezial", description: "Kino Toni" },
+    { title: "Kino-Lumen", location: { name: "Hof" } },
+    { title: "KINO Lumen!", location: { name: "Kino Lumen" } },
+    { title: "Kino Lumen spezial", description: "Kino Lumen" },
     {}
   ];
-  const found = (field) => events.map((ev, i) => (S.matcher("Kino Toni", field)(ev) ? i : -1)).filter((i) => i >= 0);
+  const found = (field) => events.map((ev, i) => (S.matcher("Kino Lumen", field)(ev) ? i : -1)).filter((i) => i >= 0);
   assert.deepEqual(found("title"), [0, 1]);
   assert.deepEqual(found("location"), [1]);
 });
@@ -99,14 +99,14 @@ const counts = (entries) => entries.map((e) => `${e.label}:${e.count}`);
 test("suggestionIndex merges names that differ in case, spaces, punctuation and accents", () => {
   const index = S.suggestionIndex([
     event("2026-01-01", "Vorbei", "Altes Haus", "Kino"),
-    event("2026-02-01", "Kino-Abend", "KINO Brotfabrik", "Literatur"),
-    event("2026-02-02", "KINO ABEND!", "Kino Toni", "Literatur"),
-    event("2026-02-03", "Kinoabend", "Kino „Toni“", undefined),
+    event("2026-02-01", "Kino-Abend", "KINO Beispielkino", "Literatur"),
+    event("2026-02-02", "KINO ABEND!", "Kino Lumen", "Literatur"),
+    event("2026-02-03", "Kinoabend", "Kino „Lumen“", undefined),
     event("2026-02-03", "???", undefined, undefined),
     event("2026-02-04", "Café", undefined, undefined),
     event("2026-02-05", "Cafe", undefined, undefined)
   ], "2026-02-01");
-  assert.deepEqual(counts(index.places), ["KINO Brotfabrik:1", "Kino Toni:2"]);
+  assert.deepEqual(counts(index.places), ["KINO Beispielkino:1", "Kino Lumen:2"]);
   assert.deepEqual(counts(index.categories), ["Literatur:2"]);
   assert.deepEqual(counts(index.titles), ["Kino-Abend:3", "???:1", "Café:2"]);
 });
@@ -122,15 +122,15 @@ test("suggestionIndex counts an event for its category and the group of it", () 
 });
 
 test("a place with a page stands for the locations of its events", () => {
-  const places = [{ id: "brotfabrik", name: "Brotfabrik" }, { id: "park", name: "Park" }];
+  const places = [{ id: "beispielkino", name: "Beispielkino" }, { id: "park", name: "Park" }];
   const index = S.suggestionIndex([
-    event("2026-02-01", "A", "KINO Brotfabrik", "", "brotfabrik"),
-    event("2026-02-01", "B", "Kino Brotfabrik", ""),
+    event("2026-02-01", "A", "KINO Beispielkino", "", "beispielkino"),
+    event("2026-02-01", "B", "Kino Beispielkino", ""),
     event("2026-02-01", "C", "PARK", ""),
-    event("2026-02-01", "D", "Kino Toni", "", "gone")
+    event("2026-02-01", "D", "Kino Lumen", "", "gone")
   ], "2026-02-01", places);
   assert.deepEqual(S.suggest(index, "kino", 3).places.map(({ label, count, id }) => [label, count, id]),
-    [["Kino Toni", 1, undefined], ["Brotfabrik", 1, "brotfabrik"]]);
+    [["Kino Lumen", 1, undefined], ["Beispielkino", 1, "beispielkino"]]);
   assert.deepEqual(S.suggest(index, "park", 3).places.map(({ id, count }) => [id, count]), [["park", 0]]);
 });
 

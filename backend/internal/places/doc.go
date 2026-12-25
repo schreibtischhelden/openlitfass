@@ -7,15 +7,15 @@
 //	{
 //	  "types": [ { "name": "Sehenswürdigkeit", "icon": ["M…"] }, … ],
 //	  "places": [ {
-//	    "id": "juedischer-friedhof",          // stable, used in links: #ort/<id>
-//	    "name": "Jüdischer Friedhof Weißensee",
+//	    "id": "marktplatz",                   // stable, used in links: #ort/<id>
+//	    "name": "Marktplatz",
 //	    "type": "Sehenswürdigkeit",            // one of types[].name
 //	    "description": "…", "address": "…",
-//	    "lat": 52.546, "lon": 13.456,         // optional, for the map link and snippet
+//	    "lat": 51.16, "lon": 10.45,           // optional, for the map link and snippet
 //	    "url": "https://…",                    // optional, own website
 //	    "openingHours": "…", "season": "…",    // optional, free text
 //	    "hours": "Mo-Fr 10:00-18:00; PH off",  // optional, see openinghours.Parse
-//	    "match": ["Jüdischer Friedhof"],       // optional, see Matches
+//	    "match": ["Am Marktplatz"],            // optional, see Matches
 //	    "refs": ["osm:way/123", "vow:5809"],   // optional, see Lookup
 //	    "origin": {                            // optional, see Origin
 //	      "hours": { "name": "OpenStreetMap", "url": "https://…", "checked": "2026-11-22", "unconfirmed": true }

@@ -10,8 +10,8 @@
 /** @typedef {{ places: SuggestionEntry[], categories: SuggestionEntry[], titles: SuggestionEntry[] }} SuggestionIndex */
 
 /**
- * Form for comparisons: lower case, no accents, ß = ss ("Weißensee" ~
- * "weissensee").
+ * Form for comparisons: lower case, no accents, ß = ss ("Musterstraße" ~
+ * "musterstrasse").
  *
  * @param {unknown} s
  * @returns {string}
@@ -20,7 +20,7 @@ export function fold(s) {
   return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
 }
 
-// The words of a name, without its punctuation: "Kino-Toni!" -> "kino toni".
+// The words of a name, without its punctuation: "Kino-Lumen!" -> "kino toni".
 // A name of punctuation only stays as it is.
 /** @param {string | undefined} name */
 function wordsOf(name) {
@@ -29,8 +29,8 @@ function wordsOf(name) {
 }
 
 /**
- * Names with the same key count as the same: "KINO Toni" ~ "Kino-Toni" ~
- * "KinoToni".
+ * Names with the same key count as the same: "KINO Lumen" ~ "Kino-Lumen" ~
+ * "KinoLumen".
  *
  * @param {string | undefined} name
  */

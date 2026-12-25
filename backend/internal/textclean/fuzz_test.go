@@ -74,11 +74,11 @@ func FuzzSanitise(f *testing.F) {
 		f.Add(s)
 	}
 	for _, s := range []string{
-		"https://example.org/termin?id=1", "http://example.org", "mailto:info@example.org",
-		"javascript:alert(1)", "JAVASCRIPT:alert(1)", "data:text/html,<script>", "//example.org", "/pfad",
+		"https://musterstadt.test/termin?id=1", "http://musterstadt.test", "mailto:info@musterstadt.test",
+		"javascript:alert(1)", "JAVASCRIPT:alert(1)", "data:text/html,<script>", "//musterstadt.test", "/pfad",
 		"https://a.example/x\r\nX-INJECTED:1", "https://a.example/a b", "java\tscript:x", " https://a.example ",
 		"https://", "https://a.example/%zz", "https://[::1", "mailto:",
-		"https://user:pass@example.org/x", "https://weissens.ee@evil.example/", "https://@example.org/",
+		"https://user:pass@musterstadt.test/x", "https://termine.musterstadt.test@evil.example/", "https://@musterstadt.test/",
 	} {
 		f.Add(s)
 	}

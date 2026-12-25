@@ -30,7 +30,7 @@ type Calendar struct {
 	// event download.
 	Name        string
 	Description string
-	// Host is the domain part of every UID, e.g. "weissens.ee".
+	// Host is the domain part of every UID, e.g. "termine.musterstadt.example".
 	Host string
 	// SiteURL (without trailing slash) is used for an event's link when
 	// the event has no usable URL of its own; "" leaves such events

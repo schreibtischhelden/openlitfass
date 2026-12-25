@@ -32,7 +32,7 @@ func TestICalUnfoldModes(t *testing.T) {
 		{"LF only stays strict", "SUMMARY:Erste\nZweite: Zeile\n", []string{"SUMMARY:Erste", "Zweite: Zeile", ""}},
 		{"bare LF before a property", "SUMMARY:Titel\nUID:1\r\nEND:VEVENT\r\n", []string{"SUMMARY:Titel", "UID:1", "END:VEVENT"}},
 		{"bare LF before X- property", "SUMMARY:Titel\nX-FOO:1\r\nUID:2\r\n", []string{"SUMMARY:Titel", "X-FOO:1", "UID:2"}},
-		{"URL-like continuation", "DESCRIPTION:Mehr unter\nhttps://example.org\r\nUID:1\r\n", []string{"DESCRIPTION:Mehr unter https://example.org", "UID:1"}},
+		{"URL-like continuation", "DESCRIPTION:Mehr unter\nhttps://musterstadt.test\r\nUID:1\r\n", []string{"DESCRIPTION:Mehr unter https://musterstadt.test", "UID:1"}},
 		{"label-like continuation", "SUMMARY:Konzert\nSopran: Anna\r\nUID:1\r\n", []string{"SUMMARY:Konzert Sopran: Anna", "UID:1"}},
 	}
 	for _, tt := range tests {

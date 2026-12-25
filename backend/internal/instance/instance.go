@@ -18,14 +18,14 @@ type Config struct {
 	// such as "0.16.0"; missing counts as 0.15.0. CheckSchema compares it;
 	// Migrate sets it to MinSchemaVersion for an older instance.
 	SchemaVersion string `json:"schemaVersion,omitempty"`
-	// Name is the short brand name shown in the header, e.g. "weissens.ee".
+	// Name is the short brand name shown in the header, e.g. "Musterstadt-Termine".
 	Name string `json:"name"`
-	// Title is the HTML <title>, e.g. "weissens.ee – Events in Weißensee".
+	// Title is the HTML <title>, e.g. "Musterstadt-Termine – Veranstaltungen in Musterstadt".
 	// Defaults to Name.
 	Title string `json:"title,omitempty"`
 	// Description is the HTML meta description.
 	Description string `json:"description,omitempty"`
-	// BaseURL is the public URL of the site, e.g. "https://weissens.ee".
+	// BaseURL is the public URL of the site, e.g. "https://termine.musterstadt.example".
 	// Used as fallback link for events without their own URL. Optional.
 	BaseURL string `json:"baseUrl,omitempty"`
 	// Timezone is the IANA zone all event times are expressed in.
@@ -57,7 +57,7 @@ type Config struct {
 	SubmitURL string `json:"submitUrl,omitempty"`
 	// IssuesURL is the instance's issue tracker for errors and wishes about
 	// this site (events, sources, places), e.g.
-	// "https://github.com/weissensee/weissens.ee/issues". Shown on the "Über"
+	// "https://git.musterstadt.example/termine/issues". Shown on the "Über"
 	// page next to the openLitfass tracker. For a GitHub tracker the page
 	// links straight to the bug.yml / feature.yml issue forms. Optional.
 	IssuesURL string `json:"issuesUrl,omitempty"`
@@ -92,7 +92,7 @@ type Config struct {
 	FetchTimeoutMinutes int `json:"fetchTimeoutMinutes,omitempty"`
 	// UserAgentContact is added to the User-Agent of every source request,
 	// so site operators can see which instance is fetching, e.g.
-	// "openLitfass/0.9.0 (+https://openlitfass.org; +https://weissens.ee)".
+	// "openLitfass/0.9.0 (+https://openlitfass.org; +https://termine.musterstadt.example)".
 	// A URL or mailto: address; other text is sent too, with a warning.
 	// Defaults to BaseURL; OL_USER_AGENT_CONTACT overrides it.
 	UserAgentContact string `json:"userAgentContact,omitempty"`

@@ -17,34 +17,34 @@ func ev(source, title, date, start string) model.Event {
 
 func TestMergeAcrossSources(t *testing.T) {
 	d := "2027-01-10"
-	venue := ev("peter-edel", "Rudelsingen - Das Original aus Münster [AUSVERKAUFT!]", d, "20:00")
-	venue.Location = model.Location{Name: "Peter Edel"}
-	agg := ev("berlin-de", "RUDELSINGEN – das Original aus Muenster", d, "20:00")
-	agg.Location = model.Location{Name: "Bildungs- und Kulturzentrum Peter Edel", Address: "Berliner Allee 125, 13088 Berlin"}
-	agg.Description = "Singen im Rudel."
+	venue := ev("kulturzentrum", "Nachbarschaftsfest - Grüße aus Musterstadt [AUSVERKAUFT!]", d, "20:00")
+	venue.Location = model.Location{Name: "Beispiel-Kulturzentrum"}
+	agg := ev("stadtportal", "NACHBARSCHAFTSFEST – Gruesse aus Musterstadt", d, "20:00")
+	agg.Location = model.Location{Name: "Bürgerhaus Beispiel-Kulturzentrum", Address: "Musterstraße 25, 99999 Musterstadt"}
+	agg.Description = "Fest mit Kaffee und Kuchen."
 	price := 18.0
 	agg.Price = model.Price{Amount: &price}
 	agg.Cancelled = true
 	agg.Postponed = true
 	agg.SoldOut = true
 
-	other := ev("brotfabrik", "Übergang", d, "20:00") // same time, different event
+	other := ev("buehne", "Übergang", d, "20:00") // same time, different event
 
-	out := AcrossSources([]model.Event{agg, venue, other}, map[string]int{"peter-edel": 10})
+	out := AcrossSources([]model.Event{agg, venue, other}, map[string]int{"kulturzentrum": 10})
 	if len(out) != 2 {
 		t.Fatalf("want 2 events, got %d: %+v", len(out), out)
 	}
 	m := out[0]
-	if m.Source.Name != "peter-edel" || m.Title != venue.Title {
+	if m.Source.Name != "kulturzentrum" || m.Title != venue.Title {
 		t.Errorf("higher priority source should win, got %s %q", m.Source.Name, m.Title)
 	}
-	if strings.Join(m.Sources, ",") != "peter-edel,berlin-de" {
+	if strings.Join(m.Sources, ",") != "kulturzentrum,stadtportal" {
 		t.Errorf("sources = %v", m.Sources)
 	}
-	if m.Location.Name != "Peter Edel" || m.Location.Address != agg.Location.Address {
+	if m.Location.Name != "Beispiel-Kulturzentrum" || m.Location.Address != agg.Location.Address {
 		t.Errorf("location should keep the winner's name and fill the address: %+v", m.Location)
 	}
-	if m.Description != "Singen im Rudel." || m.Price.Amount == nil || *m.Price.Amount != 18 {
+	if m.Description != "Fest mit Kaffee und Kuchen." || m.Price.Amount == nil || *m.Price.Amount != 18 {
 		t.Errorf("gaps not filled: %q %+v", m.Description, m.Price)
 	}
 	if !m.Cancelled {
@@ -53,16 +53,16 @@ func TestMergeAcrossSources(t *testing.T) {
 	if !m.Postponed || !m.SoldOut {
 		t.Error("postponed and sold out from any source should win")
 	}
-	if len(out[1].Sources) != 1 || out[1].Sources[0] != "brotfabrik" {
+	if len(out[1].Sources) != 1 || out[1].Sources[0] != "buehne" {
 		t.Errorf("unmerged event should list its own source: %v", out[1].Sources)
 	}
 }
 
 func TestMergeRespectsPostcodes(t *testing.T) {
 	a := ev("a", "Kiezcafé", "2027-01-10", "16:00")
-	a.Location.Address = "Pistoriusstraße 23, 13086 Berlin"
+	a.Location.Address = "Musterstraße 23, 99999 Musterstadt"
 	b := ev("b", "Kiezcafé", "2027-01-10", "16:00")
-	b.Location.Address = "Musterweg 1, 10437 Berlin"
+	b.Location.Address = "Musterstraße 1, 00000 Nachbarstadt"
 	if out := AcrossSources([]model.Event{a, b}, nil); len(out) != 2 {
 		t.Errorf("different postcodes must not be merged, got %d", len(out))
 	}

@@ -1,8 +1,8 @@
 {
   "label": "Beispiel-Kulturzentrum",
-  "homepage": "https://example.org",
+  "homepage": "https://kulturzentrum.example",
   "type": "rss",
-  "url": "https://example.org/events/feed",
+  "url": "https://kulturzentrum.example/events/feed",
   "mapping": {
     "sourceId": { "path": "guid" },
     "title": { "path": "title" },

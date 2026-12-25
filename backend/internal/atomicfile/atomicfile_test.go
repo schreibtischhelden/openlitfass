@@ -82,7 +82,7 @@ func TestWriteFileReplacesContentAndKeepsPerm(t *testing.T) {
 func TestWriteFileFailureLeavesOldFileUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "source.json")
-	const old = `{"name":"stralsund","url":"https://example.org"}` + "\n"
+	const old = `{"name":"musterstadt","url":"https://musterstadt.test"}` + "\n"
 	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}

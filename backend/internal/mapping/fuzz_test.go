@@ -32,7 +32,7 @@ func FuzzRegexValue(f *testing.F) {
 //
 //nolint:gocognit // accepted: over the size or complexity limit, split when next changed
 func FuzzBuildEvent(f *testing.F) {
-	f.Add(`{"title":"Lesung","start":"2026-12-04T19:00:00+01:00","venue":{"address":"Musterweg 1","zip":"13086"},"price":"12,50 €","tags":["a"]}`, "RFC3339")
+	f.Add(`{"title":"Lesung","start":"2026-12-04T19:00:00+01:00","venue":{"address":"Musterstraße 1","zip":"99999"},"price":"12,50 €","tags":["a"]}`, "RFC3339")
 	f.Add(`{"title":"<b>Fest</b>","start":"4. Dezember 19:00","price":"frei"}`, "2. January 15:04")
 	f.Add(`{"title":["x","y"],"start":"Fri, 04 Dec 2026 19:00:00 +0100","price":3}`, "RFC1123Z")
 	f.Add(`{"start":"2026-12-04","free":"true","cancelled":"abgesagt"}`, "2006-01-02|2006-01-02 15:04")

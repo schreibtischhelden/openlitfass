@@ -30,7 +30,7 @@ export GUARD_WAIT_SECONDS=0 GUARD_GRACE_SECONDS=0 GUARD_INTERVAL_SECONDS=0
 cd "$work/repo"
 git init -q
 commit() {
-	git -c user.name=t -c user.email=t@example.org -c commit.gpgsign=false commit -q --allow-empty -m "$1"
+	git -c user.name=t -c user.email=t@mail.test -c commit.gpgsign=false commit -q --allow-empty -m "$1"
 }
 commit one
 git branch -M main

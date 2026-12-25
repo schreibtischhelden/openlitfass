@@ -12,20 +12,20 @@ import (
 func TestRedirectTargetIsRelativeToTheRequest(t *testing.T) {
 	rewrites := []site.Rewrite{{From: "de/"}, {From: "termine/", To: "events/"}}
 	for path, want := range map[string]string{
-		"/de":                 "./",
-		"/de/":                "../",
-		"/de/embed.html":      "../embed.html",
-		"/de/events/a.html":   "../../events/a.html",
-		"/de//example.org":    "../..//example.org",
-		"/termine":            "events/",
-		"/termine/":           "../events/",
-		"/termine/a.html":     "../events/a.html",
-		"/":                   "",
-		"/den":                "",
-		"/en/termine/a.html":  "",
-		"/kalender/alle.ics":  "",
-		"/events/a.html":      "",
-		"/data/termine/a.txt": "",
+		"/de":                   "./",
+		"/de/":                  "../",
+		"/de/embed.html":        "../embed.html",
+		"/de/events/a.html":     "../../events/a.html",
+		"/de//musterstadt.test": "../..//musterstadt.test",
+		"/termine":              "events/",
+		"/termine/":             "../events/",
+		"/termine/a.html":       "../events/a.html",
+		"/":                     "",
+		"/den":                  "",
+		"/en/termine/a.html":    "",
+		"/kalender/alle.ics":    "",
+		"/events/a.html":        "",
+		"/data/termine/a.txt":   "",
 	} {
 		t.Run(path, func(t *testing.T) {
 			// Act

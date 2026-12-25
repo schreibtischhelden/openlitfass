@@ -6,7 +6,7 @@ test('an event opens in the detail view and "Zurück" returns to the list', asyn
 
   await expect(page.getByRole('heading', { level: 1, name: EVENTS.market })).toBeVisible();
   await expect(page.getByText(t('time.range', { start: '10:00', end: '16:00' }))).toBeVisible();
-  await expect(page.getByRole('link', { name: new RegExp(t('event.toOrganiser')) })).toHaveAttribute('href', 'https://example.org/flohmarkt');
+  await expect(page.getByRole('link', { name: new RegExp(t('event.toOrganiser')) })).toHaveAttribute('href', 'https://api.musterstadt.example/flohmarkt');
   await expect(cardHeading(page, EVENTS.sport)).toBeHidden();
 
   await page.getByRole('button', { name: t('event.back'), exact: true }).click();
@@ -37,7 +37,7 @@ test.describe('map', () => {
     await mapButton(page).click();
 
     await expect(page.locator('#viewDetail .map-snippet__map')).toBeFocused();
-    await expect(routeLink(page)).toHaveAttribute('href', 'https://www.openstreetmap.org/directions?to=52.53%2C13.38#map=17/52.53/13.38');
+    await expect(routeLink(page)).toHaveAttribute('href', 'https://www.openstreetmap.org/directions?to=51.16%2C10.45#map=17/51.16/10.45');
     await expect.poll(() => tiles).toBeGreaterThan(0);
   });
 });

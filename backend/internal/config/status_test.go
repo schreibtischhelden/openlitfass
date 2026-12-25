@@ -11,7 +11,7 @@ import (
 func TestRecordAttemptKeepsContentAndPerm(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "src.json")
-	if err := os.WriteFile(path, []byte(`{"type":"ical","url":"https://example.org/cal.ics","label":"Kino > Bühne"}`), 0o640); err != nil {
+	if err := os.WriteFile(path, []byte(`{"type":"ical","url":"https://musterstadt.test/cal.ics","label":"Kino > Bühne"}`), 0o640); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, 0o640); err != nil {
@@ -30,7 +30,7 @@ func TestRecordAttemptKeepsContentAndPerm(t *testing.T) {
 	if err != nil {
 		t.Fatalf("rewritten file does not parse: %v\n%s", err, data)
 	}
-	if c.URL != "https://example.org/cal.ics" || c.Label != "Kino > Bühne" {
+	if c.URL != "https://musterstadt.test/cal.ics" || c.Label != "Kino > Bühne" {
 		t.Errorf("content lost: %+v", c)
 	}
 	if c.Status == nil || c.Status.LastError != "timeout" {

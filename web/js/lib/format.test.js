@@ -100,7 +100,7 @@ test("sizeText switches to KB at 1024 bytes", () => {
 
 test("addressWithoutName drops the repeated name only", () => {
   const cases = [
-    ["Musterstraße 1, 12345 Musterstadt", "Musterhaus", "Musterstraße 1, 12345 Musterstadt"],
+    ["Musterstraße 1, 99999 Musterstadt", "Musterhaus", "Musterstraße 1, 99999 Musterstadt"],
     ["Musterhaus, Café, Musterstraße 1", "musterhaus ", "Café, Musterstraße 1"],
     ["Musterhausweg 1", "Musterhaus", "Musterhausweg 1"],
     ["Musterhaus", "Musterhaus", ""],

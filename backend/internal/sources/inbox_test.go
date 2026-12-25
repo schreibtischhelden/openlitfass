@@ -300,7 +300,7 @@ func TestInboxKnownFieldsStillLoad(t *testing.T) {
 	// ignored if present.
 	dir := t.TempDir()
 	file := `{"id":"x","source":"y","lastSeen":"2026-01-01","title":"Hof","date":"2099-01-01","startTime":"09:00","endTime":"10:00",
-	  "location":{"name":"Hof"},"price":{"free":true},"organizer":"o","url":"https://example.org","ticketRequired":true,"familyFriendly":true}`
+	  "location":{"name":"Hof"},"price":{"free":true},"organizer":"o","url":"https://musterstadt.test","ticketRequired":true,"familyFriendly":true}`
 	if err := os.WriteFile(filepath.Join(dir, "hof.json"), []byte(file), 0o644); err != nil {
 		t.Fatal(err)
 	}

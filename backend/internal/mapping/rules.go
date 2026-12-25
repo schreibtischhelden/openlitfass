@@ -32,7 +32,7 @@ type FieldRule struct {
 	// Template combines several values into one, as an alternative to
 	// Path: every {dot.path} is replaced by its resolved value, e.g.
 	// "{venue.address}, {venue.zip} {venue.city}". Separators next to
-	// empty values are tidied up ("Musterweg 1, , Berlin" can't happen).
+	// empty values are tidied up ("Musterstraße 1, , Musterstadt" can't happen).
 	Template string `json:"template,omitempty"`
 
 	// re is Regex compiled by Rules.Compile.
@@ -264,7 +264,7 @@ type Rules struct {
 	LocationLat FieldRule `json:"locationLat"`
 	LocationLng FieldRule `json:"locationLng"`
 	// PlaceRef resolves the event's place reference (see model.Event.Place),
-	// for sources with several venues, e.g. {"template": "brotfabrik:{venue.id}"}
+	// for sources with several venues, e.g. {"template": "beispielkino:{venue.id}"}
 	// matched against the refs in places.json.
 	PlaceRef FieldRule `json:"placeRef"`
 

@@ -16,7 +16,7 @@ func TestParseInstanceEventsTakesOverOwnEventsOnly(t *testing.T) {
 	// took over from a third instance.
 	body := `{"format":1,"events":[
 	  {"id":"lesung-1a2b3c4d","title":"Lesung","date":"2030-05-01","startTime":"19:00","endTime":"21:00",
-	   "category":"Literatur","categories":["Bildung","Literatur"],"location":{"name":"Bibliothek","address":"Musterweg 1, 13086 Berlin"},
+	   "category":"Literatur","categories":["Bildung","Literatur"],"location":{"name":"Bibliothek","address":"Musterstraße 1, 99999 Musterstadt"},
 	   "price":{"free":true,"amount":null},"source":"bib","sources":["bib","vhs"],"aliases":["lesung-alt"],"place":"bib:1","placeId":"bibliothek",
 	   "familyFriendly":true,"cancelled":true},
 	  {"id":"fremd-9f8e7d6c","title":"Fremd","date":"2030-05-02","startTime":"10:00","price":{"free":true},"imported":true}
@@ -44,7 +44,7 @@ func TestParseInstanceEventsTakesOverOwnEventsOnly(t *testing.T) {
 		"placeId":    {e.PlaceID, ""},
 		"url":        {e.URL, "https://nachbar.example/#lesung-1a2b3c4d"},
 		"categories": {strings.Join(e.Categories, ","), "Literatur,Bildung"},
-		"address":    {e.Location.Address, "Musterweg 1, 13086 Berlin"},
+		"address":    {e.Location.Address, "Musterstraße 1, 99999 Musterstadt"},
 	}
 	for name, c := range checks {
 		if c[0] != c[1] {
@@ -149,12 +149,12 @@ func TestParseInstanceEventsRefusesUnknownTimezone(t *testing.T) {
 func TestInstanceBase(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
-		"https://weissens.ee":                          "https://weissens.ee/",
-		"https://weissens.ee/":                         "https://weissens.ee/",
-		"https://user.github.io/kiez":                  "https://user.github.io/kiez/",
-		"https://weissens.ee/data/events.json":         "https://weissens.ee/",
-		"https://weissens.ee/?x=1#termin":              "https://weissens.ee/",
-		"https://user.github.io/kiez/data/events.json": "https://user.github.io/kiez/",
+		"https://termine.musterstadt.test":                  "https://termine.musterstadt.test/",
+		"https://termine.musterstadt.test/":                 "https://termine.musterstadt.test/",
+		"https://user.github.io/kiez":                       "https://user.github.io/kiez/",
+		"https://termine.musterstadt.test/data/events.json": "https://termine.musterstadt.test/",
+		"https://termine.musterstadt.test/?x=1#termin":      "https://termine.musterstadt.test/",
+		"https://user.github.io/kiez/data/events.json":      "https://user.github.io/kiez/",
 	}
 	for in, want := range cases {
 		got, err := instanceBase(in)
@@ -162,7 +162,7 @@ func TestInstanceBase(t *testing.T) {
 			t.Errorf("instanceBase(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	for _, bad := range []string{"", "weissens.ee", "ftp://weissens.ee", "https://"} {
+	for _, bad := range []string{"", "termine.musterstadt.test", "ftp://termine.musterstadt.test", "https://"} {
 		if _, err := instanceBase(bad); err == nil {
 			t.Errorf("instanceBase(%q) should fail", bad)
 		}

@@ -1,8 +1,8 @@
 {
-  "label": "Kalender Nachbarkiez",
+  "label": "Kalender Nachbarstadt",
   "type": "openlitfass",
-  "url": "https://nachbarkiez.example.org",
+  "url": "https://nachbarstadt.example",
   "priority": -1,
   "daysAhead": 60,
-  "area": { "lat": 52.553, "lng": 13.462, "radiusKm": 2 }
+  "area": { "lat": 51.16, "lng": 10.45, "radiusKm": 2 }
 }

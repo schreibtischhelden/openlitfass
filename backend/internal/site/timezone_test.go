@@ -36,7 +36,7 @@ func TestBuildUsesInstanceTimezoneAroundMidnight(t *testing.T) {
 			// Arrange
 			root := t.TempDir()
 			instDir := filepath.Join(root, "inst")
-			writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","language":"de","baseUrl":"https://example.org/","timezone":"America/New_York"}`)
+			writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","language":"de","baseUrl":"https://musterstadt.test/","timezone":"America/New_York"}`)
 			writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"generatedAt":"2026-12-21T05:00:00Z","events":[`+
 				ev("spaet-1", "Spätfilm", "2026-12-21", "23:45")+","+ev("frueh-1", "Frühstück", "2026-12-22", "09:00")+`]}`)
 			writeFile(t, filepath.Join(instDir, "data", "categories.json"), `{"categories":[{"name":"Kino","icon":["M0 0"]}]}`)

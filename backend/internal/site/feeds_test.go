@@ -22,7 +22,7 @@ func TestBuildCalendarFeeds(t *testing.T) {
 		return `{"id":"` + id + `","title":"` + title + `","category":"` + cat + `","date":"` + date + `","startTime":"` + start +
 			`","location":{"name":"` + place + `"},"price":{"free":true,"amount":null}}`
 	}
-	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org/"}`)
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://musterstadt.test/"}`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"generatedAt":"2026-12-14T05:00:00Z","events":[`+strings.Join([]string{
 		ev("film-1", "Film", "Kino", day(1), "20:00", "Hof"),
 		ev("markt-1", "Markt", "Natur & Umwelt", day(2), "", "Platz"),
@@ -51,7 +51,7 @@ func TestBuildCalendarFeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	all := readFile(t, filepath.Join(out, "kalender", "alle.ics"))
-	for _, want := range []string{"X-WR-CALNAME:Testkiez", "UID:film-1@example.org", "DTSTAMP:20261214T050000Z",
+	for _, want := range []string{"X-WR-CALNAME:Testkiez", "UID:film-1@musterstadt.test", "DTSTAMP:20261214T050000Z",
 		"RRULE:FREQ=DAILY;COUNT=3", "BEGIN:VTIMEZONE", "TZID:Europe/Berlin"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("alle.ics lacks %q", want)
@@ -80,7 +80,7 @@ func TestBuildCalendarFeeds(t *testing.T) {
 	}
 
 	single := readFile(t, filepath.Join(out, "kalender", "termin", "farm-2.ics"))
-	if !strings.Contains(single, "UID:farm-2@example.org") || strings.Contains(single, "RRULE") || strings.Contains(single, "X-WR-CALNAME") {
+	if !strings.Contains(single, "UID:farm-2@musterstadt.test") || strings.Contains(single, "RRULE") || strings.Contains(single, "X-WR-CALNAME") {
 		t.Errorf("single event file:\n%s", single)
 	}
 	if _, err := os.Stat(filepath.Join(out, "kalender", "termin", "alt-1.ics")); err == nil {
@@ -142,7 +142,7 @@ func TestCategorySlug(t *testing.T) {
 }
 
 func TestFeedHost(t *testing.T) {
-	if got := feedHost("https://weissens.ee/"); got != "weissens.ee" {
+	if got := feedHost("https://termine.musterstadt.test/"); got != "termine.musterstadt.test" {
 		t.Errorf("feedHost = %q", got)
 	}
 	if got := feedHost(""); got != "openlitfass" {

@@ -3,22 +3,22 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { findPlaces, sortPlaces } from "./places.js";
 
-const cinema = { id: "k", name: "Kino Toni", type: "Kultur", address: "Antonplatz 1, 13086 Berlin" };
+const cinema = { id: "k", name: "Kino Lumen", type: "Kultur", address: "Musterstraße 11, 99999 Musterstadt" };
 const cafe = { id: "c", name: "Café Straße", type: "Treffpunkt" };
-const lake = { id: "s", name: "Ärztesee", type: "Natur", address: "Berliner Allee 155" };
+const lake = { id: "s", name: "Ährenwiese", type: "Natur", address: "Feldweg 155" };
 const places = [cinema, cafe, lake];
 const ids = (list) => list.map((place) => place.id).join("");
 
 for (const [query, want] of [
   ["", "kcs"],
   ["  ", "kcs"],
-  ["toni", "k"],
+  ["lumen", "k"],
   ["treffpunkt", "c"],
-  ["allee 155", "s"],
-  ["berlin kultur", "k"],
+  ["feldweg 155", "s"],
+  ["musterstadt kultur", "k"],
   ["cafe strasse", "c"],
-  ["ARZTE", "s"],
-  ["toni allee", ""]
+  ["AHREN", "s"],
+  ["lumen feldweg", ""]
 ]) {
   test(`findPlaces: "${query}"`, () => assert.equal(ids(findPlaces(places, query)), want));
 }

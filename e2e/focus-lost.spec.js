@@ -82,7 +82,7 @@ test('the time status keeps the focus on the heading of a day', async ({ page })
 });
 
 test.describe('location', () => {
-  test.use({ geolocation: { latitude: 52.5, longitude: 13.4 } });
+  test.use({ geolocation: { latitude: 51.13, longitude: 10.47 } });
 
   test.beforeEach(async ({ context }) => {
     await context.grantPermissions(['geolocation']);
@@ -108,7 +108,7 @@ test.describe('location', () => {
       // Holds the answer of the browser until the test gives it.
       await page.addInitScript((found) => {
         navigator.geolocation.getCurrentPosition = (ok, fail) => {
-          window.answer = () => (found ? ok({ coords: { latitude: 52.5, longitude: 13.4 } }) : fail({ code: 1 }));
+          window.answer = () => (found ? ok({ coords: { latitude: 51.13, longitude: 10.47 } }) : fail({ code: 1 }));
         };
       }, isFound);
       await page.goto('/');
@@ -135,7 +135,7 @@ test.describe('maps and images', () => {
       const response = await route.fetch();
       const data = await response.json();
       for (const event of data.events) {
-        Object.assign(event.location, { lat: 52.5, lng: 13.4 });
+        Object.assign(event.location, { lat: 51.13, lng: 10.47 });
         event.image = 'https://images.example/event.svg';
       }
       await route.fulfill({ response, json: data });

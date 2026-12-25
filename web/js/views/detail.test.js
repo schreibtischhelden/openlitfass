@@ -8,7 +8,7 @@ import { factsHtml } from "./detail.js";
 
 const ev = {
   id: "a", title: "Konzert", date: "2026-12-23", startTime: "18:00", endTime: "20:00",
-  location: { name: "Musterhaus", address: "Musterstraße 1, 12345 Musterstadt" },
+  location: { name: "Musterhaus", address: "Musterstraße 1, 99999 Musterstadt" },
   price: { free: false, amount: 12 }, organizer: "Musterverein", familyFriendly: true
 };
 const facts = (changes) => String(factsHtml({ ...ev, ...changes }));
@@ -38,14 +38,14 @@ test("the name of the place links to its page and appears once", (t) => {
   state.placeById.set("haus", { id: "haus", name: "Musterhaus" });
   t.after(() => state.placeById.delete("haus"));
 
-  const markup = facts({ placeId: "haus", organizer: "Musterhaus", location: { name: "Musterhaus", address: "Musterhaus, Musterstraße 1, 12345 Musterstadt" } });
+  const markup = facts({ placeId: "haus", organizer: "Musterhaus", location: { name: "Musterhaus", address: "Musterhaus, Musterstraße 1, 99999 Musterstadt" } });
 
-  assert.equal(valueFor(markup, "Ort"), '<a href="#ort/haus">Musterhaus</a><span class="fact-line">Musterstraße 1, 12345 Musterstadt</span>');
+  assert.equal(valueFor(markup, "Ort"), '<a href="#ort/haus">Musterhaus</a><span class="fact-line">Musterstraße 1, 99999 Musterstadt</span>');
   assert.equal(markup.match(/Musterhaus/g).length, 1);
 });
 
 test("a place without a page is plain text, without a link to a map or a route", () => {
-  assert.equal(valueFor(facts(), "Ort"), 'Musterhaus<span class="fact-line">Musterstraße 1, 12345 Musterstadt</span>');
+  assert.equal(valueFor(facts(), "Ort"), 'Musterhaus<span class="fact-line">Musterstraße 1, 99999 Musterstadt</span>');
 });
 
 test("the facts escape what comes from a feed", () => {
@@ -60,6 +60,6 @@ test("on a page in another language place and organiser carry the language of th
 
   const markup = facts();
 
-  assert.equal(valueFor(markup, "Ort"), '<span lang="de">Musterhaus</span><span class="fact-line" lang="de">Musterstraße 1, 12345 Musterstadt</span>');
+  assert.equal(valueFor(markup, "Ort"), '<span lang="de">Musterhaus</span><span class="fact-line" lang="de">Musterstraße 1, 99999 Musterstadt</span>');
   assert.equal(valueFor(markup, "Veranstalter"), '<span lang="de">Musterverein</span>');
 });

@@ -7,7 +7,7 @@ import path from "node:path";
 import vm from "node:vm";
 
 const source = fs.readFileSync(path.join(import.meta.dirname, "..", "sw.js"), "utf8");
-const base = "https://example.org/kiez/";
+const base = "https://musterstadt.test/kiez/";
 
 // Dispatches a GET to the worker whose cache holds `entries` (URL → response)
 // and reports the answer, the fetched requests and the renewed cache entries.

@@ -1,9 +1,9 @@
 // Package instance describes one deployment of openlitfass (e.g.
-// "weissens.ee"): a directory with an instance.json plus the instance's own
+// "termine.musterstadt.example"): a directory with an instance.json plus the instance's own
 // sources, inbox, category registry, site assets and generated data.
 //
 // The core repository (this one) contains no instance-specific content at
-// all - everything that makes a calendar "about Weißensee" lives in the
+// all - everything that makes a calendar "about Musterstadt" lives in the
 // instance directory. See https://docs.openlitfass.org/?page=configuration for the full layout.
 //
 //	<instance>/

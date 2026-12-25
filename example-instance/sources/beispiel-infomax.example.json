@@ -1,9 +1,9 @@
 {
-  "label": "Beispiel-Stadt (infomax-Widget)",
+  "label": "Musterstadt (infomax-Widget)",
   "preset": "infomax",
   "params": {
     "host": "tmvwhl.infomaxnet.de",
-    "permalink": "beispiel-stadt-de",
+    "permalink": "stadt-musterstadt-de",
     "widgetToken": "ABCdef123gh."
   },
   "daysAhead": 14,
@@ -18,6 +18,6 @@
     "Konzert": "Musik"
   },
   "include": [
-    { "field": "location", "regex": "(?i),\\s*Beispiel-Stadt\\s*$" }
+    { "field": "location", "regex": "(?i),\\s*Musterstadt\\s*$" }
   ]
 }

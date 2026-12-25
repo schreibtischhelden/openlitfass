@@ -10,11 +10,11 @@ test('a card has its facts in a fixed order, a missing one leaves its line out',
   await expect(names(page)).toHaveText(['Marktplatz', 'Alte Linde', 'Gemeinschaftsgarten']);
   const lines = (name) => page.locator('.place-card', { has: page.getByRole('heading', { name }) }).locator('.place-card__line');
   await expect(lines('Marktplatz')).toHaveText([
-    'Am Marktplatz, 10115 Berlin', t('hours.openTodayFrom', { time: '10:00' }), t('place.upcomingCount', { count: 2 })
+    'Marktplatz, 99999 Musterstadt', t('hours.openTodayFrom', { time: '10:00' }), t('place.upcomingCount', { count: 2 })
   ]);
   await expect(lines('Alte Linde')).toHaveCount(0);
   await expect(lines('Gemeinschaftsgarten')).toHaveText([
-    'Gartenweg 3, 10115 Berlin', t('hours.closedToday'), t('place.upcomingCount', { count: 1 })
+    'Musterstraße 30, 99999 Musterstadt', t('hours.closedToday'), t('place.upcomingCount', { count: 1 })
   ]);
   await expect(heading(page, 3)).toBeVisible();
   await expect(page.locator('#placeCount')).toHaveText(t('place.count', { count: 3 }));
@@ -22,7 +22,7 @@ test('a card has its facts in a fixed order, a missing one leaves its line out',
 
 test('the opening hours follow the clock', async ({ page }) => {
   await page.goto('/#orte');
-  const hours = page.locator('.place-card', { hasText: 'Am Marktplatz' }).locator('.place-card__line').nth(1);
+  const hours = page.locator('.place-card', { hasText: 'Marktplatz, 99999' }).locator('.place-card__line').nth(1);
   await expect(hours).toHaveText(t('hours.openTodayFrom', { time: '10:00' }));
   await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T11:00:00Z`));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -96,7 +96,7 @@ for (const [width, columns] of [[320, 1], [768, 2], [1280, 3]]) {
 }
 
 test.describe('with a position', () => {
-  test.use({ geolocation: { latitude: 52.541, longitude: 13.45 }, permissions: ['geolocation'] });
+  test.use({ geolocation: { latitude: 51.171, longitude: 10.52 }, permissions: ['geolocation'] });
 
   test('the nearest place comes first, the list of events stays as it is', async ({ page }) => {
     await page.goto('/#orte');
