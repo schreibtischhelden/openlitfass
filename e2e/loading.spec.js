@@ -1,6 +1,6 @@
 // The first visit: requests, a dead connection and a stable layout. Without
 // the service worker, which would answer or repeat the requests.
-import { cardHeading, EVENTS, expect, test, t } from './fixtures.js';
+import { cardHeading, EVENTS, EVENTS_PATH, expect, test, t } from './fixtures.js';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -25,8 +25,24 @@ test('loads the app as one bundle', async ({ page }) => {
   await page.goto('/');
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
 
-  // language.js is the classic script of a site with several languages.
-  expect(scripts.filter((path) => path !== '/js/language.js').sort()).toEqual(['/js/app.bundle.js', '/js/data.js', '/js/theme-init.js']);
+  // Each under a name with its hash, so that no cache hands out the script of
+  // another build. language.js is that of a site with several languages.
+  expect(scripts.filter((path) => !/\.[0-9a-f]{10}\.js$/.test(path))).toEqual([]);
+  expect(scripts.map((path) => path.replace(/\.[0-9a-f]{10}\./, '.')).filter((path) => path !== '/js/language.js').sort())
+    .toEqual(['/js/app.bundle.js', '/js/data.js', '/js/theme-init.js']);
+});
+
+test('no page names a script or style sheet without its hash', async ({ request }) => {
+  const list = await (await request.get(EVENTS_PATH)).text();
+  const eventPage = /class="event-card[^"]*" href="(?:[^"]*\/)?([^"/]+\.html)"/.exec(list)?.[1];
+  expect(eventPage).toBeTruthy();
+
+  for (const path of ['/', EVENTS_PATH, `${EVENTS_PATH}${eventPage}`, '/embed.html', '/404.html']) {
+    const html = await (await request.get(path)).text();
+    const named = [...html.matchAll(/(?:src|href)="([^"]*(?:js|css)\/[^"]*\.(?:js|css))"/g)].map((m) => m[1]);
+    expect(named.length, path).toBeGreaterThan(0);
+    expect(named.filter((name) => !/\.[0-9a-f]{10}\.(js|css)$/.test(name)), path).toEqual([]);
+  }
 });
 
 test('requests the data without waiting for the modules', async ({ page }) => {
@@ -35,7 +51,7 @@ test('requests the data without waiting for the modules', async ({ page }) => {
   let requestedData;
   const dataRequested = new Promise((resolve) => { requestedData = resolve; });
   await page.route('**/data/events.json', async (route) => { requestedData(); await route.continue(); });
-  await page.route('**/js/app.bundle.js', async (route) => { await dataRequested; await route.continue(); });
+  await page.route('**/js/app.bundle.*.js', async (route) => { await dataRequested; await route.continue(); });
 
   await page.goto('/');
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();

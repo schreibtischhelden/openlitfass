@@ -150,13 +150,29 @@ worker.addEventListener("activate", (event) => {
   );
 });
 
+/* A page of a newer build names files this cache does not have: kept, it
+   would be broken without a network. The next worker brings both. */
+/**
+ * @param {Response} res
+ * @param {Request | string} req
+ */
+async function ofThisBuild(res, req) {
+  const base = new URL(typeof req === "string" ? req : req.url, self.location.href);
+  const own = new Set(SHELL.map((path) => new URL(path, self.location.href).href));
+  const hashed = / (?:src|href)="([^"]*\.[0-9a-f]{10}\.(?:css|js))"/g;
+  return [...(await res.clone().text()).matchAll(hashed)]
+    .every(([, ref]) => own.has(new URL(ref, base).href));
+}
+
 /* Renews the start page in the background, so that the next visit does not
    begin with a first day from days ago. Offline the old copy stays. */
 /** @param {Request | string} req */
 function refreshPage(req) {
   return fetch(req)
-    .then((res) => {
-      if (res.ok && !res.redirected) return caches.open(CACHE).then((c) => c.put(req, res));
+    .then(async (res) => {
+      if (res.ok && !res.redirected && await ofThisBuild(res, req)) {
+        await (await caches.open(CACHE)).put(req, res);
+      }
     })
     .catch(() => {});
 }

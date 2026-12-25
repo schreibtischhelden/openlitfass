@@ -63,6 +63,8 @@ test('the path without a slash leads to the start page', async ({ page }) => {
 test('the embed and the source map work below the path', async ({ page, request }) => {
   await page.goto(`${BASE}embed.html`);
   await expect(page.getByRole('link', { name: t('backend.embed.subscribeAll') })).toHaveAttribute('href', /^webcal:/);
-  const map = await request.get(`${BASE}js/app.bundle.js.map`);
+  await page.goto(BASE);
+  const script = await page.locator('script[src*="app.bundle"]').getAttribute('src');
+  const map = await request.get(`${BASE}${script}.map`);
   expect(map.ok()).toBe(true);
 });

@@ -20,7 +20,7 @@ var redirectPage = template.Must(template.New("redirect").Parse(`<!DOCTYPE html>
 <meta charset="UTF-8">
 <title>{{.Title}}</title>
 {{if .Canonical}}<link rel="canonical" href="{{.Canonical}}">
-{{end}}<script src="{{.Assets}}js/redirect.js" data-to="{{.To}}"></script>
+{{end}}<script src="{{.Script}}" data-to="{{.To}}"></script>
 <noscript><meta http-equiv="refresh" content="0; url={{.To}}"></noscript>
 </head>
 <body>
@@ -50,8 +50,8 @@ func (b *builder) writeRedirects(rewrites []Rewrite) error {
 			if to == "" {
 				to = "./"
 			}
-			data := struct{ Lang, Title, Canonical, Assets, To string }{
-				b.inst.Config.Language, b.inst.Config.Name, b.abs(target), assets, to}
+			data := struct{ Lang, Title, Canonical, Script, To string }{
+				b.inst.Config.Language, b.inst.Config.Name, b.abs(target), assets + b.asset(redirectScript), to}
 			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 				return err
 			}
