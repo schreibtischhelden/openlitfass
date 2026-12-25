@@ -129,8 +129,11 @@ export function route() {
   // Without a period in the address the last one stays.
   if (target.period) {
     state.period = target.period;
-    state.days = target.days ?? DEFAULT_DAYS;
     state.anchor = periodStart(target.period, /** @type {string} */ (target.day));
+    if (target.period === "zeitraum") {
+      state.days = target.days ?? DEFAULT_DAYS;
+      state.freeFrom = state.anchor;
+    }
   }
   state.view = view;
   state.missing = target.view;

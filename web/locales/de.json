@@ -28,10 +28,9 @@
 
   "period.day": "Tag",
   "period.weekend": "Wochenende",
-  "period.days.one": "{count} Tag",
-  "period.days.other": "{count} Tage",
   "period.label": "Zeitraum",
-  "period.length": "Anzahl Tage",
+  "period.from": "Von",
+  "period.until": "Bis",
   "period.earlier": "Früher",
   "period.later": "Später",
   "period.pickDate": "Datum wählen",

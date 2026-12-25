@@ -96,11 +96,12 @@
 .search-clear:hover { background: var(--color-search-hover); }
 .search-bar .search-clear svg { width: 20px; height: 20px; }
 
-/* ---------- Date bar: [‹] [date 📅] [›] … [day|weekend|7 days] [length] ----------
+/* ---------- Date bar: [‹] [date 📅] [›] … [day|weekend|period] [from] [until] ----------
    Stays at the top while scrolling. One line, below 44rem the period in a
-   second one; the first fits into 320 px. */
+   second one and its date fields in a third; the first fits into 320 px. */
 .date-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
   /* One row of buttons: keeps its height while js/ui/toolbar.js has not
@@ -114,6 +115,7 @@
 @container toolbar (width < 44rem) {
   .date-nav {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     min-height: calc(2 * var(--control-min) + 3 * var(--space-2));
   }
@@ -177,8 +179,8 @@
 .date-nav.is-searching .date-input { pointer-events: none; }
 .date-step:not(:disabled):hover, .date-label:hover { border-color: var(--color-primary-text); }
 
-/* ---------- Period: one of three, with the length of the free one ---------- */
-.period { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+/* ---------- Period: one of three, with the two dates of the free one ---------- */
+.period { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
 .period-switch {
   flex: 1 1 auto;
   display: flex;
@@ -209,7 +211,7 @@
 .period-switch__choice input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .period:disabled input { cursor: default; }
 .period:disabled .period-switch { border-style: dashed; background: transparent; }
-.period:disabled :is(.period-switch, .period-switch__choice span, .period-days__label, .period-days input) { border-color: var(--color-disabled); color: var(--color-disabled); }
+.period:disabled :is(.period-switch, .period-switch__choice span, .period-range__field, .period-range input) { border-color: var(--color-disabled); color: var(--color-disabled); }
 .period:disabled .period-switch__choice input:checked + span { background: none; font-weight: 700; }
 @media (forced-colors: active) {
   .period:not(:disabled) .period-switch__choice input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
@@ -217,10 +219,16 @@
   .sg-item.is-active { outline: 2px solid Highlight; outline-offset: -2px; }
   .search-bar input { border: 1px solid; }
 }
-.period-days { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
-.period-days[hidden] { display: none; }
-.period-days input {
-  width: 3.5rem;
+.period:disabled .period-range input { border-style: dashed; background: transparent; }
+/* Next to each other, or one below the other where the two do not fit. */
+.period-range { display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
+.period-range[hidden] { display: none; }
+.period-range__field { flex: 1 1 auto; display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); }
+/* The width of its own differs between browsers: this one takes a date at 16px. */
+.period-range input {
+  flex: 1;
+  width: 8.5rem;
+  min-width: 0;
   height: var(--control-min);
   padding: 0 var(--space-1);
   border: 1px solid var(--color-border);
@@ -229,11 +237,10 @@
   color: var(--color-text);
   font: inherit;
   font-size: var(--text-base); /* below 16px iOS zooms into the field */
-  text-align: center;
 }
-/* No room for the label: it stays for screen readers and as the tooltip. */
-@container toolbar (width < 30rem) or (44rem <= width < 56rem) {
-  .period-days__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* On a small screen the two dates have a row of their own. */
+@container toolbar (width < 44rem) {
+  .period-range { flex: 1 0 100%; }
 }
 
 .link-btn {

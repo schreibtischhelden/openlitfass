@@ -28,10 +28,9 @@
 
   "period.day": "Day",
   "period.weekend": "Weekend",
-  "period.days.one": "{count} day",
-  "period.days.other": "{count} days",
   "period.label": "Period",
-  "period.length": "Number of days",
+  "period.from": "From",
+  "period.until": "Until",
   "period.earlier": "Earlier",
   "period.later": "Later",
   "period.pickDate": "Choose date",

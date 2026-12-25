@@ -33,6 +33,7 @@ export const state = {
   period: "tag",              // tag | wochenende | zeitraum
   days: DEFAULT_DAYS,         // length of the period "zeitraum"
   anchor: "",                 // first day of the period, "" = today
+  freeFrom: "",               // first day of the last "zeitraum", "" = none yet
   // origin is the position of the device: only in memory, never in the
   // address, in the storage or in a request.
   near: { radius: 0, sort: false, places: false, origin: null, locating: false, message: "" },
