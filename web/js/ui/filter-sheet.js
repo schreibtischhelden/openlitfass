@@ -24,9 +24,12 @@ function sheetHtml() {
     <p class="sr-only" role="status"></p>`;
 }
 
+// Does nothing when the panel is there already: the change event of the media
+// query can come after a click that has already seen the new width.
 function placePanel() {
-  closeFilterSheet();
   const place = hasSidebar() ? el.filterSidebar : /** @type {Element} */ (el.filterSheet.querySelector(".filter-sheet__body"));
+  if (el.filterPanel.parentElement === place) return;
+  closeFilterSheet();
   moveLostFocus(() => place.append(el.filterPanel), () => (hasSidebar() ? el.filterPanel.querySelector("button") : el.filterToggle));
 }
 
@@ -63,6 +66,10 @@ export function foldSidebar(folded) {
 
 /** Opens the sheet; the browser keeps the focus in it and closes it on Escape. */
 export function openFilterSheet() {
+  placePanel();
+  // The button can still have the focus and take a key in a window that has
+  // just become wide.
+  if (hasSidebar()) return;
   // Safari does not focus a button on a click, and the focus returns to where it was.
   el.filterToggle.focus();
   el.filterSheet.showModal();
