@@ -116,7 +116,10 @@ test.describe('with a position', () => {
 
 test('without a position a distance says so', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium denies it without asking');
+  // The filters, which explain it, are closed in a narrow window.
+  await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/');
+  await page.getByRole('button', { name: t('backend.search.open') }).click();
   await field(page).fill('/events location:3km');
   await field(page).press('Enter');
   await expect(page.locator('#toast')).toHaveText(t('near.denied'));
