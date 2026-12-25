@@ -111,9 +111,9 @@ test('the sidebar is there from 64rem on, only next to the list', async ({ page 
   const { x, width } = await sidebar(page).boundingBox();
   expect((await page.locator('#viewList').boundingBox()).x).toBeGreaterThanOrEqual(x + width);
 
-  for (const address of ['/#gemerkt', '/#ueber']) {
+  for (const [address, heading] of [['/#gemerkt', t('list.savedHeading')], ['/#ueber', 'example.events']]) {
     await page.goto(address);
-    await expect(page.locator('#siteFooter a').first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     await expect(sidebar(page)).toBeHidden();
   }
 });
