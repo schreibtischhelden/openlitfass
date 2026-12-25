@@ -26,6 +26,8 @@ type builder struct {
 	l      *slog.Logger
 	langs  []siteLanguage // every language of the site, the default first
 	lang   siteLanguage   // the one this builder writes
+	// commands are the words of the search field, the same on every page.
+	commands []commandWords
 }
 
 // in returns a builder that writes the pages of another language.

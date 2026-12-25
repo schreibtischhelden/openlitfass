@@ -44,13 +44,14 @@ type page struct {
 	instance.Config
 	pageLinks
 	Logo         template.HTML
-	SiteURL      string // BaseURL without trailing slash
-	StaticDir    string // static event pages, see static.go
-	StaticPages  bool   // OL_STATIC_PAGES: the static pages exist
-	TouchIcon    bool   // site/icon-192.png exists (apple-touch-icon)
-	CustomScript bool   // site/custom-script.js exists
-	Feeds        bool   // calendar feeds exist (data/events.json, see feeds.go)
-	Places       bool   // the instance has places.json (data/places.json)
+	SiteURL      string         // BaseURL without trailing slash
+	StaticDir    string         // static event pages, see static.go
+	StaticPages  bool           // OL_STATIC_PAGES: the static pages exist
+	TouchIcon    bool           // site/icon-192.png exists (apple-touch-icon)
+	CustomScript bool           // site/custom-script.js exists
+	Feeds        bool           // calendar feeds exist (data/events.json, see feeds.go)
+	Places       bool           // the instance has places.json (data/places.json)
+	Commands     []commandWords // words of the commands in the search field, see commands.go
 	// Start is pre-rendered into the list (today's events, else the next
 	// day with events) for crawlers and visitors without JavaScript; the
 	// app replaces it once it has loaded the data. nil = no events.
@@ -120,7 +121,11 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	if err != nil {
 		return err
 	}
-	b := &builder{inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0]}
+	commands, err := commandsOf(webDir, langs[0])
+	if err != nil {
+		return err
+	}
+	b := &builder{inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], commands: commands}
 	if hasInlineStyle(logo) {
 		l.Warn("site/logo.svg has inline styles, so the pages allow them (Content-Security-Policy); presentation attributes such as fill=\"…\" avoid that")
 	}
@@ -416,7 +421,8 @@ func (b *builder) index(start *startDay, opts settings.SiteOptions) error {
 		TouchIcon:    fileExists(filepath.Join(b.out, "icon-192.png")),
 		CustomScript: fileExists(filepath.Join(b.out, CustomScriptFile)),
 		Feeds:        fileExists(filepath.Join(b.out, "data", "events.json")),
-		Places:       fileExists(filepath.Join(b.inst.Dir, places.FileName))}); err != nil {
+		Places:       fileExists(filepath.Join(b.inst.Dir, places.FileName)),
+		Commands:     b.commands}); err != nil {
 		_ = f.Close() // the template error is the one to report
 		return err
 	}
