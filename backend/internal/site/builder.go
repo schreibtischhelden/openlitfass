@@ -13,6 +13,7 @@ import (
 	"openlitfass/backend/internal/i18n"
 	"openlitfass/backend/internal/instance"
 	"openlitfass/backend/internal/model"
+	"openlitfass/backend/internal/places"
 )
 
 // builder is what every step of a Build needs.
@@ -55,7 +56,14 @@ func (b *builder) template(files ...string) (*template.Template, error) {
 	return b.parse(paths...)
 }
 
+// partsFile holds the templates that the pages share.
+const partsFile = "parts.html"
+
 func (b *builder) parse(paths ...string) (*template.Template, error) {
+	// Missing in an older or customised web dir, whose pages do not use it.
+	if parts := filepath.Join(b.webDir, templatesDir, partsFile); fileExists(parts) {
+		paths = append(paths, parts)
+	}
 	return template.New(filepath.Base(paths[0])).Funcs(b.texts.Funcs()).Funcs(b.contentFuncs()).
 		Funcs(template.FuncMap{"numericDate": b.numericDate}).ParseFiles(paths...)
 }
@@ -104,9 +112,14 @@ func (b *builder) abs(rel string) string {
 }
 
 // staticPage is the part that all static pages of the language have in common.
-func (b *builder) staticPage(links pageLinks) staticPage {
+// sub is the path of the page within its language, as in linksOf.
+func (b *builder) staticPage(sub func(Dirs) string) *staticPage {
 	c := b.inst.Config
-	p := staticPage{Config: c, pageLinks: links, Logo: b.logo, SiteURL: b.siteURL(), Root: "../", Dirs: b.lang.Dirs,
+	path := sub(b.lang.Dirs)
+	p := &staticPage{Config: c, pageLinks: b.links(sub), Logo: b.logo, SiteURL: b.siteURL(), Dirs: b.lang.Dirs,
+		Root:         strings.Repeat("../", strings.Count(path, "/")),
+		Canonical:    b.abs(path),
+		HasPlaces:    fileExists(filepath.Join(b.inst.Dir, places.FileName)),
 		CustomScript: fileExists(filepath.Join(b.out, CustomScriptFile)),
 		Generated:    b.texts.DateAndTime(b.clk.LocalNow())}
 	if p.Title == "" {

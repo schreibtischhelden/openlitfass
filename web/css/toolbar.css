@@ -1,4 +1,5 @@
-/* openLitfass – app only: header controls, search, chips, date bar. */
+/* openLitfass – app and static pages: header controls, search,
+   chips; app only: date bar. */
 
 .icon-btn {
   background: transparent;
@@ -23,7 +24,7 @@
 /* Behind the button with the lens on narrow windows, then in a row of its own;
    from 48rem on always there. */
 .search-bar { position: relative; display: none; order: 1; flex: 1 0 100%; padding-bottom: var(--space-3); }
-.search-bar.is-open { display: block; }
+.search-bar.is-open, .search-bar:target { display: block; }
 @media (width >= 48rem) {
   .search-bar { display: block; order: 0; flex: 1 1 0; min-width: 16rem; max-width: 40rem; padding-bottom: 0; }
   #searchToggle { display: none; }

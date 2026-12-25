@@ -8,11 +8,14 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"openlitfass/backend/internal/days"
 	"openlitfass/backend/internal/logging"
+	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/openinghours"
 	"openlitfass/backend/internal/places"
 	"openlitfass/backend/internal/writer"
@@ -24,11 +27,17 @@ const maxPlaceEvents = 30
 type staticPlace struct {
 	places.Place
 	Page     string // file name inside the place directory
-	TypeName string
+	TypeIcon []string
 	MapURL   string
 	Events   []staticEvent // upcoming events at this place
 	More     int           // further events not listed
 }
+
+// EventCount is the number of upcoming events at the place.
+func (p staticPlace) EventCount() int { return len(p.Events) + p.More }
+
+// AddressLine is the address for a card, below the name.
+func (p staticPlace) AddressLine() string { return addressWithoutName(p.Address, p.Name) }
 
 type staticPlaceGroup struct {
 	Type   string
@@ -80,17 +89,23 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 		return err
 	}
 	placesDir := b.lang.Dirs.Places
-	at := func(page string) staticPage {
-		return b.staticPage(b.links(func(d Dirs) string { return d.Places + "/" + page }))
+	at := func(page string) *staticPage {
+		p := b.staticPage(func(d Dirs) string { return d.Places + "/" + page })
+		p.Section = "places"
+		return p
 	}
 	dir := filepath.Join(b.dir(), placesDir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 
+	icons := make(map[string][]string, len(pl.Types))
+	for _, t := range pl.Types {
+		icons[t.Name] = t.Icon
+	}
 	all := make([]staticPlace, 0, len(pl.Places))
 	for _, p := range pl.Places {
-		sp := staticPlace{Place: p, Page: p.ID + ".html", TypeName: p.Type, MapURL: placeMapURL(p)}
+		sp := staticPlace{Place: p, Page: p.ID + ".html", TypeIcon: icons[p.Type], MapURL: placeMapURL(p)}
 		for _, e := range events {
 			if e.PlaceID == p.ID {
 				if len(sp.Events) < maxPlaceEvents {
@@ -118,6 +133,7 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 				g.Places = append(g.Places, p)
 			}
 		}
+		sortPlaces(g.Places)
 		if len(g.Places) > 0 {
 			groups = append(groups, g)
 		}
@@ -125,7 +141,7 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 	lp := at("")
 	lp.PageTitle = b.texts.T("place.heading") + " – " + lp.Name
 	lp.MetaDesc = b.texts.T("backend.places.description") + " – " + lp.Name
-	lp.Canonical = b.abs(placesDir + "/")
+	lp.Count = len(all)
 	lp.PlaceGroups = groups
 	if err := r.render(tmpl, "places.html", lp, filepath.Join(dir, "index.html")); err != nil {
 		return fmt.Errorf("%s/index.html: %w", placesDir, err)
@@ -137,7 +153,6 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 		pp.Place = p
 		pp.PageTitle = p.Name + " – " + pp.Name
 		pp.MetaDesc = truncate(firstNonEmpty(p.Description, b.texts.T("backend.place.summary", "type", p.Type, "name", pp.Name)), 160)
-		pp.Canonical = b.abs(placesDir + "/" + p.Page)
 		pp.JSONLD = placeJSONLD(*p, pp.Canonical)
 		if err := r.render(tmpl, "place.html", pp, filepath.Join(dir, p.Page)); err != nil {
 			return fmt.Errorf("%s: %w", p.Page, err)
@@ -145,6 +160,45 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 	}
 	b.l.Debug("place pages written", slog.Int("places", len(all)))
 	return nil
+}
+
+// sortPlaces orders the places of a type as the app does: those with upcoming
+// events first, then by name.
+func sortPlaces(all []staticPlace) {
+	slices.SortStableFunc(all, func(a, b staticPlace) int {
+		if hasEvents := len(a.Events) > 0; hasEvents != (len(b.Events) > 0) {
+			if hasEvents {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(model.NormalizeTitle(a.Name), model.NormalizeTitle(b.Name))
+	})
+}
+
+// addressWithoutName is the address without the name of the place in front,
+// which some sources repeat there (as in web/js/lib/format.js).
+func addressWithoutName(address, name string) string {
+	address, name = strings.TrimSpace(address), strings.TrimSpace(name)
+	first, rest, _ := strings.Cut(address, ",")
+	if name != "" && strings.EqualFold(address, name) {
+		return ""
+	}
+	if name != "" && strings.EqualFold(first, name) {
+		return strings.TrimSpace(rest)
+	}
+	return address
+}
+
+// setPlace sets what the page says about where the event is: its own details,
+// else those of p, the place it belongs to (nil for none).
+func (e *staticEvent) setPlace(p *places.Place) {
+	name, address := e.Location.Name, e.Location.Address
+	if p != nil {
+		name, address = firstNonEmpty(name, p.Name), firstNonEmpty(address, p.Address)
+		e.PlacePage = p.ID + ".html"
+	}
+	e.PlaceName, e.Address = name, addressWithoutName(address, name)
 }
 
 // placeMapURL links to OpenStreetMap: at the coordinates if known, else a
@@ -158,22 +212,24 @@ func placeMapURL(p places.Place) string {
 	return "https://www.openstreetmap.org/search?query=" + urlQueryEscape(firstNonEmpty(p.Address, p.Name))
 }
 
-// withPlaceGeo gives events without coordinates those of their place (see
-// assignPlaces), so their static page can show the map snippet too (the app
-// does the same with placeForEvent).
-func withPlaceGeo(events []staticEvent, pl *places.File) {
+// withPlaces gives the events the details of their place (see assignPlaces)
+// that they lack, so that their static page can show the map snippet too (the
+// app does the same).
+func withPlaces(events []staticEvent, pl *places.File) {
 	if pl == nil {
 		return
 	}
 	for i := range events {
 		e := &events[i]
-		if e.Lat != nil && e.Lon != nil {
-			continue
-		}
 		if e.PlaceID == "" {
 			continue
 		}
-		if p, ok := pl.Lookup(e.PlaceID); ok && (p.Lat != 0 || p.Lon != 0) {
+		p, ok := pl.Lookup(e.PlaceID)
+		if !ok {
+			continue
+		}
+		e.setPlace(p)
+		if (e.Lat == nil || e.Lon == nil) && (p.Lat != 0 || p.Lon != 0) {
 			lat, lon := p.Lat, p.Lon
 			e.Lat, e.Lon = &lat, &lon
 		}

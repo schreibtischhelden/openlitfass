@@ -2,12 +2,16 @@ package site
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -22,7 +26,8 @@ import (
 // for search engines, link previews (Open Graph) and visitors without
 // JavaScript:
 //
-//	termine/index.html       all upcoming events, grouped by day
+//	termine/index.html       the events of the next days (static_months.go)
+//	termine/<month>/         one page per month, such as termine/2027-01/
 //	termine/<id>.html        one page per event (with schema.org JSON-LD)
 //	sitemap.xml, robots.txt  only with baseUrl (sitemaps need absolute URLs)
 //
@@ -35,20 +40,47 @@ const templatesDir = "templates"
 
 type staticEvent struct {
 	model.Event
-	Page      string // file name inside the event directory
-	DateLong  string // "Samstag, 21. November 2026"
-	DateShort string // "Sa 21.11."
-	TimeText  string // "19:00 – 21:00 Uhr", "ganztägig"
-	PriceText string
-	MapURL    string
+	Page string // file name inside the event directory
+	// CategoryIcon has the paths of the category's icon, nil without one.
+	CategoryIcon []string
+	DateLong     string // "Samstag, 21. November 2026"
+	DateShort    string // "Sa 21.11."
+	DayShort     string // "Sa 21."
+	TimeText     string // "19:00 – 21:00 Uhr", "ganztägig"
+	PriceText    string
+	MapURL       string
+	// The place: the name from the event, else that of its place; the address
+	// without the name in front; the page of the place in the place
+	// directory, "" without one (see setPlace).
+	PlaceName, Address, PlacePage string
 	// Lat/Lon place the map snippet: the event's own coordinates, else
-	// those of the matched place (withPlaceGeo). Both nil = no map.
+	// those of the matched place (withPlaces). Both nil = no map.
 	Lat, Lon *float64
 	Summary  string // short plain text for meta description / list
 }
 
+// Month is the slug of the event's month page: "2027-01".
+func (e staticEvent) Month() string {
+	return e.Date[:min(len(e.Date), len("2006-01"))]
+}
+
+// ICS is the path of the event's calendar file from the site root (feeds.go).
+func (e staticEvent) ICS() string { return FeedsDir + "/termin/" + e.ID + ".ics" }
+
+// OtherOrganiser is the organiser, "" when it is the place: many venues are
+// their own organiser, and the name is already there.
+func (e staticEvent) OtherOrganiser() string {
+	organiser := strings.TrimSpace(e.Organizer)
+	if strings.EqualFold(organiser, strings.TrimSpace(e.PlaceName)) {
+		return ""
+	}
+	return organiser
+}
+
 type staticDay struct {
-	Heading string
+	Date    string // YYYY-MM-DD, the anchor of the day
+	Heading string // "Samstag, 21. November 2026"
+	Short   string // "Sa 21."
 	Events  []staticEvent
 }
 
@@ -63,28 +95,67 @@ type staticPage struct {
 	Canonical    string // absolute URL of this page, "" without BaseURL
 	PageTitle    string
 	MetaDesc     string
-	Event        *staticEvent
 	JSONLD       map[string]any
-	Days         []staticDay
-	Count        int
-	Place        *staticPlace       // place page
-	PlaceGroups  []staticPlaceGroup // places list page
-	Imprint      string             // ImprintURL / PrivacyURL relative to this page
-	Privacy      string
-	Generated    string
-	Version      string // openLitfass version for the footer, "" unless showVersion
+	Section      string // entry of the navigation: "events" or "places"
+	HasPlaces    bool   // the instance has place pages
+
+	Event        *staticEvent // event page
+	MonthName    string       // its month
+	EventLink    string       // its own page, "" when that is this site
+	EventSources []eventSource
+
+	// List pages, see static_months.go.
+	Heading, EmptyText string
+	Days               []staticDay
+	Count              int          // events, or places on their list
+	AppHash            template.URL // address of the same days in the app
+	Month              string       // slug of the month, "" on the list of the next days
+	Months             []staticMonth
+	Previous, Next     *staticMonth
+	NextWithEvents     *staticMonth
+
+	Place       *staticPlace       // place page
+	PlaceGroups []staticPlaceGroup // places list page
+	Imprint     string             // ImprintURL / PrivacyURL relative to this page
+	Privacy     string
+	Generated   string
+	Version     string // openLitfass version for the footer, "" unless showVersion
+}
+
+// CurrentIn is the aria-current of an entry of the navigation: "page" on the
+// page it leads to, "true" on those below it.
+func (p *staticPage) CurrentIn(section string) string {
+	switch {
+	case p.Section != section:
+		return ""
+	case p.Event != nil || p.Place != nil || p.Month != "":
+		return "true"
+	}
+	return "page"
+}
+
+// eventSource is a source of an event as the page names it.
+type eventSource struct {
+	Label   string
+	IsInbox bool // entered by hand
 }
 
 // staticPages writes the static pages of the events.
 // Missing templates (an older or customised web dir) only skip the pages.
 func (b *builder) staticPages(events []staticEvent) error {
-	tmpl, err := b.template("event.html", "list.html", "layout.html")
+	tmpl, err := b.template("event.html", "layout.html")
 	if err != nil || tmpl == nil {
 		return err
 	}
 	eventsDir := b.lang.Dirs.Events
-	at := func(page string) staticPage {
-		return b.staticPage(b.links(func(d Dirs) string { return d.Events + "/" + page }))
+	at := func(page string) *staticPage {
+		p := b.staticPage(func(d Dirs) string { return d.Events + "/" + page })
+		p.Section = "events"
+		return p
+	}
+	labels, err := b.sourceLabels()
+	if err != nil {
+		return err
 	}
 
 	dir := filepath.Join(b.dir(), eventsDir)
@@ -94,15 +165,8 @@ func (b *builder) staticPages(events []staticEvent) error {
 
 	var r pageRenderer
 
-	// List page.
-	lp := at("")
-	lp.PageTitle = b.texts.T("backend.list.title") + " – " + lp.Name
-	lp.MetaDesc = lp.Description
-	lp.Canonical = b.abs(eventsDir + "/")
-	lp.Days = groupDays(events)
-	lp.Count = len(events)
-	if err := r.render(tmpl, "list.html", lp, filepath.Join(dir, "index.html")); err != nil {
-		return fmt.Errorf("%s/index.html: %w", eventsDir, err)
+	if err := b.listPages(&r, dir, events, at); err != nil {
+		return fmt.Errorf("%s: %w", eventsDir, err)
 	}
 
 	// Event pages.
@@ -112,7 +176,9 @@ func (b *builder) staticPages(events []staticEvent) error {
 		p.Event = ev
 		p.PageTitle = ev.Title + " – " + ev.DateLong + " – " + p.Name
 		p.MetaDesc = ev.Summary
-		p.Canonical = b.abs(eventsDir + "/" + ev.Page)
+		p.MonthName = dateText(ev.Date, b.monthName)
+		p.EventLink = b.eventLink(ev.URL)
+		p.EventSources = eventSources(ev.Event, labels)
 		p.JSONLD = eventJSONLD(*ev, p.Canonical, b.clk.Loc, b.texts)
 		p.JSONLD["inLanguage"] = b.langs[0].Tag
 		if err := r.render(tmpl, "event.html", p, filepath.Join(dir, ev.Page)); err != nil {
@@ -127,12 +193,63 @@ func (b *builder) staticPages(events []staticEvent) error {
 	return nil
 }
 
+// eventLink is the address of an event's own page, "" for one that leads to
+// this site: fetch gives events without a link one of those.
+func (b *builder) eventLink(url string) string {
+	if strings.HasPrefix(url, "#") || (b.siteURL() != "" && strings.HasPrefix(url, b.siteURL()+"/#")) {
+		return ""
+	}
+	return url
+}
+
+// sourceLabels reads the names of the sources from data/sources.json (written
+// by fetch), nil without the file.
+func (b *builder) sourceLabels() (map[string]string, error) {
+	path := filepath.Join(b.out, "data", "sources.json")
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var o writer.SourcesOutput
+	if err := json.Unmarshal(data, &o); err != nil {
+		return nil, fmt.Errorf("read %s: %w", path, err)
+	}
+	labels := make(map[string]string, len(o.Sources))
+	for _, s := range o.Sources {
+		labels[s.Name] = s.Label
+	}
+	return labels, nil
+}
+
+// eventSources names every source of an event once, the one shown first.
+func eventSources(e model.Event, labels map[string]string) []eventSource {
+	names := e.Sources
+	if len(names) == 0 && e.SourceName != "" {
+		names = []string{e.SourceName}
+	}
+	var sources []eventSource
+	for _, name := range names {
+		s := eventSource{Label: firstNonEmpty(labels[name], name), IsInbox: name == "inbox"}
+		if !slices.Contains(sources, s) {
+			sources = append(sources, s)
+		}
+	}
+	return sources
+}
+
 // loadStaticEvents reads data/events.json: upcoming events (from today on)
 // whose ID is usable as file name, sorted by date and time.
 func (b *builder) loadStaticEvents() ([]staticEvent, error) {
 	all, err := writer.LoadPrevious(b.inst.EventsOutput())
 	if err != nil {
 		return nil, fmt.Errorf("load events: %w", err)
+	}
+	cats, err := loadCategoryEntries(filepath.Join(b.out, "data", "categories.json"))
+	if err != nil {
+		return nil, err
 	}
 	today := b.clk.Today()
 	var events []staticEvent
@@ -146,7 +263,9 @@ func (b *builder) loadStaticEvents() ([]staticEvent, error) {
 			b.l.Warn("static pages: event id not usable as file name, skipped", logging.Text("id", e.ID))
 			continue
 		}
-		events = append(events, newStaticEvent(e, b.texts))
+		se := newStaticEvent(e, b.texts)
+		se.CategoryIcon = cats[e.Category].Icon
+		events = append(events, se)
 	}
 	sort.SliceStable(events, func(i, j int) bool {
 		a, b := events[i], events[j]
@@ -208,7 +327,7 @@ var aliasPage = template.Must(template.New("alias").Parse(`<!DOCTYPE html>
 </html>
 `))
 
-func writeAliasPages(r *pageRenderer, dir string, of staticPage, ev staticEvent) error {
+func writeAliasPages(r *pageRenderer, dir string, of *staticPage, ev staticEvent) error {
 	for _, a := range ev.Aliases {
 		if !model.UsableID(a) || a == "index" {
 			continue
@@ -223,7 +342,7 @@ func writeAliasPages(r *pageRenderer, dir string, of staticPage, ev staticEvent)
 
 func newStaticEvent(e model.Event, texts *i18n.Catalogue) staticEvent {
 	se := staticEvent{Event: e, Page: e.ID + ".html",
-		DateLong: dateText(e.Date, texts.LongDate), DateShort: dateText(e.Date, texts.ShortDate)}
+		DateLong: dateText(e.Date, texts.LongDate), DateShort: dateText(e.Date, texts.ShortDate), DayShort: dateText(e.Date, texts.DayShort)}
 	switch {
 	case e.StartTime != "" && e.EndTime != "":
 		se.TimeText = texts.T("time.range", "start", e.StartTime, "end", e.EndTime)
@@ -233,6 +352,7 @@ func newStaticEvent(e model.Event, texts *i18n.Catalogue) staticEvent {
 		se.TimeText = texts.T("time.allDay")
 	}
 	se.PriceText = priceText(e.Price, texts)
+	se.setPlace(nil)
 	if e.Location.Lat != nil && e.Location.Lng != nil {
 		se.Lat, se.Lon = e.Location.Lat, e.Location.Lng
 	}
@@ -263,7 +383,7 @@ func groupDays(events []staticEvent) []staticDay {
 	var days []staticDay
 	for _, e := range events {
 		if len(days) == 0 || days[len(days)-1].Events[0].Date != e.Date {
-			days = append(days, staticDay{Heading: e.DateLong})
+			days = append(days, staticDay{Date: e.Date, Heading: e.DateLong, Short: e.DayShort})
 		}
 		days[len(days)-1].Events = append(days[len(days)-1].Events, e)
 	}

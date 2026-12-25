@@ -1,0 +1,11 @@
+{
+  "events": [
+    { "id": "heute-1", "title": "Heute Abend", "category": "Kultur", "date": "2030-06-14", "startTime": "19:00", "endTime": "21:00",
+      "location": { "name": "Hof" }, "price": { "free": true, "amount": null }, "organizer": "hof", "source": "kiez",
+      "url": "https://example.org/#heute-1", "ticketRequired": true, "registrationRequired": true, "familyFriendly": true },
+    { "id": "woche-1", "title": "Letzter Tag der Woche", "date": "2030-06-20", "location": { "name": "Markt" }, "price": { "free": false, "amount": 5 } },
+    { "id": "achter-1", "title": "Achter Tag", "date": "2030-06-21", "location": { "name": "Markt" }, "price": { "free": false, "amount": null },
+      "organizer": "Verein e. V.", "url": "https://verein.example/fest", "sources": ["inbox", "kiez", "kiez"] },
+    { "id": "herbst-1", "title": "Herbstfest", "date": "2030-09-07", "location": { "name": "" }, "price": { "free": false, "amount": null } }
+  ]
+}

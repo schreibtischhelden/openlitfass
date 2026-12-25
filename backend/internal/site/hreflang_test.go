@@ -24,11 +24,12 @@ func TestBuildNamesEveryLanguageVersionInTheHead(t *testing.T) {
 
 	// Assert
 	pages := map[string]string{ // German file -> English file
-		"index.html":            "en/index.html",
-		"termine/index.html":    "en/events/index.html",
-		"termine/lesung-1.html": "en/events/lesung-1.html",
-		"orte/index.html":       "en/places/index.html",
-		"orte/hof.html":         "en/places/hof.html",
+		"index.html":                 "en/index.html",
+		"termine/index.html":         "en/events/index.html",
+		"termine/2030-06/index.html": "en/events/2030-06/index.html",
+		"termine/lesung-1.html":      "en/events/lesung-1.html",
+		"orte/index.html":            "en/places/index.html",
+		"orte/hof.html":              "en/places/hof.html",
 	}
 	for german, english := range pages {
 		address := func(file string) string {
@@ -62,7 +63,7 @@ func TestBuildMarksContentOnPagesOfAnotherLanguage(t *testing.T) {
 	// Assert
 	requireContains(t, out, "en/index.html", `<span lang="de">Testkiez</span>`, `<h3 class="event-card__title" lang="de">Lesung</h3>`)
 	requireContains(t, out, "en/events/index.html", `<h3 class="event-card__title" lang="de">Lesung</h3>`)
-	requireContains(t, out, "en/events/lesung-1.html", `<span lang="de">Hof</span>`, `lang="de">Lesung</h1>`)
+	requireContains(t, out, "en/events/lesung-1.html", `href="../places/hof.html" lang="de">Hof</a>`, `lang="de">Lesung</h1>`)
 	requireContains(t, out, "en/events/lesung-0.html", `lang="de">Lesung</a>`)
 	requireContains(t, out, "en/places/index.html", `lang="de">Kultur</h2>`, `lang="de">Hof</h3>`)
 	requireContains(t, out, "en/places/hof.html", `lang="de">Hof</h1>`)
@@ -111,7 +112,7 @@ func TestSitemapListsEveryLanguageVersionWithItsAlternates(t *testing.T) {
 	}
 	const base = "https://example.org/"
 	for german, english := range map[string]string{
-		"": "en/", "termine/": "en/events/", "termine/lesung-1.html": "en/events/lesung-1.html",
+		"": "en/", "termine/": "en/events/", "termine/2030-06/": "en/events/2030-06/", "termine/lesung-1.html": "en/events/lesung-1.html",
 		"orte/": "en/places/", "orte/hof.html": "en/places/hof.html",
 	} {
 		want := "de=" + base + german + " en=" + base + english + " x-default=" + base + german
@@ -121,7 +122,7 @@ func TestSitemapListsEveryLanguageVersionWithItsAlternates(t *testing.T) {
 			}
 		}
 	}
-	if len(set.URLs) != 10 {
-		t.Errorf("%d addresses in the sitemap, want 10", len(set.URLs))
+	if len(set.URLs) != 12 {
+		t.Errorf("%d addresses in the sitemap, want 12", len(set.URLs))
 	}
 }

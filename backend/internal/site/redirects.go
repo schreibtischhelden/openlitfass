@@ -86,8 +86,12 @@ func defaultPages(out string, rw Rewrite, dirs Dirs) ([]string, error) {
 			return nil, err
 		}
 		for _, e := range entries {
-			if !e.IsDir() && path.Ext(e.Name()) == ".html" {
-				pages = append(pages, root+"/"+e.Name())
+			name := root + "/" + e.Name()
+			switch {
+			case !e.IsDir() && path.Ext(name) == ".html":
+				pages = append(pages, name)
+			case e.IsDir() && fileExists(filepath.Join(out, filepath.FromSlash(name), "index.html")): // a month
+				pages = append(pages, name+"/index.html")
 			}
 		}
 	}

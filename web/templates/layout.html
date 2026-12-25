@@ -30,14 +30,17 @@
 <link rel="stylesheet" href="{{.Assets}}css/tokens.css">
 <link rel="stylesheet" href="{{.Assets}}css/theme.css">
 <link rel="stylesheet" href="{{.Assets}}css/style.css">
+<link rel="stylesheet" href="{{.Assets}}css/toolbar.css">
+<link rel="stylesheet" href="{{.Assets}}css/views.css">
 <link rel="stylesheet" href="{{.Assets}}css/detail.css">
 {{/* Colour scheme before the first paint, after the stylesheets (see index.html). */}}
 <script src="{{.Assets}}js/theme-init.js"></script>
-{{/* device-settings.js moves old entries and applies the theme; the event and place
-     pages also need the map, the image and the share button. */}}
-{{if or .Event .Place}}<link rel="modulepreload" href="{{.Assets}}js/device-settings.js">
+{{/* static-frame.js: colour scheme and search field of every page. The event and
+     place pages also need the map, the image and the share button. */}}
+<link rel="modulepreload" href="{{.Assets}}js/device-settings.js">
 <link rel="modulepreload" href="{{.Assets}}js/i18n.js">
-<link rel="modulepreload" href="{{.Assets}}js/icons.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/theme.js">
+{{if or .Event .Place}}<link rel="modulepreload" href="{{.Assets}}js/icons.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/html.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/map-tiles.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/focus.js">
@@ -45,48 +48,56 @@
 <link rel="modulepreload" href="{{.Assets}}js/ui/links.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/map.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/share-button.js">
-{{/* The texts these scripts use (i18n.test.js checks the list), see index.html. */}}
-<script type="application/json" id="texts" data-locale="{{textsLocale}}">{{texts "common." "image." "map."}}</script>
-<script type="module" src="{{.Assets}}js/static-page.js"></script>
-{{else}}<script type="module" src="{{.Assets}}js/device-settings.js"></script>{{end}}
+{{end}}{{/* The texts these scripts use (i18n.test.js checks the list), see index.html. */}}
+<script type="application/json" id="texts" data-locale="{{textsLocale}}">{{texts "common." "image." "map." "theme."}}</script>
+<script type="module" src="{{.Assets}}js/static-frame.js"></script>
+{{if or .Event .Place}}<script type="module" src="{{.Assets}}js/static-page.js"></script>{{end}}
 {{if .Menu}}<script type="module" src="{{.Assets}}js/ui/language-menu.js"></script>{{end}}
 {{if .JSONLD}}<script type="application/ld+json">{{.JSONLD}}</script>{{end}}
 {{if .CustomScript}}<script src="{{.Assets}}custom-script.js" defer></script>{{end}}
 </head>
 <body>
 <a class="skip-link" href="#main">{{t "backend.skipLink"}}</a>
+<a class="skip-link" href="#appNav">{{t "backend.skipLinkNavigation"}}</a>
+{{/* The frame of the app (index.html). What only works with JavaScript has the
+     class needs-script. */}}
 <div class="app static-page">
   <header class="app-header">
     <div class="app-header__inner">
       <a class="logo" href="{{.Root}}">{{.Logo}}<span{{contentLang}}>{{.Name}}</span></a>
-      {{if .Menu}}<details class="lang-menu" id="languageMenu">
-        <summary class="lang-menu__toggle">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></svg>
-          <span class="sr-only">{{t "backend.language.label"}}: </span><span class="lang-menu__code">{{range .Menu}}{{if .Current}}{{.Lang}}{{end}}{{end}}</span>
-        </summary>
-        <ul class="lang-menu__list">{{range .Menu}}
-          <li><a href="{{.URL}}" hreflang="{{.Lang}}" lang="{{.Lang}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a></li>{{end}}
-        </ul>
-      </details>{{end}}
+      <a class="icon-btn needs-script" id="searchToggle" href="#searchBar" aria-label="{{t "backend.search.open"}}">{{template "icon-search"}}</a>
+      {{/* Opens the app with the term, see openSearchFromAddress in js/filters.js. */}}
+      <form class="search-bar needs-script" id="searchBar" role="search" action="{{.Root}}">
+        <input type="search" name="suche" placeholder="{{t "backend.search.placeholder"}}" aria-label="{{t "backend.search.label"}}" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      </form>
+      {{template "languageMenu" .}}
+      {{template "themeToggle"}}
     </div>
+    <nav class="app-nav" id="appNav" aria-label="{{t "backend.nav.label"}}">
+      <a class="app-nav__item{{if eq .Section "events"}} is-active{{end}}" href="{{.Root}}{{.Dirs.Events}}/"{{with .CurrentIn "events"}} aria-current="{{.}}"{{end}}>{{template "icon-calendar"}}<span>{{t "list.heading"}}</span></a>
+      {{if .HasPlaces}}<a class="app-nav__item{{if eq .Section "places"}} is-active{{end}}" href="{{.Root}}{{.Dirs.Places}}/"{{with .CurrentIn "places"}} aria-current="{{.}}"{{end}}>{{template "icon-pin"}}<span>{{t "place.heading"}}</span></a>{{end}}
+      <a class="app-nav__item needs-script" href="{{.Root}}#gemerkt">{{template "icon-star"}}<span>{{t "list.savedHeading"}}</span></a>
+      <a class="app-nav__item needs-script" href="{{.Root}}#ueber">{{template "icon-about"}}<span>{{t "about.label"}}</span></a>
+    </nav>
   </header>
+  <div class="frame">
   <main class="content" id="main" tabindex="-1">
 {{end}}
 
 {{define "bottom"}}
     <footer class="site-footer">
-      <a href="{{.Root}}">{{t "backend.nav.calendar"}}</a>
-      <a href="{{.Root}}{{.Dirs.Events}}/">{{t "backend.list.title"}}</a>
       {{if .Imprint}}<a href="{{.Imprint}}">{{t "about.imprint"}}</a>{{end}}
       {{if .Privacy}}<a href="{{.Privacy}}">{{t "about.privacy"}}</a>{{end}}
-      <a href="{{.Root}}#einstellungen">{{t "settings.label"}}</a>
+      <a class="needs-script" href="{{.Root}}#ueber">{{t "about.label"}}</a>
+      <a class="needs-script" href="{{.Root}}#einstellungen">{{t "settings.label"}}</a>
       {{if .Version}}<span class="site-footer__version">openLitfass {{.Version}}</span>{{end}}
     </footer>
   </main>
+  </div>
 </div>
 </body>
 </html>
 {{end}}
 
-{{/* Symbol für externe Links, wie in der App (ICON.external) */}}
-{{define "ext"}}<span class="ext-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/></svg></span><span class="sr-only"> {{t "common.newTab"}}</span>{{end}}
+{{/* External link */}}
+{{define "ext"}}<span class="ext-icon">{{template "icon-external"}}</span><span class="sr-only"> {{t "common.newTab"}}</span>{{end}}

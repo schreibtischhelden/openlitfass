@@ -1,0 +1,8 @@
+{
+  "types": [{ "name": "Treff", "icon": ["M2 2"] }],
+  "places": [
+    { "id": "bude", "name": "Bude", "type": "Treff" },
+    { "id": "aehrenfeld", "name": "Ährenfeld", "type": "Treff" },
+    { "id": "hof", "name": "Hof", "type": "Treff", "address": "Hof, Weg 1, 10115 Berlin", "lat": 52.5, "lon": 13.4 }
+  ]
+}
