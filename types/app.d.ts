@@ -5,6 +5,8 @@ interface NearState {
   /** km, 0 = any distance */
   radius: number;
   sort: boolean;
+  /** the list of places by distance */
+  places: boolean;
   origin: import("../web/js/lib/distance.js").Coords | null;
   locating: boolean;
   message: string;
@@ -36,6 +38,7 @@ interface AppState {
   anchor: string;
   near: NearState;
   placeType: string;
+  placeSearch: string;
 
   view: import("../web/js/lib/route.js").View;
   placeId: string;

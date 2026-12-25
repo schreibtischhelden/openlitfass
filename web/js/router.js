@@ -1,5 +1,5 @@
 /* openLitfass – shows the view for the address, see lib/route.js */
-import { showList } from "./filters.js";
+import { showList, syncSearchTarget } from "./filters.js";
 import { t } from "./i18n.js";
 import { DEFAULT_DAYS, periodStart } from "./lib/dates.js";
 import { longDate } from "./lib/format.js";
@@ -105,8 +105,8 @@ function openerLink(view, from) {
  * @param {View} from
  */
 function moveFocus(view, from) {
-  // Typing in the search field leads to the list from every other view.
-  if (view === "list" && document.activeElement === el.searchInput) return;
+  // Typing in the search field leads to the list of events or of places.
+  if ((view === "list" || view === "places") && document.activeElement === el.searchInput) return;
   const link = openerLink(view, from);
   if (!link) {
     const heading = view === "settings" ? "#settingsHeading" : "h1";
@@ -144,6 +144,7 @@ export function route() {
   el.toolbar.hidden = view !== "list";
   el.footer.hidden = element === "viewAbout"; // the page ends with the same links
   if (view !== "list") toggleFilterPanel(false);
+  syncSearchTarget();
   syncToolbar();
   markNavigation(view, nav);
 

@@ -109,3 +109,22 @@ function closingTime(end) {
   if (end < DAY + 12 * 60) return { day: 0, minute: end - DAY };
   return { day: Math.floor(end / DAY), minute: end % DAY };
 }
+
+/**
+ * What the hours mean for the rest of today, for the list of places.
+ *
+ * @param {HoursRule[]} rules
+ * @param {Date} now
+ * @param {Set<string>} holidays
+ * @returns {{ state: "open" | "later" | "over" | "closed", minute?: number } | null}
+ *   open: until minute, without it all day; later: opens at minute; over: was
+ *   open today; null when the hours of today are unknown.
+ */
+export function hoursToday(rules, now, holidays) {
+  const status = hoursStatus(rules, now, holidays);
+  if (!status) return null;
+  const { isOpen, change } = status;
+  if (change?.day === 0) return { state: isOpen ? "open" : "later", minute: change.minute };
+  if (isOpen) return { state: "open" };
+  return { state: hoursOn(rules, now, holidays).spans.length ? "over" : "closed" };
+}

@@ -53,7 +53,7 @@ export function syncFilters() {
   }
   /** @type {HTMLElement} */ ($("catClearSlot").querySelector("[data-clear]")).hidden = state.categoriesOn.size === 0;
   /** @type {HTMLElement} */ ($("attrClearSlot").querySelector("[data-clear]")).hidden = state.attrsOn.size === 0;
-  el.searchClear.hidden = !state.search;
+  el.searchClear.hidden = !el.searchInput.value.trim();
   syncNearMenu();
   syncActiveFilters();
   syncToolbar();
