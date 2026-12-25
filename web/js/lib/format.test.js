@@ -55,6 +55,17 @@ for (const [status, want] of [
   test(`hoursText: ${want}`, () => assert.equal(F.hoursText(status, now), want));
 }
 
+for (const [today, want] of [
+  [{ state: "open", minute: 1080 }, "Heute geöffnet bis 18:00 Uhr"],
+  [{ state: "open" }, "Heute geöffnet"],
+  [{ state: "later", minute: 545 }, "Heute geöffnet ab 9:05 Uhr"],
+  [{ state: "over" }, "Heute nicht mehr geöffnet"],
+  [{ state: "closed" }, "Heute geschlossen"],
+  [null, ""]
+]) {
+  test(`hoursTodayText: "${want}"`, () => assert.equal(F.hoursTodayText(today), want));
+}
+
 // Intl separates amount and € with a no-break space.
 const nbsp = (s) => s.replaceAll(" €", "\u00a0€");
 for (const [name, price, want] of [

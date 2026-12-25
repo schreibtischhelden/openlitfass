@@ -13,8 +13,8 @@ const GEO_OPTIONS = { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 *
 const PERMISSION_DENIED = 1;
 const TIMEOUT = 3;
 
-// A page that embeds this one may block the position.
-function isAllowed() {
+/** @returns {boolean} A page that embeds this one may block the position. */
+export function canLocate() {
   // Not in TypeScript's DOM types: Chromium only, under either name.
   const { permissionsPolicy, featurePolicy } = /** @type {Document & Record<"permissionsPolicy" | "featurePolicy",
     { allowsFeature?: (feature: string) => boolean } | undefined>} */ (document);
@@ -24,29 +24,43 @@ function isAllowed() {
 
 /** Builds the chips; without permission for the position the group stays hidden. */
 export function buildNearMenu() {
-  if (!isAllowed()) return;
+  if (!canLocate()) return;
   const radii = RADII_KM.map((km) => filterChip("near", String(km), t("near.radius", { km }), ICON.near));
   setHtml($("nearMenu"), html`${radii}${filterChip("near", "sort", t("near.sort"), ICON.sort)}`);
   setHtml($("nearClearSlot"), resetLink("near"));
   $("fpNear").hidden = false;
 }
 
-/** Shows the state of the filter on its chips and in the hint. */
+/** Shows the state of the filter on its chips and in the hints, in the panel and in the places. */
 export function syncNearMenu() {
-  const menu = $("nearMenu");
-  if (!menu.firstChild) return;
   const { near } = state;
-  for (const chip of /** @type {NodeListOf<HTMLElement>} */ (menu.querySelectorAll("[data-near]"))) {
-    const value = chip.dataset.near;
-    setPressed(chip, value === "sort" ? near.sort : Number(value) === near.radius);
+  const isOn = (/** @type {string | undefined} */ value) => {
+    if (value === "places") return near.places;
+    return value === "sort" ? near.sort : Number(value) === near.radius;
+  };
+  for (const chip of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-near]"))) {
+    setPressed(chip, isOn(chip.dataset.near));
     // Not disabled: a disabled button loses the keyboard focus.
     chip.setAttribute("aria-disabled", String(near.locating));
   }
+  const text = near.locating ? t("near.locating") : near.message;
+  // In the places the privacy note comes with the choice: the page is short.
+  showHint($("placeNearHint"), text || (near.places ? t("near.privacy") : ""));
+  const menu = $("nearMenu");
+  if (!menu.firstChild) return;
   menu.setAttribute("aria-busy", String(near.locating));
   /** @type {HTMLElement} */ ($("nearClearSlot").querySelector("[data-clear]")).hidden = !(near.radius || near.sort || near.origin);
-  const hint = $("nearHint");
-  hint.textContent = near.locating ? t("near.locating") : near.message || t("near.privacy");
-  hint.classList.toggle("is-error", Boolean(near.message) && !near.locating);
+  showHint($("nearHint"), text || t("near.privacy"));
+}
+
+/**
+ * @param {HTMLElement | null} hint
+ * @param {string} text
+ */
+function showHint(hint, text) {
+  if (!hint) return;
+  hint.textContent = text;
+  hint.classList.toggle("is-error", Boolean(state.near.message) && !state.near.locating);
 }
 
 /** @param {GeolocationPositionError | undefined} error */
@@ -63,13 +77,14 @@ export class Near {
   /** @param {() => void} onChange Called when the list has to be filtered again. */
   constructor(onChange) { this.#onChange = onChange; }
 
-  /** @param {string} value A radius in km, or "sort". */
+  /** @param {string} value A radius in km, "sort", or "places" to sort the list of places. */
   toggle(value) {
     const { near } = state;
     if (near.locating) return;
-    const isOn = value === "sort" ? near.sort : Number(value) === near.radius;
+    const flag = value === "sort" || value === "places" ? value : null;
+    const isOn = flag ? near[flag] : Number(value) === near.radius;
     const apply = () => {
-      if (value === "sort") near.sort = !isOn;
+      if (flag) near[flag] = !isOn;
       else near.radius = isOn ? 0 : Number(value);
       this.#onChange();
     };
@@ -80,7 +95,7 @@ export class Near {
   /** Switches the filter off and forgets the position. */
   clear() {
     this.#request++;
-    Object.assign(state.near, { radius: 0, sort: false, origin: null, locating: false, message: "" });
+    Object.assign(state.near, { radius: 0, sort: false, places: false, origin: null, locating: false, message: "" });
   }
 
   /** @param {string} message */

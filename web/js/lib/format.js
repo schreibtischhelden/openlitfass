@@ -114,6 +114,20 @@ export function hoursText({ isOpen, change }, now) {
 }
 
 /**
+ * @param {ReturnType<typeof import("./hours.js").hoursToday>} today
+ * @returns {string} "Heute geöffnet bis 18:00 Uhr", "" when nothing is known.
+ */
+export function hoursTodayText(today) {
+  if (!today) return "";
+  const { state, minute } = today;
+  if (state === "closed") return t("hours.closedToday");
+  if (state === "over") return t("hours.overToday");
+  if (minute === undefined) return t("hours.openToday");
+  const time = clockText(minute);
+  return state === "open" ? t("hours.openTodayUntil", { time }) : t("hours.openTodayFrom", { time });
+}
+
+/**
  * The address without the name of the place in front, which some sources
  * repeat there.
  *

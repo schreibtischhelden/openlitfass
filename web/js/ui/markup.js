@@ -88,8 +88,9 @@ export function labelledFact(paths, label, content) {
  * @returns {import("../lib/html.js").Html}
  */
 export function filterChip(kind, value, label, paths, className = "chip") {
+  const isContent = value && (kind === "category" || kind === "place-type");
   return html`<button type="button" class="${className}" data-${kind}="${value}" aria-pressed="false">${
-    svg(paths)}<span${kind === "category" ? contentLang() : ""}>${label}</span></button>`;
+    svg(paths)}<span${isContent ? contentLang() : ""}>${label}</span></button>`;
 }
 
 /**
