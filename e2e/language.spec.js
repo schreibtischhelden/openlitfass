@@ -179,7 +179,7 @@ test.describe('a translated event', () => {
     }
 
     await page.goto(`/${other}/#sommerfest-e2e`);
-    await expect(page.getByRole('dialog').getByRole('heading', { name: translated, exact: true })).toBeVisible();
+    await expect(heading(page, translated).filter({ visible: true })).toBeVisible();
   });
 
   test('keeps its title in the default language', async ({ page }) => {
@@ -187,7 +187,7 @@ test.describe('a translated event', () => {
     page.on('request', (request) => requests.push(request.url()));
     await page.goto('/#sommerfest-e2e');
 
-    await expect(page.getByRole('dialog').getByRole('heading', { name: original, exact: true })).toBeVisible();
+    await expect(heading(page, original).filter({ visible: true })).toBeVisible();
     expect(requests.filter((url) => url.includes('translations.'))).toEqual([]);
   });
 
