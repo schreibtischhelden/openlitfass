@@ -62,7 +62,7 @@ func TestBuildEmbed(t *testing.T) {
 		`<title>Termine – Testkiez</title>`,
 		`<meta name="robots" content="noindex">`,
 		`<base target="_blank">`,
-		`<script type="module" src="js/embed.js"></script>`,
+		`<script type="module" src="js/embed.bundle.js"></script>`,
 		`<main class="embed" data-timezone="Europe/Berlin" data-later="` + testNow.AddDate(0, 0, 90).Format("2006-01-02") + `"`,
 		`Film &lt;am&gt; Hof`,
 		`data-kategorie="Kino|Kultur" data-ort="hof" data-ortname="KINO Hof"`,

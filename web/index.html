@@ -172,7 +172,8 @@
 <script type="application/json" id="commands">{{.Commands}}</script>
 <!-- Requests the data at once, see js/data.js. -->
 <script type="module" src="{{.Assets}}js/data.js"></script>
-<!-- The import chain of main.js, so the browser fetches it in one go
+{{if .Bundled}}<script type="module" src="{{.Assets}}js/app.bundle.js"></script>
+{{else}}<!-- The import chain of main.js, so the browser fetches it in one go
      (modules.test.js keeps the list complete). -->
 <link rel="modulepreload" href="{{.Assets}}js/device-settings.js">
 <link rel="modulepreload" href="{{.Assets}}js/filters.js">
@@ -229,5 +230,6 @@
 <link rel="modulepreload" href="{{.Assets}}js/views/places.js">
 <link rel="modulepreload" href="{{.Assets}}js/views/settings.js">
 <script type="module" src="{{.Assets}}js/main.js"></script>
+{{end}}
 </body>
 </html>

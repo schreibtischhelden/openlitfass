@@ -3,7 +3,7 @@
 //
 // Usage:
 //
-//	build-site [-version] [-web DIR] [-out DIR] [-static-pages] [-sitemap] [-embed]
+//	build-site [-version] [-web DIR] [-out DIR] [-static-pages] [-sitemap] [-embed] [-bundle=false]
 //	           [-language TAG] [-languages LIST]
 //	           [-log-format text|json] [-log-level LEVEL] [INSTANCE_DIR]
 //

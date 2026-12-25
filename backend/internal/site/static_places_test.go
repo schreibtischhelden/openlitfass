@@ -44,8 +44,8 @@ func TestBuildPlaces(t *testing.T) {
 	if strings.Contains(page, "Woanders") {
 		t.Error("place page lists an event held elsewhere")
 	}
-	// Map snippet and share button, both bound by js/static-page.js.
-	for _, want := range []string{`class="map-snippet" data-lat="52.55" data-lon="13.45"`, `js/static-page.js`, `id="staticShare"`} {
+	// Map snippet and share button, both bound by js/static-page.js, in the bundle.
+	for _, want := range []string{`class="map-snippet" data-lat="52.55" data-lon="13.45"`, `js/static.bundle.js`, `id="staticShare"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("place page lacks %q", want)
 		}

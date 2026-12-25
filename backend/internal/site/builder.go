@@ -32,6 +32,8 @@ type builder struct {
 	lang   siteLanguage   // the one this builder writes
 	// commands are the words of the search field, the same on every page.
 	commands []commandWords
+	// bundled says that the pages load the bundles (bundle.go).
+	bundled bool
 }
 
 // in returns a builder that writes the pages of another language.

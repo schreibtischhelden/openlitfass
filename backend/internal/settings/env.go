@@ -29,6 +29,7 @@ const (
 	EnvStaticPages             = "OL_STATIC_PAGES"               // static event pages + pre-rendered start page; instance.json staticPages
 	EnvSitemap                 = "OL_SITEMAP_GENERATOR"          // sitemap.xml + robots.txt; instance.json sitemap
 	EnvEmbed                   = "OL_EMBED"                      // embed.html for iframes on other websites; instance.json embed
+	EnvBundle                  = "OL_BUNDLE"                     // the pages load bundled, minified scripts, default true
 	EnvHTTPCache               = "OL_HTTP_CACHE"                 // fetch: HTTP cache on/off; instance.json httpCache
 	EnvHTTPCacheMaxMB          = "OL_HTTP_CACHE_MAX_MB"          // fetch: size limit of the HTTP cache in MiB; instance.json httpCacheMaxMB
 	EnvUserAgentContact        = "OL_USER_AGENT_CONTACT"         // fetch: contact in the User-Agent; instance.json userAgentContact
@@ -56,6 +57,10 @@ type SiteOptions struct {
 	// Embed writes embed.html, the event list for iframes on other
 	// websites (see site/embed.go).
 	Embed bool
+	// Unbundled lets the pages load the modules of web/js/ one by one
+	// instead of the minified bundles (see site/bundle.go): for working on
+	// the front end.
+	Unbundled bool
 	// Language is the language of the site, Languages are the further
 	// interface languages; an empty Language leaves those of instance.json.
 	Language  string
@@ -78,6 +83,7 @@ type Settings struct {
 	StaticPages             Setting[bool]
 	Sitemap                 Setting[bool]
 	Embed                   Setting[bool]
+	Bundle                  Setting[bool]
 	FetchInterval           Setting[time.Duration]
 	FetchTimeout            Setting[time.Duration]
 	HTTPCache               Setting[bool]
@@ -123,6 +129,7 @@ type Flags struct {
 	StaticPages   *bool
 	Sitemap       *bool
 	Embed         *bool
+	Bundle        *bool
 	FetchInterval *time.Duration
 	// LogClientIP is -log-client-ip: full, truncated or off.
 	LogClientIP *string
@@ -158,7 +165,7 @@ type Fetch struct {
 
 // SiteOptions are the settings of a site build.
 func (s Settings) SiteOptions() SiteOptions {
-	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value, Embed: s.Embed.Value, Language: s.Language.Value, Languages: s.languageList()}
+	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value, Embed: s.Embed.Value, Unbundled: !s.Bundle.Value, Language: s.Language.Value, Languages: s.languageList()}
 }
 
 // Fetch returns the settings of a fetch run.
@@ -174,10 +181,11 @@ func (s Settings) Disabled() Endpoints {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), %s",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), bundle %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), %s",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.Embed.Value, s.Embed.Source,
+		s.Bundle.Value, s.Bundle.Source,
 		s.FetchInterval.Value, s.FetchInterval.Source,
 		s.FetchTimeout.Value, s.FetchTimeout.Source,
 		s.HTTPCache.Value, s.HTTPCache.Source,
@@ -278,6 +286,13 @@ func resolveSite(r *resolver, c instance.Config, f Flags, file fileValues, s *Se
 		env: EnvEmbed, parse: parseBool,
 		key: "embed", file: c.Embed,
 		def: Setting[bool]{Value: false, Source: "default"},
+	})
+	// No instance.json field: how the scripts are served is not a matter of
+	// the instance.
+	s.Bundle = resolve(r, layers[bool]{
+		flagName: "bundle", flag: f.Bundle,
+		env: EnvBundle, parse: parseBool,
+		def: Setting[bool]{Value: true, Source: "default"},
 	})
 	s.FetchInterval = resolve(r, layers[time.Duration]{
 		flagName: "interval", flag: f.FetchInterval,
