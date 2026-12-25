@@ -179,13 +179,14 @@ func prepareFetch(client *httpfetch.Client, inst instance.Instance, cfg settings
 			httpfetch.WithHTTPCache(f.cache),
 			httpfetch.WithLogger(l),
 		),
-		Clock:        f.clk,
-		MaxEvents:    cfg.MaxEventsPerSource,
-		Status:       &sources.StatusLog{},
-		Languages:    cfg.Languages,
-		Translations: &sources.TranslationLog{},
-		InstanceDir:  inst.Dir,
-		Log:          l,
+		Clock:           f.clk,
+		MaxEvents:       cfg.MaxEventsPerSource,
+		Status:          &sources.StatusLog{},
+		Languages:       cfg.Languages,
+		ContentLanguage: cfg.ContentLanguage,
+		Translations:    &sources.TranslationLog{},
+		InstanceDir:     inst.Dir,
+		Log:             l,
 	}
 	f.run.Hours = sources.LoadHoursBook(inst.Path(places.FileName), inst.HolidaysFile(), f.clk, l)
 	f.loaded, f.unloaded = sources.Load(inst.SourcesDir(), l)
@@ -232,6 +233,7 @@ func (f *fetchRun) collectSource(name string, o sources.Outcome, res *FetchResul
 		got = keepInArea(name, got, area, f.locator, l)
 		res.PerSource[len(res.PerSource)-1].Events = len(got)
 	}
+	setLanguages(got, func(model.Event) string { return name }, sourceLanguages(f.loaded.Configs), f.run.ContentLanguage)
 	l.Info("source fetched", slog.String("source", name), slog.Int("events", len(got)), slog.Int("cache_hits", run.CacheHits), slog.Duration("duration", o.Duration))
 	if name != "inbox" {
 		f.categoryConfig.LimitNew(name, got, categories.MaxNewPerSource, l)
@@ -248,6 +250,7 @@ func (f *fetchRun) merge(res *FetchResult) {
 		if f.prev, err = writer.LoadPrevious(f.inst.EventsOutput()); err != nil {
 			f.l.Warn("previous events file unreadable, failed sources lose their events and earlier ids may stop working this run", slog.String("file", f.inst.EventsOutput()), logging.Err(err))
 		}
+		setLanguages(f.prev, func(e model.Event) string { return e.SourceName }, sourceLanguages(f.loaded.Configs), f.run.ContentLanguage)
 		if err := writer.LoadTranslations(f.inst.DataDir(), f.prev, f.run.Languages); err != nil {
 			f.l.Warn("previous translations unreadable, a failed source or language loses them this run", logging.Err(err))
 		}
@@ -318,6 +321,7 @@ func (f *fetchRun) write(res *FetchResult) error {
 		Previous:           f.prev,
 		Locate:             func(events []model.Event) { f.locator.locateEvents(events, l) },
 		FailedTranslations: f.run.Translations.Failed(),
+		ContentLanguage:    f.run.ContentLanguage,
 		GeneratedAt:        f.clk.Now(),
 		Log:                l,
 	})

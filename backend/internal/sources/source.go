@@ -48,9 +48,11 @@ type Run struct {
 	// Hours are the places and holidays for events over several days; nil:
 	// only the hours of the event and the source are known.
 	Hours *HoursBook
-	// Languages are the further languages the site offers: only their
+	// Languages are the interface languages the site offers: only their
 	// "translations" are fetched.
 	Languages []string
+	// ContentLanguage is the language of a source that names none.
+	ContentLanguage string
 	// Translations, when set, receives the languages that failed.
 	Translations *TranslationLog
 }

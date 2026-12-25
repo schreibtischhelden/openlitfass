@@ -1,7 +1,7 @@
 package site
 
-// Addresses of the pages per interface language. The default language (that
-// of the content) has no prefix; every further one has the directory
+// Addresses of the pages per interface language. The default language has
+// no prefix; every further one has the directory
 // <language>/ in the output root. The words in the path come from the
 // catalogue of the language (backend.path.*), so this file is the one place
 // that knows the addresses: build-site, the templates, the sitemap and serve
@@ -15,6 +15,7 @@ import (
 
 	"openlitfass/backend/internal/i18n"
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/langtag"
 )
 
 // StaticDir and PlacesDir are the directories of the static event and place
@@ -208,12 +209,12 @@ func (b *builder) links(sub func(Dirs) string) pageLinks {
 }
 
 // contentLanguage is the language of the content on the pages of another
-// interface language, "" on those of the default one.
+// language, "" on those in the same one.
 func (b *builder) contentLanguage() string {
-	if b.lang.Prefix == "" {
+	if langtag.Same(b.content, b.lang.Tag) {
 		return ""
 	}
-	return b.langs[0].Tag
+	return b.content
 }
 
 // linksOf returns the links of a page of cur. sub is the path of the page

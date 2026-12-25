@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 
+	"openlitfass/backend/internal/langtag"
 	"openlitfass/backend/internal/mapping"
 )
 
@@ -30,6 +31,22 @@ type Translation struct {
 // translationLanguage is the shape of the languages of an instance
 // (instance.InterfaceLanguages).
 var translationLanguage = regexp.MustCompile(`^[a-z]{2,3}$`)
+
+// checkLanguage checks "language", which must not be among the translations.
+func (c *Source) checkLanguage() error {
+	if c.Language == "" {
+		return nil
+	}
+	tag, err := langtag.Parse(c.Language)
+	if err != nil {
+		return fmt.Errorf("language: %w, got %q", err, c.Language)
+	}
+	c.Language = tag
+	if _, ok := c.Translations[langtag.Base(tag)]; ok {
+		return fmt.Errorf("translations.%s: %q is already the language of the source", langtag.Base(tag), tag)
+	}
+	return nil
+}
 
 // resolveTranslations sets c.Translated from the "translations" of data, the
 // source file c was decoded from. base returns the config of the source's

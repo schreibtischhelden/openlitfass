@@ -17,10 +17,8 @@ const CLOSE_DELAY_MS = 100;
  * @property {string} label
  * @property {boolean} [isContent] The label is text of the instance: gets its
  *   language and marks the typed text.
- * @property {boolean} [isTranslated] Text of the instance in the language of the
- *   page: no lang attribute.
  * @property {string} [lang] Language of a label that is neither text of the
- *   page nor of the instance.
+ *   page nor of the instance; "" for content in the language of the page.
  * @property {number} [count] Number of events, shown at the end of the line.
  * @property {() => void} pick Runs when the entry is picked; the list is
  *   closed by then.
@@ -142,11 +140,11 @@ export class Suggest {
    * @param {Entry} entry
    * @param {number} i
    */
-  #itemHtml({ icon, label, isContent, isTranslated, lang, count }, i) {
+  #itemHtml({ icon, label, isContent, lang, count }, i) {
     const language = lang ? html` lang="${lang}"` : "";
     const isActive = i === this.#active;
     return html`<div class="sg-item${isActive ? " is-active" : ""}" id="sg-${i}" role="option" data-i="${i}" aria-selected="${isActive}">
-      ${icon ? svg(icon) : ""}<span class="sg-label"${isContent ? contentLang(isTranslated) : language}>${isContent ? highlight(label, this.#input.value) : label}</span>${
+      ${icon ? svg(icon) : ""}<span class="sg-label"${isContent ? contentLang(lang) : language}>${isContent ? highlight(label, this.#input.value) : label}</span>${
         count !== undefined ? html` <span class="sg-count"><span aria-hidden="true">${count}</span><span class="sr-only">${t("list.eventCount", { count })}</span></span>` : ""}</div>`;
   }
 }

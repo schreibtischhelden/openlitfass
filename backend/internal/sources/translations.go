@@ -1,6 +1,7 @@
 package sources
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
+	"openlitfass/backend/internal/langtag"
 	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 )
@@ -69,11 +71,14 @@ type translation struct {
 	src  Source
 }
 
-// translationsOf builds the sources of the further languages of c that the
-// site offers (run.Languages), each with the time limit timeout (0: none).
+// translationsOf builds the sources of the other languages of c that the site
+// offers (run.Languages), each with the time limit timeout (0: none).
 func translationsOf(c config.Source, run Run, timeout time.Duration) []translation {
 	var all []translation
 	for _, lang := range run.Languages {
+		if langtag.Same(lang, cmp.Or(c.Language, run.ContentLanguage)) {
+			continue
+		}
 		t, ok := c.Translated[lang]
 		if !ok {
 			continue

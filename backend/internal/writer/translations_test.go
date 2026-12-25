@@ -103,3 +103,32 @@ func TestWriteWithCleansTranslations(t *testing.T) {
 		t.Errorf("events.json has the translation too: %s, %v", data, err)
 	}
 }
+
+func TestWriteWithLeavesOutTheLanguageOfTheContent(t *testing.T) {
+	// Arrange
+	path := filepath.Join(t.TempDir(), "events.json")
+	var events []model.Event
+	for _, lang := range []string{"de", "en", "not a tag"} {
+		events = append(events, model.Event{Title: "Quiz " + lang, Date: "2030-06-15", Language: lang, Source: model.SourceRef{Name: "venue", SourceID: lang}})
+	}
+
+	// Act
+	if _, err := WriteWith(path, events, Options{ContentLanguage: "de"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert
+	written, err := LoadPrevious(path)
+	if err != nil || len(written) != 3 {
+		t.Fatalf("got %+v, %v", written, err)
+	}
+	for _, e := range written {
+		want := ""
+		if e.Title == "Quiz en" {
+			want = "en"
+		}
+		if e.Language != want {
+			t.Errorf("%s: language %q, want %q", e.Title, e.Language, want)
+		}
+	}
+}

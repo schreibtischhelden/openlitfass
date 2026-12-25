@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"openlitfass/backend/internal/langtag"
 	"openlitfass/backend/internal/model"
 )
 
@@ -177,9 +178,7 @@ func hasInbox(e model.Event) bool {
 // doesn't happen.
 func fillGaps(m *model.Event, e model.Event) {
 	fillTranslations(m, e)
-	if m.Description == "" {
-		m.Description = e.Description
-	}
+	fillDescription(m, e)
 	if m.URL == "" {
 		m.URL = e.URL
 	}
@@ -219,8 +218,35 @@ func fillGaps(m *model.Event, e model.Event) {
 	m.Imported = m.Imported && e.Imported
 }
 
+// fillDescription gives m the description of e if it has none. If both have one
+// in different languages, that of e is the translation of m.
+func fillDescription(m *model.Event, e model.Event) {
+	if e.Description == "" {
+		return
+	}
+	lang := e.LanguageOfDescription()
+	if m.Description == "" {
+		m.Description = e.Description
+		if !langtag.Same(lang, m.Language) {
+			m.DescriptionLanguage = lang
+		}
+		return
+	}
+	base := langtag.Base(lang)
+	if t := m.Translations[base]; t.Description == "" && !langtag.Same(lang, m.LanguageOfDescription()) {
+		t.Description = e.Description
+		all := maps.Clone(m.Translations) // copies of an event share the map
+		if all == nil {
+			all = map[string]model.Translation{}
+		}
+		all[base] = t
+		m.Translations = all
+	}
+}
+
 // fillTranslations gives m the translations of e it lacks. Call it before the
 // gaps of m are filled: a description m takes from e brings its translation.
+// m needs none in its own language, except for such a description.
 func fillTranslations(m *model.Event, e model.Event) {
 	if len(e.Translations) == 0 {
 		return
@@ -230,6 +256,12 @@ func fillTranslations(m *model.Event, e model.Event) {
 		all = map[string]model.Translation{}
 	}
 	for lang, t := range e.Translations {
+		if langtag.Same(lang, m.Language) {
+			t.Title, t.URL = "", ""
+			if m.Description != "" && langtag.Same(lang, m.LanguageOfDescription()) || t.Description == "" {
+				continue
+			}
+		}
 		have, ok := all[lang]
 		switch {
 		case !ok:

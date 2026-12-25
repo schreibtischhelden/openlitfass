@@ -7,7 +7,7 @@ import { placeFeedPath } from "../lib/feeds.js";
 import { dateText, hoursText } from "../lib/format.js";
 import { hoursRuleOn, hoursStatus } from "../lib/hours.js";
 import { html, linkify, setHtml } from "../lib/html.js";
-import { isTranslated } from "../lib/translations.js";
+import { languageOf } from "../lib/translations.js";
 import { $, el, feeds, instanceNow, state, upcomingAt } from "../state.js";
 import { cardHtml, placeTypeLabel, toggleStar } from "../ui/cards.js";
 import { contentLang, extLink, fact, inContent, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
@@ -71,8 +71,8 @@ function factsHtml(place) {
     fact(ICON.pin, place.address ? html`${inContent(place.address)}<small>${map}</small>${originHtml(place, "address")}` : map)
   ];
   if (place.hoursView?.length) facts.push(fact(ICON.clock, [hoursHtml(place), originHtml(place, "hours")]));
-  if (place.openingHours) facts.push(fact(ICON.clock, html`${t("hours.label")}: ${inContent(place.openingHours, isTranslated(place, "openingHours"))}${originHtml(place, "openingHours")}`));
-  if (place.season) facts.push(fact(ICON.calendar, html`${t("place.season")}: ${inContent(place.season, isTranslated(place, "season"))}${originHtml(place, "season")}`));
+  if (place.openingHours) facts.push(fact(ICON.clock, html`${t("hours.label")}: ${inContent(place.openingHours, languageOf(place, "openingHours"))}${originHtml(place, "openingHours")}`));
+  if (place.season) facts.push(fact(ICON.calendar, html`${t("place.season")}: ${inContent(place.season, languageOf(place, "season"))}${originHtml(place, "season")}`));
   return html`<ul class="facts">${facts}</ul>`;
 }
 
@@ -113,7 +113,7 @@ export function renderPlace(place) {
     <h1 class="detail__title"${contentLang()}>${place.name}</h1>
     ${factsHtml(place)}
     ${mapSnippet(Number(place.lat), Number(place.lon), place.name)}
-    ${place.description ? html`<p class="detail__desc"${contentLang(isTranslated(place, "description"))}>${linkify(place.description, textLink)}</p>` : ""}
+    ${place.description ? html`<p class="detail__desc"${contentLang(languageOf(place, "description"))}>${linkify(place.description, textLink(languageOf(place, "description")))}</p>` : ""}
     ${buttonsHtml(place)}
     ${origins.length ? html`<p class="place-origins">${origins}</p>` : ""}
     ${eventsHtml(place)}`);

@@ -112,3 +112,25 @@ func TestRecordAttemptKeepsTranslationsAndTheirErrors(t *testing.T) {
 		t.Errorf("file = %s", data)
 	}
 }
+
+func TestParseSourceChecksItsLanguage(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct{ fields, want string }{
+		"a tag":              {`"language":"de-AT","translations":{"en":{}}`, ""},
+		"no tag":             {`"language":"German"`, `language: want a language tag such as "en", "de" or "de-AT", got "German"`},
+		"also a translation": {`"language":"en-GB","translations":{"en":{}}`, `translations.en: "en-GB" is already the language of the source`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := ParseSource([]byte(`{"name":"venue","type":"rss","url":"https://venue.example",`+tt.fields+`}`), nil)
+
+			got := ""
+			if err != nil {
+				got = err.Error()
+			}
+			if got != tt.want {
+				t.Errorf("err = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

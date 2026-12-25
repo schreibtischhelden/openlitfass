@@ -5,6 +5,7 @@ package site
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -105,12 +106,16 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if opts.Language != "" {
 		inst.Config.Language, inst.Config.Languages = opts.Language, opts.Languages
 	}
+	if opts.ContentLanguage != "" {
+		inst.Config.ContentLanguage = opts.ContentLanguage
+	}
 	if opts.MapTiles != "" {
 		inst.Config.MapTiles = opts.MapTiles
 	}
 	if inst.Config.Language == "" {
 		inst.Config.Language = instance.DefaultLanguage
 	}
+	content := cmp.Or(inst.Config.ContentLanguage, inst.Config.Language)
 	if err := prepareOut(out, inst.Dir, webDir); err != nil {
 		return fmt.Errorf("prepare %s: %w", out, err)
 	}
@@ -141,7 +146,7 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err != nil {
 		return err
 	}
-	b := &builder{ctx: ctx, inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], commands: commands, assets: map[string]string{}}
+	b := &builder{ctx: ctx, inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], content: content, commands: commands, assets: map[string]string{}}
 	var bundles *bundled
 	if !opts.Unbundled {
 		if bundles, err = b.bundle(opts.Embed); err != nil {

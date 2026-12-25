@@ -356,3 +356,20 @@ func TestInboxRepeatCapsDaysAhead(t *testing.T) {
 		t.Errorf("want a warning that names the file:\n%s", log.String())
 	}
 }
+
+func TestInboxEventMayNameItsLanguage(t *testing.T) {
+	t.Parallel()
+	for lang, wantErr := range map[string]string{"en-GB": "", "English": `language: want a language tag such as "en", "de" or "de-AT", got "English"`} {
+		ev, err := parseInboxEvent([]byte(`{"title":"Quiz","date":"2030-05-01","language":"`+lang+`","descriptionLanguage":"fr"}`), "quiz.json", time.Date(2030, 4, 1, 0, 0, 0, 0, time.UTC))
+
+		if wantErr != "" {
+			if err == nil || err.Error() != wantErr {
+				t.Errorf("%s: err = %v, want %s", lang, err, wantErr)
+			}
+			continue
+		}
+		if err != nil || ev.Language != lang || ev.DescriptionLanguage != "" {
+			t.Errorf("got %+v, %v", ev, err)
+		}
+	}
+}

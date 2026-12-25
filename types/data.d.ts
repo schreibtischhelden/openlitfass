@@ -38,6 +38,9 @@ interface CalendarEvent {
   source?: string;
   sources?: string[];
   aliases?: string[];
+  /** Tag of the texts; missing: that of the content of the instance */
+  language?: string;
+  descriptionLanguage?: string;
   ticketRequired: boolean;
   registrationRequired: boolean;
   familyFriendly: boolean;
