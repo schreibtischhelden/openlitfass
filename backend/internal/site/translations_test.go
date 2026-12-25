@@ -23,6 +23,7 @@ func buildTranslated(t *testing.T, further ...string) string {
 		"data/translations.en.json": `{"format":1,"language":"en","events":{
 		  "lesung-1":{"title":"Reading","description":"From the book.","url":"https://venue.example/en/1"},
 		  "film-1":{"title":"Silent film"}}}`,
+		"data/translations.de.json": `{"format":1,"language":"de","events":{"lesung-1":{"title":"veraltet"}}}`,
 		"places.json": `{"types":[{"name":"Kultur","icon":["M0 0"]}],"places":[{"id":"hof","name":"Hof","type":"Kultur",
 		  "description":"Ein Garten.","season":"nur im Sommer","translations":{"en":{"description":"A garden."}}}]}`,
 	} {
@@ -66,6 +67,7 @@ func TestBuildLeavesTheDefaultLanguageWithoutTranslations(t *testing.T) {
 	requireContains(t, out, "termine/lesung-1.html", `detail__title">Lesung</h1>`, `"inLanguage":"de"`)
 	requireContains(t, out, "orte/hof.html", `Ein Garten.</p>`)
 	requireLacks(t, out, "index.html", "data-translations", "Reading")
+	requireMissing(t, out, "data/translations.de.json")
 	requireLacks(t, out, "data/events.json", "Reading")
 	requireLacks(t, out, "data/places.json", "A garden.", "translations")
 }

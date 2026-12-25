@@ -238,8 +238,7 @@ func parseInstanceEvents(body []byte, cfg config.Source, site remoteSite, run Ru
 		e.Categories = mainCategoryFirst(e.Category, e.Categories)
 		e.Price = e.Price.Normalize()
 		convertTimezone(&e, from, run.Clock.Loc)
-		e.Language = firstTag(e.Language, cfg.Language, site.ContentLanguage, site.Language)
-		e.DescriptionLanguage = firstTag(e.DescriptionLanguage)
+		e.Language, e.DescriptionLanguage = firstTag(e.Language, cfg.Language, site.ContentLanguage, site.Language), firstTag(e.DescriptionLanguage)
 		e.Imported = true
 		out = append(out, e)
 	}

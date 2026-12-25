@@ -36,7 +36,7 @@ type publicTranslations struct {
 }
 
 // writeTranslations writes the texts of every further language of the site to
-// data/, and removes the files copied there for languages it does not have.
+// data/, and removes the files copied there that have none to show.
 func (b *builder) writeTranslations(pl *places.File) error {
 	dir := filepath.Join(b.out, "data")
 	events, err := writer.LoadPrevious(b.inst.EventsOutput())
@@ -47,20 +47,17 @@ func (b *builder) writeTranslations(pl *places.File) error {
 	slices.Sort(codes)
 	for _, code := range slices.Compact(codes) {
 		path := filepath.Join(dir, writer.TranslationsFile(code))
-		isOffered := slices.ContainsFunc(b.langs, func(l siteLanguage) bool { return l.Code == code })
-		if !isOffered {
+		var out publicTranslations
+		if slices.ContainsFunc(b.langs, func(l siteLanguage) bool { return l.Code == code }) {
+			if out.TranslationsOutput, err = writer.ReadTranslations(dir, code); err != nil {
+				return err
+			}
+			out.Events, out.Places = b.otherTexts(events, code, out.Events), placeTranslations(pl, code)
+		}
+		if len(out.Events) == 0 && len(out.Places) == 0 {
 			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return err
 			}
-			continue
-		}
-		out := publicTranslations{Places: placeTranslations(pl, code)}
-		var err error
-		if out.TranslationsOutput, err = writer.ReadTranslations(dir, code); err != nil {
-			return err
-		}
-		out.Events = b.otherTexts(events, code, out.Events)
-		if len(out.Events) == 0 && len(out.Places) == 0 {
 			continue
 		}
 		if err := writeJSON(path, out); err != nil {
