@@ -3,6 +3,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const ci = Boolean(process.env.CI);
+// axe runs on one engine only, see axe.spec.js.
+const oneEngine = 'axe.spec.js';
 
 export default defineConfig({
   testDir: '.',
@@ -23,7 +25,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'firefox', testIgnore: oneEngine, use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', testIgnore: oneEngine, use: { ...devices['Desktop Safari'] } },
   ],
 });
