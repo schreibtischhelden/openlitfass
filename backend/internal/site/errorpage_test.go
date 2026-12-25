@@ -24,7 +24,7 @@ func TestBuildWritesAnErrorPagePerLanguage(t *testing.T) {
 		"en/404.html": {"canonical", "x-default", "error-language.js", `href="../`},
 		"sitemap.xml": {"404.html"},
 	} {
-		body := readFile(t, filepath.Join(out, filepath.FromSlash(file)))
+		body := plainNames(readFile(t, filepath.Join(out, filepath.FromSlash(file))))
 		for _, s := range unwanted {
 			if strings.Contains(body, s) {
 				t.Errorf("%s contains %q", file, s)

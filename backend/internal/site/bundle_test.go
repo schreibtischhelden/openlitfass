@@ -52,7 +52,7 @@ func TestBuildLoadsBundles(t *testing.T) {
 		"events/a-1.html": `src="../js/static.bundle.js"`,
 		"embed.html":      `src="js/embed.bundle.js"`,
 	} {
-		page := readFile(t, filepath.Join(out, filepath.FromSlash(file)))
+		page := plainNames(readFile(t, filepath.Join(out, filepath.FromSlash(file))))
 		if !strings.Contains(page, script) {
 			t.Errorf("%s lacks %s", file, script)
 		}
@@ -73,6 +73,9 @@ func TestBuildPrecachesBundlesInsteadOfModules(t *testing.T) {
 			scripts = append(scripts, f)
 		}
 	}
+	for i, f := range scripts {
+		scripts[i] = plainNames(f)
+	}
 	want := []string{"js/theme-init.js", "js/data.js", appBundle, staticBundle}
 	if !slices.Equal(scripts, want) {
 		t.Errorf("scripts in SHELL = %v, want %v", scripts, want)
@@ -83,7 +86,7 @@ func TestBuildPrecachesBundlesInsteadOfModules(t *testing.T) {
 func TestBundleImportsDataScript(t *testing.T) {
 	out := buildBundles(t, settings.SiteOptions{}, nil)
 
-	app := readFile(t, filepath.Join(out, filepath.FromSlash(appBundle)))
+	app := plainNames(readFile(t, hashedFile(t, out, appBundle)))
 
 	if !strings.Contains(app, `from"./data.js"`) {
 		t.Error("app.bundle.js does not import data.js")
@@ -100,7 +103,7 @@ func TestBundleHasSourceMapOfTheModules(t *testing.T) {
 		Sources        []string `json:"sources"`
 		SourcesContent []string `json:"sourcesContent"`
 	}
-	data, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(appBundle)+".map"))
+	data, err := os.ReadFile(hashedFile(t, out, appBundle) + ".map")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +124,7 @@ func TestBundleContainsInstanceModules(t *testing.T) {
 		"js/ui/toast.js": `export function toast() { console.log("instance toast"); }`,
 	})
 
-	if app := readFile(t, filepath.Join(out, filepath.FromSlash(appBundle))); !strings.Contains(app, "instance toast") {
+	if app := readFile(t, hashedFile(t, out, appBundle)); !strings.Contains(app, "instance toast") {
 		t.Error("app.bundle.js does not hold the module of site/js/")
 	}
 }

@@ -137,13 +137,16 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err != nil {
 		return err
 	}
-	b := &builder{ctx: ctx, inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], commands: commands}
+	b := &builder{ctx: ctx, inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], commands: commands, assets: map[string]string{}}
 	var bundles *bundled
 	if !opts.Unbundled {
 		if bundles, err = b.bundle(opts.Embed); err != nil {
 			return err
 		}
 		b.bundled = bundles != nil
+	}
+	if err := b.hashAssets(); err != nil {
+		return fmt.Errorf("asset names: %w", err)
 	}
 	if hasInlineStyle(logo) {
 		l.Warn("site/logo.svg has inline styles, so the pages allow them (Content-Security-Policy); presentation attributes such as fill=\"…\" avoid that")
@@ -230,7 +233,7 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := stampServiceWorker(out, shellExtras(langs), bundles); err != nil {
+	if err := stampServiceWorker(out, shellExtras(langs), bundles, b.assets); err != nil {
 		return fmt.Errorf("service worker: %w", err)
 	}
 	l.Info("site built", slog.String("instance", inst.Config.Name), slog.String("dir", out))
@@ -576,7 +579,7 @@ const (
 // a hash over the files the worker precaches (see web/sw.js): sw.js stays
 // byte-identical while the app shell is unchanged, and any change to it gives
 // visitors a new cache. It has to run after every shell file is written.
-func stampServiceWorker(out string, extras []string, bundles *bundled) error {
+func stampServiceWorker(out string, extras []string, bundles *bundled, assets map[string]string) error {
 	path := filepath.Join(out, "sw.js")
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -589,7 +592,7 @@ func stampServiceWorker(out string, extras []string, bundles *bundled) error {
 		data = withoutShell(data, bundles.modules)
 		extras = slices.Concat(bundles.shell, extras)
 	}
-	data = withShell(data, extras)
+	data = renameShell(withShell(data, extras), assets)
 	id, err := shellID(out, data)
 	if err != nil {
 		return err
@@ -644,6 +647,21 @@ func withoutShell(sw []byte, files []string) []byte {
 		}
 	}
 	return slices.Concat(sw[:list[2]], []byte(strings.Join(keep, ",")+"\n"), sw[list[3]:])
+}
+
+// renameShell gives the files of the SHELL list of sw.js their hashed names.
+func renameShell(sw []byte, assets map[string]string) []byte {
+	list := swShellList.FindSubmatchIndex(sw)
+	if list == nil {
+		return sw
+	}
+	renamed := swShellEntry.ReplaceAllFunc(sw[list[2]:list[3]], func(entry []byte) []byte {
+		if hashed, ok := assets[string(entry[1:len(entry)-1])]; ok {
+			return []byte(`"` + hashed + `"`)
+		}
+		return entry
+	})
+	return slices.Concat(sw[:list[2]], renamed, sw[list[3]:])
 }
 
 // shellID hashes sw.js and every file in its SHELL list as built in out. A

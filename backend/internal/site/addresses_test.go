@@ -40,7 +40,7 @@ func buildLanguages(t *testing.T, language string, further ...string) string {
 
 func requireContains(t *testing.T, out, file string, wants ...string) {
 	t.Helper()
-	body := readFile(t, filepath.Join(out, filepath.FromSlash(file)))
+	body := plainNames(readFile(t, filepath.Join(out, filepath.FromSlash(file))))
 	for _, want := range wants {
 		if !strings.Contains(body, want) {
 			t.Errorf("%s lacks %q", file, want)
@@ -65,7 +65,7 @@ func TestBuildInOneGermanLanguageHasNoPrefixesRedirectsOrDetection(t *testing.T)
 	requireContains(t, out, "termine/lesung-1.html", `href="https://example.org/termine/lesung-1.html"`)
 	requireMissing(t, out, "en", "de", "events", "places", "js/language.js", "js/redirect.js")
 	for _, file := range []string{"index.html", "termine/lesung-1.html", "sw.js"} {
-		body := readFile(t, filepath.Join(out, filepath.FromSlash(file)))
+		body := plainNames(readFile(t, filepath.Join(out, filepath.FromSlash(file))))
 		for _, unwanted := range []string{"language.js", "data-root", "data-versions", "en/manifest"} {
 			if strings.Contains(body, unwanted) {
 				t.Errorf("%s contains %q", file, unwanted)
@@ -96,7 +96,7 @@ func TestBuildWritesEveryFurtherLanguageBelowItsPrefix(t *testing.T) {
 	requireContains(t, out, "data/places.json", `"hoursViews"`, "Mon")
 	requireContains(t, out, "sw.js", `"en/",`, `"en/manifest.webmanifest"`, `"js/language.js"`)
 	for _, file := range []string{"en/index.html", "en/events/lesung-1.html"} {
-		if body := readFile(t, filepath.Join(out, filepath.FromSlash(file))); strings.Contains(body, "language.js") {
+		if body := plainNames(readFile(t, filepath.Join(out, filepath.FromSlash(file)))); strings.Contains(body, "language.js") {
 			t.Errorf("%s loads language.js", file)
 		}
 	}

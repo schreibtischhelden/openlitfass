@@ -7,7 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const web = path.join(import.meta.dirname, "..");
-const read = (file) => fs.readFileSync(path.join(web, file), "utf8");
+// The templates name hashed files with {{asset "…"}} (build-site).
+const read = (file) => fs.readFileSync(path.join(web, file), "utf8").replace(/\{\{asset "([^"]+)"\}\}/g, "$1");
 
 // Files a module imports, as paths below web/.
 function importsOf(file) {
