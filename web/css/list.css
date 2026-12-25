@@ -62,17 +62,53 @@
 .event-card--ended:hover { opacity: 0.8; }
 .event-card--ended + .card-star:not(.is-active) { opacity: 0.35; }
 
-/* Days in columns: wider than the container, as wide as the window allows
-   (js/ui/layout.js sets both properties). */
+/* Compact card (see style.css): the star keeps clear only the first line, or
+   a narrow column would lose a quarter of its width. */
+@container cards (width < 20rem) {
+  .event-item .event-card { padding-right: var(--space-3); }
+  .event-item .event-card::before {
+    content: "";
+    float: right;
+    width: calc(var(--control-min) - var(--space-2));
+    height: calc(var(--text-sm) * var(--leading-normal));
+  }
+  .event-item .event-card__title { clear: left; padding-top: var(--space-1); }
+}
+/* Narrow columns: only time, status, title, place and distance. */
+@container cards (width < 16rem) {
+  .event-item .category-label,
+  .event-item .event-price,
+  .event-card__meta [role="img"],
+  .event-card__meta svg { display: none; }
+  .event-card__title { font-size: var(--text-sm); hyphens: auto; }
+  .event-card__meta { font-size: var(--text-xs); overflow-wrap: anywhere; }
+}
+
+/* Days in columns: up to three in the width of the content, a week as wide as
+   the window allows (js/ui/layout.js sets both properties). The columns are
+   equally high, so that every heading stays while the longest day scrolls. */
 #eventGroups.is-columns {
   width: var(--cols-width);
   margin-inline: calc((100% - var(--cols-width)) / 2);
   display: grid;
   grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
-  gap: var(--space-2) var(--space-4);
-  align-items: start;
+  gap: var(--space-2) var(--space-3);
 }
 .is-columns .day-heading {
   margin: 0 0 var(--space-2);
   padding: var(--space-1);
+  border-bottom: 2px solid var(--color-border);
+}
+.is-week .day-heading { font-size: var(--text-sm); }
+/* The heading says "Today", too. */
+.is-columns [data-today] .day-heading { border-bottom-width: 4px; border-bottom-color: var(--color-accent); }
+.day-empty { margin: 0; padding: var(--space-1); font-size: var(--text-sm); color: var(--color-text-muted); }
+.day-more {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-min);
+  margin-top: var(--space-1);
+  padding: 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }

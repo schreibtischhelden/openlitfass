@@ -5,14 +5,16 @@ import { t } from "../i18n.js";
 import { iso } from "../lib/dates.js";
 import { dayHeading, longDate, rangeText } from "../lib/format.js";
 import { html, joinHtml, setHtml } from "../lib/html.js";
+import { periodHash } from "../lib/route.js";
+import { daysOf, excerpt, isWeek, MAX_COLUMNS } from "../lib/week.js";
 import { currentRange, el, hasActiveFilters, instanceNow, nextEventAfterRange, shownEvents, state, todayISO } from "../state.js";
 import { cardHtml, updateCardStatus } from "../ui/cards.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
-import { coveredHeight, updateColumns } from "../ui/layout.js";
+import { coveredHeight, hasColumns, updateColumns } from "../ui/layout.js";
 import { inContent } from "../ui/markup.js";
 
 // What the list shows since the last renderList, for refreshList.
-const drawn = { today: "", events: /** @type {CalendarEvent[]} */ ([]), count: "" };
+const drawn = { today: "", events: /** @type {CalendarEvent[]} */ ([]), count: "", columns: 0 };
 
 const isSavedView = () => state.view === "saved";
 const isSearching = () => Boolean(state.search) && !isSavedView();
@@ -50,16 +52,39 @@ function renderResultCount(events, noCoords) {
   el.resultCount.classList.toggle("sr-only", !hasCount && !noCoords && !isSearch);
 }
 
+// The days that stand next to each other, also those without events; none for
+// a list: in a narrow window, for a long period, in "Gemerkt" and in a search.
+/** @returns {string[]} */
+function columnDays() {
+  if (!hasColumns() || state.view !== "list" || state.search) return [];
+  const { start, from, to } = currentRange();
+  if (start === to || daysOf(start, to).length > MAX_COLUMNS) return [];
+  return daysOf(from, to);
+}
+
+// A link, so that "back" leads to the week again.
+/**
+ * @param {string} day
+ * @param {number} count Events that are not shown.
+ */
+function moreHtml(day, count) {
+  if (!count) return "";
+  return html`<a class="day-more" href="#${periodHash("tag", day, 1)}">${t("list.moreOfDay", { count })}<span class="sr-only"> – ${longDate(day)}</span></a>`;
+}
+
 /**
  * @param {string} day
  * @param {CalendarEvent[]} events
  * @param {Date} now
+ * @param {number} [hidden] Further events of the day.
  */
-function dayHtml(day, events, now) {
+function dayHtml(day, events, now, hidden = 0) {
   const today = iso(now);
+  const list = events.length ? html`<ul class="event-list">${events.map((ev) => cardHtml(ev, now, today))}</ul>`
+    : html`<p class="day-empty">${t("list.emptyDay")}</p>`;
   return html`<section class="day-group"${day === today ? " data-today" : ""} aria-label="${longDate(day)}">
     <h2 class="day-heading" data-day="${day}">${dayHeading(day, now)}</h2>
-    <ul class="event-list">${events.map((ev) => cardHtml(ev, now, today))}</ul></section>`;
+    ${list}${moreHtml(day, hidden)}</section>`;
 }
 
 function emptyMessage() {
@@ -105,21 +130,41 @@ function renderHeading(count) {
   el.listHeading.classList.toggle("sr-only", !isSavedView() && !isSearching());
 }
 
-/** Draws the list for the current filters, grouped by day. */
-export function renderList() {
-  const { events, noCoords } = shownEvents();
+/**
+ * @param {CalendarEvent[]} events
+ * @returns {Map<string, CalendarEvent[]>}
+ */
+function groupByDay(events) {
   const days = new Map();
   for (const ev of events) {
     if (!days.has(ev.date)) days.set(ev.date, []);
     days.get(ev.date).push(ev);
   }
+  return days;
+}
+
+/** Draws the list for the current filters, grouped by day. */
+export function renderList() {
+  const { events, noCoords } = shownEvents();
+  const byDay = groupByDay(events);
+  const columns = columnDays();
+  // Without any event the message below stands for all days.
+  const days = events.length && columns.length ? columns : [...byDay.keys()];
   const now = instanceNow();
+  const shownOf = (/** @type {string} */ day) => {
+    const ofDay = byDay.get(day) ?? [];
+    return isWeek(columns.length) ? excerpt(ofDay, now) : ofDay;
+  };
   drawn.today = iso(now);
-  drawn.events = days.get(drawn.today) || [];
+  drawn.events = shownOf(drawn.today);
+  drawn.columns = columns.length;
   renderHeading(events.length);
   renderResultCount(events, noCoords);
-  setHtml(el.groups, html`${[...days].map(([day, ofDay]) => dayHtml(day, ofDay, now))}`);
-  updateColumns(days.size || 1);
+  setHtml(el.groups, html`${days.map((day) => {
+    const shown = shownOf(day);
+    return dayHtml(day, shown, now, (byDay.get(day)?.length ?? 0) - shown.length);
+  })}`);
+  updateColumns(columns.length);
   renderEmpty(events.length === 0);
 }
 
@@ -147,11 +192,12 @@ function keepFocus(change) {
 
 /**
  * Brings the time status of the list up to date. Only the cards of
- * today change with the time; everything is drawn again only on a new day.
+ * today change with the time; everything is drawn again only on a new day, or
+ * when the window got room for columns or lost it.
  */
 export function refreshList() {
   const now = instanceNow();
-  if (iso(now) !== drawn.today) { keepFocus(renderList); return; }
+  if (iso(now) !== drawn.today || columnDays().length !== drawn.columns) { keepFocus(renderList); return; }
   const group = el.groups.querySelector("[data-today]");
   if (!group) return;
   /** @type {NodeListOf<HTMLElement>} */ (group.querySelectorAll(".event-card")).forEach((card, i) => { updateCardStatus(card, drawn.events[i], now); });

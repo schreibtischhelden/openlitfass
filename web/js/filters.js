@@ -36,9 +36,9 @@ export function showList() {
   if (isListView()) renderList();
 }
 
-/** Brings the time status of the list up to date, if it is the current view. */
+/** Brings the list up to date with the time and the window, if it is the current view. */
 export function refreshShownList() {
-  if (isListView() && !searchRedraw.pending()) refreshList();
+  if (isListView() && !searchRedraw.pending()) moveLostFocus(refreshList, listStart);
 }
 
 /** Draws "Gemerkt" again after the saved list changed elsewhere, if it is the current view. */

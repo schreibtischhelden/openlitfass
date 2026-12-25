@@ -6,12 +6,13 @@ import { longDate } from "./lib/format.js";
 import { decodeHash, parseRoute } from "./lib/route.js";
 import { $, el, pageTitle, state } from "./state.js";
 import { toggleFilterPanel } from "./ui/filter-panel.js";
-import { focusShown, focusText } from "./ui/focus.js";
+import { focusShown, focusText, moveLostFocus } from "./ui/focus.js";
 import { measureSticky, scrollToNow, scrollToTop } from "./ui/layout.js";
 import { settleNavigation } from "./ui/navigation.js";
 import { syncToolbar } from "./ui/toolbar.js";
 import { renderAbout } from "./views/about.js";
 import { renderDetail } from "./views/detail.js";
+import { listStart } from "./views/list.js";
 import { renderPlace } from "./views/place.js";
 import { renderPlaces } from "./views/places.js";
 
@@ -147,7 +148,9 @@ export function route() {
   syncToolbar();
   markNavigation(view, nav);
 
-  render();
+  // Within the list a link leads from a week to one of its days.
+  if (shown === "list" && view === "list") moveLostFocus(render, listStart);
+  else render();
   document.title = pageTitle(label());
   scrollFor(view, from);
   // The first view belongs to loading the page: there the focus starts at the top.
