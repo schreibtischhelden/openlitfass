@@ -272,6 +272,8 @@ function openEvents({ radius, categories, attributes, period }) {
 }
 
 function bindSearch() {
+  eventsLabels.placeholder = el.searchInput.placeholder;
+  eventsLabels.name = el.searchInput.getAttribute("aria-label") ?? "";
   /** @type {import("./ui/command-suggestions.js").CommandTargets} */
   const commandTargets = {
     type: (text) => {

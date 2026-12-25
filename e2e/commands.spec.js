@@ -130,6 +130,7 @@ test('a command typed on the places leads to the events', async ({ page }) => {
   await search.press('Enter');
   await expect(chip(page, 'Sport')).toBeVisible();
   await expect(field(page)).toHaveValue('');
+  await expect(field(page)).toHaveAttribute('placeholder', t('backend.search.placeholder'));
   // The search of the places is over, too.
   await page.getByRole('link', { name: t('place.heading'), exact: true }).click();
   await expect(search).toHaveValue('');
