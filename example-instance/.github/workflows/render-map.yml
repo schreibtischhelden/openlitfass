@@ -3,7 +3,9 @@ name: Render map
 # Renders the map tiles of the area of this instance (instance.json mapArea,
 # mapMinZoom, mapMaxZoom) from OpenStreetMap data and stores them in the
 # branch "tiles". update-events.yml takes them from there into the site, so
-# that visitors get the map without asking a third party.
+# that visitors get the map without asking a third party. With EXTRACT_URL it
+# also makes the index of addresses in the area, with which fetch puts events
+# and places on the map that have an address but no coordinates.
 # https://docs.openlitfass.org/?page=maps
 #
 # Run it by hand (Actions → Render map → Run workflow): once at the start,
@@ -36,6 +38,11 @@ env:
   FONTS_SHA256: 738b174c6fd15a5b894eb1482b252740cf637cea384c8d27703cdf917091c382
   # The look of the map: a style of versatiles-style, e.g. colorful or natural.
   MAP_STYLE: colorful
+  # The OpenStreetMap extract for the index of addresses: the smallest region of
+  # https://download.geofabrik.de that holds the area, e.g.
+  # https://download.geofabrik.de/europe/germany/berlin-latest.osm.pbf
+  # Empty: no index.
+  EXTRACT_URL: ""
   # A larger number is more likely a slip in the area than a wish.
   MAX_TILES: "20000"
 
@@ -130,6 +137,23 @@ jobs:
             echo "::error::Only $rendered of $TILE_COUNT tiles were rendered; the branch stays as it is."
             exit 1
           fi
+
+      # Everything with a house number, the streets and the squares. The index
+      # is not part of the site: only fetch reads it.
+      - name: Make the index of addresses
+        if: env.EXTRACT_URL != ''
+        run: |
+          set -o pipefail
+          cd "$RUNNER_TEMP/map"
+          sudo apt-get update -q
+          sudo apt-get install -q -y --no-install-recommends osmium-tool
+          curl -fsSL --retry 3 -o region.osm.pbf "$EXTRACT_URL"
+          osmium extract --no-progress --bbox "$(cat bbox.txt)" -o area.osm.pbf region.osm.pbf
+          osmium tags-filter --no-progress -o addresses.osm.pbf area.osm.pbf nwr/addr:housenumber w/highway nwr/place=square
+          osmium export --no-progress -f geojsonseq -x print_record_separator=false -o addresses.geojsonseq addresses.osm.pbf
+          image=$(sed -n 's/^FROM[[:space:]]*//p' "$GITHUB_WORKSPACE/.github/openlitfass/Dockerfile")
+          docker run --rm -i -v "$RUNNER_TEMP/branch:/out" --user "$(id -u):$(id -g)" "$image" \
+            openlitfass address-index -out /out/addresses.json < addresses.geojsonseq | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Publish to branch tiles
         env:

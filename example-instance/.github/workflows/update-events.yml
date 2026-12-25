@@ -77,8 +77,9 @@ jobs:
           docker tag "$image" openlitfass
 
       # The map tiles, once render-map.yml has written the branch "tiles". In
-      # site/tiles/ (not committed) build-site copies them into the site.
-      - name: Get the map tiles
+      # site/tiles/ (not committed) build-site copies them into the site. The
+      # index of addresses, if there is one, is for fetch.
+      - name: Get the map tiles and the index of addresses
         env:
           TOKEN: ${{ github.token }}
         run: |
@@ -93,6 +94,10 @@ jobs:
           git fetch -q --depth 1 "$url" refs/heads/tiles
           rm -rf site/tiles
           git archive FETCH_HEAD tiles | tar -x -C site
+          if git cat-file -e FETCH_HEAD:addresses.json 2>/dev/null; then
+            mkdir -p cache
+            git show FETCH_HEAD:addresses.json > cache/addresses.json
+          fi
 
       # The tmpfs mount hides .git: the container gets the instance files only.
       - name: Fetch events

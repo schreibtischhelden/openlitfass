@@ -53,6 +53,12 @@ func (b *builder) writePlaces() (*places.File, error) {
 	if err != nil || pl == nil {
 		return nil, err
 	}
+	// Found by fetch. Without them a place has no map, nothing worse.
+	found, err := places.LoadCoordinates(b.inst.Path("data", places.CoordinatesFile))
+	if err != nil {
+		b.l.Warn("coordinates of places not usable", logging.Err(err))
+	}
+	pl.Apply(found)
 	if pl.PublicHolidays != "" {
 		// This and the next year: the site is rebuilt at least daily, and
 		// "opens on …" looks a week ahead at most.
