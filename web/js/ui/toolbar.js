@@ -1,9 +1,10 @@
 /* openLitfass – toolbar of the list
-   [‹] [today] [date] [›] … [filter button] [Tag | Wochenende | 7 Tage]
-   [length]. On narrow windows the period is in a second row. */
+   [‹] [today] [date] [›] … [filter button] [Tag | Wochenende | Zeitraum]
+   [Von] [Bis]. On narrow windows the period is in a second row and its two
+   date fields are in a third one. */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
-import { DEFAULT_DAYS, MAX_DAYS } from "../lib/dates.js";
+import { editRange } from "../lib/dates.js";
 import { rangeText } from "../lib/format.js";
 import { html, setHtml } from "../lib/html.js";
 import { $, currentRange, el, state, todayISO } from "../state.js";
@@ -19,7 +20,7 @@ function iconButton(className, attributes, label, content) {
   return html`<button type="button" class="${className}" ${attributes} aria-label="${label}" title="${label}">${content}</button>`;
 }
 
-// One of three; the free period shows its length and has a field for it.
+// One of three; the free period has a date field for each of its ends.
 /**
  * @param {import("../lib/dates.js").Period} period
  * @param {import("../lib/html.js").Html} label
@@ -28,15 +29,25 @@ function periodChoice(period, label) {
   return html`<label class="period-switch__choice"><input type="radio" name="period" value="${period}">${label}</label>`;
 }
 
+/**
+ * @param {string} id
+ * @param {string} label
+ */
+function dateField(id, label) {
+  return html`<label class="period-range__field"><span>${label}</span><input type="date" id="${id}" required></label>`;
+}
+
 function periodSwitch() {
   return html`<fieldset class="period" id="periodSwitch"><legend class="sr-only">${t("period.label")}</legend>
     <div class="period-switch">
       ${periodChoice("tag", html`<span>${t("period.day")}</span>`)}
       ${periodChoice("wochenende", html`<span>${t("period.weekend")}</span>`)}
-      ${periodChoice("zeitraum", html`<span id="daysLabel"></span>`)}
+      ${periodChoice("zeitraum", html`<span>${t("period.label")}</span>`)}
     </div>
-    <label class="period-days" id="daysField" title="${t("period.length")}" hidden><span class="period-days__label">${t("period.length")}</span>
-      <input type="number" id="daysInput" inputmode="numeric" min="1" max="${MAX_DAYS}" step="1" required></label>
+    <div class="period-range" id="periodFields" hidden>
+      ${dateField("periodFrom", t("period.from"))}
+      ${dateField("periodTo", t("period.until"))}
+    </div>
   </fieldset>`;
 }
 
@@ -51,7 +62,7 @@ export function buildToolbar() {
     ${iconButton("filter-toggle", html`id="filterToggle" aria-haspopup="dialog"`, t("filter.label"),
       html`${svg(ICON.filter)}<span class="badge" id="filterCount" hidden></span>`)}</div>
     ${periodSwitch()}`);
-  for (const id of ["dateText", "dateInput", "filterToggle", "filterCount", "periodSwitch", "daysLabel", "daysField", "daysInput"]) {
+  for (const id of ["dateText", "dateInput", "filterToggle", "filterCount", "periodSwitch", "periodFields", "periodFrom", "periodTo"]) {
     /** @type {Record<string, HTMLElement>} */ (/** @type {unknown} */ (el))[id] = $(id);
   }
 }
@@ -71,17 +82,26 @@ export function syncToolbar() {
   dateButton('[data-step="-1"]').disabled = isFirst;
   dateButton("[data-today]").disabled = isFirst;
   dateButton('[data-step="1"]').disabled = isSearching;
-  syncPeriod(isSearching);
+  syncPeriod(isSearching, range, today);
 }
 
-/** @param {boolean} isSearching */
-function syncPeriod(isSearching) {
+/**
+ * @param {boolean} isSearching
+ * @param {{ from: string, to: string }} range
+ * @param {string} today
+ */
+function syncPeriod(isSearching, range, today) {
   const isFree = state.period === "zeitraum";
   el.periodSwitch.disabled = isSearching;
   for (const choice of /** @type {NodeListOf<HTMLInputElement>} */ (el.periodSwitch.querySelectorAll('[name="period"]'))) {
     choice.checked = choice.value === state.period;
   }
-  el.daysLabel.textContent = t("period.days", { count: isFree ? state.days : DEFAULT_DAYS });
-  el.daysField.hidden = !isFree;
-  el.daysInput.value = String(state.days);
+  el.periodFields.hidden = !isFree;
+  el.periodFrom.min = today;
+  el.periodTo.min = range.from;
+  // The latest day the field offers: as many days as a period may have.
+  el.periodTo.max = editRange("to", "9999-12-31", range, today).to;
+  // Only when it differs: writing a field while its date is typed starts over.
+  if (el.periodFrom.value !== range.from) el.periodFrom.value = range.from;
+  if (el.periodTo.value !== range.to) el.periodTo.value = range.to;
 }
