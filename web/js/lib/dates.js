@@ -207,6 +207,23 @@ export function editRange(field, value, range, today) {
 }
 
 /**
+ * The period after one of the date fields changed. A day or a weekend is the
+ * one around the new date; for the two ends of a free period see editRange.
+ *
+ * @param {Period} period
+ * @param {"from" | "to"} field The one that changed.
+ * @param {string} value Its day.
+ * @param {{ from: string, to: string }} range The period before the change.
+ * @param {string} today
+ * @returns {{ from: string, to: string }}
+ */
+export function editPeriod(period, field, value, range, today) {
+  if (period === "zeitraum") return editRange(field, value, range, today);
+  const { from, to } = periodRange(period, value < today ? today : value, today);
+  return { from, to };
+}
+
+/**
  * Day to jump to for one step back or forward.
  *
  * @param {Period} period

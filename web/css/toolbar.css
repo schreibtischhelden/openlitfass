@@ -96,9 +96,9 @@
 .search-clear:hover { background: var(--color-search-hover); }
 .search-bar .search-clear svg { width: 20px; height: 20px; }
 
-/* ---------- Date bar: [‹] [date 📅] [›] … [day|weekend|period] [from] [until] ----------
-   Stays at the top while scrolling. One line, below 44rem the period in a
-   second one and its date fields in a third; the first fits into 320 px. */
+/* ---------- Date bar: [‹] [today] [from – to] [›] … [day|weekend|period] ----------
+   Stays at the top while scrolling. One line; below 44rem the dates have a
+   row of their own and the period switch another one, down to 320 px. */
 .date-nav {
   display: flex;
   flex-wrap: wrap;
@@ -117,11 +117,11 @@
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
-    min-height: calc(2 * var(--control-min) + 3 * var(--space-2));
+    min-height: calc(3 * var(--control-min) + 4 * var(--space-2));
   }
 }
 .date-step,
-.date-label {
+.date-box {
   height: var(--control-min);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -135,52 +135,44 @@
 .date-step { flex: 0 0 var(--control-min); padding: 0; }
 .date-step:disabled { border: 1px dashed; background: transparent; color: var(--color-disabled); cursor: default; }
 .date-step svg { width: 20px; height: 20px; }
-.date-label {
-  position: relative;
-  flex: 0 0 auto;
+/* A fixed width, also with one date, so that the arrows and buttons stay in
+   place while paging and switching. */
+.date-box { flex: 0 0 auto; width: 20rem; min-width: 0; cursor: default; }
+.date-box:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* The ring is that of the box; the browser marks the part of the date. */
+.date-box input {
+  flex: 0 1 9.5rem;
+  width: 9.5rem;
   min-width: 0;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
-  font-weight: 700;
-  font-size: var(--text-sm);
-}
-/* Fixed width for the longest label ("dd.mm.–dd.mm."), so that arrows and
-   buttons stay in place while paging and switching. */
-.date-label__text {
-  width: 6.6em;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.date-label:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.date-label svg { width: 16px; height: 16px; flex: 0 0 auto; }
-/* Very narrow: drop the calendar icon in the date and narrow the
-   spacing, otherwise the width is not enough for the fixed label. */
-@container toolbar (width < 22.5rem) {
-  .date-label svg { display: none; }
-  .date-nav { padding-inline: var(--space-2); }
-  .date-label { padding-inline: var(--space-1); }
-}
-/* Invisible native date field over the label: browsers without
-   showPicker() open the picker by a direct click on it. */
-.date-input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
   height: 100%;
+  padding: 0 var(--space-1);
   border: 0;
-  padding: 0;
-  cursor: pointer;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base); /* below 16px iOS zooms into the field */
+  font-variant-numeric: tabular-nums;
 }
-.date-nav.is-searching .date-label { color: var(--color-text-muted); cursor: default; }
-.date-nav.is-searching .date-input { pointer-events: none; }
-.date-step:not(:disabled):hover, .date-label:hover { border-color: var(--color-primary-text); }
+.date-box__text { font-weight: 700; font-size: var(--text-sm); }
+.date-box.is-day :is(.date-box__dash, #periodTo),
+.date-nav.is-searching .date-box :is(input, .date-box__dash),
+.date-nav:not(.is-searching) .date-box__text { display: none; }
+.date-nav.is-searching .date-box { border-style: dashed; color: var(--color-text-muted); }
+/* The dates in a row of their own, over the full width. After the rules above,
+   which it overrides. */
+@container toolbar (width < 44rem) {
+  .date-nav__row { flex-wrap: wrap; row-gap: var(--space-2); }
+  .date-box { order: 1; flex: 1 0 100%; }
+  .date-box input { flex: 1 1 0; }
+}
+@container toolbar (width < 22.5rem) {
+  .date-nav { padding-inline: var(--space-2); }
+}
+.date-step:not(:disabled):hover, .date-nav:not(.is-searching) .date-box:hover { border-color: var(--color-primary-text); }
 
-/* ---------- Period: one of three, with the two dates of the free one ---------- */
-.period { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+/* ---------- Period: one of three ---------- */
+.period { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
 .period-switch {
   flex: 1 1 auto;
   display: flex;
@@ -211,7 +203,7 @@
 .period-switch__choice input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .period:disabled input { cursor: default; }
 .period:disabled .period-switch { border-style: dashed; background: transparent; }
-.period:disabled :is(.period-switch, .period-switch__choice span, .period-range__field, .period-range input) { border-color: var(--color-disabled); color: var(--color-disabled); }
+.period:disabled :is(.period-switch, .period-switch__choice span) { border-color: var(--color-disabled); color: var(--color-disabled); }
 .period:disabled .period-switch__choice input:checked + span { background: none; font-weight: 700; }
 @media (forced-colors: active) {
   .period:not(:disabled) .period-switch__choice input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
@@ -219,30 +211,6 @@
   .sg-item.is-active { outline: 2px solid Highlight; outline-offset: -2px; }
   .search-bar input { border: 1px solid; }
 }
-.period:disabled .period-range input { border-style: dashed; background: transparent; }
-/* Next to each other, or one below the other where the two do not fit. */
-.period-range { display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
-.period-range[hidden] { display: none; }
-.period-range__field { flex: 1 1 auto; display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); }
-/* The width of its own differs between browsers: this one takes a date at 16px. */
-.period-range input {
-  flex: 1;
-  width: 8.5rem;
-  min-width: 0;
-  height: var(--control-min);
-  padding: 0 var(--space-1);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-s);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--text-base); /* below 16px iOS zooms into the field */
-}
-/* On a small screen the two dates have a row of their own. */
-@container toolbar (width < 44rem) {
-  .period-range { flex: 1 0 100%; }
-}
-
 .link-btn {
   position: relative;
   border: 0;
