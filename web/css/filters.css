@@ -114,17 +114,20 @@ html:has(.filter-sheet[open]) { overflow: hidden; }
   @keyframes sheet-in { from { transform: translateY(100%); } }
 }
 
-/* ---------- Sidebar ---------- */
+/* ---------- Sidebar ----------
+   In a week it folds to the filter button (foldSidebar in
+   js/ui/filter-sheet.js). */
 .filter-sidebar { display: none; }
 @media (width >= 64rem) {
-  .filter-toggle { display: none; }
-  .frame:has(> .filter-sidebar:not([hidden])) {
+  body:not(.has-folded-filters) .filter-toggle,
+  .has-folded-filters .filter-sidebar { display: none; }
+  body:not(.has-folded-filters) .frame:has(> .filter-sidebar:not([hidden])) {
     flex-direction: row;
     width: 100%;
     max-width: var(--container);
     margin: 0 auto;
   }
-  .filter-sidebar {
+  body:not(.has-folded-filters) .filter-sidebar {
     display: block;
     flex: 0 0 var(--sidebar);
     padding: var(--space-4) var(--space-2) var(--space-4) var(--space-4);

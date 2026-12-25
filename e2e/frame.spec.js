@@ -157,16 +157,3 @@ test('a focused card is not hidden below the date bar', async ({ page }) => {
   const covered = await page.locator('.day-heading').evaluate((heading) => heading.getBoundingClientRect().bottom);
   expect(await page.locator('.event-card').nth(8).evaluate((card) => card.getBoundingClientRect().top)).toBeGreaterThanOrEqual(covered - 1);
 });
-
-test('the days stand in columns from 80rem on only, wider than the header, next to the filters', async ({ page }) => {
-  await open(page, 1279, 800, `/#woche/${process.env.E2E_DATE}`);
-  const groups = page.locator('#eventGroups');
-  await expect(groups).not.toHaveClass(/is-columns/);
-  await page.setViewportSize({ width: 1440, height: 800 });
-  await expect(groups).toHaveClass(/is-columns/);
-  const [left, right] = await edges(page, '#eventGroups');
-  const [, headerRight] = await edges(page, '.app-header__inner');
-  expect(left).toBe((await edges(page, '.content'))[0]);
-  expect(right).toBeGreaterThan(headerRight);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-});

@@ -42,10 +42,10 @@ export function showList() {
   if (isListView()) renderList();
 }
 
-/** Brings the time status of the list or of the places up to date, if one is the current view. */
+/** Brings the list (also to the width of the window) or the places up to date, if one is the current view. */
 export function refreshShownList() {
   if (state.view === "places") refreshPlaces();
-  if (isListView() && !searchRedraw.pending()) refreshList();
+  if (isListView() && !searchRedraw.pending()) moveLostFocus(refreshList, listStart);
 }
 
 /** Draws "Gemerkt" again after the saved list changed elsewhere, if it is the current view. */
