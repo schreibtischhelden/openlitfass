@@ -109,11 +109,12 @@ jobs:
             data: { area: { mbtiles: "area.mbtiles" } }
           }' > config.json
 
-      # Vector tiles go up to level 14, the renderer enlarges them beyond.
+      # Vector tiles go up to level 14, the renderer enlarges them beyond. They
+      # are 512 px wide, so a map tile of 256 px takes the data of one level less.
       - name: Get the map data of the area
         run: |
           cd "$RUNNER_TEMP/map"
-          lowest=$(awk 'NR == 1 { print ($1 < 14 ? $1 : 14) }' tiles.txt)
+          lowest=$(awk 'NR == 1 { print ($1 > 14 ? 14 : $1 > 0 ? $1 - 1 : 0) }' tiles.txt)
           docker run --rm -v "$PWD:/data" "$VERSATILES_IMAGE" convert \
             --bbox "$(cat bbox.txt)" --bbox-border 1 --min-zoom "$lowest" \
             https://download.versatiles.org/osm-vector/osm-vector.versatiles /data/area.mbtiles
