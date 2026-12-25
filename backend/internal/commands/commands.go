@@ -5,6 +5,7 @@
 package commands
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -89,21 +90,42 @@ func load(args []string, flags settings.Flags, stderr io.Writer) (l loaded, code
 	dir := instance.Dir(args)
 	// The schema check comes first: an instance in another format may hold
 	// fields that Load rejects, and its version is what to report then.
+	// An older instance still runs, migrated in memory, but every run logs
+	// it as an error until its files are migrated.
 	err := instance.CheckSchema(dir, settings.Version)
+	var outdated *instance.SchemaError
+	if !errors.As(err, &outdated) || !outdated.Outdated() {
+		outdated = nil
+	}
 	var inst instance.Instance
-	if err == nil {
+	if err == nil || outdated != nil {
 		inst, err = instance.Load(dir)
 	}
 	if err != nil {
-		settings.EarlyLogger(stderr, flags).Error("instance not loaded", logging.Err(err))
+		early := settings.EarlyLogger(stderr, flags)
+		if outdated != nil {
+			early.Error(outdatedMessage, logging.Err(outdated))
+		}
+		early.Error("instance not loaded", logging.Err(err))
 		return loaded{}, cli.InstanceExitCode(err), false
+	}
+	if outdated != nil {
+		inst = inst.Migrate(outdated.Version)
 	}
 	resolved, err := settings.Resolve(inst.Config, flags)
 	if err != nil {
 		return loaded{}, invalidSettings(stderr, err), false
 	}
-	return loaded{inst: inst, settings: resolved, logger: cli.StartLogging(resolved, stderr)}, cli.ExitOK, true
+	logger := cli.StartLogging(resolved, stderr)
+	if outdated != nil {
+		logger.Error(outdatedMessage, logging.Err(outdated))
+	}
+	return loaded{inst: inst, settings: resolved, logger: logger}, cli.ExitOK, true
 }
+
+// outdatedMessage is logged on every run with an instance older than
+// instance.MinSchemaVersion.
+const outdatedMessage = "instance in an outdated format, migrated in memory"
 
 // invalidSettings reports err on stderr and returns the exit code for it.
 func invalidSettings(stderr io.Writer, err error) int {

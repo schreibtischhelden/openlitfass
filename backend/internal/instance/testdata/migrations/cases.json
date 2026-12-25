@@ -1,0 +1,22 @@
+[
+	{
+		"name": "0.15.0: German theme tokens, no language",
+		"before": {
+			"instance.json": "{\n  \"name\": \"Kiez\",\n  \"timezone\": \"Europe/Berlin\"\n}\n",
+			"site/css/theme.css": "/* --color-erfolg-*: Status */\r\n:root {\r\n  --color-erfolg-100: #E2EBE4;\r\n  --color-erfolg-500: #4B8058;\r\n  --color-erfolg-text-on-500: #FFFFFF;\r\n  --color-warnung-100: #F6ECDE;\r\n  --color-warnung-500: #C98A2E;\r\n  --color-warnung-text-on-500: #1E1C19;\r\n  --color-fehler-100: #F5DFDD;\r\n  --color-fehler-500: #C1392B;\r\n  --color-fehler-text-on-500: #FFFFFF;\r\n  --color-info-500: #3B7A94;\r\n  --x-color-fehler-500: red;\r\n  --color-fehler-5000: red;\r\n}\r\n.x{color:var(--color-fehler-500,red)}\r\n"
+		},
+		"after": {
+			"instance.json": "{\n  \"schemaVersion\": \"0.16.0\",\n  \"name\": \"Kiez\",\n  \"timezone\": \"Europe/Berlin\",\n  \"language\": \"de\"\n}\n",
+			"site/css/theme.css": "/* --color-erfolg-*: Status */\r\n:root {\r\n  --color-success-100: #E2EBE4;\r\n  --color-success-500: #4B8058;\r\n  --color-success-text-on-500: #FFFFFF;\r\n  --color-warning-100: #F6ECDE;\r\n  --color-warning-500: #C98A2E;\r\n  --color-warning-text-on-500: #1E1C19;\r\n  --color-danger-100: #F5DFDD;\r\n  --color-danger-500: #C1392B;\r\n  --color-danger-text-on-500: #FFFFFF;\r\n  --color-info-500: #3B7A94;\r\n  --x-color-fehler-500: red;\r\n  --color-fehler-5000: red;\r\n}\r\n.x{color:var(--color-danger-500,red)}\r\n"
+		}
+	},
+	{
+		"name": "0.15.0, named: the language stays as it is, no theme",
+		"before": {
+			"instance.json": "{\"name\": \"Kiez\", \"language\": \"de-AT\", \"schemaVersion\": \"0.15.0\"}"
+		},
+		"after": {
+			"instance.json": "{\n  \"schemaVersion\": \"0.16.0\",\n  \"name\": \"Kiez\",\n  \"language\": \"de-AT\"\n}\n"
+		}
+	}
+]

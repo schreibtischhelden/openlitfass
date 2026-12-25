@@ -2,6 +2,9 @@ package commands
 
 import (
 	"bytes"
+	"encoding/json"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -118,36 +121,148 @@ func checkOutput(t *testing.T, stream, got, want string) {
 	}
 }
 
-func TestCommandsAbortOnAnOutdatedSchema(t *testing.T) {
+func TestCommandsStopOnASchemaTheyCannotRun(t *testing.T) {
 	// Arrange
-	outdated := t.TempDir()
-	// The unknown field stands for one an older format had: the version has
-	// to be reported, not the field.
-	if err := os.WriteFile(filepath.Join(outdated, "instance.json"), []byte(`{"name": "Kiez", "oldField": true}`), 0o600); err != nil {
+	web := t.TempDir()
+	for name, tt := range map[string]struct{ body, want string }{
+		// The unknown field stands for one an older format had: both the
+		// version and the field are reported.
+		"outdated with a field Load rejects": {`{"name": "Kiez", "oldField": true}`, "migrate its files with the config UI"},
+		"newer":                              {`{"schemaVersion": "99.0.0", "name": "Kiez"}`, "update the openLitfass image"},
+		"invalid":                            {`{"schemaVersion": "0.16", "name": "Kiez"}`, "must be a version"},
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "instance.json"), []byte(tt.body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, argv := range [][]string{
+			{"fetch", dir},
+			{"build-site", "-web", web, dir},
+			{"serve", "-web", web, dir},
+		} {
+			t.Run(name+"/"+argv[0], func(t *testing.T) {
+				var stdout, stderr bytes.Buffer
+
+				// Act
+				code := Main(argv, &stdout, &stderr)
+
+				// Assert
+				if code != 2 {
+					t.Errorf("exit code %d, want 2", code)
+				}
+				checkOutput(t, "stderr", stderr.String(), tt.want)
+				checkOutput(t, "stderr", stderr.String(), "instance not loaded")
+				entries, err := os.ReadDir(dir)
+				if err != nil || len(entries) != 1 {
+					t.Errorf("instance holds %d entries, err %v; want only instance.json", len(entries), err)
+				}
+			})
+		}
+	}
+}
+
+// migrationCase is the first case of the config UI's migrations (copied to
+// the instance package's testdata): a 0.15.0 instance with German theme
+// tokens and no language, before and after the migration.
+func migrationCase(t *testing.T) (before, after map[string]string) {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "instance", "testdata", "migrations", "cases.json"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	web := t.TempDir()
+	var cases []struct{ Before, After map[string]string }
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
+		t.Fatalf("cases: %v", err)
+	}
+	return cases[0].Before, cases[0].After
+}
 
-	for _, argv := range [][]string{
-		{"fetch", outdated},
-		{"build-site", "-web", web, outdated},
-		{"serve", "-web", web, outdated},
+func writeFiles(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, text := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// readTree returns the files below dir by slash-separated path.
+func readTree(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		files[filepath.ToSlash(rel)] = string(data)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+// An outdated instance runs, migrated in memory: every run logs the outdated
+// format as an error, the exit code is 0, build-site builds the same site as
+// from the migrated files, and the instance's files stay as they are.
+func TestCommandsRunAnOutdatedInstance(t *testing.T) {
+	// Arrange
+	web := filepath.Join("..", "..", "..", "web")
+	before, after := migrationCase(t)
+	// fetch needs a category registry; the case has none.
+	before["categories.json"] = `{"fallback": "Kultur", "categories": [{"name": "Kultur", "icon": ["M0 0h24v24H0z"]}]}`
+	outdated := writeFiles(t, before)
+	migrated := writeFiles(t, after)
+	outdatedSite, migratedSite := t.TempDir(), t.TempDir()
+
+	for _, tt := range []struct {
+		argv     []string
+		outdated bool
+	}{
+		{[]string{"fetch", outdated}, true},
+		{[]string{"build-site", "-web", web, "-out", outdatedSite, outdated}, true},
+		{[]string{"build-site", "-web", web, "-out", migratedSite, migrated}, false},
 	} {
-		t.Run(argv[0], func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
+		var stdout, stderr bytes.Buffer
 
-			// Act
-			code := Main(argv, &stdout, &stderr)
+		// Act
+		code := Main(tt.argv, &stdout, &stderr)
 
-			// Assert
-			if code != 2 {
-				t.Errorf("exit code %d, want 2", code)
+		// Assert
+		if code != 0 {
+			t.Fatalf("%q: exit code %d, want 0; stderr %s", tt.argv, code, stderr.String())
+		}
+		logged := strings.Contains(stderr.String(), "level=ERROR msg="+`"`+outdatedMessage+`"`) &&
+			strings.Contains(stderr.String(), "migrate its files with the config UI at https://config.openlitfass.org")
+		if logged != tt.outdated {
+			t.Errorf("%q: outdated format logged %v, want %v; stderr %s", tt.argv, logged, tt.outdated, stderr.String())
+		}
+	}
+	got, want := readTree(t, outdatedSite), readTree(t, migratedSite)
+	if !maps.Equal(got, want) {
+		for name := range want {
+			if got[name] != want[name] {
+				t.Errorf("site file %s differs", name)
 			}
-			checkOutput(t, "stderr", stderr.String(), "migrate the instance with the config UI")
-			entries, err := os.ReadDir(outdated)
-			if err != nil || len(entries) != 1 {
-				t.Errorf("instance holds %d entries, err %v; want only instance.json", len(entries), err)
-			}
-		})
+		}
+		t.Errorf("site has %d files, want %d", len(got), len(want))
+	}
+	files := readTree(t, outdated)
+	for name, text := range before {
+		if files[name] != text {
+			t.Errorf("instance file %s changed", name)
+		}
 	}
 }

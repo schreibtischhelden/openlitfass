@@ -19,7 +19,8 @@
 #                               runs in the container only)
 #   scripts/check.sh js         front-end unit tests (web/js/**/*.test.js,
 #                               node --test, no npm packages)
-#   scripts/check.sh smoke      build-site against example-instance/, and every
+#   scripts/check.sh smoke      build-site against example-instance/ and a
+#                               0.15.0 copy of it (migrated in memory), every
 #                               command on its own and in the one binary; the
 #                               Go version of the Containerfile matches the
 #                               test image, and every module of go.mod is in
@@ -226,6 +227,14 @@ check_smoke() {
 	check_notices || return 1
 	go_run sh -c 'go run ./cmd/build-site -web ../web -out /tmp/site ../example-instance && test -f /tmp/site/index.html || exit 1
 		go build -buildvcs=false -o /tmp/bin/ ./cmd/... && mkdir /tmp/links || exit 1
+		cp -r ../example-instance /tmp/old &&
+			sed -i "/\"schemaVersion\"/d; /\"language\"/d" /tmp/old/instance.json &&
+			printf ":root { --color-fehler-500: #c1392b; }\n" >>/tmp/old/site/css/theme.css &&
+			cp -r /tmp/old /tmp/old-before || exit 1
+		/tmp/bin/build-site -web ../web -out /tmp/old-site /tmp/old 2>/tmp/old.log &&
+			grep -q "level=ERROR msg=\"instance in an outdated format" /tmp/old.log &&
+			grep -q -- "--color-danger-500" /tmp/old-site/css/theme.css &&
+			diff -r /tmp/old-before /tmp/old || { echo "0.15.0 instance not migrated in memory"; cat /tmp/old.log; exit 1; }
 		for cmd in fetch build-site serve; do
 			ln -s /tmp/bin/openlitfass "/tmp/links/$cmd"
 			for run in "/tmp/bin/$cmd" "/tmp/links/$cmd" "/tmp/bin/openlitfass $cmd"; do
