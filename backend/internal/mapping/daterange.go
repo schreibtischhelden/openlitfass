@@ -19,7 +19,7 @@ const (
 	// numericDate needs the dot after the month, so that "10.00 - 18.00"
 	// is not read as two dates.
 	numericDate = `(\d{1,2})\.\s?(\d{1,2})\.((?:\s?\d{4}|\d{2})\b)?`
-	namedDate   = `(\d{1,2})\.?\s?(januar|jänner|jan|februar|feb|märz|maerz|mär|mrz|april|apr|mai|juni|jun|juli|jul|august|aug|september|sept|sep|oktober|okt|november|nov|dezember|dez)\b\.?(?:\s?(\d{4})\b)?`
+	namedDate   = `(\d{1,2})\.?\s?(` + monthPattern + `)\b\.?(?:\s?(\d{4})\b)?`
 	// bareDay is the start of "5.–8. Dezember".
 	bareDay = `(\d{1,2})\.`
 	// between two dates: an optional time, the separator and an optional
@@ -34,9 +34,9 @@ var (
 	singleRe = regexp.MustCompile(`(?i)\b` + fullDate)
 )
 
-// monthNumbers maps the keys of germanMonths to 1-12.
+// monthNumbers maps the keys of monthNames to 1-12.
 func monthNumber(name string) int {
-	t, err := time.Parse("Jan", germanMonths[strings.ToLower(name)])
+	t, err := time.Parse("Jan", monthNames[strings.ToLower(name)])
 	if err != nil {
 		return 0
 	}

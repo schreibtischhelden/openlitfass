@@ -89,9 +89,33 @@ func TestStartGermanMonthsAndDateOnly(t *testing.T) {
 	}
 }
 
-func TestGermanMonthsLeaveWordsAlone(t *testing.T) {
-	if got := germanMonthsToEnglish("Maifest am 1. Mai"); got != "Maifest am 1. May" {
-		t.Errorf("got %q", got)
+func TestShortMonthsLeaveWordsAlone(t *testing.T) {
+	for in, want := range map[string]string{
+		"Maifest am 1. Mai":        "Maifest am 1. May",
+		"Marching band on March 1": "Marching band on Mar 1",
+	} {
+		if got := shortMonths(in); got != want {
+			t.Errorf("%s -> %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestMonthNamesOfEitherLanguageAndLayout(t *testing.T) {
+	for _, layout := range []string{"2. Jan 2006 3:04 pm", "2. January 2006 3:04 pm"} {
+		for in, want := range map[string]string{
+			"3. January 2027 7:00 pm":   "2027-01-03 19:00",
+			"3. Januar 2027 7:00 pm":    "2027-01-03 19:00",
+			"4. May 2027 11:30 am":      "2027-05-04 11:30",
+			"5. Sept. 2027 7:00 pm":     "2027-09-05 19:00",
+			"6. December 2027 12:00 pm": "2027-12-06 12:00",
+			"7. Oct 2027 7:00 pm":       "2027-10-07 19:00",
+		} {
+			r := FieldRule{Path: "when", Format: layout}
+			got, hasClock, ok := r.resolveTimeClock(map[string]interface{}{"when": in}, testClock)
+			if !ok || !hasClock || got.Format("2006-01-02 15:04") != want {
+				t.Errorf("%s with %s -> %v, %v, want %s", in, layout, got, ok, want)
+			}
+		}
 	}
 }
 

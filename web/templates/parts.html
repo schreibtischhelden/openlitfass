@@ -41,7 +41,7 @@
 {{define "eventCard"}}<div class="event-card__time">{{if .StartTime}}{{.StartTime}}{{if .EndTime}}<small>– {{.EndTime}}</small>{{end}}{{else}}<small>{{t "time.allDay"}}</small>{{end}}</div>
           {{template "eventCardBody" .}}{{end}}
 {{define "eventCardBody"}}<div class="event-card__body">{{if .Cancelled}}<span class="cancelled-badge">{{if .Postponed}}{{t "event.postponed"}}{{else}}{{t "event.cancelled"}}{{end}}</span>{{else if .SoldOut}}<span class="soldout-badge">{{t "event.soldOut"}}</span>{{end}}{{template "eventCategory" .}}
-            <h3 class="event-card__title"{{contentLang}}>{{.Title}}</h3>
+            <h3 class="event-card__title"{{if not (.Translated "title")}}{{contentLang}}{{end}}>{{.Title}}</h3>
             <p class="event-card__meta">{{if .Location.Name}}<span{{contentLang}}>{{template "icon-pin"}} {{.Location.Name}}</span>{{end}}{{if .PriceText}}<span class="event-price">{{.PriceText}}</span>{{end}}{{/*
               */}}{{if .FamilyFriendly}}<span role="img" title="{{t "attribute.family"}}" aria-label="{{t "attribute.family"}}">{{template "icon-family"}}</span>{{end}}{{/*
               */}}{{if .TicketRequired}}<span role="img" title="{{t "attribute.ticket"}}" aria-label="{{t "attribute.ticket"}}">{{template "icon-ticket"}}</span>{{end}}{{/*

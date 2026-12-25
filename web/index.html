@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{.Language}}"{{with .Assets}} data-root="{{.}}"{{end}}{{with .ContentLang}} data-content-lang="{{.}}"{{end}}>
+<html lang="{{.Language}}"{{with .Assets}} data-root="{{.}}"{{end}}{{with .ContentLang}} data-content-lang="{{.}}"{{end}}{{with .Translations}} data-translations="{{.}}"{{end}}>
 <head>
 <!-- Template: wird von build-site (backend/cmd/build-site) mit den Werten
      aus <instance>/instance.json gerendert, nicht direkt ausliefern. -->
@@ -193,6 +193,7 @@
 <link rel="modulepreload" href="{{.Assets}}js/lib/saved-list.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/search.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/site-path.js">
+<link rel="modulepreload" href="{{.Assets}}js/lib/translations.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/week.js">
 <link rel="modulepreload" href="{{.Assets}}js/paging.js">
 <link rel="modulepreload" href="{{.Assets}}js/router.js">
