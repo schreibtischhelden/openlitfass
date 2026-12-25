@@ -1,7 +1,7 @@
 // Unit tests for lib/hours.js. Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hoursOn, hoursRuleOn, hoursStatus } from "./hours.js";
+import { hoursOn, hoursRuleOn, hoursStatus, hoursToday } from "./hours.js";
 
 const h = (hour, minute = 0) => hour * 60 + minute;
 const span = (start, end) => ({ start: h(start), end: h(end) });
@@ -58,4 +58,24 @@ test("hoursStatus leaves the rules unchanged", () => {
   const before = structuredClone(rules);
   assert.equal(hoursStatus(rules, wed(12), NONE).change.minute, h(18));
   assert.deepEqual(rules, before);
+});
+
+const night = [{ times: [span(18, 26)] }];
+for (const [name, rules, now, want] of [
+  ["open", daily, wed(12), { state: "open", minute: h(18) }],
+  ["not open yet", daily, wed(9), { state: "later", minute: h(10) }],
+  ["closed again", daily, wed(18), { state: "over" }],
+  ["a break at noon", [{ times: [span(10, 12), span(14, 18)] }], wed(13), { state: "later", minute: h(14) }],
+  ["closed all day", [{ days: [3], times: [span(10, 18)] }], wed(12), { state: "closed" }],
+  ["always closed", [], wed(12), { state: "closed" }],
+  ["always open", [{}], wed(12), { state: "open" }],
+  ["past midnight, in the evening", night, wed(20), { state: "open", minute: h(2) }],
+  ["past midnight, after it", night, wed(1), { state: "open", minute: h(2) }],
+  ["unknown today", [{ unknown: true }], wed(12), null]
+]) {
+  test(`hoursToday: ${name}`, () => assert.deepEqual(hoursToday(rules, now, NONE), want));
+}
+
+test("hoursToday: a holiday counts", () => {
+  assert.deepEqual(hoursToday([...daily, { ph: true, off: true }], wed(12), new Set(["2026-12-23"])), { state: "closed" });
 });
