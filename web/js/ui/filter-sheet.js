@@ -1,6 +1,7 @@
 /* openLitfass – where the filter panel is
    In the sidebar next to the list from 64rem on, in narrower windows in a
-   sheet at the bottom that the filter button opens. There is one panel; it
+   sheet at the bottom that the filter button opens, and so in a week, which
+   needs the width of the sidebar for its columns. There is one panel; it
    moves, so its state and its events stay. */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
@@ -8,7 +9,9 @@ import { html, setHtml } from "../lib/html.js";
 import { el } from "../state.js";
 import { moveLostFocus } from "./focus.js";
 
-const hasSidebar = window.matchMedia("(width >= 64rem)");
+const sidebarFits = window.matchMedia("(width >= 64rem)");
+let isFolded = false;
+const hasSidebar = () => sidebarFits.matches && !isFolded;
 
 function sheetHtml() {
   const close = t("common.close");
@@ -23,8 +26,8 @@ function sheetHtml() {
 
 function placePanel() {
   closeFilterSheet();
-  const place = hasSidebar.matches ? el.filterSidebar : /** @type {Element} */ (el.filterSheet.querySelector(".filter-sheet__body"));
-  moveLostFocus(() => place.append(el.filterPanel), () => (hasSidebar.matches ? el.filterPanel.querySelector("button") : el.filterToggle));
+  const place = hasSidebar() ? el.filterSidebar : /** @type {Element} */ (el.filterSheet.querySelector(".filter-sheet__body"));
+  moveLostFocus(() => place.append(el.filterPanel), () => (hasSidebar() ? el.filterPanel.querySelector("button") : el.filterToggle));
 }
 
 /** Builds the sheet and the head of the sidebar, and puts the panel in its place. */
@@ -43,7 +46,19 @@ export function buildFilterSheet() {
   el.filterSidebar.prepend(head);
 
   placePanel();
-  hasSidebar.addEventListener("change", placePanel);
+  sidebarFits.addEventListener("change", placePanel);
+}
+
+/**
+ * Folds the sidebar to the filter button, or brings it back.
+ *
+ * @param {boolean} folded
+ */
+export function foldSidebar(folded) {
+  if (folded === isFolded) return;
+  isFolded = folded;
+  document.body.classList.toggle("has-folded-filters", folded);
+  placePanel();
 }
 
 /** Opens the sheet; the browser keeps the focus in it and closes it on Escape. */
