@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------
    openLitfass – shared by the app, the static pages, the embed and the
    legal pages of instances (which link only this file, so keep its name).
-   Load order: tokens, theme, style, toolbar, list, views, detail.
+   Load order: tokens, theme, style, toolbar, filters, list, views, detail.
    --------------------------------------------------------- */
 :root {
   --header-h: 3.5rem;
@@ -226,10 +226,13 @@ button { font: inherit; }
 
 
 /* ---------- Content ---------- */
+/* Around the content of the app; filters.css puts the sidebar next to it. */
+.frame { flex: 1; display: flex; flex-direction: column; }
 .content {
   flex: 1;
   padding: var(--space-4);
   padding-bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + var(--space-4));
+  min-width: 0;
   max-width: var(--container);
   width: 100%;
   margin: 0 auto;

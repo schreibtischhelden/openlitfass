@@ -1,7 +1,7 @@
 {
   "common.close": "Close",
   "common.cancel": "Cancel",
-  "common.reset": "reset",
+  "common.reset": "Reset",
   "common.remove": "remove",
   "common.newTab": "(opens an external site in a new tab)",
   "common.linkCopied": "Link copied",
@@ -38,6 +38,10 @@
   "filter.label": "Filter",
   "filter.active": "Active filters",
   "filter.reset": "Reset filters",
+  "filter.show.one": "Show {count} event",
+  "filter.show.other": "Show {count} events",
+  "filter.more": "More",
+  "filter.subcategories": "Sub-categories of {name}",
 
   "attribute.free": "Free",
   "attribute.family": "Family and children",
@@ -256,8 +260,6 @@
   "backend.filter.near": "Nearby",
   "backend.filter.categories": "Categories",
   "backend.filter.attributes": "Features",
-  "backend.filter.calendar": "Calendar",
-  "backend.filter.subscribe": "Subscribe to events",
 
   "backend.noscript.text": "The interactive calendar needs JavaScript",
   "backend.noscript.list": "All events as a plain list",

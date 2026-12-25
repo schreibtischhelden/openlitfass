@@ -67,7 +67,7 @@ export const el = /** @type {AppElements} */ ({});
 /** Looks up the fixed elements of index.html. */
 export function bindElements() {
   for (const id of ["searchToggle", "searchBar", "searchInput", "toolbar", "categoryMenu", "dateNav", "quickFilters",
-    "filterPanel", "main", "viewList", "viewDetail", "viewAbout", "viewPlaces", "viewPlace",
+    "filterPanel", "filterSidebar", "activeFilters", "main", "viewList", "viewDetail", "viewAbout", "viewPlaces", "viewPlace",
     "navPlaces", "listHeading", "resultCount", "savedCount", "appNav"]) {
     /** @type {Record<string, HTMLElement>} */ (/** @type {unknown} */ (el))[id] = $(id);
   }
