@@ -57,7 +57,7 @@ func TestBuildEmbed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := readFile(t, filepath.Join(out, EmbedFile))
+	page := plainNames(readFile(t, filepath.Join(out, EmbedFile)))
 	for _, want := range []string{
 		`<title>Termine – Testkiez</title>`,
 		`<meta name="robots" content="noindex">`,
@@ -186,7 +186,7 @@ func TestBuildEmbedSubscribeLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := readFile(t, filepath.Join(out, EmbedFile))
+	page := plainNames(readFile(t, filepath.Join(out, EmbedFile)))
 	m := regexp.MustCompile(`<a class="embed-subscribe" id="embedSubscribe" href="([^"]*)" data-kategorien="([^"]*)" data-orte="([^"]*)" data-filtered-label="Diese Termine abonnieren">Alle Termine abonnieren</a>`).FindStringSubmatch(page)
 	if m == nil {
 		t.Fatalf("embed.html lacks the subscribe link")
@@ -223,7 +223,7 @@ func TestBuildEmbedWithoutFeedsHasNoSubscribeLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if page := readFile(t, filepath.Join(out, EmbedFile)); strings.Contains(page, "embedSubscribe") {
+	if page := plainNames(readFile(t, filepath.Join(out, EmbedFile))); strings.Contains(page, "embedSubscribe") {
 		t.Errorf("embed.html offers a subscribe link without feeds")
 	}
 }
@@ -245,7 +245,7 @@ func TestBuildEmbedInstanceTimezone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if page := readFile(t, filepath.Join(out, EmbedFile)); !strings.Contains(page, `data-timezone="America/New_York"`) {
+	if page := plainNames(readFile(t, filepath.Join(out, EmbedFile))); !strings.Contains(page, `data-timezone="America/New_York"`) {
 		t.Errorf("embed.html lacks the instance time zone:\n%s", page)
 	}
 }

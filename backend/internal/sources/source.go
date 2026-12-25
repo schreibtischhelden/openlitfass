@@ -48,6 +48,11 @@ type Run struct {
 	// Hours are the places and holidays for events over several days; nil:
 	// only the hours of the event and the source are known.
 	Hours *HoursBook
+	// Languages are the further languages the site offers: only their
+	// "translations" are fetched.
+	Languages []string
+	// Translations, when set, receives the languages that failed.
+	Translations *TranslationLog
 }
 
 // logger is r.Log, or a logger that drops everything.
@@ -105,6 +110,8 @@ func Load(sourcesDir string, l *slog.Logger) (config.Loaded, Unloaded) {
 //     Sources that pace their requests (requestDelaySeconds) get a limit
 //     per request instead and are returned last, after the inbox, so they
 //     only use time the other sources didn't need.
+//   - withTranslations: the texts in the further languages of the site, a
+//     failed language does not fail the source (translations.go)
 //   - withPanicRecovery: a panic inside one source becomes a logged error
 //     for that source instead of crashing the process and losing every
 //     other source's already-fetched results (safety.go)
@@ -163,6 +170,15 @@ func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source 
 				timeout = 0
 			}
 		}
+		if translations := translationsOf(c, run, timeout); len(translations) > 0 {
+			// Each language has the time limit of the source for itself, so a
+			// slow one takes nothing from the source.
+			if timeout > 0 {
+				src = withTimeout(src, timeout)
+				timeout = 0
+			}
+			src = withTranslations(src, translations, time.Duration(c.RequestDelaySeconds)*time.Second, run)
+		}
 		if c.Mapping != nil && c.Mapping.Price.MixesKinds() {
 			l.Warn("price maps amountPath and advancePath/doorPath, using only the advance and door prices", slog.String("source", c.Name))
 		}
@@ -186,7 +202,7 @@ func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source 
 		lane := laneKey(c.URL)
 		wrapped := withHostTimeouts(hardenWithin(withLimits(withCommonFilters(src, c, clk, l), run.MaxEvents, l), timeout, l), lane, timedOut)
 		if c.Path != "" {
-			wrapped = withStatusTracking(wrapped, c.Path, run.Status, l)
+			wrapped = withStatusTracking(wrapped, c.Path, run.Status, run.Translations, l)
 		}
 		wrapped = withLane(wrapped, lane)
 		if isPaced {

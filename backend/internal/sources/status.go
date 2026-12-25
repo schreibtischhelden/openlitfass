@@ -22,15 +22,16 @@ import (
 // after common filters, timeout and panic recovery have all had a chance to
 // run - a timeout or a recovered panic is exactly the kind of failure this
 // is meant to surface.
-func withStatusTracking(inner Source, path string, statuses *StatusLog, l *slog.Logger) Source {
-	return &statusTrackingSource{inner: inner, path: path, statuses: statuses, log: logging.OrDiscard(l)}
+func withStatusTracking(inner Source, path string, statuses *StatusLog, translations *TranslationLog, l *slog.Logger) Source {
+	return &statusTrackingSource{inner: inner, path: path, statuses: statuses, translations: translations, log: logging.OrDiscard(l)}
 }
 
 type statusTrackingSource struct {
-	inner    Source
-	path     string
-	statuses *StatusLog
-	log      *slog.Logger
+	inner        Source
+	path         string
+	statuses     *StatusLog
+	translations *TranslationLog
+	log          *slog.Logger
 }
 
 func (s *statusTrackingSource) Name() string { return s.inner.Name() }
@@ -42,7 +43,7 @@ func (s *statusTrackingSource) Fetch(ctx context.Context) ([]model.Event, error)
 		// about the source, so its file stays as it is.
 		return events, err
 	}
-	st, recordErr := config.RecordAttempt(s.path, err)
+	st, recordErr := config.RecordAttempt(s.path, err, s.translations.errorsOf(s.Name()))
 	if recordErr == nil {
 		s.statuses.record(s.path, st)
 	} else {

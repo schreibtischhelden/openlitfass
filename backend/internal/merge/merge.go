@@ -7,6 +7,7 @@ package merge
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -175,6 +176,7 @@ func hasInbox(e model.Event) bool {
 // source wins: better to warn than to send people to an event that
 // doesn't happen.
 func fillGaps(m *model.Event, e model.Event) {
+	fillTranslations(m, e)
 	if m.Description == "" {
 		m.Description = e.Description
 	}
@@ -215,6 +217,32 @@ func fillGaps(m *model.Event, e model.Event) {
 	m.Postponed = m.Postponed || e.Postponed
 	m.SoldOut = m.SoldOut || e.SoldOut
 	m.Imported = m.Imported && e.Imported
+}
+
+// fillTranslations gives m the translations of e it lacks. Call it before the
+// gaps of m are filled: a description m takes from e brings its translation.
+func fillTranslations(m *model.Event, e model.Event) {
+	if len(e.Translations) == 0 {
+		return
+	}
+	all := maps.Clone(m.Translations) // copies of an event share the map
+	if all == nil {
+		all = map[string]model.Translation{}
+	}
+	for lang, t := range e.Translations {
+		have, ok := all[lang]
+		switch {
+		case !ok:
+			if m.URL != "" && m.URL != e.URL {
+				t.URL = "" // the link stays that of m
+			}
+			all[lang] = t
+		case have.Description == "" && m.Description == "":
+			have.Description = t.Description
+			all[lang] = have
+		}
+	}
+	m.Translations = all
 }
 
 // Dedupe merges events sharing the same (source name, source id), keeping

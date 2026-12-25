@@ -9,9 +9,12 @@ import vm from "node:vm";
 const source = fs.readFileSync(path.join(import.meta.dirname, "..", "sw.js"), "utf8");
 const base = "https://example.org/kiez/";
 
+// An answer of the network with this HTML.
+const pageOf = (html = "") => ({ ok: true, redirected: false, clone: () => ({ text: async () => html }) });
+
 // Dispatches a GET to the worker whose cache holds `entries` (URL → response)
 // and reports the answer, the fetched requests and the renewed cache entries.
-async function dispatch(url, { code = source, mode = "navigate", entries = {}, network = async () => ({ ok: true, redirected: false }) } = {}) {
+async function dispatch(url, { code = source, mode = "navigate", entries = {}, network = async () => pageOf() } = {}) {
   const fetched = [];
   const stored = [];
   const listeners = {};
@@ -67,6 +70,22 @@ test("a navigation to another index.html is not answered with the start page", a
   assert.deepEqual(fetched, [base + "termine/index.html"]);
   assert.deepEqual(stored, []);
 });
+
+for (const [build, html, kept] of [
+  ["its own build", '<link href="css/style.0123456789.css">', [base]],
+  ["a newer build", '<link href="css/style.9876543210.css">', []]
+]) {
+  test(`the renewal of the start page keeps a page of ${build} only if its files are precached`, async () => {
+    // Arrange
+    const code = source.replace('"css/style.css"', '"css/style.0123456789.css"');
+
+    // Act
+    const { stored } = await dispatch(base, { code, entries: { [base]: startPage }, network: async () => pageOf(html) });
+
+    // Assert
+    assert.deepEqual(stored, kept);
+  });
+}
 
 test("a redirected response is never served for a navigation", async () => {
   // Act

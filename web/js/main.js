@@ -15,6 +15,7 @@ import { bindFilters, openSearchFromAddress, refreshSavedView, refreshShownList 
 import { t } from "./i18n.js";
 import { relativeTime } from "./lib/format.js";
 import { siteUnderRoot } from "./lib/site-path.js";
+import { translate } from "./lib/translations.js";
 import { bindPaging } from "./paging.js";
 import { route } from "./router.js";
 import { bindElements, el, saved, state, todayISO } from "./state.js";
@@ -43,12 +44,15 @@ const LOADING_DELAY_MS = 300;
 // "" or "../" on a page below a language directory, see lib/site-path.js.
 const root = () => document.documentElement.dataset.root || "";
 
-/** @param {PlacesFile} file */
-function setPlaces({ places, types, holidayDates }) {
+/**
+ * @param {PlacesFile} file
+ * @param {TranslationsFile} [translations]
+ */
+function setPlaces({ places, types, holidayDates }, translations) {
   el.navPlaces.hidden = !places?.length;
   if (!places?.length) return;
-  state.places = places;
-  state.placeById = new Map(places.map((place) => [place.id, place]));
+  state.places = translate(places, translations?.places);
+  state.placeById = new Map(state.places.map((place) => [place.id, place]));
   state.placeTypes = types || [];
   state.placeTypeIcons = new Map(state.placeTypes.map((type) => [type.name, type.icon]));
   state.holidays = new Set(holidayDates || []);
@@ -67,11 +71,14 @@ function setCategories(categories) {
   }
 }
 
-/** @param {EventsFile} file */
-function setEvents({ events, generatedAt }) {
+/**
+ * @param {EventsFile} file
+ * @param {TranslationsFile} [translations]
+ */
+function setEvents({ events, generatedAt }, translations) {
   const startOf = (/** @type {CalendarEvent} */ ev) => ev.date + (ev.startTime || "");
   state.generatedAt = generatedAt ? new Date(generatedAt) : null;
-  state.events = [...(events || [])].sort((a, b) => startOf(a).localeCompare(startOf(b)));
+  state.events = [...translate(events || [], translations?.events)].sort((a, b) => startOf(a).localeCompare(startOf(b)));
   state.byId = new Map(state.events.map((ev) => [ev.id, ev]));
   // Merged events keep their former ids: old links and stars stay valid.
   for (const ev of state.events) {
@@ -82,17 +89,19 @@ function setEvents({ events, generatedAt }) {
 
 // Without events the app cannot start, everything else may be missing.
 async function loadData() {
-  const [events, categories, sources, site, places] = await data;
+  const [events, categories, sources, site, places, translated] = await data;
+  // Without them the content stays in the language of the instance.
+  const translations = translated.status === "fulfilled" ? translated.value ?? undefined : undefined;
   // 404: the instance has none. Otherwise the entry in the navigation stays and
   // leads to a message.
   state.placesFailed = places.status === "rejected" && places.reason.cause !== 404;
-  if (!state.placesFailed) setPlaces(places.status === "fulfilled" ? places.value : {});
+  if (!state.placesFailed) setPlaces(places.status === "fulfilled" ? places.value : {}, translations);
   if (site.status === "fulfilled") state.site = siteUnderRoot(site.value || {}, root());
   if (sources.status === "fulfilled") state.sources = new Map((sources.value.sources || []).map((/** @type {SourceInfo} */ s) => [s.name, s]));
   if (categories.status === "fulfilled") setCategories(categories.value.categories || []);
   else console.warn("categories.json is missing, the category menu stays empty", categories.reason);
   if (events.status === "rejected") throw events.reason;
-  setEvents(events.value);
+  setEvents(events.value, translations);
 }
 
 function bindList() {

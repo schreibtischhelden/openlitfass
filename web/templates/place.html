@@ -8,11 +8,11 @@
         {{if .HoursView}}<li>{{template "icon-clock"}}<div>{{t "hours.label"}}{{range .HoursView}}
           <table class="hours">{{if .Title}}<caption>{{.Title}}</caption>{{end}}{{range .Rows}}<tr><th scope="row">{{.Days}}</th><td>{{.Times}}</td></tr>{{end}}</table>{{end}}
         {{with .OriginOf "hours"}}<small class="place-origin">{{template "origin" .}}</small>{{end}}</div></li>{{end}}
-        {{if .OpeningHours}}<li>{{template "icon-clock"}}<div>{{t "hours.label"}}: {{inContent .OpeningHours}}{{with .OriginOf "openingHours"}}<small class="place-origin">{{template "origin" .}}</small>{{end}}</div></li>{{end}}
-        {{if .Season}}<li>{{template "icon-calendar"}}<div>{{t "place.season"}}: {{inContent .Season}}{{with .OriginOf "season"}}<small class="place-origin">{{template "origin" .}}</small>{{end}}</div></li>{{end}}
+        {{if .OpeningHours}}<li>{{template "icon-clock"}}<div>{{t "hours.label"}}: {{if .Translated "openingHours"}}{{.OpeningHours}}{{else}}{{inContent .OpeningHours}}{{end}}{{with .OriginOf "openingHours"}}<small class="place-origin">{{template "origin" .}}</small>{{end}}</div></li>{{end}}
+        {{if .Season}}<li>{{template "icon-calendar"}}<div>{{t "place.season"}}: {{if .Translated "season"}}{{.Season}}{{else}}{{inContent .Season}}{{end}}{{with .OriginOf "season"}}<small class="place-origin">{{template "origin" .}}</small>{{end}}</div></li>{{end}}
       </ul>
       {{if or .Lat .Lon}}<div class="map-snippet" data-lat="{{.Lat}}" data-lon="{{.Lon}}" data-label="{{.Name}}" hidden></div>{{end}}
-      {{if .Description}}<p class="detail__desc"{{contentLang}}>{{.Description}}</p>{{end}}
+      {{if .Description}}<p class="detail__desc"{{if not (.Translated "description")}}{{contentLang}}{{end}}>{{.Description}}</p>{{end}}
       <div class="btn-row">
         <button type="button" class="btn" id="staticShare" hidden>{{template "icon-share"}} {{t "event.share"}}</button>
         <a class="btn needs-script" href="{{$.Root}}#ort/{{.ID}}">{{t "backend.event.openInCalendar"}}</a>
