@@ -31,7 +31,7 @@ func TestBuildUsesTheResolvedLanguage(t *testing.T) {
 			inst.Config.Language = "" // as in an instance.json without it
 
 			// Act
-			err := Build(inst, webDir, out, tt.opts, fixedNow, nil)
+			err := Build(t.Context(), inst, webDir, out, tt.opts, fixedNow, nil)
 
 			// Assert
 			if err != nil {
@@ -64,7 +64,7 @@ func TestBuildOffersALanguageMenuOnlyWithSeveralLanguages(t *testing.T) {
 			inst, webDir, out := embedInstance(t)
 
 			// Act
-			err := Build(inst, webDir, out, settings.SiteOptions{Language: "de", Languages: tt.languages, StaticPages: true}, fixedNow, nil)
+			err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{Language: "de", Languages: tt.languages, StaticPages: true}, fixedNow, nil)
 
 			// Assert
 			if err != nil {

@@ -30,7 +30,7 @@ func TestMetrics(t *testing.T) {
 	os.WriteFile(filepath.Join(inst.SourcesDir(), "fz.json"), []byte(`{"type":"wcs","status":{"lastSuccess":"2029-12-31T10:00:00Z","lastError":"timeout"}}`), 0o644)
 
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	h := s.Handler()
@@ -83,7 +83,7 @@ func TestMetricsAreNeverOnTheSite(t *testing.T) {
 		// Arrange
 		inst, web := testInstance(t)
 		s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), MetricsAddr: metricsAddr}
-		if err := s.Rebuild(); err != nil {
+		if err := s.Rebuild(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 

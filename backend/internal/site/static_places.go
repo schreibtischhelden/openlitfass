@@ -122,7 +122,7 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 		all = append(all, sp)
 	}
 
-	var r pageRenderer
+	r := b.renderer()
 
 	// List page, grouped by type in the order of types[].
 	var groups []staticPlaceGroup

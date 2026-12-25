@@ -19,9 +19,17 @@ import (
 // SIGKILL, so the process ends on its own terms.
 const shutdownTimeout = 8 * time.Second
 
+// removalBudget is how long removing old builds may go on once the site is
+// closed; what is left then goes at a later start.
+const removalBudget = shutdownTimeout / 4
+
 // oldBuildGrace is how long the previous build stays on disk after a new
 // one went live, for requests still being served from it.
 const oldBuildGrace = 30 * time.Second
+
+// errTasksRunning is what Run returns when a background task ignored the
+// cancellation for the whole shutdownTimeout.
+var errTasksRunning = errors.New("background tasks did not stop in time")
 
 // lifetimeDone is closed when Run has closed the site's listener; never, if
 // Run is not running.
@@ -44,40 +52,39 @@ type listeners struct {
 	serve  sync.WaitGroup
 }
 
-// Run serves on addr until ctx is cancelled. It builds from existing data
-// first (so the site is up within seconds), then fetches right away and
-// every Interval.
+// Run serves on addr until ctx is cancelled. The listeners open first; until
+// the first build is online, the site and /healthz answer 503 while /livez
+// answers 200. It builds from existing data first (so the site is up within
+// seconds), then fetches right away and every Interval.
 //
 // On shutdown, in this order:
-//   - /healthz answers 503, /livez 200; a running fetch is cancelled and
-//     writes nothing (see app.Fetch), and no new one starts;
-//   - for ShutdownDelay the site still accepts and serves requests;
+//   - /healthz answers 503, /livez 200; a running build or fetch is
+//     cancelled (see Rebuild and app.Fetch), and no new one starts;
+//   - for ShutdownDelay the site still accepts and serves requests, unless
+//     there is no build to serve yet;
 //   - the site's listener closes and open requests finish;
 //   - the health and metrics listeners close.
 //
 // Run waits for every goroutine it started and returns within ShutdownDelay
-// plus shutdownTimeout. A listener that fails ends Run without a delay.
+// plus shutdownTimeout. It returns nil after an interrupted build, and an
+// error if open requests or background tasks did not end in time. A listener
+// that fails ends Run without a delay.
 func (s *Server) Run(ctx context.Context, addr string) error {
 	if s.PublicDir == "" {
 		// Not "public": that is build-site's default output, which wipes
 		// its directory on every run.
 		s.PublicDir = s.Instance.Path(".openlitfass-serve")
 	}
-	// work ends with the signal: fetch runs and the update check. lifetime
-	// ends only when the site's listener is closed.
+	// work ends with the signal: builds, fetch runs and the update check.
+	// lifetime ends only when the site's listener is closed.
 	work, stopWork := context.WithCancel(ctx)
 	defer stopWork()
 	lifetime, endLifetime := context.WithCancel(context.WithoutCancel(ctx))
 	defer endLifetime()
 	s.lifetime = lifetime
-	if err := s.Rebuild(); err != nil {
-		s.log().Error("initial build from existing data failed", logging.Err(err))
-	}
 
 	l, err := s.startListeners(ctx, addr)
 	if err != nil {
-		endLifetime()
-		s.tasks.Wait()
 		return err
 	}
 	s.startTasks(work)
@@ -103,6 +110,10 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 // fails in that time ends the wait; its error is returned.
 func (s *Server) delayShutdown(failed <-chan error) error {
 	if s.ShutdownDelay <= 0 {
+		return nil
+	}
+	if s.current.Load() == nil {
+		s.log().Info("no build to serve yet, no shutdown delay")
 		return nil
 	}
 	after := s.after
@@ -138,7 +149,7 @@ func (s *Server) shutdown(l *listeners, endLifetime context.CancelFunc) error {
 	case <-ctx.Done():
 		s.log().Warn("shutdown: background tasks still running, giving up", slog.Duration("timeout", shutdownTimeout))
 		if result == nil {
-			result = ctx.Err()
+			result = errTasksRunning
 		}
 	}
 
@@ -227,13 +238,33 @@ func (l *listeners) start(hs *http.Server, ln net.Listener) {
 	})
 }
 
-// startTasks starts the update check and the fetch loop; both end with ctx.
+// startTasks starts the update check, the first build and, after it, the
+// fetch loop; all end with ctx.
 func (s *Server) startTasks(ctx context.Context) {
 	if update.Enabled(s.log()) {
 		s.tasks.Go(func() { update.Run(ctx, s.log()) })
 	}
-	if s.Interval > 0 {
-		s.tasks.Go(func() { s.fetchLoop(ctx) })
+	// One goroutine for both: two builds never run at the same time.
+	s.tasks.Go(func() {
+		s.firstBuild(ctx)
+		if s.Interval > 0 {
+			s.fetchLoop(ctx)
+		}
+	})
+}
+
+// firstBuild puts the existing data online.
+func (s *Server) firstBuild(ctx context.Context) {
+	if s.afterFirstBuild != nil {
+		defer s.afterFirstBuild()
+	}
+	switch err := s.Rebuild(ctx); {
+	case err == nil:
+		s.log().Info("first build online")
+	case interrupted(ctx, err):
+		s.log().Info("first build interrupted by shutdown, nothing of it is served")
+	default:
+		s.log().Error("initial build from existing data failed", logging.Err(err))
 	}
 }
 

@@ -151,7 +151,7 @@ func TestServerHoldsNoMoreThanMaxConnectionsAndKeepsMetricsReachable(t *testing.
 	// listener.
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), MaxConnections: 2}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	ln := listenLocal(t)

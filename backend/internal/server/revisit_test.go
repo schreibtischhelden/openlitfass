@@ -56,7 +56,7 @@ func ageBuild(t *testing.T, s *Server, name string, mod time.Time) {
 
 func rebuild(t *testing.T, s *Server) {
 	t.Helper()
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }

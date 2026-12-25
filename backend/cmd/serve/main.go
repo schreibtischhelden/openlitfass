@@ -27,13 +27,22 @@
 // (maxConnectionsPerClient) those of one client address while it is crowded. The timeouts and size limits of that port are
 // settings too (OL_HEADER_TIMEOUT, OL_BODY_TIMEOUT, OL_IDLE_TIMEOUT, OL_STALL_TIMEOUT,
 // OL_CROWDED_STALL_TIMEOUT, OL_MIN_RATE_GRACE, OL_MIN_RATE, OL_MAX_HEADER_BYTES) and
-// OL_LOG_CLIENT_IP says how client addresses are logged. On SIGTERM or SIGINT /healthz
-// answers 503, the site keeps serving for -shutdown-delay (OL_SHUTDOWN_DELAY,
-// instance.json shutdownDelaySeconds; default 0), then open requests finish; a second
-// signal ends the process at once. -log-format and -log-level
-// (OL_LOG_FORMAT, OL_LOG_LEVEL, instance.json logFormat and logLevel) set the
-// format and the lowest level of the log on stderr. -interval 0 only serves (data updated elsewhere,
-// e.g. CI).
+// OL_LOG_CLIENT_IP says how client addresses are logged. -log-format and
+// -log-level (OL_LOG_FORMAT, OL_LOG_LEVEL, instance.json logFormat and
+// logLevel) set the format and the lowest level of the log on stderr.
+// -interval 0 only serves (data updated elsewhere, e.g. CI).
+//
+// The ports open before the first build: until it is online, the site and
+// /healthz answer 503 and /livez answers 200. On SIGTERM or SIGINT /healthz
+// answers 503, a running build or fetch is cancelled, the site keeps serving
+// for -shutdown-delay (OL_SHUTDOWN_DELAY, instance.json shutdownDelaySeconds;
+// default 0; not while there is no build to serve), then open requests
+// finish. A second signal ends the process at once.
+//
+// Exit status: 0 after a signal, also if it interrupted a build or a fetch
+// (nothing unfinished is served, and the next start begins anew); 1 if serve
+// cannot run, or if open requests or background tasks do not end within 8 s;
+// 2 for invalid flags or settings.
 package main
 
 import (

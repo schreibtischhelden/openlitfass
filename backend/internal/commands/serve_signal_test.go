@@ -29,7 +29,7 @@ func TestSecondSignalEndsServeAtOnce(t *testing.T) {
 		t.Run(sig.String(), func(t *testing.T) {
 			// Arrange: serve with a delay of a minute, in its own process.
 			child := startServeChild(t)
-			child.await(t, "msg=serving")
+			child.await(t, "first build online")
 
 			// Act: the first signal starts the delay, the second ends it.
 			child.signal(t, sig)

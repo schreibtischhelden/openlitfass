@@ -44,7 +44,7 @@ func TestServeAnswersTheLanguagesOfTheSite(t *testing.T) {
 	inst, webDir := scriptInstance(t)
 	s := &Server{Instance: inst, WebDir: webDir, PublicDir: inst.Path("public"),
 		Options: settings.SiteOptions{Embed: true, Language: "de", Languages: []string{"en"}}}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	h := s.Handler()

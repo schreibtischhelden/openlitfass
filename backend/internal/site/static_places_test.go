@@ -29,7 +29,7 @@ func TestBuildPlaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(root, "out")
-	if err := Build(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
+	if err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 	if pj := readFile(t, filepath.Join(out, "data", "places.json")); !strings.Contains(pj, `"id": "hof"`) {
@@ -90,7 +90,7 @@ func TestBuildPlaceReferences(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = Build(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
+	err = Build(t.Context(), inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -136,7 +136,7 @@ func TestBuildPlaceHours(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = Build(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
+	err = Build(t.Context(), inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -183,7 +183,7 @@ func TestBuildPlaceOrigin(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	err = Build(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
+	err = Build(t.Context(), inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -218,7 +218,7 @@ func TestBuildPlaceHoursUnknownHolidayList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Build(inst, webDir, filepath.Join(root, "out"), settings.SiteOptions{}, fixedNow, nil); err == nil || !strings.Contains(err.Error(), "feiertage") {
+	if err := Build(t.Context(), inst, webDir, filepath.Join(root, "out"), settings.SiteOptions{}, fixedNow, nil); err == nil || !strings.Contains(err.Error(), "feiertage") {
 		t.Errorf("got %v, want an error about the missing day list", err)
 	}
 }
@@ -251,7 +251,7 @@ func TestNavigationEntryForPlaces(t *testing.T) {
 			out := filepath.Join(root, "out")
 
 			// Act
-			err = Build(inst, filepath.Join("..", "..", "..", "web"), out, settings.SiteOptions{}, fixedNow, nil)
+			err = Build(t.Context(), inst, filepath.Join("..", "..", "..", "web"), out, settings.SiteOptions{}, fixedNow, nil)
 
 			// Assert
 			if err != nil {

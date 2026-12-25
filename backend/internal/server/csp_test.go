@@ -56,7 +56,7 @@ func TestServeSendsSecurityHeaders(t *testing.T) {
 	// Arrange
 	inst, webDir := scriptInstance(t)
 	s := &Server{Instance: inst, WebDir: webDir, PublicDir: inst.Path("public")}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	h := s.Handler()
@@ -98,7 +98,7 @@ func TestServePolicyFollowsCustomScript(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &Server{Instance: inst, WebDir: webDir, PublicDir: inst.Path("public")}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -128,7 +128,7 @@ func TestServeAllowsInlineStylesOnlyOnInstancePages(t *testing.T) {
 		}
 	}
 	s := &Server{Instance: inst, WebDir: webDir, PublicDir: inst.Path("public"), Options: settings.SiteOptions{StaticPages: true}}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	h := s.Handler()
@@ -160,7 +160,7 @@ func TestEmbedPageMayBeFramed(t *testing.T) {
 	// Arrange
 	inst, webDir := scriptInstance(t)
 	s := &Server{Instance: inst, WebDir: webDir, PublicDir: inst.Path("public"), Options: settings.SiteOptions{Embed: true}}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	h := s.Handler()

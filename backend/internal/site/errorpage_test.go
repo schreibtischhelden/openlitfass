@@ -39,7 +39,7 @@ func TestBuildErrorPageOfASiteInADirectory(t *testing.T) {
 	inst.Config.BaseURL = "https://example.org/kiez/"
 
 	// Act
-	err := Build(inst, webDir, out, settings.SiteOptions{Language: "de"}, fixedNow, nil)
+	err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{Language: "de"}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -58,7 +58,7 @@ func TestBuildKeepsTheErrorPageOfTheInstance(t *testing.T) {
 	writeFile(t, filepath.Join(inst.SiteDir(), ErrorFile), "own page")
 
 	// Act
-	err := Build(inst, webDir, out, settings.SiteOptions{Language: "de"}, fixedNow, nil)
+	err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{Language: "de"}, fixedNow, nil)
 
 	// Assert
 	if err != nil {

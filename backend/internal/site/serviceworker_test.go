@@ -36,7 +36,7 @@ func buildShell(t *testing.T, instanceJSON string, siteFiles map[string]string, 
 	}
 	out := filepath.Join(root, "out")
 	webDir := filepath.Join("..", "..", "..", "web")
-	if err := Build(inst, webDir, out, settings.SiteOptions{StaticPages: true}, func() time.Time { return now }, nil); err != nil {
+	if err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{StaticPages: true}, func() time.Time { return now }, nil); err != nil {
 		t.Fatal(err)
 	}
 	return out

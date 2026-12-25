@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -17,9 +18,12 @@ import (
 // otherwise a client would keep its old copy.
 //
 // It has to run before precompress, which copies the times to the .gz files.
-func keepModTimes(oldDir, newDir string) error {
+func keepModTimes(ctx context.Context, oldDir, newDir string) error {
 	return filepath.WalkDir(newDir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		rel, err := filepath.Rel(newDir, p)

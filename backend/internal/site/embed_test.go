@@ -51,7 +51,7 @@ func TestBuildEmbed(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := Build(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
+	err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -97,7 +97,7 @@ func TestBuildEmbedOffByDefault(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := Build(inst, webDir, out, settings.SiteOptions{}, fixedNow, nil)
+	err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -113,7 +113,7 @@ func TestBuildEmbedWithSitemapListsNoEventPages(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := Build(inst, webDir, out, settings.SiteOptions{Embed: true, Sitemap: true}, fixedNow, nil)
+	err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{Embed: true, Sitemap: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -138,7 +138,7 @@ func TestBuildEmbedCapsEvents(t *testing.T) {
 	writeFile(t, inst.EventsOutput(), b.String())
 
 	// Act
-	err := Build(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
+	err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -158,7 +158,7 @@ func TestBuildEmbedLaterDays(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := Build(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
+	err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -180,7 +180,7 @@ func TestBuildEmbedSubscribeLink(t *testing.T) {
 	inst, webDir, out := embedInstance(t)
 
 	// Act
-	err := Build(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
+	err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
@@ -239,7 +239,7 @@ func TestBuildEmbedInstanceTimezone(t *testing.T) {
 	}
 
 	// Act
-	err = Build(inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
+	err = Build(t.Context(), inst, webDir, out, settings.SiteOptions{Embed: true}, fixedNow, nil)
 
 	// Assert
 	if err != nil {
