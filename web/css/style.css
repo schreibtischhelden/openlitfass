@@ -10,7 +10,7 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   /* Heights of the bars that stay at the top while scrolling: header and
-     toolbar. js/ui/layout.js sets the real ones. */
+     toolbar. js/ui/layout.js measures the real ones. */
   --hdr: 0px;
   --tb: 0px;
 }
@@ -114,7 +114,9 @@ button { font: inherit; }
   .logo { flex: 0 1 auto; }
 }
 @media (width >= 48rem) and (height >= 31.25rem) {
-  :root { --hdr: calc(var(--header-h) + var(--safe-top)); }
+  /* --header-stuck is the measured height. It counts only here, so a value
+     from a wider window never pushes the bars down in a narrow one. */
+  :root { --hdr: var(--header-stuck, calc(var(--header-h) + var(--safe-top))); }
   .app-header { position: sticky; top: 0; }
 }
 

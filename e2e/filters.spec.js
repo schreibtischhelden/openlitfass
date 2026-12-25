@@ -100,6 +100,55 @@ test.describe('on a phone', () => {
   });
 });
 
+// Both hold back what the app does after a resize, to force an order that the
+// browser takes only now and then.
+test.describe('when the window becomes narrow again', () => {
+  test.use({ viewport: PHONE });
+  const WIDE = { width: 1024, height: 700 };
+  const release = (page) => page.evaluate(() => window.held.splice(0).forEach((run) => run()));
+
+  test('the filter button is in its place before the app has measured again', async ({ page }) => {
+    await page.addInitScript(() => {
+      const later = window.setTimeout.bind(window);
+      window.held = [];
+      window.setTimeout = (run, ...rest) => (window.hold ? window.held.push(run) : later(run, ...rest));
+    });
+    await page.goto('/');
+    const place = await toggle(page).boundingBox();
+    await page.setViewportSize(WIDE);
+    // The app has measured the header, which stays at the top here.
+    const { height } = await page.getByRole('banner').boundingBox();
+    await expect(page.locator('html')).toHaveAttribute('style', new RegExp(`: ${height}px`));
+
+    await page.evaluate(() => { window.hold = true; });
+    await page.setViewportSize(PHONE);
+    expect(await toggle(page).boundingBox()).toEqual(place);
+    await toggle(page).click();
+    await expect(sheet(page)).toBeVisible();
+  });
+
+  test('a sheet opened before the media query reports the change stays open', async ({ page }) => {
+    await page.addInitScript(() => {
+      const listen = MediaQueryList.prototype.addEventListener;
+      window.held = [];
+      MediaQueryList.prototype.addEventListener = function (type, run, options) {
+        listen.call(this, type, (event) => (window.hold ? window.held.push(() => run(event)) : run(event)), options);
+      };
+    });
+    await page.goto('/');
+    await page.setViewportSize(WIDE);
+    await expect(chip(sidebar(page), 'Markt')).toBeVisible();
+
+    await page.evaluate(() => { window.hold = true; });
+    await page.setViewportSize(PHONE);
+    await expect.poll(() => page.evaluate(() => window.held.length)).toBeGreaterThan(0);
+    await toggle(page).click();
+    await expect(chip(sheet(page), 'Markt')).toBeVisible();
+    await release(page);
+    await expect(chip(sheet(page), 'Markt')).toBeVisible();
+  });
+});
+
 test('the sidebar is there from 64rem on, only next to the list', async ({ page }) => {
   await page.setViewportSize({ width: 1023, height: 700 });
   await page.goto('/');

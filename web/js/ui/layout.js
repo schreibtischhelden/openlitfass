@@ -39,7 +39,11 @@ export function coveredHeight() { return stuckHeight(el.header) + stuckHeight(el
 /** Passes the real heights of the bars at the top to the CSS. */
 export function measureSticky() {
   const root = document.documentElement.style;
-  root.setProperty("--hdr", `${stuckHeight(el.header)}px`);
+  // Whether the header stays at the top is up to the CSS, which knows it for a
+  // new width before this function runs again.
+  const header = stuckHeight(el.header);
+  if (header) root.setProperty("--header-stuck", `${header}px`);
+  else root.removeProperty("--header-stuck");
   root.setProperty("--tb", `${stuckHeight(el.toolbar)}px`);
 }
 
