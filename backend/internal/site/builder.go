@@ -13,6 +13,7 @@ import (
 
 	"openlitfass/backend/internal/i18n"
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/langtag"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/places"
 )
@@ -30,6 +31,9 @@ type builder struct {
 	l      *slog.Logger
 	langs  []siteLanguage // every language of the site, the default first
 	lang   siteLanguage   // the one this builder writes
+	// content is the language of the texts of the instance and of the events
+	// that name none.
+	content string
 	// commands are the words of the search field, the same on every page.
 	commands []commandWords
 	// bundled says that the pages load the bundles (bundle.go).
@@ -78,21 +82,27 @@ func (b *builder) parse(paths ...string) (*template.Template, error) {
 		Funcs(template.FuncMap{"numericDate": b.numericDate, "asset": b.asset}).ParseFiles(paths...)
 }
 
-// contentFuncs mark the content of the instance, which is in its own language,
-// on the pages of another interface language (WCAG 3.1.2): contentLang is the
-// attribute for an element with content only, inContent wraps content that
-// shares its element with texts of the page. Both add nothing on the pages of
-// the content language.
+// contentFuncs mark content that is in another language than the page (WCAG
+// 3.1.2): contentLang is the attribute for an element with content only,
+// inContent wraps content that shares its element with texts of the page. Both
+// take the language of the content, without one it is that of the instance.
 func (b *builder) contentFuncs() template.FuncMap {
-	attr := ""
-	if lang := b.contentLanguage(); lang != "" {
-		attr = ` lang="` + template.HTMLEscapeString(lang) + `"`
+	attrOf := func(tags []string) string {
+		lang := b.content
+		if len(tags) > 0 && tags[0] != "" {
+			lang = tags[0]
+		}
+		if langtag.Same(lang, b.lang.Tag) {
+			return ""
+		}
+		return ` lang="` + template.HTMLEscapeString(lang) + `"`
 	}
 	return template.FuncMap{
-		"contentLang": func() template.HTMLAttr {
-			return template.HTMLAttr(attr) //nolint:gosec // the value is escaped above
+		"contentLang": func(tags ...string) template.HTMLAttr {
+			return template.HTMLAttr(attrOf(tags)) //nolint:gosec // the value is escaped above
 		},
-		"inContent": func(s string) any {
+		"inContent": func(s string, tags ...string) any {
+			attr := attrOf(tags)
 			if attr == "" || s == "" {
 				return s
 			}

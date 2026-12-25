@@ -11,40 +11,46 @@ export { extLink };
 
 const classAttr = (/** @type {string | undefined} */ className) => (className ? html` class="${className}"` : "");
 
+const baseOf = (/** @type {string} */ tag) => tag.toLowerCase().split("-")[0];
+
 /**
- * Marks an element whose text comes from the instance with its language, on a
- * page in another interface language (WCAG 3.1.2).
+ * Marks an element whose text is content with its language, on a page in
+ * another one (WCAG 3.1.2).
  *
- * @param {boolean} [isPageLanguage] The text is translated, see isTranslated.
+ * @param {string} [language] See languageOf; without it that of the content of
+ *   the instance.
  * @returns {import("../lib/html.js").Html | ""} The attribute, "" when the
- *   page is in the language of the content.
+ *   page is in the same language.
  */
-export function contentLang(isPageLanguage = false) {
-  const lang = isPageLanguage ? "" : contentTag();
-  return lang ? html` lang="${lang}"` : "";
+export function contentLang(language = contentTag()) {
+  if (!language || baseOf(language) === baseOf(document.documentElement.lang)) return "";
+  return html` lang="${language}"`;
 }
 
 /**
- * The same for text of the instance that shares its element with texts of the
+ * The same for content that shares its element with texts of the
  * page.
  *
  * @template {string | import("../lib/html.js").Html | undefined} T
  * @param {T} content
- * @param {boolean} [isPageLanguage]
+ * @param {string} [language]
  * @returns {T | import("../lib/html.js").Html}
  */
-export function inContent(content, isPageLanguage = false) {
-  const lang = contentLang(isPageLanguage);
+export function inContent(content, language) {
+  const lang = contentLang(language);
   return lang && content ? html`<span${lang}>${content}</span>` : content;
 }
 
 /**
  * Link for an address in a text, see linkify.
  *
- * @param {string} url
- * @returns {import("../lib/html.js").Html}
+ * @param {string} [language] That of the text.
+ * @returns {(url: string) => import("../lib/html.js").Html}
  */
-export function textLink(url) { return extLink(url, url); }
+export function textLink(language) {
+  const isMarked = Boolean(contentLang(language));
+  return (url) => extLink(url, url, undefined, isMarked);
+}
 
 /**
  * Link from the configuration: marked as external when it leaves the site.

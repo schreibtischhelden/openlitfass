@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/days"
+	"openlitfass/backend/internal/langtag"
 	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/openinghours"
@@ -80,6 +81,10 @@ func (b *builder) writePlaces() (*places.File, error) {
 			}
 		}
 	}
+	for i := range pl.Places {
+		// The texts of the places are in the language of the content.
+		delete(pl.Places[i].Translations, langtag.Base(b.content))
+	}
 	public := *pl
 	public.Places = slices.Clone(pl.Places)
 	for i := range public.Places {
@@ -117,10 +122,7 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 	}
 	all := make([]staticPlace, 0, len(pl.Places))
 	for _, p := range pl.Places {
-		var fields translatedFields
-		if b.lang.Prefix != "" {
-			fields = translatePlace(&p, b.lang.Code)
-		}
+		fields := translatePlace(&p, b.lang.Code)
 		sp := staticPlace{Place: p, translatedFields: fields, Page: p.ID + ".html", TypeIcon: icons[p.Type], MapURL: placeMapURL(p)}
 		for _, e := range events {
 			if e.PlaceID == p.ID {

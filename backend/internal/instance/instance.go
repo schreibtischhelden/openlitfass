@@ -31,13 +31,18 @@ type Config struct {
 	// Timezone is the IANA zone all event times are expressed in.
 	// Defaults to model.DefaultTimezone.
 	Timezone string `json:"timezone,omitempty"`
-	// Language is the language of the content and the default interface
-	// language, a BCP 47 tag such as "en" or "de-AT". Defaults to
-	// DefaultLanguage; OL_LANGUAGE and -language override it.
+	// Language is the default interface language, a BCP 47 tag such as "en"
+	// or "de-AT". Defaults to DefaultLanguage; OL_LANGUAGE and -language
+	// override it.
 	Language string `json:"language,omitempty"`
 	// Languages lists further interface languages the site offers, out of
 	// InterfaceLanguages; OL_LANGUAGES and -languages override it.
 	Languages []string `json:"languages,omitempty"`
+	// ContentLanguage is the language of the texts of this instance and of
+	// the events whose source or inbox file names none, a BCP 47 tag.
+	// Defaults to Language; OL_CONTENT_LANGUAGE and -content-language
+	// override it.
+	ContentLanguage string `json:"contentLanguage,omitempty"`
 	// ThemeColor is the <meta name="theme-color"> value and the PWA
 	// manifest's theme/background color. Optional.
 	ThemeColor string `json:"themeColor,omitempty"`

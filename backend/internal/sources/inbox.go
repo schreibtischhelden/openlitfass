@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"openlitfass/backend/internal/days"
+	"openlitfass/backend/internal/langtag"
 	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/strictjson"
@@ -416,6 +417,14 @@ func parseInboxTemplate(data []byte, path string, now time.Time) (model.Event, e
 	if strings.TrimSpace(ev.Title) == "" {
 		return model.Event{}, errors.New(`missing "title"`)
 	}
+	if ev.Language != "" {
+		tag, err := langtag.Parse(ev.Language)
+		if err != nil {
+			return model.Event{}, fmt.Errorf("language: %w, got %q", err, ev.Language)
+		}
+		ev.Language = tag
+	}
+	ev.DescriptionLanguage = "" // set by the merge only
 	// The file name (without extension) is this event's identity: inside the
 	// inbox as it is (Dedupe), in public as inboxID makes it.
 	base := strings.TrimSuffix(filepath.Base(path), ".json")

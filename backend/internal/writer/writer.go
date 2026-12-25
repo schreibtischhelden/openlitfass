@@ -92,6 +92,9 @@ type Options struct {
 	// FailedTranslations are the languages per source that failed this run:
 	// their events keep the translation they have in Previous.
 	FailedTranslations map[string][]string
+	// ContentLanguage is the language of the content of the instance: events
+	// in it are written without one.
+	ContentLanguage string
 	// GeneratedAt is the "generatedAt" stamp of the file; zero means
 	// time.Now().
 	GeneratedAt time.Time
@@ -132,6 +135,8 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 	merge.CleanAliases(events)
 	keepTranslations(events, opts.Previous, opts.FailedTranslations)
 
+	leaveOutLanguage(events, opts.ContentLanguage)
+
 	out := Output{
 		Format:      Format,
 		GeneratedAt: generatedAt(opts.GeneratedAt),
@@ -153,6 +158,15 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	return events, nil
+}
+
+// leaveOutLanguage empties the language of the events in that of the content.
+func leaveOutLanguage(events []model.Event, content string) {
+	for i := range events {
+		if strings.EqualFold(events[i].Language, content) {
+			events[i].Language = ""
+		}
+	}
 }
 
 // assignIDs sets the public id, the source name and the fallback link of the

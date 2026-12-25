@@ -13,6 +13,7 @@ import (
 
 	"openlitfass/backend/internal/config"
 	"openlitfass/backend/internal/httpfetch"
+	"openlitfass/backend/internal/langtag"
 	"openlitfass/backend/internal/logging"
 	"openlitfass/backend/internal/model"
 )
@@ -61,6 +62,10 @@ type remoteEvents struct {
 type remoteSite struct {
 	BaseURL  string `json:"baseUrl"`
 	Timezone string `json:"timezone"`
+	// ContentLanguage, else Language, is the language of the events that name
+	// none.
+	Language        string `json:"language"`
+	ContentLanguage string `json:"contentLanguage"`
 	// placeGeo maps the other instance's place ids to their coordinates,
 	// from its data/places.json (see fetchPlaceGeo).
 	placeGeo map[string][2]float64
@@ -233,6 +238,7 @@ func parseInstanceEvents(body []byte, cfg config.Source, site remoteSite, run Ru
 		e.Categories = mainCategoryFirst(e.Category, e.Categories)
 		e.Price = e.Price.Normalize()
 		convertTimezone(&e, from, run.Clock.Loc)
+		e.Language, e.DescriptionLanguage = firstTag(e.Language, cfg.Language, site.ContentLanguage, site.Language), firstTag(e.DescriptionLanguage)
 		e.Imported = true
 		out = append(out, e)
 	}
@@ -240,6 +246,16 @@ func parseInstanceEvents(body []byte, cfg config.Source, site remoteSite, run Ru
 		run.logger().Info("skipped events the other instance took over from elsewhere", slog.String("source", cfg.Name), slog.Int("count", skipped))
 	}
 	return out, nil
+}
+
+// firstTag is the first of tags that is a language tag, "" without one.
+func firstTag(tags ...string) string {
+	for _, tag := range tags {
+		if tag, err := langtag.Parse(tag); err == nil {
+			return tag
+		}
+	}
+	return ""
 }
 
 // mainCategoryFirst puts main in front of all, so withCommonFilters

@@ -147,6 +147,9 @@ func parseSourceWith(data []byte, lookup func(name string) (Preset, error)) (Sou
 	if err := ValidateAuthEnv(c.AuthEnv, c.URL); err != nil {
 		return c, err
 	}
+	if err := c.checkLanguage(); err != nil {
+		return c, err
+	}
 	if err := c.resolveTranslations(data, presetWith); err != nil {
 		return c, err
 	}

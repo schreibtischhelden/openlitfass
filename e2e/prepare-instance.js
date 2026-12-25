@@ -36,7 +36,7 @@ data.generatedAt = `${date}T05:00:00Z`;
 writeFileSync(file, JSON.stringify(data, null, 2));
 
 // Its texts in either language, as a source with "translations" has them; the
-// site uses those of the language that is not its default.
+// site uses those of the language that is not that of the content.
 for (const language of ['de', 'en']) {
   const events = { [festival.id]: { title: `Summer party (${language})` } };
   writeFileSync(join(out, 'data', `translations.${language}.json`), JSON.stringify({ format: 1, language, events }, null, 2));

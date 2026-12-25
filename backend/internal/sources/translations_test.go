@@ -163,3 +163,24 @@ func TestOnlyLanguagesOfTheSiteAreFetched(t *testing.T) {
 		t.Errorf("translations = %+v", all)
 	}
 }
+
+func TestTheLanguageOfASourceIsNotFetchedAsATranslation(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct{ source, content, want string }{
+		"content language": {"", "de-AT", "en"},
+		"source language":  {"en-GB", "de", "de"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := config.Source{Name: "venue", Type: "rss", Language: tt.source, Translated: map[string]config.Source{"en": {Type: "rss"}, "de": {Type: "rss"}}}
+			run := runAt(liveClock)
+			run.Languages, run.ContentLanguage = []string{"en", "de"}, tt.content
+
+			all := translationsOf(c, run, time.Second)
+
+			if len(all) != 1 || all[0].lang != tt.want {
+				t.Errorf("translations = %+v, want only %s", all, tt.want)
+			}
+		})
+	}
+}

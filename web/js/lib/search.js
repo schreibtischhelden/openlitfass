@@ -3,12 +3,12 @@
    searched text of an event is prepared once, the query once per filter run,
    the names for the suggestions once per data set and day. Also the delay
    with which the list is rebuilt while typing. */
-import { isTranslated } from "./translations.js";
+import { languageOf } from "./translations.js";
 
 /** @typedef {"" | "title" | "location"} SearchField "": anywhere in the event. */
-/** @typedef {{ label: string, count: number, words: Set<string>, id?: string, isTranslated?: boolean }} SuggestionEntry
- *    words: the spellings it is found by; isTranslated: in the language of
- *    the page; id: only for a place with a page. */
+/** @typedef {{ label: string, count: number, words: Set<string>, id?: string, language?: string }} SuggestionEntry
+ *    words: the spellings it is found by; language: that of the label, see
+ *    languageOf; id: only for a place with a page. */
 /** @typedef {{ places: SuggestionEntry[], categories: SuggestionEntry[], titles: SuggestionEntry[] }} SuggestionIndex */
 
 /**
@@ -70,11 +70,11 @@ export function matcher(query, field = "") {
   return (ev) => searchText(ev).includes(q);
 }
 
-/** @param {Map<string, SuggestionEntry>} pool @param {string | undefined} label @param {boolean} [isPageLanguage] */
-function count(pool, label, isPageLanguage = false) {
+/** @param {Map<string, SuggestionEntry>} pool @param {string | undefined} label @param {string} [language] */
+function count(pool, label, language) {
   const key = nameKey(label);
   if (!label || !key) return;
-  const entry = pool.get(key) ?? { label, count: 0, words: new Set(), ...(isPageLanguage && { isTranslated: true }) };
+  const entry = pool.get(key) ?? { label, count: 0, words: new Set(), ...(language !== undefined && { language }) };
   entry.count++;
   entry.words.add(wordsOf(label));
   pool.set(key, entry);
@@ -102,7 +102,7 @@ function placeEntries(events, places) {
   }
   /** @type {Map<string, SuggestionEntry>} */
   const others = new Map();
-  for (const { location } of events) if (!covered.has(nameKey(location?.name))) count(others, location?.name);
+  for (const ev of events) if (!covered.has(nameKey(ev.location?.name))) count(others, ev.location?.name, languageOf(ev));
   return [...pages.values(), ...others.values()];
 }
 
@@ -125,7 +125,7 @@ export function suggestionIndex(events, today, places = [], categoryGroup = new 
   for (const ev of upcoming) {
     count(categories, ev.category);
     count(categories, categoryGroup.get(ev.category));
-    count(titles, ev.title, isTranslated(ev, "title"));
+    count(titles, ev.title, languageOf(ev, "title"));
   }
   return { places: placeEntries(upcoming, places), categories: [...categories.values()], titles: [...titles.values()] };
 }

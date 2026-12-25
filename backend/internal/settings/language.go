@@ -1,38 +1,21 @@
 package settings
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
-	"regexp"
 	"slices"
 	"strings"
 
 	"openlitfass/backend/internal/instance"
+	"openlitfass/backend/internal/langtag"
 )
 
 // Environment variables of the languages of the site.
 const (
-	EnvLanguage  = "OL_LANGUAGE"  // language of the content and default interface language; instance.json language
-	EnvLanguages = "OL_LANGUAGES" // further interface languages, comma-separated; instance.json languages
+	EnvLanguage        = "OL_LANGUAGE"         // default interface language; instance.json language
+	EnvLanguages       = "OL_LANGUAGES"        // further interface languages, comma-separated; instance.json languages
+	EnvContentLanguage = "OL_CONTENT_LANGUAGE" // language of the content; instance.json contentLanguage
 )
-
-// languageTag is the shape of the BCP 47 tags in use: a language of two or
-// three letters, optionally followed by script, region or variants.
-var languageTag = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$`)
-
-func parseLanguage(s string) (string, error) {
-	if s = strings.TrimSpace(s); !languageTag.MatchString(s) {
-		return "", errors.New(`want a language tag such as "en", "de" or "de-AT"`)
-	}
-	return s, nil
-}
-
-// baseLanguage is the primary subtag of a language tag, in lower case.
-func baseLanguage(tag string) string {
-	base, _, _ := strings.Cut(tag, "-")
-	return strings.ToLower(base)
-}
 
 // interfaceLanguages checks a list of further interface languages and joins
 // them with commas, in lower case and in the given order. Only languages with
@@ -73,15 +56,15 @@ func checkedText(r *resolver, name, raw string, parse func(string) (string, erro
 	return &v
 }
 
-// resolveLanguages resolves the language of the site and the further
-// interface languages into s.
+// resolveLanguages resolves the language of the site, the further interface
+// languages and the language of the content into s.
 func resolveLanguages(r *resolver, c instance.Config, f Flags, s *Settings) {
-	var flag, file, flagList, fileList *string
+	var flag, file, flagList, fileList, flagContent, fileContent *string
 	if f.Language != nil {
-		flag = checkedText(r, "-language", *f.Language, parseLanguage)
+		flag = checkedText(r, "-language", *f.Language, langtag.Parse)
 	}
 	if c.Language != "" {
-		file = checkedText(r, "instance.json language", c.Language, parseLanguage)
+		file = checkedText(r, "instance.json language", c.Language, langtag.Parse)
 	}
 	if f.Languages != nil {
 		flagList = checkedText(r, "-languages", *f.Languages, parseInterfaceLanguages)
@@ -93,9 +76,15 @@ func resolveLanguages(r *resolver, c instance.Config, f Flags, s *Settings) {
 			fileList = &v
 		}
 	}
+	if f.ContentLanguage != nil {
+		flagContent = checkedText(r, "-content-language", *f.ContentLanguage, langtag.Parse)
+	}
+	if c.ContentLanguage != "" {
+		fileContent = checkedText(r, "instance.json contentLanguage", c.ContentLanguage, langtag.Parse)
+	}
 	s.Language = resolve(r, layers[string]{
 		flagName: "language", flag: flag,
-		env: EnvLanguage, parse: parseLanguage,
+		env: EnvLanguage, parse: langtag.Parse,
 		key: "language", file: file,
 		def: Setting[string]{Value: instance.DefaultLanguage, Source: "default"},
 	})
@@ -105,7 +94,13 @@ func resolveLanguages(r *resolver, c instance.Config, f Flags, s *Settings) {
 		key: "languages", file: fileList,
 		def: Setting[string]{Value: "", Source: "default"},
 	})
-	if base := baseLanguage(s.Language.Value); slices.Contains(s.languageList(), base) {
+	s.ContentLanguage = resolve(r, layers[string]{
+		flagName: "content-language", flag: flagContent,
+		env: EnvContentLanguage, parse: langtag.Parse,
+		key: "contentLanguage", file: fileContent,
+		def: Setting[string]{Value: s.Language.Value, Source: "language"},
+	})
+	if base := langtag.Base(s.Language.Value); slices.Contains(s.languageList(), base) {
 		r.fail(s.Languages.Source, s.Languages.Value, fmt.Errorf("%q is already the language (%s)", base, s.Language.Source))
 	}
 }
@@ -118,10 +113,16 @@ func (s Settings) languageList() []string {
 	return strings.Split(s.Languages.Value, ",")
 }
 
+// siteLanguages are the interface languages of the site, the default first, as
+// primary subtags.
+func (s Settings) siteLanguages() []string {
+	return append([]string{langtag.Base(s.Language.Value)}, s.languageList()...)
+}
+
 // LogUntranslated warns when there are no interface texts for the language of
 // the site.
 func (s Settings) LogUntranslated(l *slog.Logger) {
-	if !slices.Contains(instance.InterfaceLanguages(), baseLanguage(s.Language.Value)) {
+	if !slices.Contains(instance.InterfaceLanguages(), langtag.Base(s.Language.Value)) {
 		l.Warn("no interface texts for this language, the interface is shown in another one",
 			slog.String("language", s.Language.Value), slog.String("from", s.Language.Source))
 	}
