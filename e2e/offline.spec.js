@@ -15,6 +15,8 @@ async function goOffline(page, context) {
   await expect(page.evaluate(() => fetch('/healthz', { cache: 'no-store' }))).rejects.toThrow();
 }
 
+const FIREFOX = 'Playwright cuts off the page in Firefox, not its service worker, which still gets the latest data';
+
 test('starts offline after one online visit', async ({ page, context }) => {
   await visitOnline(page);
   await goOffline(page, context);
@@ -22,7 +24,14 @@ test('starts offline after one online visit', async ({ page, context }) => {
   await page.reload();
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   await expect(cardHeading(page, EVENTS.sport)).toBeVisible();
-  // In every view, until the page is loaded again.
+});
+
+test('names an older copy in every view, until the page is loaded again', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'firefox', FIREFOX);
+  await visitOnline(page);
+  await goOffline(page, context);
+
+  await page.reload();
   const notice = page.locator('#copyNotice');
   await expect(notice).toContainText(t('list.olderCopy').split('{when}')[0].trim());
   await page.goto('/#gemerkt');
@@ -34,7 +43,8 @@ test('starts offline after one online visit', async ({ page, context }) => {
   await expect(notice).toBeEmpty();
 });
 
-test('without a copy of the events the message names the cause', async ({ page, context }) => {
+test('without a copy of the events the message names the cause', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'firefox', FIREFOX);
   await visitOnline(page);
   await page.evaluate(() => caches.delete('openlitfass-data'));
   await goOffline(page, context);
