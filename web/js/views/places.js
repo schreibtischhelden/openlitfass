@@ -147,7 +147,7 @@ export function choosePlaceType(name) {
 export function bindPlaces() {
   el.viewPlaces.addEventListener("click", (e) => {
     const target = /** @type {Element} */ (e.target);
-    if (target.closest(".place-card")) state.cameFromPlaces = true;
+    if (target.closest(".place-card, .places-map__point")) state.cameFromPlaces = true;
     const chip = /** @type {HTMLElement | null} */ (target.closest("[data-place-type]"));
     if (chip) choosePlaceType(/** @type {string} */ (chip.dataset.placeType));
   });

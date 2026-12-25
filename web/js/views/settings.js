@@ -6,10 +6,12 @@ import { settings } from "../device-settings.js";
 import { t } from "../i18n.js";
 import { sizeText } from "../lib/format.js";
 import { html, setHtml } from "../lib/html.js";
+import { mapSource } from "../lib/map-source.js";
 import { $, el, saved } from "../state.js";
 import { syncSavedCount } from "../ui/cards.js";
 import { createDialog, openDialog } from "../ui/dialog.js";
 import { languageVersions, switchLanguage, versionAddress } from "../ui/language-menu.js";
+import { mapsMode } from "../ui/map.js";
 import { syncThemeToggle } from "../ui/theme.js";
 import { toast } from "../ui/toast.js";
 
@@ -77,6 +79,11 @@ function storageHtml() {
   return entries.length ? html`<ul class="source-list local-data">${entries}</ul>` : html`<p>${t("storage.none")}</p>`;
 }
 
+function mapsHint() {
+  const source = mapSource();
+  return source?.isOwn ? t("settings.mapsHintOwn") : t("settings.mapsHint", { host: source?.host ?? "" });
+}
+
 /** @returns {import("../lib/html.js").Html} The section; syncSettings fills in the choices. */
 export function settingsHtml() {
   return html`<section class="settings" id="settingsSection" aria-labelledby="settingsHeading">
@@ -85,8 +92,8 @@ export function settingsHtml() {
     ${languageHtml()}
     ${settingHtml("theme", t("settings.theme"))}
     <details class="disclosure"><summary>${t("settings.external")}</summary>
-      <p>${t("settings.externalIntro")}</p>
-      ${settingHtml("maps", t("settings.maps"), t("settings.mapsHint"))}
+      <p>${mapSource()?.isOwn ? t("settings.externalIntroImages") : t("settings.externalIntro")}</p>
+      ${settingHtml("maps", t("settings.maps"), mapsHint())}
       ${settingHtml("images", t("settings.images"), t("settings.imagesHint"))}</details>
     <details class="disclosure"><summary>${t("storage.heading")}</summary>
       <p>${t("settings.intro")}</p>
@@ -104,7 +111,8 @@ export function syncSettings() {
   $("settingsReadOnly").hidden = !settings.readOnly;
   for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (el.viewAbout.querySelectorAll("[data-setting] input"))) {
     const group = /** @type {HTMLElement} */ (input.closest("[data-setting]"));
-    const isChosen = input.value === settings.get(/** @type {Setting} */ (group.dataset.setting));
+    const name = /** @type {Setting} */ (group.dataset.setting);
+    const isChosen = input.value === (name === "maps" ? mapsMode() : settings.get(name));
     input.checked = isChosen;
     input.disabled = settings.readOnly;
     /** @type {Element} */ (input.closest(".chip")).classList.toggle("is-active", isChosen);

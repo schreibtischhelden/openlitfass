@@ -151,7 +151,7 @@ test.describe('maps and images', () => {
   test('the map takes over the focus of its button', async ({ page }) => {
     await openMarket(page);
     await activate(button(page, t('map.load')));
-    await expect(page.getByRole('img', { name: new RegExp(`^${t('map.label')}`) })).toBeFocused();
+    await expect(page.getByRole('application', { name: new RegExp(`^${t('map.label')}`) })).toBeFocused();
   });
 
   test('the image takes over the focus of its button', async ({ page }) => {

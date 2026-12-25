@@ -43,15 +43,19 @@
 <link rel="modulepreload" href="{{.Assets}}js/i18n.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/theme.js">
 {{if or .Event .Place}}<link rel="modulepreload" href="{{.Assets}}js/icons.js">
+<link rel="modulepreload" href="{{.Assets}}js/lib/distance.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/html.js">
+<link rel="modulepreload" href="{{.Assets}}js/lib/map-source.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/map-tiles.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/focus.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/image.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/links.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/map.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/map-view.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/share-button.js">
 {{end}}{{end}}{{/* The texts these scripts use (i18n.test.js checks the list), see index.html. */}}
 <script type="application/json" id="texts" data-locale="{{textsLocale}}">{{texts "common." "image." "map." "theme."}}</script>
+{{if or .Event .Place}}<script type="application/json" id="map">{{.Map}}</script>{{end}}
 {{/* One bundle with what the three scripts below import (bundle.go). */}}
 {{if .Bundled}}<script type="module" src="{{.Assets}}{{asset "js/static.bundle.js"}}"></script>
 {{else}}<script type="module" src="{{.Assets}}js/static-frame.js"></script>
