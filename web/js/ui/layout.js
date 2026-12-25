@@ -1,34 +1,32 @@
 /* openLitfass – columns, sticky offsets and scrolling of the list */
 import { minutesOfDay } from "../lib/dates.js";
+import { columnLayout, isWeek } from "../lib/week.js";
 import { el, instanceNow, state } from "../state.js";
 import { settleNavigation } from "./navigation.js";
 
-// Several days next to each other from 80rem on, as many as fit with COLUMN_MIN
-// px each and at most as many as there are days. More days go into the next
-// row. The columns get wider than the rest of the page (up to WIDE_MAX): to
-// both sides, or next to the sidebar only to the right.
 const columnsFit = window.matchMedia("(width >= 80rem)");
-const COLUMN_MIN = 260;
-const COLUMN_GAP = 16;
-const WIDE_MAX = 1960;
-let shownDays = 1;
+const COLUMN_GAP = 12; // --space-3
+const PAGE_PADDING = 16; // --space-4
+let shownDays = 0;
 
-/** @param {number} [days] Days in the list; without it as before. */
+/** @returns {boolean} Whether the window has room for days next to each other. */
+export function hasColumns() { return columnsFit.matches; }
+
+/** @param {number} [days] Days next to each other, 0 for a list; without it as before. */
 export function updateColumns(days = shownDays) {
   shownDays = days;
-  const pageWidth = document.documentElement.clientWidth;
-  const widest = Math.min(pageWidth, WIDE_MAX) - 2 * COLUMN_GAP;
-  // Not of the view: that moves while it slides.
-  const listLeft = el.main.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(el.main).paddingLeft);
-  const hasSidebar = el.filterSidebar.getClientRects().length > 0;
-  const start = hasSidebar ? listLeft : (pageWidth - widest) / 2;
-  const available = Math.min(widest, pageWidth - COLUMN_GAP - start);
-  const fitting = columnsFit.matches ? Math.floor((available + COLUMN_GAP) / (COLUMN_MIN + COLUMN_GAP)) : 1;
-  const columns = Math.max(1, Math.min(days, fitting));
-  el.groups.classList.toggle("is-columns", columns > 1);
+  el.groups.classList.toggle("is-columns", days > 0);
+  el.groups.classList.toggle("is-week", isWeek(days));
+  if (!days) return;
+  const root = document.documentElement;
+  const { columns, width } = columnLayout(days, {
+    page: root.clientWidth - 2 * PAGE_PADDING,
+    content: el.viewList.clientWidth,
+    gap: COLUMN_GAP,
+    rem: Number.parseFloat(getComputedStyle(root).fontSize)
+  });
   el.groups.style.setProperty("--cols", String(columns));
-  el.groups.style.setProperty("--cols-start", `${start - listLeft}px`);
-  el.groups.style.setProperty("--cols-width", `${available}px`);
+  el.groups.style.setProperty("--cols-width", `${width}px`);
 }
 
 // The CSS decides by the size of the window what stays at the top.
@@ -48,9 +46,11 @@ export function measureSticky() {
 /**
  * Scrolls to the first event that starts now or later. What has started today
  * (running and all-day events, too) is above it; when nothing starts any more
- * today, it is the first event of a later day.
+ * today, it is the first event of a later day. A week starts at the top: its
+ * days begin next to each other, and today leaves out what has ended first.
  */
 export function scrollToNow() {
+  if (isWeek(shownDays)) { scrollToTop(); return; }
   const cards = [.../** @type {NodeListOf<HTMLElement>} */ (el.groups.querySelectorAll(".event-card"))];
   const current = minutesOfDay(instanceNow());
   const target = cards.find((card) => !("start" in card.dataset) || Number(card.dataset.start) >= current);

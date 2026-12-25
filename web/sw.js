@@ -52,6 +52,7 @@ const SHELL = [
   "js/lib/saved-list.js",
   "js/lib/search.js",
   "js/lib/site-path.js",
+  "js/lib/week.js",
   "js/main.js",
   "js/paging.js",
   "js/router.js",
