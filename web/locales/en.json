@@ -115,7 +115,7 @@
   "list.moreOfDay.other": "+ {count} more",
   "list.emptyDay": "No events",
   "list.loading": "Loading events …",
-  "list.olderCopy": "The latest events could not be loaded. This is a saved copy, updated {when}.",
+  "list.olderCopy": "The latest events could not be loaded. This is a saved copy (updated {when}).",
   "list.olderCopyUndated": "The latest events could not be loaded. This is a saved copy.",
   "list.showEvents": "Show current events",
   "list.showNext": "Show next events",

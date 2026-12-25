@@ -115,7 +115,7 @@
   "list.moreOfDay.other": "+ {count} weitere",
   "list.emptyDay": "Keine Termine",
   "list.loading": "Termine werden geladen …",
-  "list.olderCopy": "Die neuesten Termine konnten nicht geladen werden. Das hier ist eine gespeicherte Kopie, aktualisiert {when}.",
+  "list.olderCopy": "Die neuesten Termine konnten nicht geladen werden. Das hier ist eine gespeicherte Kopie (aktualisiert {when}).",
   "list.olderCopyUndated": "Die neuesten Termine konnten nicht geladen werden. Das hier ist eine gespeicherte Kopie.",
   "list.showEvents": "Aktuelle Termine ansehen",
   "list.showNext": "Nächste Termine zeigen",

@@ -47,7 +47,8 @@ function renderResultCount(events, noCoords, message) {
   if (!isSearch && !message) parts.push(count);
   if (cancelled) parts.push(t("list.cancelledCount", { count: cancelled }));
   if (isSearch) parts.push(t("search.allDays"));
-  if (isLater) parts.push(linkButton("backToToday", t("period.backToToday")));
+  // The message may offer the same way back.
+  if (isLater && message?.action?.id !== "emptyToday") parts.push(linkButton("backToToday", t("period.backToToday")));
   if (noCoords) parts.push(t("near.hidden", { count: noCoords }), linkButton("nearOff", t("near.off")));
   // Screen readers read the count again whenever it is written.
   const line = html`${spoken ? html`<span class="sr-only">${spoken}${parts.length ? " · " : ""}</span>` : ""}${joinHtml(parts, " · ")}`;

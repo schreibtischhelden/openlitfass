@@ -39,6 +39,7 @@ test.describe('the list', () => {
     await page.goto(`/#tag/${day(200)}`);
 
     await expect(hint(page)).toHaveText(t('list.emptyLateHint'));
+    await expect(page.locator('#backToToday')).toHaveCount(0);
     await action(page, t('list.showToday')).click();
 
     await expect(cardHeading(page, EVENTS.market)).toBeVisible();
@@ -216,6 +217,7 @@ test.describe('data that does not load', () => {
     await expect(title(page)).toHaveText(t('common.loadError'));
     await expect(status(page)).toHaveText(t('common.loadError'));
     await expect(message(page)).toBeInViewport();
+    await expect(page.locator('#toolbar')).toBeHidden();
     await page.unroute('**/data/events.json');
     await action(page, t('common.retry')).click();
 

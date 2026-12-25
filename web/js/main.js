@@ -226,6 +226,8 @@ bindReload();
 registerWorker();
 start().catch((err) => {
   console.error(err);
+  // Still empty: it is built after the events have loaded.
+  el.toolbar.hidden = true;
   showStartMessage({
     title: t("common.loadError"),
     hint: navigator.onLine ? t("common.loadErrorHint") : t("common.loadErrorOffline"),
