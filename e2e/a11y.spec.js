@@ -1,8 +1,8 @@
 import { expect, test, t } from './fixtures.js';
 
-test('the focused date picker has a visible outline', async ({ page }) => {
+test('the focused date box has a visible outline', async ({ page }) => {
   await page.goto('/');
-  const label = page.locator('.date-label');
+  const label = page.locator('.date-box');
   await expect(label).toHaveCSS('outline-style', 'none');
 
   await page.getByLabel(t('period.pickDate')).focus();
