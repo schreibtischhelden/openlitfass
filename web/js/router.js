@@ -4,7 +4,7 @@ import { t } from "./i18n.js";
 import { DEFAULT_DAYS, periodStart } from "./lib/dates.js";
 import { longDate } from "./lib/format.js";
 import { decodeHash, parseRoute } from "./lib/route.js";
-import { el, pageTitle, state } from "./state.js";
+import { $, el, pageTitle, state } from "./state.js";
 import { closeFilterSheet } from "./ui/filter-sheet.js";
 import { focusShown, focusText } from "./ui/focus.js";
 import { measureSticky, scrollToNow, scrollToTop } from "./ui/layout.js";
@@ -14,10 +14,9 @@ import { renderAbout } from "./views/about.js";
 import { renderDetail } from "./views/detail.js";
 import { renderPlace } from "./views/place.js";
 import { renderPlaces } from "./views/places.js";
-import { renderSettings } from "./views/settings.js";
 
 /** @typedef {import("./lib/route.js").View} View */
-/** @typedef {"viewList" | "viewDetail" | "viewPlaces" | "viewPlace" | "viewAbout" | "viewSettings"} ViewElement */
+/** @typedef {"viewList" | "viewDetail" | "viewPlaces" | "viewPlace" | "viewAbout"} ViewElement */
 
 // Only for their views, so exists() has found the event or place.
 const shownEvent = () => /** @type {CalendarEvent} */ (state.byId.get(state.detailId));
@@ -36,7 +35,7 @@ const VIEWS = {
   places: { element: "viewPlaces", nav: "places", render: renderPlaces, label: () => t("place.heading") },
   place: { element: "viewPlace", nav: "places", render: () => renderPlace(shownPlace()), label: () => shownPlace().name },
   about: { element: "viewAbout", nav: "about", render: renderAbout, label: () => t("about.label") },
-  settings: { element: "viewSettings", nav: "about", render: renderSettings, label: () => t("settings.label") }
+  settings: { element: "viewAbout", nav: "about", render: renderAbout, label: () => t("settings.label") }
 };
 
 // Links to events and places that are gone lead to the list.
@@ -63,6 +62,9 @@ function currentHash() {
 function scrollFor(view, from) {
   if (view === "list" || view === "saved") {
     if (from !== "detail") scrollToNow();
+  } else if (view === "settings") {
+    measureSticky();
+    $("settingsSection").scrollIntoView();
   } else if (view !== "places" || from !== "place") {
     scrollToTop();
   }
@@ -106,7 +108,11 @@ function moveFocus(view, from) {
   // Typing in the search field leads to the list from every other view.
   if (view === "list" && document.activeElement === el.searchInput) return;
   const link = openerLink(view, from);
-  if (!link) { focusText(/** @type {HTMLElement} */ (el[VIEWS[view].element].querySelector("h1"))); return; }
+  if (!link) {
+    const heading = view === "settings" ? "#settingsHeading" : "h1";
+    focusText(/** @type {HTMLElement} */ (el[VIEWS[view].element].querySelector(heading)));
+    return;
+  }
   focusShown(link);
 }
 
@@ -136,6 +142,7 @@ export function route() {
   const { element, nav, render, label } = VIEWS[view];
   for (const name of new Set(Object.values(VIEWS).map((v) => v.element))) el[name].hidden = name !== element;
   el.toolbar.hidden = view !== "list";
+  el.footer.hidden = element === "viewAbout"; // the page ends with the same links
   el.filterSidebar.hidden = view !== "list";
   if (view !== "list") closeFilterSheet();
   syncToolbar();

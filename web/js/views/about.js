@@ -1,13 +1,28 @@
 /* openLitfass – page about the instance, and the footer */
 import { t } from "../i18n.js";
+import { ICON, svg } from "../icons.js";
+import { subscribeOptions } from "../lib/feeds.js";
 import { relativeTime } from "../lib/format.js";
 import { html, setHtml } from "../lib/html.js";
-import { el, siteName, state } from "../state.js";
+import { $, el, feeds, siteName, state } from "../state.js";
 import { contentLang, extLink, inContent, siteLink } from "../ui/markup.js";
+import { openSubscribe } from "../ui/share.js";
+import { settingsHtml, syncSettings } from "./settings.js";
 
 // The software itself, whatever the instance.
 const CORE_HOMEPAGE = "https://openlitfass.org";
-const CORE_ISSUES_URL = "https://github.com/schreibtischhelden/openlitfass/issues";
+
+function introHtml() {
+  const { site } = state;
+  const paragraphs = String(site.about || site.description || "").split(/\n\s*\n/).filter(Boolean);
+  const buttons = [
+    feeds() ? html`<button type="button" class="btn" id="aboutSubscribe">${svg(ICON.calendarPlus)} ${t("about.subscribe")}</button>` : "",
+    site.submitUrl ? siteLink(site.submitUrl, t("about.submitButton"), "btn") : ""
+  ].filter(Boolean);
+  return html`<h1${contentLang()}>${siteName()}</h1>
+    ${paragraphs.map((text) => html`<p${contentLang()}>${text}</p>`)}
+    ${buttons.length ? html`<div class="btn-row">${buttons}</div>` : ""}`;
+}
 
 /** @param {SourceInfo} source */
 function sourceHtml({ name, label, homepage, lastSuccess }) {
@@ -16,44 +31,52 @@ function sourceHtml({ name, label, homepage, lastSuccess }) {
   return html`<li><span>${homepage ? extLink(homepage, text) : text}</span>${when}</li>`;
 }
 
-// GitHub offers a form each for bugs and ideas, other trackers get one link.
-/**
- * @param {string} title
- * @param {string} url
- */
-function feedbackHtml(title, url) {
-  const base = String(url).trim().replace(/\/+$/, "");
-  const links = [extLink(base, t("about.feedbackAll"))];
-  if (/^https:\/\/github\.com\/[^/]+\/[^/]+\/issues$/i.test(base)) {
-    links.unshift(
-      extLink(`${base}/new?template=bug.yml`, t("about.feedbackBug")),
-      extLink(`${base}/new?template=feature.yml`, t("about.feedbackFeature"))
-    );
-  }
-  return html`<div class="feedback"><h3>${title}</h3><p>${links}</p></div>`;
+function sourcesHtml() {
+  const sources = [...state.sources.values()];
+  if (!sources.length) return "";
+  const updated = state.generatedAt
+    ? html` <small>${t("event.updated", { when: relativeTime(state.generatedAt) })}</small>` : "";
+  return html`<details class="disclosure"><summary><span>${t("about.sourceCount", { count: sources.length })}${updated}</span></summary>
+    <ul class="source-list">${sources.map(sourceHtml)}</ul></details>`;
 }
 
-/** Draws the page. */
+// GitHub offers a form each for mistakes and ideas, other trackers get one link.
+/** @param {string} url */
+function feedbackLinks(url) {
+  const base = url.trim().replace(/\/+$/, "");
+  if (!/^https:\/\/github\.com\/[^/]+\/[^/]+\/issues$/i.test(base)) return [extLink(base, t("about.feedback"))];
+  return [
+    extLink(`${base}/new?template=bug.yml`, t("about.feedbackMistake")),
+    extLink(`${base}/new?template=feature.yml`, t("about.feedbackIdea"))
+  ];
+}
+
+function legalLinks() {
+  const { imprintUrl, privacyUrl } = state.site;
+  return [
+    imprintUrl ? siteLink(imprintUrl, t("about.imprint")) : "",
+    privacyUrl ? siteLink(privacyUrl, t("about.privacy")) : ""
+  ].filter(Boolean);
+}
+
+/** Draws the page. It ends with the links of the footer, which router.js hides here. */
 export function renderAbout() {
-  const { site } = state;
-  const paragraphs = String(site.about || site.description || "").split(/\n\s*\n/).filter(Boolean);
-  const sources = [...state.sources.values()].map(sourceHtml);
+  const { issuesUrl, version } = state.site;
+  const links = [...legalLinks(), ...(issuesUrl ? feedbackLinks(issuesUrl) : [])];
   setHtml(el.viewAbout, html`
-    <h1${contentLang()}>${siteName()}</h1>
-    ${paragraphs.map((text) => html`<p${contentLang()}>${text}</p>`)}
-    ${site.submitUrl ? html`<h2>${t("about.submit")}</h2><p>${siteLink(site.submitUrl, t("about.submitButton"), "btn")}</p>` : ""}
-    ${sources.length ? html`<h2>${t("about.sources")}</h2><ul class="source-list">${sources}</ul>` : ""}
-    <h2>${t("about.feedback")}</h2>
-    ${site.issuesUrl ? feedbackHtml(t("about.feedbackSite"), site.issuesUrl) : ""}
-    ${feedbackHtml(t("about.feedbackCore"), CORE_ISSUES_URL)}
-    <p class="about__core"><small>${extLink(CORE_HOMEPAGE, t("about.poweredBy"))}</small></p>`);
+    ${introHtml()}
+    ${sourcesHtml()}
+    ${settingsHtml()}
+    ${links.length ? html`<p class="about__links">${links}</p>` : ""}
+    <p class="about__core">${extLink(CORE_HOMEPAGE, t("about.poweredBy"))}${version ? ` ${version}` : ""}</p>`);
+  syncSettings();
+  $("aboutSubscribe")?.addEventListener("click", () =>
+    openSubscribe(subscribeOptions(feeds(), state.categoriesOn, t("subscribe.all"))));
 }
 
 /** Fills the footer of the page. */
 export function renderFooter() {
-  const { imprintUrl, privacyUrl, version } = state.site;
-  setHtml(el.footer, html`${imprintUrl ? siteLink(imprintUrl, t("about.imprint")) : ""}${
-    privacyUrl ? siteLink(privacyUrl, t("about.privacy")) : ""
-  }<a href="#ueber">${t("about.label")}</a><a href="#einstellungen">${t("settings.label")}</a>${
+  const { version } = state.site;
+  setHtml(el.footer, html`${legalLinks()}<a href="#ueber">${t("about.label")}</a><a href="#einstellungen">${t("settings.label")}</a>${
     version ? html`<span class="site-footer__version">openLitfass ${version}</span>` : ""}`);
 }
