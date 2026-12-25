@@ -72,7 +72,7 @@ function badgesHtml(ev, status) {
   const badge = ev.cancelled ? html`<span class="cancelled-badge">${cancelLabel(ev)}</span>`
     : ev.soldOut ? html`<span class="soldout-badge">${t("event.soldOut")}</span>` : "";
   if (status === "running") return html`<span class="running-badge">${t("event.running")}</span>${badge}`;
-  if (status === "ended") return html`<span class="sr-only">${t("event.ended")}: </span>${badge}`;
+  if (status === "ended") return html`<span class="ended-badge">${t("event.ended")}</span>${badge}`;
   return html`${badge}`;
 }
 

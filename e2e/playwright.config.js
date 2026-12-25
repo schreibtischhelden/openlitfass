@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: '.',
   outputDir: `test-results/${process.env.E2E_LANGUAGE || 'de'}`,
   testMatch: '*.spec.js',
+  // The pictures come from the pinned Playwright image, so without the platform.
+  snapshotPathTemplate: '{testDir}/snapshots/{arg}{ext}',
   forbidOnly: ci,
   retries: ci ? 2 : 0,
   fullyParallel: true,
