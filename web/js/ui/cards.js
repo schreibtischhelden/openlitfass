@@ -6,6 +6,7 @@ import { ATTRIBUTES } from "../lib/filter.js";
 import { distanceText, priceText } from "../lib/format.js";
 import { html, setHtml } from "../lib/html.js";
 import { requestPersistence } from "../lib/saved-list.js";
+import { isTranslated } from "../lib/translations.js";
 import { distanceTo, el, saved, state } from "../state.js";
 import { contentLang, setPressed } from "./markup.js";
 
@@ -108,7 +109,7 @@ export function cardHtml(ev, now, today) {
   return html`<li class="event-item"><a class="${cardClass(ev, status)}"${start} href="#${encodeURIComponent(ev.id)}">
     <div class="event-card__time">${timeHtml(ev)}</div>
     <div class="event-card__body"><span data-badges>${badgesHtml(ev, status)}</span>${categoryLabel(ev.category)}
-      <h3 class="event-card__title"${contentLang()}>${ev.title}</h3>
+      <h3 class="event-card__title"${contentLang(isTranslated(ev, "title"))}>${ev.title}</h3>
       <p class="event-card__meta">${metaHtml(ev)}</p></div></a>
     <button type="button" class="card-star${isSaved ? " is-active" : ""}" data-star="${ev.id}"
       aria-pressed="${isSaved}" aria-label="${action}: ${ev.title}"

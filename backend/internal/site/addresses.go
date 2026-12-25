@@ -149,6 +149,9 @@ type pageLinks struct {
 	// ContentLang is the language of the instance's content when the page has
 	// another interface language, "" else.
 	ContentLang string
+	// Translations is the language whose data/translations.<language>.json the
+	// app loads, "" without one.
+	Translations string
 	// Detect and DetectLanguage go to js/language.js, which only the pages
 	// of the default language load: "en=../en/events/ fr=../fr/…", "" else.
 	Detect         string
@@ -199,6 +202,7 @@ func (b *builder) links(sub func(Dirs) string) pageLinks {
 	}
 	l.ContentLang = b.contentLanguage()
 	l.Map = mapViewOf(b.inst.Config, l.Assets)
+	l.Translations = b.translationsFor()
 	l.Bundled = b.bundled
 	return l
 }

@@ -179,11 +179,13 @@ func prepareFetch(client *httpfetch.Client, inst instance.Instance, cfg settings
 			httpfetch.WithHTTPCache(f.cache),
 			httpfetch.WithLogger(l),
 		),
-		Clock:       f.clk,
-		MaxEvents:   cfg.MaxEventsPerSource,
-		Status:      &sources.StatusLog{},
-		InstanceDir: inst.Dir,
-		Log:         l,
+		Clock:        f.clk,
+		MaxEvents:    cfg.MaxEventsPerSource,
+		Status:       &sources.StatusLog{},
+		Languages:    cfg.Languages,
+		Translations: &sources.TranslationLog{},
+		InstanceDir:  inst.Dir,
+		Log:          l,
 	}
 	f.run.Hours = sources.LoadHoursBook(inst.Path(places.FileName), inst.HolidaysFile(), f.clk, l)
 	f.loaded, f.unloaded = sources.Load(inst.SourcesDir(), l)
@@ -246,6 +248,9 @@ func (f *fetchRun) merge(res *FetchResult) {
 		if f.prev, err = writer.LoadPrevious(f.inst.EventsOutput()); err != nil {
 			f.l.Warn("previous events file unreadable, failed sources lose their events and earlier ids may stop working this run", slog.String("file", f.inst.EventsOutput()), logging.Err(err))
 		}
+		if err := writer.LoadTranslations(f.inst.DataDir(), f.prev, f.run.Languages); err != nil {
+			f.l.Warn("previous translations unreadable, a failed source or language loses them this run", logging.Err(err))
+		}
 	}
 	f.markUnloaded(res)
 	for name := range f.failed {
@@ -306,14 +311,15 @@ func (f *fetchRun) write(res *FetchResult) error {
 	l, inst, outPath := f.l, f.inst, f.inst.EventsOutput()
 	f.categoryConfig.ApplyAttributes(f.events)
 	final, err := writer.WriteWith(outPath, f.events, writer.Options{
-		BaseURL:     inst.Config.BaseURL,
-		Priority:    sourcePriorities(f.loaded.Configs),
-		FuzzyMerge:  inst.Config.FuzzyMerge,
-		Categories:  f.categoryConfig,
-		Previous:    f.prev,
-		Locate:      func(events []model.Event) { f.locator.locateEvents(events, l) },
-		GeneratedAt: f.clk.Now(),
-		Log:         l,
+		BaseURL:            inst.Config.BaseURL,
+		Priority:           sourcePriorities(f.loaded.Configs),
+		FuzzyMerge:         inst.Config.FuzzyMerge,
+		Categories:         f.categoryConfig,
+		Previous:           f.prev,
+		Locate:             func(events []model.Event) { f.locator.locateEvents(events, l) },
+		FailedTranslations: f.run.Translations.Failed(),
+		GeneratedAt:        f.clk.Now(),
+		Log:                l,
 	})
 	if err != nil {
 		return fmt.Errorf("write output: %w", err)
@@ -321,6 +327,9 @@ func (f *fetchRun) write(res *FetchResult) error {
 	l.Info("events written", slog.Int("events", len(final)), slog.String("file", outPath))
 
 	f.locator.writePlaces(inst.Path("data", places.CoordinatesFile), l)
+	if err := writer.WriteTranslations(inst.DataDir(), final, f.run.Languages); err != nil {
+		return fmt.Errorf("write translations: %w", err)
+	}
 
 	// Load-bearing: the category menu and card icons depend on this file
 	// being in sync with events.json.

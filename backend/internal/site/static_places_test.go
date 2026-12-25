@@ -36,7 +36,7 @@ func TestBuildPlaces(t *testing.T) {
 	if pj := readFile(t, filepath.Join(out, "data", "places.json")); !strings.Contains(pj, `"id": "hof"`) {
 		t.Errorf("data/places.json:\n%s", pj)
 	}
-	page := readFile(t, filepath.Join(out, enPlaces, "hof.html"))
+	page := plainNames(readFile(t, filepath.Join(out, enPlaces, "hof.html")))
 	for _, want := range []string{"Ein Hof.", "Film am Hof", `href="../events/film-1.html"`, `"@type":"Place"`, "mlat=52.550000"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("place page lacks %q", want)

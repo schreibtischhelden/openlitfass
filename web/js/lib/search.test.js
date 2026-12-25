@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as S from "./search.js";
+import { translate } from "./translations.js";
 
 test("fold ignores case and accents and treats ß as ss", () => {
   assert.equal(S.fold("Weißensee"), "weissensee");
@@ -165,3 +166,23 @@ for (const [name, active, step, count, want] of [
 ]) {
   test(`nextIndex: ${name}`, () => assert.equal(S.nextIndex(active, step, count), want));
 }
+
+test("a translated event is found in both languages", () => {
+  // Arrange
+  const [ev] = translate([{ id: "a", title: "Lesung", date: "2030-06-01" }], { a: { title: "Reading" } });
+
+  // Act and assert
+  for (const query of ["reading", "lesung"]) {
+    assert.equal(S.matcher(query)(ev), true, query);
+    assert.equal(S.matcher(query, "title")(ev), true, query);
+  }
+  assert.equal(S.matcher("konzert")(ev), false);
+});
+
+test("the suggestion of a translated title says so", () => {
+  const events = translate([{ id: "a", title: "Lesung", date: "2030-06-01" }, { id: "b", title: "Konzert", date: "2030-06-01" }], { a: { title: "Reading" } });
+
+  const { titles } = S.suggestionIndex(events, "2000-01-01");
+
+  assert.deepEqual(titles.map(({ label, isTranslated }) => [label, Boolean(isTranslated)]), [["Reading", true], ["Konzert", false]]);
+});

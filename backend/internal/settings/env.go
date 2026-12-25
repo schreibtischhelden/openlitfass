@@ -168,6 +168,9 @@ type Fetch struct {
 	// MaxEventsPerSource is the number of events one source may contribute
 	// (sources.Run.MaxEvents); 0 selects the default.
 	MaxEventsPerSource int
+	// Languages are the further languages of the site, whose translations are
+	// fetched (sources.Run.Languages).
+	Languages []string
 }
 
 // SiteOptions are the settings of a site build.
@@ -177,7 +180,7 @@ func (s Settings) SiteOptions() SiteOptions {
 
 // Fetch returns the settings of a fetch run.
 func (s Settings) Fetch() Fetch {
-	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value}
+	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value, Languages: s.languageList()}
 }
 
 // Disabled are the monitoring endpoints that are switched off.

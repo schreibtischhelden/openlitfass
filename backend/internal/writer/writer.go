@@ -89,6 +89,9 @@ type Options struct {
 	// Locate, if set, gets the events after the merges, to add coordinates
 	// (location.lat/lng) to those without.
 	Locate func([]model.Event)
+	// FailedTranslations are the languages per source that failed this run:
+	// their events keep the translation they have in Previous.
+	FailedTranslations map[string][]string
 	// GeneratedAt is the "generatedAt" stamp of the file; zero means
 	// time.Now().
 	GeneratedAt time.Time
@@ -111,15 +114,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 	baseURL, priority := opts.BaseURL, opts.Priority
 	log := logging.OrDiscard(opts.Log)
 	sanitise(events, log)
-	for i := range events {
-		// Sources without their own ids (html pages, feeds without guid):
-		// derive one from what identifies the event, so merge.Dedupe doesn't
-		// collapse all of them into one.
-		if events[i].Source.SourceID == "" {
-			e := events[i]
-			events[i].Source.SourceID = strings.Join([]string{e.Date, e.StartTime, e.Title, e.Location.Name}, "|")
-		}
-	}
+	fillSourceIDs(events)
 
 	events = validate(events, log)
 	if len(events) == 0 {
@@ -135,6 +130,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 	assignIDs(events, baseURL)
 	merge.KeepPreviousIDs(events, opts.Previous)
 	merge.CleanAliases(events)
+	keepTranslations(events, opts.Previous, opts.FailedTranslations)
 
 	out := Output{
 		Format:      Format,
@@ -181,6 +177,17 @@ func assignIDs(events []model.Event, baseURL string) {
 		e.SourceName = e.Source.Name
 		if e.URL == "" && baseURL != "" {
 			e.URL = strings.TrimRight(baseURL, "/") + "/#" + e.ID
+		}
+	}
+}
+
+// fillSourceIDs derives an id for events of sources without their own ids (html
+// pages, feeds without guid) from what identifies the event, so merge.Dedupe
+// doesn't collapse all of them into one.
+func fillSourceIDs(events []model.Event) {
+	for i := range events {
+		if e := &events[i]; e.Source.SourceID == "" {
+			e.Source.SourceID = strings.Join([]string{e.Date, e.StartTime, e.Title, e.Location.Name}, "|")
 		}
 	}
 }

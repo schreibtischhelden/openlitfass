@@ -248,5 +248,11 @@ func limitFields(e *model.Event) bool {
 	drop(&e.EndTime, maxClockBytes)
 	drop(&e.URL, maxURLBytes)
 	drop(&e.Image, maxURLBytes)
+	for lang, t := range e.Translations {
+		text(&t.Title, maxTitleRunes)
+		text(&t.Description, textclean.MaxDescriptionRunes+2)
+		drop(&t.URL, maxURLBytes)
+		e.Translations[lang] = t
+	}
 	return changed
 }

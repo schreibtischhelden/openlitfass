@@ -64,6 +64,13 @@ func sanitise(events []model.Event, l *slog.Logger) {
 		e.Place = textclean.SingleLine(e.Place)
 		e.URL = countDropped(e.URL, textclean.SafeLinkOrMailto(e.URL))
 		e.Image = countDropped(e.Image, textclean.SafeURL(e.Image))
+		for lang, t := range e.Translations {
+			e.Translations[lang] = model.Translation{
+				Title:       textclean.SingleLine(t.Title),
+				Description: textclean.MultiLine(t.Description),
+				URL:         countDropped(t.URL, textclean.SafeLinkOrMailto(t.URL)),
+			}
+		}
 	}
 	if dropped > 0 {
 		l.Warn("dropping event links or images that are not plain http(s) URLs", slog.Int("count", dropped))

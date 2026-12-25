@@ -3,7 +3,7 @@
       <div class="detail__bar"><a class="detail__back" href="{{.Month}}/#{{.Date}}">{{template "icon-back"}} {{$.MonthName}}</a></div>
       {{if .Cancelled}}<div class="cancelled-notice"><strong>{{if .Postponed}}{{t "event.postponed"}}{{else}}{{t "event.cancelled"}}{{end}}</strong> {{if .Postponed}}{{t "event.postponedNotice"}}{{else}}{{t "event.cancelledNotice"}}{{end}}</div>{{else if .SoldOut}}<p class="soldout-notice"><span class="soldout-badge">{{t "event.soldOut"}}</span> {{t "event.soldOutNotice"}}</p>{{end}}
       {{template "eventCategory" .}}
-      <h1 class="detail__title{{if .Cancelled}} is-cancelled{{end}}"{{contentLang}}>{{.Title}}</h1>
+      <h1 class="detail__title{{if .Cancelled}} is-cancelled{{end}}"{{if not (.Translated "title")}}{{contentLang}}{{end}}>{{.Title}}</h1>
       {{/* Bild von der Quelle: nur mit JavaScript und je nach Einstellung
            (js/ui/image.js); ohne JavaScript wird nichts nachgeladen. */}}
       {{if .Image}}<figure class="event-image" data-src="{{.Image}}" data-alt="{{t "image.alt" "title" .Title}}" hidden></figure>{{end}}
@@ -17,7 +17,7 @@
         {{with .OtherOrganiser}}<div><dt>{{template "icon-users"}}{{t "fact.organiser"}}</dt><dd>{{inContent .}}</dd></div>{{end}}
       </dl>
       {{if and .Lat .Lon}}<div class="map-snippet" data-lat="{{.Lat}}" data-lon="{{.Lon}}" data-label="{{or .PlaceName .Address}}" hidden></div>{{end}}
-      {{if .Description}}<p class="detail__desc"{{contentLang}}>{{.Description}}</p>{{end}}
+      {{if .Description}}<p class="detail__desc"{{if not (.Translated "description")}}{{contentLang}}{{end}}>{{.Description}}</p>{{end}}
       <div class="btn-row">
         <a class="btn" href="{{$.Assets}}{{.ICS}}" download="{{.ID}}.ics">{{template "icon-calendarPlus"}} {{t "event.addToCalendar"}}</a>
         <button type="button" class="btn" id="staticShare" hidden>{{template "icon-share"}} {{t "event.share"}}</button>

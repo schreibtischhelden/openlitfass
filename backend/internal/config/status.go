@@ -26,11 +26,15 @@ type SourceStatus struct {
 	// "fetch https://...: unexpected status 404 Not Found", "timestamp too
 	// short", "panic: ..."). Empty when the most recent attempt succeeded.
 	LastError string `json:"lastError,omitempty"`
+	// TranslationErrors are the errors of the most recent attempt per further
+	// language ("translations"); they do not fail the source.
+	TranslationErrors map[string]string `json:"translationErrors,omitempty"`
 }
 
 // RecordAttempt writes the outcome of a fetch attempt back into path's own
 // JSON, updating only the "status" field, and returns the status it wrote.
-// fetchErr is nil on success.
+// fetchErr is nil on success; translationErrs are the languages that failed, by
+// language.
 //
 // It re-reads path fresh from disk rather than reusing an in-memory
 // Source, so it never re-derives/writes a "name" that the file didn't
@@ -43,7 +47,7 @@ type SourceStatus struct {
 // modeled by Source are dropped. Given the schema is the single
 // source of truth for what a source file may contain, that's an accepted
 // trade-off for keeping this simple.
-func RecordAttempt(path string, fetchErr error) (SourceStatus, error) {
+func RecordAttempt(path string, fetchErr error, translationErrs map[string]string) (SourceStatus, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return SourceStatus{}, fmt.Errorf("read %s: %w", path, err)
@@ -54,7 +58,7 @@ func RecordAttempt(path string, fetchErr error) (SourceStatus, error) {
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339)
-	status := SourceStatus{LastAttempt: now}
+	status := SourceStatus{LastAttempt: now, TranslationErrors: translationErrs}
 	if c.Status != nil {
 		status.LastSuccess = c.Status.LastSuccess
 	}
