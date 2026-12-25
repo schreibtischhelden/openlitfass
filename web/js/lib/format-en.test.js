@@ -17,6 +17,7 @@ test("times use the 24-hour clock", () => {
   assert.equal(F.timeText({ startTime: "20:00", endTime: "22:00" }), "20:00 – 22:00");
   assert.equal(F.hoursText({ isOpen: false, change: { day: 0, minute: 545 } }, now), "Closed · opens today at 9:05");
   assert.equal(F.hoursText({ isOpen: true, change: { day: 2, minute: 600 } }, now), "Open now · until Friday 10:00");
+  assert.equal(F.hoursTodayText({ state: "open", minute: 1080 }), "Open today until 18:00");
 });
 
 test("prices and distances use the decimal point", () => {

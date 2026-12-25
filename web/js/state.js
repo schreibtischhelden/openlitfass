@@ -34,8 +34,9 @@ export const state = {
   anchor: "",                 // first day of the period, "" = today
   // origin is the position of the device: only in memory, never in the
   // address, in the storage or in a request.
-  near: { radius: 0, sort: false, origin: null, locating: false, message: "" },
+  near: { radius: 0, sort: false, places: false, origin: null, locating: false, message: "" },
   placeType: "",              // chosen type in the list of places, "" = all
+  placeSearch: "",            // text the list of places is searched for
 
   // Navigation
   view: "list",
@@ -161,6 +162,16 @@ export function nextEventAfterRange() {
 export function upcomingAt(place) {
   const today = todayISO();
   return state.events.filter((ev) => ev.date >= today && ev.placeId === place.id);
+}
+
+/** @returns {Map<string, number>} Upcoming events per id of a place, only places that have some. */
+export function upcomingCounts() {
+  const today = todayISO();
+  const counts = new Map();
+  for (const { date, placeId } of state.events) {
+    if (placeId && date >= today) counts.set(placeId, (counts.get(placeId) ?? 0) + 1);
+  }
+  return counts;
 }
 
 /** @returns {boolean} */

@@ -92,7 +92,7 @@ export function syncFilters() {
   for (const chip of /** @type {NodeListOf<HTMLElement>} */ (el.quickFilters.querySelectorAll("[data-attr]"))) {
     setPressed(chip, state.attrsOn.has(/** @type {import("../lib/filter.js").Attribute} */ (chip.dataset.attr)));
   }
-  el.searchClear.hidden = !state.search;
+  el.searchClear.hidden = !el.searchInput.value.trim();
   syncNearMenu();
   syncActiveFilters();
   syncToolbar();
