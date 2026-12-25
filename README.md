@@ -84,6 +84,27 @@ targets [Baseline Widely available](https://web.dev/baseline); use newer web
 features only with feature detection or as an enhancement, and keep the app shell
 within 170 kB compressed.
 
+### Accessibility checks
+
+The browser tests include an [axe](https://github.com/dequelabs/axe-core) pass
+([`e2e/axe.spec.js`](e2e/axe.spec.js)) with the WCAG 2.0, 2.1 and 2.2 level A
+and AA rules, on every view in both colour schemes, on Chromium only. Run it
+alone with:
+
+```sh
+E2E_LANGUAGES=de E2E_ARGS="axe.spec.js" scripts/check.sh e2e
+```
+
+A failure lists one line per finding: colour scheme, rule, selector and reason.
+The rule is explained at `https://dequeuniversity.com/rules/axe/4.14/<rule>`.
+Fix the markup or the CSS. If that is larger or needs a design decision, open an
+issue and add one entry (rule, selector, issue number) to `KNOWN` in the spec;
+never switch a rule off as a whole. A new view gets a test there.
+
+axe finds only part of the problems. It does not check the keyboard order or
+what a screen reader says, and it says nothing about forced colours; other specs
+cover focus and forced colours in part, the rest needs a person.
+
 ## Licence
 
 Released under the [MIT Licence](LICENSE). The category and filter icons are
