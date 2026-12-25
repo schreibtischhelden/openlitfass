@@ -110,6 +110,16 @@ for (const [name, field, value, want] of [
   test(`editRange: ${name}`, () => assert.deepEqual(D.editRange(field, value, shown, day), want));
 }
 
+for (const [name, period, value, today, want] of [
+  ["a day is the new date", "tag", "2027-01-05", day, { from: "2027-01-05", to: "2027-01-05" }],
+  ["a day before today is today", "tag", "2026-01-01", day, { from: day, to: day }],
+  ["a weekday gives the weekend that follows", "wochenende", "2027-01-06", day, { from: "2027-01-09", to: "2027-01-10" }],
+  ["a Sunday gives its weekend", "wochenende", "2027-01-10", day, { from: "2027-01-09", to: "2027-01-10" }],
+  ["on a Sunday the weekend shows from today", "wochenende", "2026-01-01", "2026-12-27", { from: "2026-12-27", to: "2026-12-27" }]
+]) {
+  test(`editPeriod: ${name}`, () => assert.deepEqual(D.editPeriod(period, "to", value, shown, today), want));
+}
+
 test("editRange keeps at most 60 days when the first day moves back", () => {
   const range = { from: "2027-03-01", to: "2027-04-29" };
   assert.deepEqual(D.editRange("from", "2027-01-01", range, day), { from: "2027-01-01", to: "2027-03-01" });
