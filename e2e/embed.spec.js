@@ -42,7 +42,13 @@ test('a span beyond the days of the page loads the later ones', async ({ page })
 test('without the later days the embed says so', async ({ page }) => {
   await page.route('**/embed-later.html', (route) => route.abort());
   await page.goto(`/embed.html?beginn=${day(99)}&tage=3`);
-  await expect(page.getByText(t('common.loadError'))).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText(t('common.loadError'));
+
+  await page.unroute('**/embed-later.html');
+  await page.getByRole('button', { name: t('common.retry') }).click();
+  await expect(cardHeading(page, EVENTS.festival)).toBeVisible();
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(page.getByRole('main')).toBeFocused();
 });
 
 // Around midnight the device's day differs from the instance's (Berlin);

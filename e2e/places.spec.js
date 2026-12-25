@@ -76,8 +76,8 @@ test('a search without matches names the term and leads back to all places', asy
   await page.getByRole('button', { name: 'Garten', exact: true }).click();
   await expect(names(page)).toHaveText(['Gemeinschaftsgarten']);
   await field(page).fill('Linde');
-  await expect(page.getByText(t('place.noneFound', { term: 'Linde' }))).toBeVisible();
-  await expect(page.locator('#placeCount')).toHaveText(t('place.count', { count: 0 }));
+  await expect(page.locator('#placeGroups .empty-state').getByText(t('place.noneFoundOfType', { type: 'Garten', term: 'Linde' }))).toBeVisible();
+  await expect(page.locator('#placeCount')).toHaveText(t('place.noneFoundOfType', { type: 'Garten', term: 'Linde' }));
 
   await page.getByRole('button', { name: t('place.showAll'), exact: true }).press('Enter');
   await expect(names(page)).toHaveCount(3);

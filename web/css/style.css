@@ -352,6 +352,21 @@ button { font: inherit; }
 .btn-row .btn { flex: 1 1 140px; }
 .btn-row + .btn-row { margin-top: var(--space-2); }
 
+/* ---------- Message without content ----------
+   Nothing found, nothing saved, not loaded, unknown address: what is the case,
+   what helps, one action (js/ui/message.js, templates/). */
+.empty-state {
+  max-width: var(--container-narrow);
+  margin-inline: auto;
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.empty-state__title { margin: 0; font-size: var(--text-base); font-weight: 700; }
+h1.empty-state__title { font-size: var(--text-lg); line-height: var(--leading-tight); }
+.empty-state__hint { margin: var(--space-1) 0 0; color: var(--color-text-muted); }
+.empty-state .btn { margin-top: var(--space-4); }
+
 /* ---------- Footer ---------- */
 .site-footer {
   margin-top: var(--space-5);

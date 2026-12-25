@@ -38,6 +38,7 @@ const { categories: cats, place } = options;
 // data-ort and data-ortname on every entry (templates/embed.html).
 const list = /** @type {HTMLElement} */ (document.querySelector("main"));
 const emptyMessage = /** @type {HTMLElement} */ (document.getElementById("embedEmpty"));
+const errorMessage = document.getElementById("embedError"); // only with later days
 const range = dayRange(options, list.dataset.timezone ?? "");
 
 /** @returns {number} Events shown. */
@@ -66,14 +67,25 @@ async function addLaterDays() {
 async function showEvents() {
   if (filter() >= options.limit || !needsLater(options, range, list.dataset.later ?? "")) return;
   emptyMessage.hidden = true;
+  if (errorMessage) errorMessage.hidden = true;
   try {
     await addLaterDays();
     filter();
   } catch (err) {
     console.warn(err);
-    emptyMessage.textContent = list.dataset.error ?? "";
-    emptyMessage.hidden = false;
+    if (errorMessage) errorMessage.hidden = false;
   }
+}
+
+function bindRetry() {
+  document.getElementById("embedRetry")?.addEventListener("click", async () => {
+    await showEvents();
+    subscribeLink();
+    // The button may be gone: the focus goes on at the list, or back to it.
+    const next = errorMessage?.hidden ? list : document.getElementById("embedRetry");
+    if (next === list) list.tabIndex = -1;
+    next?.focus({ preventScroll: true });
+  });
 }
 
 // Path of the feed for exactly one category or one place, or "".
@@ -115,6 +127,7 @@ function reportHeight() {
 }
 
 applyDesign();
+bindRetry();
 const eventsShown = showEvents();
 subscribeLink();
 reportHeight();

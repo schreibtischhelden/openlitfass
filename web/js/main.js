@@ -10,10 +10,10 @@
 
    lib/ holds logic without DOM, ui/ the controls, views/ the pages. filters.js
    changes what the list shows, router.js shows the view for the address. */
-import { data } from "./data.js";
+import { data, olderCopies } from "./data.js";
 import { bindFilters, openSearchFromAddress, refreshSavedView, refreshShownList } from "./filters.js";
 import { t } from "./i18n.js";
-import { html, setHtml } from "./lib/html.js";
+import { relativeTime } from "./lib/format.js";
 import { siteUnderRoot } from "./lib/site-path.js";
 import { bindPaging } from "./paging.js";
 import { route } from "./router.js";
@@ -24,6 +24,7 @@ import { buildFilterSheet } from "./ui/filter-sheet.js";
 import { focusText } from "./ui/focus.js";
 import "./ui/language-menu.js";
 import { measureSticky, scrollToNow, updateColumns } from "./ui/layout.js";
+import { bindReload, showNotice } from "./ui/message.js";
 import { bindNavigation } from "./ui/navigation.js";
 import { buildNearMenu } from "./ui/near.js";
 import { bindThemeToggle } from "./ui/theme.js";
@@ -31,10 +32,13 @@ import { buildToolbar, syncToolbar } from "./ui/toolbar.js";
 import { renderFooter } from "./views/about.js";
 import { bindPlaces } from "./views/places.js";
 import { syncPaging } from "./views/detail.js";
+import { showStartMessage } from "./views/list.js";
 import { bindSettings, syncSettings } from "./views/settings.js";
 
 const REFRESH_MS = 60 * 1000;
 const RESIZE_DELAY_MS = 120;
+// Shorter waits show nothing, or the message would only flash.
+const LOADING_DELAY_MS = 300;
 
 // "" or "../" on a page below a language directory, see lib/site-path.js.
 const root = () => document.documentElement.dataset.root || "";
@@ -79,7 +83,10 @@ function setEvents({ events, generatedAt }) {
 // Without events the app cannot start, everything else may be missing.
 async function loadData() {
   const [events, categories, sources, site, places] = await data;
-  setPlaces(places.status === "fulfilled" ? places.value : {});
+  // 404: the instance has none. Otherwise the entry in the navigation stays and
+  // leads to a message.
+  state.placesFailed = places.status === "rejected" && places.reason.cause !== 404;
+  if (!state.placesFailed) setPlaces(places.status === "fulfilled" ? places.value : {});
   if (site.status === "fulfilled") state.site = siteUnderRoot(site.value || {}, root());
   if (sources.status === "fulfilled") state.sources = new Map((sources.value.sources || []).map((/** @type {SourceInfo} */ s) => [s.name, s]));
   if (categories.status === "fulfilled") setCategories(categories.value.categories || []);
@@ -165,8 +172,27 @@ function keepCurrent() {
   document.addEventListener("visibilitychange", refresh);
 }
 
+// Without prerendered events the page would stay blank.
+function announceLoading() {
+  return setTimeout(() => {
+    if (!el.groups.childElementCount) showStartMessage({ title: t("list.loading") });
+  }, LOADING_DELAY_MS);
+}
+
+// The network failed or was too slow, and sw.js had an older copy.
+function showAge() {
+  if (!olderCopies.has("data/events.json")) return;
+  const text = state.generatedAt ? t("list.olderCopy", { when: relativeTime(state.generatedAt) }) : t("list.olderCopyUndated");
+  showNotice(el.copyNotice, text, t("common.retry"));
+}
+
 async function start() {
-  await loadData();
+  const loading = announceLoading();
+  try {
+    await loadData();
+  } finally {
+    clearTimeout(loading);
+  }
   buildToolbar();
   buildNearMenu();
   buildFilterPanel();
@@ -184,6 +210,7 @@ async function start() {
   bindSkipLinks();
   bindNavigation();
   route();
+  showAge();
   openSearchFromAddress();
   keepCurrent();
 }
@@ -196,9 +223,15 @@ function registerWorker() {
 }
 
 bindElements();
+bindReload();
 registerWorker();
 start().catch((err) => {
   console.error(err);
-  el.empty.hidden = false;
-  setHtml(el.empty, html`<strong>${t("common.loadError")}</strong>`);
+  // Still empty: it is built after the events have loaded.
+  el.toolbar.hidden = true;
+  showStartMessage({
+    title: t("common.loadError"),
+    hint: navigator.onLine ? t("common.loadErrorHint") : t("common.loadErrorOffline"),
+    action: { label: t("common.retry"), isReload: true }
+  });
 });

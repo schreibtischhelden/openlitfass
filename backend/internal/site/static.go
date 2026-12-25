@@ -95,6 +95,7 @@ type staticPage struct {
 	Canonical    string // absolute URL of this page, "" without BaseURL
 	PageTitle    string
 	MetaDesc     string
+	Error        *errorInfo // error page, see errorpage.go
 	JSONLD       map[string]any
 	Section      string // entry of the navigation: "events" or "places"
 	HasPlaces    bool   // the instance has place pages
@@ -132,6 +133,21 @@ func (p *staticPage) CurrentIn(section string) string {
 		return "true"
 	}
 	return "page"
+}
+
+// SectionURL is the address of an entry of the navigation: its static pages,
+// on the error page of a site without them the view of the app.
+func (p *staticPage) SectionURL(section string) string {
+	hasPages := p.Error == nil || p.Error.StaticPages
+	switch {
+	case section == "places" && hasPages:
+		return p.Root + p.Dirs.Places + "/"
+	case section == "places":
+		return p.Root + "#orte"
+	case hasPages:
+		return p.Root + p.Dirs.Events + "/"
+	}
+	return p.Root
 }
 
 // eventSource is a source of an event as the page names it.

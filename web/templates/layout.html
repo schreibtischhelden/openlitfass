@@ -9,6 +9,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>{{.PageTitle}}</title>
 {{if .MetaDesc}}<meta name="description" content="{{.MetaDesc}}">{{end}}
+{{with .Error}}<meta name="robots" content="noindex">{{with .Languages}}
+<script src="{{$.Assets}}js/error-language.js" data-base="{{$.Assets}}" data-languages="{{.}}"></script>{{end}}{{end}}
 {{if .ThemeColor}}<meta name="theme-color" content="{{.ThemeColor}}">{{end}}
 {{if .Canonical}}<link rel="canonical" href="{{.Canonical}}">
 <meta property="og:url" content="{{.Canonical}}">{{end}}{{range .Alternates}}
@@ -74,8 +76,8 @@
       {{template "themeToggle"}}
     </div>
     <nav class="app-nav" id="appNav" aria-label="{{t "backend.nav.label"}}">
-      <a class="app-nav__item{{if eq .Section "events"}} is-active{{end}}" href="{{.Root}}{{.Dirs.Events}}/"{{with .CurrentIn "events"}} aria-current="{{.}}"{{end}}>{{template "icon-calendar"}}<span>{{t "list.heading"}}</span></a>
-      {{if .HasPlaces}}<a class="app-nav__item{{if eq .Section "places"}} is-active{{end}}" href="{{.Root}}{{.Dirs.Places}}/"{{with .CurrentIn "places"}} aria-current="{{.}}"{{end}}>{{template "icon-pin"}}<span>{{t "place.heading"}}</span></a>{{end}}
+      <a class="app-nav__item{{if eq .Section "events"}} is-active{{end}}" href="{{.SectionURL "events"}}"{{with .CurrentIn "events"}} aria-current="{{.}}"{{end}}>{{template "icon-calendar"}}<span>{{t "list.heading"}}</span></a>
+      {{if .HasPlaces}}<a class="app-nav__item{{if eq .Section "places"}} is-active{{end}}" href="{{.SectionURL "places"}}"{{with .CurrentIn "places"}} aria-current="{{.}}"{{end}}>{{template "icon-pin"}}<span>{{t "place.heading"}}</span></a>{{end}}
       <a class="app-nav__item needs-script" href="{{.Root}}#gemerkt">{{template "icon-star"}}<span>{{t "list.savedHeading"}}</span></a>
       <a class="app-nav__item needs-script" href="{{.Root}}#ueber">{{template "icon-about"}}<span>{{t "about.label"}}</span></a>
     </nav>

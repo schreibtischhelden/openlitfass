@@ -21,8 +21,12 @@
         </ul>
       </section>
       {{else}}
-      <div class="empty-state"><strong>{{.EmptyText}}</strong>{{with .NextWithEvents}}
-        <a class="btn" href="{{$.Root}}{{$.Dirs.Events}}/{{.Slug}}/">{{t "backend.list.nextEvents" "month" .Name}}</a>{{end}}</div>
+      <div class="empty-state">
+        <p class="empty-state__title">{{.EmptyText}}</p>
+        {{with .NextWithEvents}}<a class="btn" href="{{$.Root}}{{$.Dirs.Events}}/{{.Slug}}/">{{t "backend.list.nextEvents" "month" .Name}}</a>
+        {{else}}<p class="empty-state__hint">{{t "list.emptyNoDataHint"}}</p>
+        <a class="btn" href="{{$.Root}}">{{t "list.checkAgain"}}</a>{{end}}
+      </div>
       {{end}}
       {{if .Months}}<nav class="month-list" aria-labelledby="monthsHeading">
         <h2 id="monthsHeading">{{t "backend.list.months"}}</h2>

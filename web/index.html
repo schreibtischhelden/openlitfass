@@ -125,6 +125,8 @@
       <!-- Ohne JavaScript (und für Suchmaschinen): die statische Terminliste. -->
       <noscript><p class="noscript">{{t "backend.noscript.text"}}{{if .StaticPages}}
       <a href="{{.StaticDir}}/">{{t "backend.noscript.list"}}</a>{{end}}</p></noscript>
+      <!-- Filled only when the events are an older copy (js/main.js). -->
+      <div class="copy-notice" id="copyNotice" role="status"></div>
       <section id="viewList" class="view" aria-labelledby="listHeading">
         <h1 class="page-heading sr-only" id="listHeading">{{t "list.heading"}}</h1>
         <div class="active-filters" id="activeFilters" role="group" aria-label="{{t "filter.active"}}"></div>
@@ -153,6 +155,7 @@
 
     <!-- With the settings on the device as a section (js/views/settings.js). -->
       <section id="viewAbout" class="view about" hidden></section>
+      <section id="viewMissing" class="view empty-state" hidden></section>
 
       <footer class="site-footer" id="siteFooter"></footer>
     </main>
@@ -207,6 +210,7 @@
 <link rel="modulepreload" href="{{.Assets}}js/ui/links.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/map.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/markup.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/message.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/navigation.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/near.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/places-map.js">
@@ -218,7 +222,9 @@
 <link rel="modulepreload" href="{{.Assets}}js/ui/toolbar.js">
 <link rel="modulepreload" href="{{.Assets}}js/views/about.js">
 <link rel="modulepreload" href="{{.Assets}}js/views/detail.js">
+<link rel="modulepreload" href="{{.Assets}}js/views/empty-list.js">
 <link rel="modulepreload" href="{{.Assets}}js/views/list.js">
+<link rel="modulepreload" href="{{.Assets}}js/views/missing.js">
 <link rel="modulepreload" href="{{.Assets}}js/views/place.js">
 <link rel="modulepreload" href="{{.Assets}}js/views/places.js">
 <link rel="modulepreload" href="{{.Assets}}js/views/settings.js">

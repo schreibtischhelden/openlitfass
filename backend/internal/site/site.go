@@ -76,9 +76,10 @@ func skipWebFile(rel string) bool {
 //     and robots.txt (see static.go), embed.html for iframes on other
 //     websites (see embed.go)
 //  6. calendar feeds and per-event .ics files (kalender/, see feeds.go)
-//  7. the pages of every further interface language below <language>/ and the
+//  7. the error page (404.html, see errorpage.go)
+//  8. the pages of every further interface language below <language>/ and the
 //     redirects to the addresses in use (see addresses.go)
-//  8. data/site.json, manifest.webmanifest, sw.js with an id over the app shell
+//  9. data/site.json, manifest.webmanifest, sw.js with an id over the app shell
 //
 // out is wiped first, but only if Build created it (BuildMarker) or it
 // is empty/missing. now is the clock of the build (time.Now in production);
@@ -150,6 +151,9 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	}
 	if err := b.index(start, opts); err != nil {
 		return fmt.Errorf("render index.html: %w", err)
+	}
+	if err := b.errorPage(opts); err != nil {
+		return err
 	}
 	// Places (<instance>/places.json, optional): data/places.json for the
 	// app, with OL_STATIC_PAGES also their pages.
@@ -258,6 +262,9 @@ func (b *builder) languagePages(pl *places.File, feeds *feedIndex, opts settings
 	if err := b.index(start, opts); err != nil {
 		return fmt.Errorf("render index.html: %w", err)
 	}
+	if err := b.errorPage(opts); err != nil {
+		return err
+	}
 	if opts.StaticPages {
 		if err := b.allStaticPages(events, pl); err != nil {
 			return err
@@ -285,7 +292,7 @@ func (b *builder) redirects() error {
 	rewrites := rewritesOf(b.langs)
 	unused := []string{}
 	if len(b.langs) == 1 {
-		unused = append(unused, languageScript)
+		unused = append(unused, languageScript, errorScript)
 	}
 	if len(rewrites) == 0 {
 		unused = append(unused, redirectScript)
@@ -531,6 +538,7 @@ func stampServiceWorker(out string, extras []string) error {
 const (
 	languageScript = "js/language.js"
 	redirectScript = "js/redirect.js"
+	errorScript    = "js/error-language.js"
 )
 
 // shellExtras are the files a site with several languages precaches besides

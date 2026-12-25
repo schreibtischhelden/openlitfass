@@ -36,7 +36,7 @@ test('a dead connection ends in a message', async ({ page }) => {
   });
   await page.route('**/data/events.json', () => {}); // never answered
   await page.goto('/', { waitUntil: 'commit' });
-  await expect(page.getByText(t('common.loadError'))).toBeVisible();
+  await expect(page.locator('#emptyState').getByText(t('common.loadError'))).toBeVisible();
 });
 
 test('the page does not jump when the app fills the toolbar', async ({ page, browserName }) => {

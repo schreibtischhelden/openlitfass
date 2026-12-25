@@ -37,7 +37,7 @@ const pages = ["index.html", "templates/layout.html", "templates/embed.html"];
 
 // Classic scripts: they block rendering, or serve pages of the instances.
 // language.js is precached on a site with several languages only (build-site).
-const classic = ["js/language.js", "js/redirect.js", "js/settings.js", "js/theme-init.js"];
+const classic = ["js/error-language.js", "js/language.js", "js/redirect.js", "js/settings.js", "js/theme-init.js"];
 
 for (const page of pages) {
   test(`${page} preloads exactly the import chain of its entries`, () => {

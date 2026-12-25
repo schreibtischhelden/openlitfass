@@ -9,8 +9,9 @@ import (
 )
 
 // serveFile serves a file of the build, preferring its .gz version (see
-// precompress) when the client accepts gzip. Everything else - directory
-// index, redirects, 404 - is http.FileServer's job.
+// precompress) when the client accepts gzip. An unknown address gets the
+// error page (serveMissing). Everything else - directory index, redirects -
+// is http.FileServer's job.
 //
 // Range and conditional requests are answered by http.ServeContent for the
 // version sent, as RFC 9110 has it: a range of a gzip response is a range
@@ -40,6 +41,9 @@ func serveFile(w http.ResponseWriter, r *http.Request, root http.FileSystem) {
 				return
 			}
 		}
+	}
+	if serveMissing(w, r, root) {
+		return
 	}
 	http.FileServer(root).ServeHTTP(w, r)
 }
