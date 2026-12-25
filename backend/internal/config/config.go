@@ -246,6 +246,15 @@ type Source struct {
 	// url must use https (see ValidateAuthEnv).
 	AuthEnv string `json:"authEnv,omitempty"`
 
+	// Translations say where and how the texts of the events are found in
+	// further languages, by language ("en"). Only the languages the site
+	// offers (instance.json "languages") are fetched, each with requests of
+	// its own after those of the source; see sources.withTranslations.
+	Translations map[string]Translation `json:"translations,omitempty"`
+	// Translated is the source as it is read per language of Translations,
+	// set by the loader.
+	Translated map[string]Source `json:"-"`
+
 	// Status is maintained by the pipeline itself (see RecordAttempt) - not
 	// something you write by hand. Absent until the first fetch attempt.
 	Status *SourceStatus `json:"status,omitempty"`

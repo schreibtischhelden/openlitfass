@@ -90,9 +90,9 @@ func RegexValue(re *regexp.Regexp, s string) string {
 // "2 Jan 2006 15:04|2 Jan 2006"); hasClock reports whether the layout that
 // matched contains a time of day - if not, the event is all-day.
 //
-// German month names and abbreviations ("Nov.", "März", "Dezember") are
-// translated to the English ones Go's parser knows when a layout uses
-// month names. A string without zone is wall-clock time in clk.Loc; one
+// German and English month names and abbreviations ("Nov.", "März", "December")
+// become the short English ones when a layout uses month names, whether it says
+// "Jan" or "January". A string without zone is wall-clock time in clk.Loc; one
 // without a year gets its year from clk (see inferYear).
 func (r FieldRule) resolveTimeClock(item interface{}, clk model.Clock) (t time.Time, hasClock bool, ok bool) {
 	s := strings.TrimSpace(r.resolveString(item))
@@ -103,7 +103,8 @@ func (r FieldRule) resolveTimeClock(item interface{}, clk model.Clock) (t time.T
 		layout := resolveLayout(strings.TrimSpace(name))
 		in := s
 		if strings.Contains(layout, "Jan") {
-			in = germanMonthsToEnglish(in)
+			layout = strings.ReplaceAll(layout, "January", "Jan")
+			in = shortMonths(in)
 		}
 		// ParseInLocation: if s carries an explicit offset/zone matching the
 		// layout (e.g. RFC3339 with "Z" or "+02:00"), that wins; otherwise s
@@ -139,25 +140,28 @@ func layoutHasClock(layout string) bool {
 		strings.Contains(layout, "3:04") || strings.Contains(layout, ":04")
 }
 
-var germanMonthRe = regexp.MustCompile(`(?i)\b(januar|jänner|jan|februar|feb|märz|maerz|mär|mrz|april|apr|mai|juni|jun|juli|jul|august|aug|september|sept|sep|oktober|okt|november|nov|dezember|dez)\b\.?`)
+// monthPattern matches the names in monthNames, the longer of two first.
+const monthPattern = `january|januar|jänner|jan|february|februar|feb|march|märz|maerz|mär|mrz|mar|april|apr|mai|may|june|juni|jun|july|juli|jul|august|aug|september|sept|sep|october|oktober|oct|okt|november|nov|december|dezember|dec|dez`
 
-var germanMonths = map[string]string{
-	"januar": "Jan", "jänner": "Jan", "jan": "Jan",
-	"februar": "Feb", "feb": "Feb",
-	"märz": "Mar", "maerz": "Mar", "mär": "Mar", "mrz": "Mar",
-	"april": "Apr", "apr": "Apr", "mai": "May",
-	"juni": "Jun", "jun": "Jun", "juli": "Jul", "jul": "Jul",
+var monthRe = regexp.MustCompile(`(?i)\b(` + monthPattern + `)\b\.?`)
+
+var monthNames = map[string]string{
+	"january": "Jan", "januar": "Jan", "jänner": "Jan", "jan": "Jan",
+	"february": "Feb", "februar": "Feb", "feb": "Feb",
+	"march": "Mar", "mar": "Mar", "märz": "Mar", "maerz": "Mar", "mär": "Mar", "mrz": "Mar",
+	"april": "Apr", "apr": "Apr", "mai": "May", "may": "May",
+	"june": "Jun", "juni": "Jun", "jun": "Jun", "july": "Jul", "juli": "Jul", "jul": "Jul",
 	"august": "Aug", "aug": "Aug",
 	"september": "Sep", "sept": "Sep", "sep": "Sep",
-	"oktober": "Oct", "okt": "Oct",
+	"october": "Oct", "oct": "Oct", "oktober": "Oct", "okt": "Oct",
 	"november": "Nov", "nov": "Nov",
-	"dezember": "Dec", "dez": "Dec",
+	"december": "Dec", "dec": "Dec", "dezember": "Dec", "dez": "Dec",
 }
 
-func germanMonthsToEnglish(s string) string {
-	return germanMonthRe.ReplaceAllStringFunc(s, func(m string) string {
+func shortMonths(s string) string {
+	return monthRe.ReplaceAllStringFunc(s, func(m string) string {
 		key := strings.ToLower(strings.TrimSuffix(m, "."))
-		if en, ok := germanMonths[key]; ok {
+		if en, ok := monthNames[key]; ok {
 			return en
 		}
 		return m

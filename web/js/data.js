@@ -23,11 +23,16 @@ async function getJSON(path) {
   return res.json();
 }
 
+// The language build-site has translations of the content for; only its pages
+// name it, so nobody else loads the file.
+const translations = document.documentElement.dataset.translations;
+
 /** The outcome of every request; a failed one does not affect the others. */
 export const data = Promise.allSettled([
   getJSON("data/events.json"),
   getJSON("data/categories.json"),
   getJSON("data/sources.json"),
   getJSON("data/site.json"),
-  getJSON("data/places.json")
+  getJSON("data/places.json"),
+  translations ? getJSON(`data/translations.${translations}.json`) : null
 ]);

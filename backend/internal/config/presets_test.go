@@ -187,7 +187,7 @@ func TestRecordAttemptKeepsPresetFileSmall(t *testing.T) {
 	}
 
 	// Act
-	if _, err := RecordAttempt(path, nil); err != nil {
+	if _, err := RecordAttempt(path, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 

@@ -26,6 +26,7 @@ const maxPlaceEvents = 30
 
 type staticPlace struct {
 	places.Place
+	translatedFields
 	Page     string // file name inside the place directory
 	TypeIcon []string
 	MapURL   string
@@ -73,7 +74,12 @@ func (b *builder) writePlaces() (*places.File, error) {
 			}
 		}
 	}
-	if err := writeJSON(filepath.Join(b.out, "data", "places.json"), pl); err != nil {
+	public := *pl
+	public.Places = slices.Clone(pl.Places)
+	for i := range public.Places {
+		public.Places[i].Translations = nil // see writeTranslations
+	}
+	if err := writeJSON(filepath.Join(b.out, "data", "places.json"), &public); err != nil {
 		return nil, fmt.Errorf("write places.json: %w", err)
 	}
 	return pl, nil
@@ -105,7 +111,11 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 	}
 	all := make([]staticPlace, 0, len(pl.Places))
 	for _, p := range pl.Places {
-		sp := staticPlace{Place: p, Page: p.ID + ".html", TypeIcon: icons[p.Type], MapURL: placeMapURL(p)}
+		var fields translatedFields
+		if b.lang.Prefix != "" {
+			fields = translatePlace(&p, b.lang.Code)
+		}
+		sp := staticPlace{Place: p, translatedFields: fields, Page: p.ID + ".html", TypeIcon: icons[p.Type], MapURL: placeMapURL(p)}
 		for _, e := range events {
 			if e.PlaceID == p.ID {
 				if len(sp.Events) < maxPlaceEvents {

@@ -35,6 +35,13 @@ data.events.push(festival);
 data.generatedAt = `${date}T05:00:00Z`;
 writeFileSync(file, JSON.stringify(data, null, 2));
 
+// Its texts in either language, as a source with "translations" has them; the
+// site uses those of the language that is not its default.
+for (const language of ['de', 'en']) {
+  const events = { [festival.id]: { title: `Summer party (${language})` } };
+  writeFileSync(join(out, 'data', `translations.${language}.json`), JSON.stringify({ format: 1, language, events }, null, 2));
+}
+
 // The example instance has no places; the tests need two types, with events,
 // and a place of which little is known.
 const square = ['M4 4h16v16h-16z'];

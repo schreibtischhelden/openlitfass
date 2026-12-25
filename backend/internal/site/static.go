@@ -41,6 +41,7 @@ const templatesDir = "templates"
 
 type staticEvent struct {
 	model.Event
+	translatedFields
 	Page string // file name inside the event directory
 	// CategoryIcon has the paths of the category's icon, nil without one.
 	CategoryIcon []string
@@ -197,7 +198,7 @@ func (b *builder) staticPages(events []staticEvent) error {
 		p.EventLink = b.eventLink(ev.URL)
 		p.EventSources = eventSources(ev.Event, labels)
 		p.JSONLD = eventJSONLD(*ev, p.Canonical, b.clk.Loc, b.texts)
-		p.JSONLD["inLanguage"] = b.langs[0].Tag
+		p.JSONLD["inLanguage"] = inLanguage(ev, b.lang.Tag, b.langs[0].Tag)
 		if err := r.render(tmpl, "event.html", p, filepath.Join(dir, ev.Page)); err != nil {
 			return fmt.Errorf("%s: %w", ev.Page, err)
 		}
@@ -264,6 +265,11 @@ func (b *builder) loadStaticEvents() ([]staticEvent, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load events: %w", err)
 	}
+	if b.lang.Prefix != "" {
+		if err := writer.LoadTranslations(b.inst.DataDir(), all, []string{b.lang.Code}); err != nil {
+			return nil, fmt.Errorf("load translations: %w", err)
+		}
+	}
 	cats, err := loadCategoryEntries(filepath.Join(b.out, "data", "categories.json"))
 	if err != nil {
 		return nil, err
@@ -280,7 +286,12 @@ func (b *builder) loadStaticEvents() ([]staticEvent, error) {
 			b.l.Warn("static pages: event id not usable as file name, skipped", logging.Text("id", e.ID))
 			continue
 		}
+		var fields translatedFields
+		if b.lang.Prefix != "" {
+			fields = translateEvent(&e, b.lang.Code)
+		}
 		se := newStaticEvent(e, b.texts)
+		se.translatedFields = fields
 		se.CategoryIcon = cats[e.Category].Icon
 		events = append(events, se)
 	}
@@ -351,11 +362,15 @@ var aliasPage = template.Must(template.New("alias").Parse(`<!DOCTYPE html>
 `))
 
 func writeAliasPages(r *pageRenderer, dir string, of *staticPage, ev staticEvent) error {
+	contentLang := of.ContentLang
+	if ev.Translated("title") {
+		contentLang = ""
+	}
 	for _, a := range ev.Aliases {
 		if !model.UsableID(a) || a == "index" {
 			continue
 		}
-		data := struct{ Lang, ContentLang, Title, Page, Canonical string }{of.Language, of.ContentLang, ev.Title, ev.Page, of.Canonical}
+		data := struct{ Lang, ContentLang, Title, Page, Canonical string }{of.Language, contentLang, ev.Title, ev.Page, of.Canonical}
 		if err := r.render(aliasPage, "alias", data, filepath.Join(dir, a+".html")); err != nil {
 			return fmt.Errorf("%s.html: %w", a, err)
 		}

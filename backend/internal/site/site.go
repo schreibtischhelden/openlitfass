@@ -186,6 +186,9 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 		return fmt.Errorf("places: %w", err)
 	}
 	withPlaces(events, pl)
+	if err := b.writeTranslations(pl); err != nil {
+		return fmt.Errorf("translations: %w", err)
+	}
 	feeds, err := b.feeds(pl)
 	if err != nil {
 		return fmt.Errorf("calendar feeds: %w", err)

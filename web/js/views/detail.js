@@ -4,6 +4,7 @@ import { ICON, svg } from "../icons.js";
 import { eventIcsPath } from "../lib/feeds.js";
 import { addressWithoutName, distanceText, longDate, priceText, relativeTime, timeText } from "../lib/format.js";
 import { html, joinHtml, linkify, safeUrl, setHtml } from "../lib/html.js";
+import { isTranslated } from "../lib/translations.js";
 import { $, distanceTo, el, feeds, matchingEvents, saved, savedEvents, state, todayISO, upcomingAt } from "../state.js";
 import { cancelLabel, categoryLabel, toggleStar } from "../ui/cards.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
@@ -195,9 +196,9 @@ export function renderDetail(ev) {
   // The focus moves to the heading, which is below the notice.
   const notice = noticeHtml(ev);
   setHtml(el.viewDetail, html`${barHtml(ev)}${notice}${categoryLabel(ev.category)}
-    <h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${contentLang()}${notice ? html` aria-describedby="detailNotice"` : ""}>${ev.title}</h1>
+    <h1 class="detail__title${ev.cancelled ? " is-cancelled" : ""}"${contentLang(isTranslated(ev, "title"))}${notice ? html` aria-describedby="detailNotice"` : ""}>${ev.title}</h1>
     ${eventImage(ev)}${factsHtml(ev)}${mapHtml(ev)}
-    ${ev.description ? html`<p class="detail__desc"${contentLang()}>${linkify(ev.description, textLink)}</p>` : ""}
+    ${ev.description ? html`<p class="detail__desc"${contentLang(isTranslated(ev, "description"))}>${linkify(ev.description, textLink)}</p>` : ""}
     ${buttonsHtml(ev)}${sourceHtml(ev)}`);
   $("detailBack").addEventListener("click", () => {
     // Back keeps the scroll position of the list.

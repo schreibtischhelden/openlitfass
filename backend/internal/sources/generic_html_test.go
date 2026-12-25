@@ -143,7 +143,7 @@ func TestRecordAttemptKeepsSelectorsReadable(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"type":"html","itemSelector":".row > div","extract":{"t":"a > b"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := config.RecordAttempt(path, nil); err != nil {
+	if _, err := config.RecordAttempt(path, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(path)
