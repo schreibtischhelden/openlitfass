@@ -44,6 +44,8 @@
 #                               other one below its prefix
 #                               (E2E_LANGUAGES, default "de en"); npm runs
 #                               in the container only.
+#                               Without E2E_ARGS, path.spec.js then runs
+#                               against the instance under a path.
 #                               E2E_ARGS goes to playwright test, e.g.
 #                               E2E_ARGS="--project=firefox list.spec.js"
 #
@@ -363,6 +365,9 @@ check_e2e() {
 	export E2E_DATE
 	docker run --rm -e E2E_DATE -v "$host_repo:/src" -w /src/e2e "$node_image" \
 		node prepare-instance.js .instance
+	# The same under a path of a domain (e2e/path.spec.js).
+	docker run --rm -e E2E_DATE -e E2E_BASE_URL=http://localhost:8080/calendar/ -v "$host_repo:/src" -w /src/e2e "$node_image" \
+		node prepare-instance.js .instance-path
 
 	docker build -q -t "$e2e_image" --label "$checkout_label" -f "$host_repo/Containerfile" "$host_repo" >/dev/null
 	e2e_site=ol-e2e-site-$CHECK_ID-$$
@@ -372,22 +377,29 @@ check_e2e() {
 	failed=""
 	for language in ${E2E_LANGUAGES:-de en}; do
 		echo "--- interface language $language"
-		e2e_language "$language" || failed="$failed $language"
+		e2e_language "$language" .instance "${E2E_ARGS:-}" "" || failed="$failed $language"
 	done
+	case "${E2E_ARGS:-}" in
+	"" | *path.spec*)
+		echo "--- under a path"
+		e2e_language de .instance-path "${E2E_ARGS:-path.spec.js}" /calendar/ || failed="$failed path"
+		;;
+	esac
 	if [ -n "$failed" ]; then
 		echo "browser tests failed in:$failed" >&2
 		return 1
 	fi
 }
 
-# Serves the prepared instance in one language and runs the suite against it.
+# Serves a prepared instance (below e2e/) in one language and runs the suite
+# against it: e2e_language LANGUAGE INSTANCE ARGS BASE_PATH.
 e2e_language() {
 	# The other interface language below its prefix (e2e/language.spec.js).
 	other=en
 	if [ "$1" = en ]; then other=de; fi
 	docker run -d --name "$e2e_site" --label "$checkout_label" -e OL_STATIC_PAGES=true -e OL_EMBED=true \
 		-e OL_LANGUAGE="$1" -e OL_LANGUAGES="$other" \
-		-v "$host_repo/e2e/.instance:/instance:ro" \
+		-v "$host_repo/e2e/$2:/instance:ro" \
 		"$e2e_image" serve -interval 0 -public /tmp/public /instance >/dev/null
 	tries=60
 	until docker exec "$e2e_site" wget -qO /dev/null http://127.0.0.1:8080/healthz 2>/dev/null; do
@@ -403,11 +415,11 @@ e2e_language() {
 	# The tests share the server's network, so the site is on localhost, which
 	# the service worker needs.
 	status=0
-	# shellcheck disable=SC2086 # word splitting of E2E_ARGS is wanted
-	docker run --rm --ipc=host --network "container:$e2e_site" -e CI -e E2E_DATE -e E2E_LANGUAGE="$1" \
+	# shellcheck disable=SC2086 # word splitting of the arguments is wanted
+	docker run --rm --ipc=host --network "container:$e2e_site" -e CI -e E2E_DATE -e E2E_LANGUAGE="$1" -e E2E_BASE_PATH="$4" \
 		-v "$host_repo:/src" -v /src/e2e/node_modules -w /src/e2e \
 		"$playwright_image" \
-		sh -c 'npm ci --ignore-scripts && npm audit signatures && npx playwright test "$@"' e2e ${E2E_ARGS:-} || status=$?
+		sh -c 'npm ci --ignore-scripts && npm audit signatures && npx playwright test "$@"' e2e $3 || status=$?
 	if [ "$status" -ne 0 ]; then docker logs "$e2e_site" >&2; fi
 	docker rm -f "$e2e_site" >/dev/null
 	return "$status"

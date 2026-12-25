@@ -218,6 +218,7 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err := b.redirects(); err != nil {
 		return fmt.Errorf("redirects: %w", err)
 	}
+	b.warnBasePath()
 	if err := writeJSON(filepath.Join(out, "data", "site.json"), siteJSON{Config: inst.Config, Version: footerVersion(inst.Config), Feeds: feeds}); err != nil {
 		return fmt.Errorf("write site.json: %w", err)
 	}
@@ -234,6 +235,14 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	}
 	l.Info("site built", slog.String("instance", inst.Config.Name), slog.String("dir", out))
 	return nil
+}
+
+// warnBasePath names the one case of an instance under a path that serve cannot
+// tell apart (server/basepath.go).
+func (b *builder) warnBasePath() {
+	if root := b.rootPath(); root != "/" && fileExists(filepath.Join(b.out, filepath.FromSlash(root))) {
+		b.l.Warn("the path of baseUrl is also a directory of the site: a reverse proxy in front of serve must keep the path", slog.String("path", root))
+	}
 }
 
 // allStaticPages writes the static pages of the events and places in the
