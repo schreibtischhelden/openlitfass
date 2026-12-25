@@ -85,10 +85,9 @@ interface AppElements {
   // Added by ui/filter-panel.js, ui/filter-sheet.js and ui/toolbar.js when they build their parts.
   searchClear: HTMLElement;
   dateText: HTMLElement;
-  dateInput: HTMLInputElement;
+  dateBox: HTMLElement;
   filterSheet: HTMLDialogElement;
   periodSwitch: HTMLFieldSetElement;
-  periodFields: HTMLElement;
   periodFrom: HTMLInputElement;
   periodTo: HTMLInputElement;
   filterToggle: HTMLButtonElement;
