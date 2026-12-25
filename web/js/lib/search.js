@@ -28,9 +28,13 @@ function wordsOf(name) {
   return folded.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim() || folded;
 }
 
-// Names with the same key count as the same: "KINO Toni" ~ "Kino-Toni" ~ "KinoToni".
-/** @param {string | undefined} name */
-const nameKey = (name) => wordsOf(name).replaceAll(" ", "");
+/**
+ * Names with the same key count as the same: "KINO Toni" ~ "Kino-Toni" ~
+ * "KinoToni".
+ *
+ * @param {string | undefined} name
+ */
+export function nameKey(name) { return wordsOf(name).replaceAll(" ", ""); }
 
 // Next to the events rather than on them: the events stay unchanged.
 const texts = new WeakMap();

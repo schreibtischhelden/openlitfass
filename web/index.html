@@ -63,10 +63,12 @@
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
       </button>
       <div class="search-bar" id="searchBar">
-        <input type="search" id="searchInput" placeholder="{{t "backend.search.placeholder"}}" aria-label="{{t "backend.search.label"}}" autocomplete="off"
+        <input type="search" id="searchInput" placeholder="{{t "backend.search.placeholder"}}" aria-label="{{t "backend.search.label"}}" autocomplete="off" autocapitalize="none" spellcheck="false"
                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSuggest">
         <!-- Suggestions in groups, filled by js/ui/suggest.js -->
         <div class="search-suggest" id="searchSuggest" role="listbox" aria-label="{{t "backend.search.suggestions"}}" hidden></div>
+        <!-- What is wrong with a command, for screen readers; the list shows it, too. -->
+        <p class="sr-only" id="searchHint" role="status"></p>
       </div>
       <!-- Only with several languages, see js/ui/language-menu.js. -->
       {{if .Menu}}<details class="lang-menu" id="languageMenu">
@@ -178,6 +180,8 @@
      Content-Security-Policy allows it. In the page, because the first view
      needs them at once, offline too. -->
 <script type="application/json" id="texts" data-locale="{{textsLocale}}">{{texts}}</script>
+<!-- The words of the commands in the search field, see js/lib/commands.js. -->
+<script type="application/json" id="commands">{{.Commands}}</script>
 <!-- Requests the data at once, see js/data.js. -->
 <script type="module" src="{{.Assets}}js/data.js"></script>
 <!-- The import chain of main.js, so the browser fetches it in one go
@@ -186,6 +190,7 @@
 <link rel="modulepreload" href="{{.Assets}}js/filters.js">
 <link rel="modulepreload" href="{{.Assets}}js/i18n.js">
 <link rel="modulepreload" href="{{.Assets}}js/icons.js">
+<link rel="modulepreload" href="{{.Assets}}js/lib/commands.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/dates.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/distance.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/feeds.js">
@@ -204,6 +209,7 @@
 <link rel="modulepreload" href="{{.Assets}}js/state.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/active-filters.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/cards.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/command-suggestions.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/dialog.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/event-suggestions.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/filter-panel.js">

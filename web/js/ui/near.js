@@ -8,6 +8,7 @@ import { RADII_KM, validCoords } from "../lib/distance.js";
 import { html, setHtml } from "../lib/html.js";
 import { $, state } from "../state.js";
 import { filterChip, setPressed } from "./markup.js";
+import { toast } from "./toast.js";
 
 const GEO_OPTIONS = { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60 * 1000 };
 const PERMISSION_DENIED = 1;
@@ -100,6 +101,8 @@ export class Near {
   #fail(message) {
     state.near.message = message;
     syncNearMenu();
+    // After a command the filters may be closed.
+    if (!["nearHint", "placeNearHint"].some((id) => $(id)?.getClientRects().length)) toast(message);
   }
 
   /** @param {() => void} done */
