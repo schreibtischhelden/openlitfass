@@ -63,10 +63,10 @@
 .event-card--ended + .card-star:not(.is-active) { opacity: 0.35; }
 
 /* Days in columns: wider than the container, as wide as the window allows
-   (js/ui/layout.js sets both properties). */
+   (js/ui/layout.js sets the properties). */
 #eventGroups.is-columns {
   width: var(--cols-width);
-  margin-inline: calc((100% - var(--cols-width)) / 2);
+  margin-inline-start: var(--cols-start);
   display: grid;
   grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
   gap: var(--space-2) var(--space-4);

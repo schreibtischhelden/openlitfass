@@ -14,7 +14,6 @@ test('shows today with its events', async ({ page }) => {
 });
 
 test('a category filter narrows the list', async ({ page }) => {
-  await page.getByRole('button', { name: t('filter.label'), exact: true }).click();
   const chip = page.getByRole('group', { name: t('backend.filter.categories') }).getByRole('button', { name: 'Markt', exact: true });
   await chip.click();
 

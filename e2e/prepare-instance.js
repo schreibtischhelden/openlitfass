@@ -48,6 +48,18 @@ const places = {
 };
 writeFileSync(join(out, 'places.json'), JSON.stringify(places, null, 2));
 
+// Categories without events of their own: two of a group and two rare ones,
+// which leave more than the panel keeps in sight.
+const categoriesFile = join(out, 'data', 'categories.json');
+const categories = JSON.parse(readFileSync(categoriesFile, 'utf8'));
+categories.categories.push(
+  { name: 'Theater', icon: square, group: 'Kultur' },
+  { name: 'Musik', icon: square, group: 'Kultur' },
+  { name: 'Beratung', icon: square },
+  { name: 'Spielen', icon: square },
+);
+writeFileSync(categoriesFile, JSON.stringify(categories, null, 2));
+
 // A page of the instance itself, as existing instances have them.
 writeFileSync(join(out, 'site', 'hinweis.html'),
   '<!DOCTYPE html><html lang="de"><title>Hinweis</title><p style="color:rgb(1, 2, 3)">Hinweis</p></html>\n');

@@ -9,7 +9,8 @@ import { debounce } from "./lib/search.js";
 import { $, currentRange, el, nextEventAfterRange, state, todayISO } from "./state.js";
 import { chosenCategories, COMMAND_PERIODS, commandSuggestions, runCommand } from "./ui/command-suggestions.js";
 import { eventSuggestions } from "./ui/event-suggestions.js";
-import { syncFilters, toggleFilterPanel } from "./ui/filter-panel.js";
+import { syncFilters, unfold } from "./ui/filter-panel.js";
+import { closeFilterSheet, openFilterSheet } from "./ui/filter-sheet.js";
 import { moveLostFocus } from "./ui/focus.js";
 import { scrollToNow } from "./ui/layout.js";
 import { Near } from "./ui/near.js";
@@ -52,7 +53,7 @@ export function refreshSavedView() {
   if (state.view === "saved") moveLostFocus(redrawList, listStart);
 }
 
-const activeFilterButtons = () => /** @type {HTMLElement[]} */ ([...el.activeFilters.querySelectorAll(".active-filter")]);
+const activeFilterButtons = () => /** @type {HTMLElement[]} */ ([...el.activeFilters.querySelectorAll("button")]);
 
 // Where the focus goes on when the control used is gone afterwards. Looked up
 // before the change: then the control is still in its place.
@@ -61,21 +62,20 @@ const activeFilterButtons = () => /** @type {HTMLElement[]} */ ([...el.activeFil
  * @returns {() => HTMLElement | null}
  */
 function successorOf(control) {
-  // A chosen filter of the toolbar: the one that took its place.
+  // A chosen filter above the list: the one that took its place.
   const position = activeFilterButtons().indexOf(/** @type {HTMLElement} */ (control));
   if (position >= 0) {
     return () => {
       const left = activeFilterButtons();
-      return left[position] ?? left.at(-1) ?? el.filterToggle;
+      if (left.length) return left[position] ?? left[left.length - 1];
+      // Hidden where the sidebar is.
+      return el.filterToggle.getClientRects().length > 0 ? el.filterToggle : listStart();
     };
   }
   // "Früher" and "zurück zu heute" end at today, where only "Später" goes on.
   if (el.dateNav.contains(control)) return () => el.dateNav.querySelector('[data-step="1"]');
-  // "zurücksetzen" of a group: its first choice.
-  if (el.filterPanel.contains(control)) {
-    const group = control.closest(".fp-group");
-    return () => group?.querySelector(".chip") ?? null;
-  }
+  // "Zurücksetzen" of the panel: its first choice.
+  if (control.closest(".filter-sheet, .filter-sidebar")) return () => el.filterPanel.querySelector(".chip");
   return el.viewList.contains(control) ? listStart : () => null;
 }
 
@@ -183,21 +183,20 @@ function redrawSearch() {
   searchRedraw.flush();
 }
 
-/** @param {string | undefined} group data-clear of the button. */
+/** @param {string | undefined} group data-clear of the button; "panel" is everything but the search. */
 function clearGroup(group) {
-  if (group === "categories") state.categoriesOn.clear();
-  if (group === "quick") state.attrsOn.clear();
-  if (group === "near") near.clear();
+  if (group === "near" || group === "panel") near.clear();
+  if (group === "panel") {
+    state.categoriesOn.clear();
+    state.attrsOn.clear();
+  }
   if (group === "search") setSearch("");
   applyFilters();
 }
 
 function resetFilters() {
   setSearch("");
-  state.categoriesOn.clear();
-  state.attrsOn.clear();
-  near.clear();
-  applyFilters();
+  clearGroup("panel");
 }
 
 // The button in the header of narrow windows; from 48rem on the field is
@@ -323,17 +322,22 @@ function bindSearch() {
 function onToolbarClick(e) {
   const button = /** @type {Element} */ (e.target).closest("button");
   if (!button || button.disabled) return;
-  const { removeCategory, removeAttr, removeNear, removeNearSort, today, step } = button.dataset;
-  if (button === el.filterToggle) toggleFilterPanel();
+  const { today, step } = button.dataset;
+  if (button === el.filterToggle) openFilterSheet();
   else if (today !== undefined) setRange(state.period, todayISO());
   else if (step !== undefined) stepRange(/** @type {1 | -1} */ (Number(step)));
-  else {
-    if (removeCategory !== undefined) state.categoriesOn.delete(removeCategory);
-    if (removeAttr !== undefined) state.attrsOn.delete(/** @type {Attribute} */ (removeAttr));
-    if (removeNear !== undefined) state.near.radius = 0;
-    if (removeNearSort !== undefined) state.near.sort = false;
-    applyFilters();
-  }
+}
+
+/** @param {Event} e */
+function onActiveFilterClick(e) {
+  const button = /** @type {Element} */ (e.target).closest("button");
+  if (!button) return;
+  const { removeCategory, removeAttr, removeNear, removeNearSort } = button.dataset;
+  if (removeCategory !== undefined) state.categoriesOn.delete(removeCategory);
+  if (removeAttr !== undefined) state.attrsOn.delete(/** @type {Attribute} */ (removeAttr));
+  if (removeNear !== undefined) state.near.radius = 0;
+  if (removeNearSort !== undefined) state.near.sort = false;
+  applyFilters({ scroll: false });
 }
 
 // Choosing the free period starts with its default length.
@@ -374,11 +378,20 @@ function switchCategory(name) {
 
 /** @param {Event} e */
 function onPanelClick(e) {
-  const target = /** @type {Element} */ (e.target);
-  const clear = /** @type {HTMLElement | null} */ (target.closest("[data-clear]"));
-  if (clear) { clearGroup(clear.dataset.clear); return; }
-  const { near: distance, category, attr } = /** @type {HTMLElement | null} */ (target.closest(".chip"))?.dataset ?? {};
-  if (distance) near.toggle(distance);
+  const button = /** @type {Element} */ (e.target).closest("button");
+  if (!button) {
+    // The dialog itself is only hit outside its content.
+    if (e.target === el.filterSheet) closeFilterSheet();
+    return;
+  }
+  const { clear, close, show, near: distance, category, attr } = button.dataset;
+  if (clear) clearGroup(clear);
+  else if (close !== undefined) closeFilterSheet();
+  else if (show !== undefined) {
+    closeFilterSheet();
+    scrollToNow();
+  } else if (button.hasAttribute("aria-expanded")) unfold(button);
+  else if (distance) near.toggle(distance);
   else if (category || attr) {
     if (category) switchCategory(category);
     else if (!state.attrsOn.delete(/** @type {Attribute} */ (attr))) state.attrsOn.add(/** @type {Attribute} */ (attr));
@@ -410,15 +423,12 @@ function onPlacesClick(e) {
 export function bindFilters() {
   bindSearch();
   bindToolbar();
-  el.filterPanel.addEventListener("click", onPanelClick);
+  el.filterSheet.addEventListener("click", onPanelClick);
+  el.filterSidebar.addEventListener("click", onPanelClick);
+  el.activeFilters.addEventListener("click", onActiveFilterClick);
   el.viewPlaces.addEventListener("click", onPlacesClick);
   el.viewList.addEventListener("click", (e) => {
     const { id } = /** @type {Element} */ (e.target).closest("button") ?? {};
     if (id && Object.hasOwn(LIST_BUTTONS, id)) LIST_BUTTONS[/** @type {keyof typeof LIST_BUTTONS} */ (id)]();
-  });
-  document.addEventListener("keydown", (e) => {
-    // Escape in a dialog closes only the dialog.
-    if (e.key !== "Escape" || el.filterPanel.hidden || document.querySelector("dialog[open]")) return;
-    moveLostFocus(() => toggleFilterPanel(false), () => el.filterToggle);
   });
 }

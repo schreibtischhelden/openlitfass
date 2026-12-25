@@ -1,7 +1,7 @@
 // Unit tests for lib/filter.js. Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterEvents, filterNear, toggleCategory } from "./filter.js";
+import { filterEvents, filterNear, frequentCategories, toggleCategory } from "./filter.js";
 
 const today = "2026-12-23";
 const events = [
@@ -53,6 +53,16 @@ test("filterNear filters by radius and counts events without coordinates", () =>
 
 test("filterNear sorts by distance without dropping events", () => {
   assert.deepEqual(ids(filterNear(placed, { origin, radius: 0, sort: true }, coordsOf, distanceOf).events), ["near", "far", "none"]);
+});
+
+test("frequentCategories keeps all when at most one would be left over", () => {
+  assert.deepEqual([...frequentCategories(["a", "b", "c"], ["c"], 2)], ["a", "b", "c"]);
+});
+
+test("frequentCategories keeps those with the most events, then the first ones", () => {
+  const names = ["a", "b", "c", "d"];
+  assert.deepEqual([...frequentCategories(names, ["c", "d", "d", "unknown"], 2)], ["d", "c"]);
+  assert.deepEqual([...frequentCategories(names, ["d"], 2)], ["d", "a"]);
 });
 
 const groupOf = new Map([["Jazz", "Musik"], ["Rock", "Musik"]]);

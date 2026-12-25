@@ -7,6 +7,7 @@ import { dayHeading, longDate, rangeText } from "../lib/format.js";
 import { html, joinHtml, setHtml } from "../lib/html.js";
 import { currentRange, el, hasActiveFilters, instanceNow, nextEventAfterRange, shownEvents, state, todayISO } from "../state.js";
 import { cardHtml, updateCardStatus } from "../ui/cards.js";
+import { showCount } from "../ui/filter-sheet.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
 import { coveredHeight, updateColumns } from "../ui/layout.js";
 import { inContent } from "../ui/markup.js";
@@ -103,6 +104,8 @@ function renderHeading(count) {
   else if (isSavedView()) el.listHeading.textContent = t("list.savedHeading");
   else el.listHeading.textContent = t("list.headingPeriod", { period: rangeText(state.period, currentRange()) });
   el.listHeading.classList.toggle("sr-only", !isSavedView() && !isSearching());
+  // "Gemerkt" shows all saved events, whatever the filters.
+  el.activeFilters.hidden = isSavedView();
 }
 
 /** Draws the list for the current filters, grouped by day. */
@@ -118,6 +121,7 @@ export function renderList() {
   drawn.events = days.get(drawn.today) || [];
   renderHeading(events.length);
   renderResultCount(events, noCoords);
+  showCount(events.length);
   setHtml(el.groups, html`${[...days].map(([day, ofDay]) => dayHtml(day, ofDay, now))}`);
   updateColumns(days.size || 1);
   renderEmpty(events.length === 0);

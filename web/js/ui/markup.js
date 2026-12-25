@@ -94,16 +94,6 @@ export function filterChip(kind, value, label, paths, className = "chip") {
 }
 
 /**
- * "zurücksetzen" of a filter group, hidden until something is chosen.
- *
- * @param {string} group See clearGroup in filters.js.
- * @returns {import("../lib/html.js").Html}
- */
-export function resetLink(group) {
-  return html`<button type="button" class="link-btn" data-clear="${group}" hidden>${t("common.reset")}</button>`;
-}
-
-/**
  * @param {HTMLElement} button
  * @param {boolean} on
  */

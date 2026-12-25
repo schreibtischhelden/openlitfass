@@ -7,7 +7,7 @@ import { ICON } from "../icons.js";
 import { RADII_KM, validCoords } from "../lib/distance.js";
 import { html, setHtml } from "../lib/html.js";
 import { $, state } from "../state.js";
-import { filterChip, resetLink, setPressed } from "./markup.js";
+import { filterChip, setPressed } from "./markup.js";
 import { toast } from "./toast.js";
 
 const GEO_OPTIONS = { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60 * 1000 };
@@ -28,7 +28,6 @@ export function buildNearMenu() {
   if (!canLocate()) return;
   const radii = RADII_KM.map((km) => filterChip("near", String(km), t("near.radius", { km }), ICON.near));
   setHtml($("nearMenu"), html`${radii}${filterChip("near", "sort", t("near.sort"), ICON.sort)}`);
-  setHtml($("nearClearSlot"), resetLink("near"));
   $("fpNear").hidden = false;
 }
 
@@ -50,7 +49,6 @@ export function syncNearMenu() {
   const menu = $("nearMenu");
   if (!menu.firstChild) return;
   menu.setAttribute("aria-busy", String(near.locating));
-  /** @type {HTMLElement} */ ($("nearClearSlot").querySelector("[data-clear]")).hidden = !(near.radius || near.sort || near.origin);
   showHint($("nearHint"), text || t("near.privacy"));
 }
 

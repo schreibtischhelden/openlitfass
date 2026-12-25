@@ -13,20 +13,19 @@
 import { data } from "./data.js";
 import { bindFilters, refreshSavedView, refreshShownList } from "./filters.js";
 import { t } from "./i18n.js";
-import { subscribeOptions } from "./lib/feeds.js";
 import { html, setHtml } from "./lib/html.js";
 import { siteUnderRoot } from "./lib/site-path.js";
 import { bindPaging } from "./paging.js";
 import { route } from "./router.js";
-import { $, bindElements, el, feeds, saved, state, todayISO } from "./state.js";
+import { bindElements, el, saved, state, todayISO } from "./state.js";
 import { syncSavedCount, syncStars, toggleStar } from "./ui/cards.js";
 import { buildFilterPanel, syncFilters } from "./ui/filter-panel.js";
+import { buildFilterSheet } from "./ui/filter-sheet.js";
 import { focusText } from "./ui/focus.js";
 import "./ui/language-menu.js";
 import { measureSticky, scrollToNow, updateColumns } from "./ui/layout.js";
 import { bindNavigation } from "./ui/navigation.js";
 import { buildNearMenu } from "./ui/near.js";
-import { openSubscribe } from "./ui/share.js";
 import { bindThemeToggle } from "./ui/theme.js";
 import { buildToolbar, syncToolbar } from "./ui/toolbar.js";
 import { renderFooter } from "./views/about.js";
@@ -87,13 +86,6 @@ async function loadData() {
   else console.warn("categories.json is missing, the category menu stays empty", categories.reason);
   if (events.status === "rejected") throw events.reason;
   setEvents(events.value);
-}
-
-function bindSubscribe() {
-  const button = $("subscribeBtn");
-  if (!button) return; // build-site leaves it out without feeds
-  /** @type {HTMLElement} */ (button.closest(".fp-group")).hidden = !feeds();
-  button.addEventListener("click", () => openSubscribe(subscribeOptions(feeds(), state.categoriesOn, t("subscribe.all"))));
 }
 
 function bindList() {
@@ -177,10 +169,10 @@ async function start() {
   buildToolbar();
   buildNearMenu();
   buildFilterPanel();
+  buildFilterSheet();
   syncFilters();
   renderFooter();
   syncSavedCount();
-  bindSubscribe();
   bindThemeToggle(syncSettings);
   bindSettings();
   bindPlaces();
