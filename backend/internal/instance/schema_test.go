@@ -8,14 +8,14 @@ import (
 )
 
 func TestCheckSchema(t *testing.T) {
-	const migrate, update, invalid = "config UI at https://config.openlitfass.org", "update the openLitfass image", "must be a version"
+	const migrate, update, invalid = "migrates the instance in memory on every run; migrate its files with the config UI at https://config.openlitfass.org", "update the openLitfass image", "must be a version"
 	for name, tt := range map[string]struct {
 		field, core string
 		want        []string // parts of the message; none: the instance passes
 	}{
-		"missing":                 {``, "0.16.0", []string{"missing, which counts as 0.15.0", "needs 0.16.0", migrate}},
+		"missing":                 {``, "0.16.0", []string{"missing, which counts as 0.15.0", "works with 0.16.0", migrate}},
 		"null":                    {`,"schemaVersion":null`, "dev", []string{"missing", migrate}},
-		"older":                   {`,"schemaVersion":"0.15.0"`, "0.16.0", []string{"is 0.15.0", "needs 0.16.0", migrate}},
+		"older":                   {`,"schemaVersion":"0.15.0"`, "0.16.0", []string{"is 0.15.0", "works with 0.16.0", migrate}},
 		"compared as numbers":     {`,"schemaVersion":"0.9.0"`, "0.16.0", []string{"is 0.9.0", migrate}},
 		"equal":                   {`,"schemaVersion":"0.16.0"`, "0.16.0", nil},
 		"equal on a dev build":    {`,"schemaVersion":"0.16.0"`, "dev", nil},
@@ -42,17 +42,36 @@ func TestCheckSchema(t *testing.T) {
 				}
 				return
 			}
-			var schema *SchemaError
-			if !errors.As(err, &schema) {
-				t.Fatalf("err = %v, want a *SchemaError", err)
-			}
-			for _, part := range tt.want {
-				if !strings.Contains(err.Error(), part) {
-					t.Errorf("err = %q, want it to contain %q", err, part)
-				}
-			}
+			checkSchemaError(t, err, tt.want, outdatedVersions[name])
 		})
 	}
+}
+
+// checkSchemaError checks that err is a SchemaError whose message contains
+// every part of want and that is Outdated with version if that is set.
+func checkSchemaError(t *testing.T, err error, want []string, version string) {
+	t.Helper()
+	var schema *SchemaError
+	if !errors.As(err, &schema) {
+		t.Fatalf("err = %v, want a *SchemaError", err)
+	}
+	for _, part := range want {
+		if !strings.Contains(err.Error(), part) {
+			t.Errorf("err = %q, want it to contain %q", err, part)
+		}
+	}
+	if schema.Version != version || schema.Outdated() != (version != "") {
+		t.Errorf("Version, Outdated = %q, %v; want %q", schema.Version, schema.Outdated(), version)
+	}
+}
+
+// outdatedVersions are the versions TestCheckSchema reports as outdated, by
+// case; the core migrates from them.
+var outdatedVersions = map[string]string{
+	"missing":             "0.15.0",
+	"null":                "0.15.0",
+	"older":               "0.15.0",
+	"compared as numbers": "0.9.0",
 }
 
 func TestCheckSchemaLeavesUnreadableFilesToLoad(t *testing.T) {

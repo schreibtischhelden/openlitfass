@@ -15,7 +15,8 @@ import (
 // Config is the content of <instance>/instance.json.
 type Config struct {
 	// SchemaVersion is the core version whose format the instance matches,
-	// such as "0.16.0"; missing counts as 0.15.0. CheckSchema compares it.
+	// such as "0.16.0"; missing counts as 0.15.0. CheckSchema compares it;
+	// Migrate sets it to MinSchemaVersion for an older instance.
 	SchemaVersion string `json:"schemaVersion,omitempty"`
 	// Name is the short brand name shown in the header, e.g. "weissens.ee".
 	Name string `json:"name"`
@@ -210,6 +211,9 @@ type Instance struct {
 	// Location is the zone of Config.Timezone (model.DefaultTimezone if
 	// unset), loaded and checked by Load.
 	Location *time.Location
+
+	// themeRenames are the renames of an outdated theme (Migrate).
+	themeRenames []map[string]string
 }
 
 // Load reads <dir>/instance.json. It is required: without it there is no

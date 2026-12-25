@@ -68,7 +68,8 @@ func skipWebFile(rel string) bool {
 // Build assembles the deployable static site for an instance into out:
 //
 //  1. the core frontend (webDir, everything except index.html and tests)
-//  2. overlaid with <instance>/site/ (theme.css, logo.svg, fonts, ...)
+//  2. overlaid with <instance>/site/ (theme.css, logo.svg, fonts, ...); the
+//     theme of an outdated instance with its custom properties renamed
 //  3. plus <instance>/data/*.json (written by Fetch)
 //  4. webDir/index.html rendered as a Go html/template with the values from
 //     instance.json and the instance logo inlined
@@ -112,6 +113,9 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	}
 	if err := copyTree(ctx, inst.SiteDir(), out, nil); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("copy instance site: %w", err)
+	}
+	if err := migrateTheme(inst, out); err != nil {
+		return err
 	}
 	if err := copyTree(ctx, inst.DataDir(), filepath.Join(out, "data"), func(rel string) bool {
 		return !strings.HasSuffix(rel, "/") && !strings.HasSuffix(rel, ".json")
@@ -405,6 +409,27 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return out.Close()
+}
+
+// migrateTheme writes the theme of an outdated instance to out with the
+// custom properties renamed (instance.Instance.Migrate); the file in the
+// instance stays as it is.
+func migrateTheme(inst instance.Instance, out string) error {
+	if !inst.MigratesTheme() {
+		return nil
+	}
+	theme := filepath.FromSlash(instance.ThemeFile)
+	css, err := os.ReadFile(filepath.Join(inst.SiteDir(), theme))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("migrate theme: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(out, theme), []byte(inst.MigrateTheme(string(css))), 0o644); err != nil { //nolint:gosec // the theme inside the build directory created by Build
+		return fmt.Errorf("migrate theme: %w", err)
+	}
+	return nil
 }
 
 // readLogo returns the instance logo if present, else the core default.
