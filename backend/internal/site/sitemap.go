@@ -23,6 +23,9 @@ func (b *builder) sitemap(pages *sitemapPages) error {
 	if err := writeSitemap(filepath.Join(b.out, "sitemap.xml"), siteURL, b.langs, pages, b.clk.Today()); err != nil {
 		return fmt.Errorf("sitemap.xml: %w", err)
 	}
+	if b.rootPath() != "/" {
+		b.l.Info("robots.txt is only read at the root of the host: name the sitemap there", slog.String("sitemap", siteURL+"/sitemap.xml"))
+	}
 	robots := filepath.Join(b.out, "robots.txt")
 	if _, err := os.Stat(robots); errors.Is(err, fs.ErrNotExist) {
 		body := "User-agent: *\nAllow: /\n\nSitemap: " + siteURL + "/sitemap.xml\n"

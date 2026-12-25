@@ -233,7 +233,7 @@ export class DeviceSettings {
   async #deleteCaches() {
     const { caches } = this.#env;
     const keys = await caches?.keys() ?? [];
-    await Promise.all(keys.filter((k) => k.startsWith("openlitfass-")).map((k) => /** @type {CacheStorage} */ (caches).delete(k)));
+    await Promise.all(keys.filter((k) => k.startsWith("openlitfass-") || k.startsWith("openlitfass:")).map((k) => /** @type {CacheStorage} */ (caches).delete(k)));
   }
 
   async #unregisterWorker() {

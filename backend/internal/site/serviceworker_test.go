@@ -62,7 +62,7 @@ func TestServiceWorkerIsIdenticalForUnchangedShell(t *testing.T) {
 	if a != b {
 		t.Error("sw.js differs between two builds of the same input")
 	}
-	if !regexp.MustCompile(`const CACHE = "openlitfass-[0-9a-f]{16}";`).MatchString(a) {
+	if !regexp.MustCompile("const CACHE = `\\$\\{PREFIX\\}[0-9a-f]{16}`;").MatchString(a) {
 		t.Error("sw.js has no hash in the cache name")
 	}
 	if strings.Contains(a, "__BUILD_ID__") {

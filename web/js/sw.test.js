@@ -158,7 +158,7 @@ async function install(respond) {
     caches: {
       open: async (name) => ({
         addAll: async () => {},
-        put: async (url) => { if (name === "openlitfass-data") stored.push(url); },
+        put: async (url) => { if (name === "openlitfass:/kiez/:data") stored.push(url); },
       }),
     },
     fetch: async (url) => respond(url),
@@ -227,3 +227,38 @@ for (const url of [base + "en/", base + "en/index.html", base + "en/?utm_source=
     assert.deepEqual(stored, [base + "en/"]);
   });
 }
+
+// Runs the activate step of a worker at `scope` with these caches and returns
+// the ones it deletes.
+async function activate(scope, keys) {
+  const deleted = [];
+  const listeners = {};
+  vm.runInNewContext(source, {
+    URL,
+    self: {
+      location: new URL("sw.js", scope),
+      addEventListener: (name, fn) => { listeners[name] = fn; },
+      clients: { claim: async () => {} },
+    },
+    caches: { keys: async () => keys, delete: async (key) => { deleted.push(key); } },
+  });
+  let done;
+  listeners.activate({ waitUntil: (p) => { done = p; } });
+  await done;
+  return deleted;
+}
+
+const SITES = [
+  "openlitfass-old", "openlitfass-data",
+  "openlitfass:/kiez/:old", "openlitfass:/kiez/:data",
+  "openlitfass:/dorf/:old", "openlitfass:/dorf/:data",
+  "foreign",
+];
+
+test("a worker under a path deletes only the old caches of its own path", async () => {
+  assert.deepEqual(await activate("https://example.org/kiez/", SITES), ["openlitfass:/kiez/:old"]);
+});
+
+test("a worker at the root leaves the caches of instances under paths", async () => {
+  assert.deepEqual(await activate("https://example.org/", SITES), ["openlitfass-old"]);
+});

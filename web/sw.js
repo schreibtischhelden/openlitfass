@@ -9,10 +9,16 @@
    index.html is not part of the hash, refreshPage keeps it up to date.
    build-site reads SHELL from this file: only paths in double quotes, no
    comments in the list. */
-const CACHE = "openlitfass-__BUILD_ID__";
+/* Instances under paths of one domain (example.org/calendar/) share the
+   origin and so its caches: the names carry the path, and each worker touches
+   only its own. A site at the root keeps the plain names. */
+const SCOPE = new URL("./", self.location.href).pathname;
+const PREFIX = SCOPE === "/" ? "openlitfass-" : `openlitfass:${SCOPE}:`;
+const CACHE = `${PREFIX}__BUILD_ID__`;
 /* The data has its own cache, so that it survives a new shell cache.
-   js/device-settings.js deletes by the prefix "openlitfass-". */
-const DATA_CACHE = "openlitfass-data";
+   js/device-settings.js deletes by the prefixes "openlitfass-" and
+   "openlitfass:". */
+const DATA_CACHE = `${PREFIX}data`;
 /* The data js/data.js requests (sw.test.js keeps both lists equal). Not part of
    SHELL, or new data would give a new shell cache every time. */
 const DATA = [
@@ -137,7 +143,7 @@ worker.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys
-        .filter((k) => k.startsWith("openlitfass-") && k !== CACHE && k !== DATA_CACHE)
+        .filter((k) => k.startsWith(PREFIX) && k !== CACHE && k !== DATA_CACHE)
         .map((k) => caches.delete(k))))
       .then(() => worker.clients.claim())
   );
@@ -178,7 +184,7 @@ async function keepData(req, res) {
 /* The older copy, marked so that the page can say that it is one (js/data.js). */
 /** @param {Request} req */
 async function olderCopy(req) {
-  const copy = await caches.match(req);
+  const copy = await caches.match(req, { cacheName: DATA_CACHE });
   if (!copy) return undefined;
   const headers = new Headers(copy.headers);
   headers.set("X-Openlitfass-Copy", "1");
@@ -237,7 +243,7 @@ worker.addEventListener("fetch", (event) => {
   const navigation = req.mode === "navigate";
   const page = (navigation && startPageOf(url)) || req;
 
-  const cached = caches.match(page);
+  const cached = caches.match(page, { cacheName: CACHE });
   event.respondWith(cached.then((hit) =>
     hit && !(navigation && hit.redirected) ? hit : fetch(req)));
   if (navigation) {
