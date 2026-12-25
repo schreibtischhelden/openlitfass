@@ -50,6 +50,10 @@ type Place struct {
 	// field name ("hours", "address", …; see originFields).
 	Origin map[string]Origin `json:"origin,omitempty"`
 
+	// Translations are the texts in further languages, by language ("en").
+	// The site has them in data/translations.<language>.json.
+	Translations map[string]Translation `json:"translations,omitempty"`
+
 	// HoursRules are set by Load from Hours, HoursView (with the texts of a
 	// language) by the site build, both for data/places.json; any value in
 	// the instance file is replaced. They are kept apart from the fields an
@@ -63,6 +67,15 @@ type Place struct {
 	// Set by Load: the folded match terms (see foldTerms), so that they are
 	// not folded again for every event. nil in a Place made otherwise.
 	folded []string
+}
+
+// Translation holds the texts of a place in a further language. An empty
+// field has none: the text of the place stands for it. The name is no part of
+// it, so that it matches signs, maps and the events of the place.
+type Translation struct {
+	Description  string `json:"description,omitempty"`
+	OpeningHours string `json:"openingHours,omitempty"`
+	Season       string `json:"season,omitempty"`
 }
 
 // File is the places file (places.json), as Load returns it.
@@ -80,6 +93,9 @@ type File struct {
 }
 
 var validID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,80}$`)
+
+// validLanguage is the shape of the languages of an instance.
+var validLanguage = regexp.MustCompile(`^[a-z]{2,3}$`)
 
 // Load reads and checks places.json. A missing file is not an error: it
 // returns (nil, nil) and the instance simply has no places view. clk is
@@ -121,6 +137,11 @@ func Load(path string, clk model.Clock) (*File, error) {
 			return nil, fmt.Errorf("%s: place %q: url must be a plain http(s) address without user information", path, p.ID)
 		case !types[p.Type]:
 			return nil, fmt.Errorf("%s: place %q: type %q is not one of the listed types", path, p.ID, p.Type)
+		}
+		for lang := range p.Translations {
+			if !validLanguage.MatchString(lang) {
+				return nil, fmt.Errorf(`%s: place %q: translations: want a language such as "en", got %q`, path, p.ID, lang)
+			}
 		}
 		ids[p.ID] = true
 		pl := &f.Places[i]

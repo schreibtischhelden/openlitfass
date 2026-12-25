@@ -86,6 +86,9 @@ type Options struct {
 	// stay valid as aliases of the events that continue them (see
 	// merge.KeepPreviousIDs).
 	Previous []model.Event
+	// FailedTranslations are the languages per source that failed this run:
+	// their events keep the translation they have in Previous.
+	FailedTranslations map[string][]string
 	// GeneratedAt is the "generatedAt" stamp of the file; zero means
 	// time.Now().
 	GeneratedAt time.Time
@@ -151,6 +154,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 
 	merge.KeepPreviousIDs(events, opts.Previous)
 	merge.CleanAliases(events)
+	keepTranslations(events, opts.Previous, opts.FailedTranslations)
 
 	out := Output{
 		Format:      Format,

@@ -110,20 +110,27 @@ func parseSourceWith(data []byte, lookup func(name string) (Preset, error)) (Sou
 	}
 
 	var c Source
-	if head.Preset != "" {
+	// presetWith is the config of the preset with params, nil without one.
+	presetWith := func(params map[string]string) ([]byte, error) {
+		if head.Preset == "" {
+			return nil, nil
+		}
 		p, err := lookup(head.Preset)
 		if err != nil {
-			return c, err
+			return nil, err
 		}
-		base, err := p.render(head.Params)
-		if err != nil {
-			return c, err
-		}
+		return p.render(params)
+	}
+	base, err := presetWith(head.Params)
+	if err != nil {
+		return c, err
+	}
+	if base != nil {
 		if err := json.Unmarshal(base, &c); err != nil {
-			return c, fmt.Errorf("preset %q: %w", p.Name, err)
+			return c, fmt.Errorf("preset %q: %w", head.Preset, err)
 		}
 		if err := strictjson.Check(base, &c); err != nil {
-			return c, fmt.Errorf("preset %q: %w", p.Name, err)
+			return c, fmt.Errorf("preset %q: %w", head.Preset, err)
 		}
 	}
 	if err := json.Unmarshal(data, &c); err != nil {
@@ -138,6 +145,9 @@ func parseSourceWith(data []byte, lookup func(name string) (Preset, error)) (Sou
 		}
 	}
 	if err := ValidateAuthEnv(c.AuthEnv, c.URL); err != nil {
+		return c, err
+	}
+	if err := c.resolveTranslations(data, presetWith); err != nil {
 		return c, err
 	}
 	return c, nil

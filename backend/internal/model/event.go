@@ -82,6 +82,15 @@ type SourceRef struct {
 	SourceID string
 }
 
+// Translation holds the texts of an event in a further language. An empty
+// field has none: the text of the event stands for it.
+type Translation struct {
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	// URL is the page of the event in that language, if it is another one.
+	URL string `json:"url,omitempty"`
+}
+
 // Event is the normalized, frontend-ready representation of a single
 // event.
 type Event struct {
@@ -183,6 +192,11 @@ type Event struct {
 	// openlitfass source in package sources), so an event travels at most
 	// one hop.
 	Imported bool `json:"imported,omitempty"`
+
+	// Translations are the texts in further languages, by language. Not part
+	// of events.json, or every visitor would load all languages: they are in
+	// data/translations.<language>.json (writer.WriteTranslations).
+	Translations map[string]Translation `json:"-"`
 
 	Source   SourceRef `json:"-"`
 	LastSeen time.Time `json:"-"`
