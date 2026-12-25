@@ -130,7 +130,7 @@ test.describe('overview map', () => {
     expect(requests).toEqual([]);
 
     await button.press('Enter');
-    const map = page.getByRole('img', { name: t('map.placesLabel', { count: 2 }) });
+    const map = page.getByRole('application', { name: t('map.placesLabel', { count: 2 }) });
     await expect(map).toBeFocused();
     await expect.poll(() => requests.length).toBeGreaterThan(0);
     const points = map.locator('.places-map__point');

@@ -113,7 +113,7 @@
   touch-action: none; /* a finger moves the map, not the page */
   border: 1px solid var(--color-border);
   border-radius: var(--radius-s);
-  background: var(--color-surface);
+  background: var(--color-bg);
 }
 .map-snippet__map:active { cursor: grabbing; }
 .map-snippet__tiles, .map-snippet__marks { position: absolute; left: 50%; top: 50%; }
