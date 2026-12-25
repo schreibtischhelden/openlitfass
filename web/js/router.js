@@ -1,7 +1,7 @@
 /* openLitfass – shows the view for the address, see lib/route.js */
 import { showList } from "./filters.js";
 import { t } from "./i18n.js";
-import { periodStart } from "./lib/dates.js";
+import { DEFAULT_DAYS, periodStart } from "./lib/dates.js";
 import { longDate } from "./lib/format.js";
 import { decodeHash, parseRoute } from "./lib/route.js";
 import { el, pageTitle, state } from "./state.js";
@@ -120,6 +120,7 @@ export function route() {
   // Without a period in the address the last one stays.
   if (target.period) {
     state.period = target.period;
+    state.days = target.days ?? DEFAULT_DAYS;
     state.anchor = periodStart(target.period, /** @type {string} */ (target.day));
   }
   state.view = view;

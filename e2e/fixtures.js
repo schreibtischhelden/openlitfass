@@ -58,6 +58,7 @@ export const EVENTS = {
   market: 'Flohmarkt am Marktplatz',
   sport: 'Eltern-Kind-Turnen',
   tomorrow: 'Pflanzentausch im Gemeinschaftsgarten',
+  festival: 'Sommerfest im Park',
 };
 
 export const card = (page, title) => page.getByRole('link', { name: title });

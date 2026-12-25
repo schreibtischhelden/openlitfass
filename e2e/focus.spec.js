@@ -139,7 +139,7 @@ test('the time status changes without drawing the list again', async ({ page }) 
 
 test('a new day keeps the focus on an event that is still listed', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: t('period.week') }).click();
+  await page.getByRole('radio', { name: t('period.days', { count: 7 }) }).check();
   await card(page, EVENTS.tomorrow).focus();
 
   await setTime(page, '23:30'); // after midnight in Berlin

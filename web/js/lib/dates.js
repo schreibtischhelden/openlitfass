@@ -2,7 +2,15 @@
    Pure functions without DOM and without text. Days are strings
    (YYYY-MM-DD), which compare correctly as they are. */
 
-/** @typedef {"tag" | "wochenende" | "woche"} Period Part of the address, never translated. */
+/**
+ * @typedef {"tag" | "wochenende" | "zeitraum"} Period A day, a weekend, or a
+ *   number of days from a chosen one. Part of the address, never translated.
+ */
+
+/** Length of a free period unless another one is chosen. */
+export const DEFAULT_DAYS = 7;
+/** Longest free period; as far as the embed page reaches, see embed.go. */
+export const MAX_DAYS = 60;
 
 const DAY_MINUTES = 24 * 60;
 // How long an event without an end time counts as running, in minutes.
@@ -117,9 +125,14 @@ export function timeState(ev, now) {
 }
 
 /**
+ * @param {string} s
+ * @returns {boolean} Whether it is a day that exists, as YYYY-MM-DD.
+ */
+export function isDay(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parseDate(s)) === s; }
+
+/**
  * First day of the period around a day: the day itself, for a weekend its
- * Saturday (on a Sunday the one before). "woche" means seven days from the
- * chosen day, not a calendar week.
+ * Saturday (on a Sunday the one before).
  *
  * @param {Period} period
  * @param {string} day
@@ -132,27 +145,31 @@ export function periodStart(period, day) {
   return iso(addDays(d, weekday === 0 ? -1 : 6 - weekday));
 }
 
-/** @param {Period} period */
-function periodLength(period) {
-  return period === "woche" ? 7 : period === "wochenende" ? 2 : 1;
+/**
+ * @param {Period} period
+ * @param {number} days
+ */
+function periodLength(period, days) {
+  return period === "zeitraum" ? days : period === "wochenende" ? 2 : 1;
 }
 
 /**
- * The chosen period. It never starts before the period of today: an anchor
- * from an old link or from before midnight counts as today.
+ * The chosen period. One that has begun keeps its end, so that a link to a
+ * festival shows the days that are left; one that is over, from an old link or
+ * from before midnight, counts as the one of today.
  *
  * @param {Period} period
  * @param {string} anchor A day in the period; "" = today.
  * @param {string} today
+ * @param {number} [days] Length of a free period.
  * @returns {{ start: string, from: string, to: string }} start is the first
  *   day of the period, from the first one shown (never before today).
  */
-export function periodRange(period, anchor, today) {
-  const first = periodStart(period, today);
-  const wanted = periodStart(period, anchor || today);
-  const start = wanted < first ? first : wanted;
-  const to = iso(addDays(parseDate(start), periodLength(period) - 1));
-  return { start, from: start < today ? today : start, to };
+export function periodRange(period, anchor, today, days = DEFAULT_DAYS) {
+  const lastDay = (/** @type {string} */ start) => iso(addDays(parseDate(start), periodLength(period, days) - 1));
+  let start = periodStart(period, anchor || today);
+  if (lastDay(start) < today) start = periodStart(period, today);
+  return { start, from: start < today ? today : start, to: lastDay(start) };
 }
 
 /**
@@ -161,9 +178,10 @@ export function periodRange(period, anchor, today) {
  * @param {Period} period
  * @param {{ start: string, from: string }} range The current one.
  * @param {1 | -1} dir
+ * @param {number} [days] Length of a free period.
  * @returns {string}
  */
-export function stepDay(period, range, dir) {
-  const step = period === "tag" ? 1 : 7;
+export function stepDay(period, range, dir, days = DEFAULT_DAYS) {
+  const step = period === "wochenende" ? 7 : periodLength(period, days);
   return iso(addDays(parseDate(dir > 0 ? range.start : range.from), dir * step));
 }

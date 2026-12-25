@@ -1,12 +1,12 @@
 /* openLitfass – toolbar of the list
-   [‹] [today] [date] [›] … [filter button]. The period (Tag, Wochenende,
-   7 Tage) is in the filter panel, see filter-panel.js. */
+   [‹] [today] [date] [›] … [filter button] [Tag | Wochenende | 7 Tage]
+   [length]. On narrow windows the period is in a second row. */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
+import { DEFAULT_DAYS, MAX_DAYS } from "../lib/dates.js";
 import { rangeText } from "../lib/format.js";
 import { html, setHtml } from "../lib/html.js";
 import { $, currentRange, el, state, todayISO } from "../state.js";
-import { setPressed } from "./markup.js";
 
 // Button with an icon: the label is its name and its tooltip.
 /**
@@ -19,17 +19,39 @@ function iconButton(className, attributes, label, content) {
   return html`<button type="button" class="${className}" ${attributes} aria-label="${label}" title="${label}">${content}</button>`;
 }
 
+// One of three; the free period shows its length and has a field for it.
+/**
+ * @param {import("../lib/dates.js").Period} period
+ * @param {import("../lib/html.js").Html} label
+ */
+function periodChoice(period, label) {
+  return html`<label class="period-switch__choice"><input type="radio" name="period" value="${period}">${label}</label>`;
+}
+
+function periodSwitch() {
+  return html`<fieldset class="period" id="periodSwitch"><legend class="sr-only">${t("period.label")}</legend>
+    <div class="period-switch">
+      ${periodChoice("tag", html`<span>${t("period.day")}</span>`)}
+      ${periodChoice("wochenende", html`<span>${t("period.weekend")}</span>`)}
+      ${periodChoice("zeitraum", html`<span id="daysLabel"></span>`)}
+    </div>
+    <label class="period-days" id="daysField" title="${t("period.length")}" hidden><span class="period-days__label">${t("period.length")}</span>
+      <input type="number" id="daysInput" inputmode="numeric" min="1" max="${MAX_DAYS}" step="1" required></label>
+  </fieldset>`;
+}
+
 /** Builds the toolbar. The date opens the date picker of the browser. */
 export function buildToolbar() {
-  setHtml(el.dateNav, html`
+  setHtml(el.dateNav, html`<div class="date-nav__row">
     ${iconButton("date-step", html`data-step="-1"`, t("period.earlier"), svg(ICON.back))}
     ${iconButton("date-step", "data-today", t("period.backToToday"), svg(ICON.calendarToday))}
     <label class="date-label" title="${t("period.pickDate")}"><span class="date-label__text" id="dateText"></span>${svg(ICON.calendar)}
       <input type="date" class="date-input" id="dateInput" aria-label="${t("period.pickDate")}"></label>
     ${iconButton("date-step", html`data-step="1"`, t("period.later"), svg(ICON.forward))}
     ${iconButton("filter-toggle", html`id="filterToggle" aria-haspopup="dialog"`, t("filter.label"),
-      html`${svg(ICON.filter)}<span class="badge" id="filterCount" hidden></span>`)}`);
-  for (const id of ["dateText", "dateInput", "filterToggle", "filterCount"]) {
+      html`${svg(ICON.filter)}<span class="badge" id="filterCount" hidden></span>`)}</div>
+    ${periodSwitch()}`);
+  for (const id of ["dateText", "dateInput", "filterToggle", "filterCount", "periodSwitch", "daysLabel", "daysField", "daysInput"]) {
     /** @type {Record<string, HTMLElement>} */ (/** @type {unknown} */ (el))[id] = $(id);
   }
 }
@@ -49,7 +71,17 @@ export function syncToolbar() {
   dateButton('[data-step="-1"]').disabled = isFirst;
   dateButton("[data-today]").disabled = isFirst;
   dateButton('[data-step="1"]').disabled = isSearching;
-  for (const chip of /** @type {NodeListOf<HTMLElement>} */ ($("periodMenu").querySelectorAll("[data-period]"))) {
-    setPressed(chip, chip.dataset.period === state.period);
+  syncPeriod(isSearching);
+}
+
+/** @param {boolean} isSearching */
+function syncPeriod(isSearching) {
+  const isFree = state.period === "zeitraum";
+  el.periodSwitch.disabled = isSearching;
+  for (const choice of /** @type {NodeListOf<HTMLInputElement>} */ (el.periodSwitch.querySelectorAll('[name="period"]'))) {
+    choice.checked = choice.value === state.period;
   }
+  el.daysLabel.textContent = t("period.days", { count: isFree ? state.days : DEFAULT_DAYS });
+  el.daysField.hidden = !isFree;
+  el.daysInput.value = String(state.days);
 }

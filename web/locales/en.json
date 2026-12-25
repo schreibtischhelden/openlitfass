@@ -24,7 +24,10 @@
 
   "period.day": "Day",
   "period.weekend": "Weekend",
-  "period.week": "7 days",
+  "period.days.one": "{count} day",
+  "period.days.other": "{count} days",
+  "period.label": "Period",
+  "period.length": "Number of days",
   "period.earlier": "Earlier",
   "period.later": "Later",
   "period.pickDate": "Choose date",
@@ -235,7 +238,6 @@
 
   "backend.toolbar.label": "Period and filters",
 
-  "backend.filter.period": "Period",
   "backend.filter.near": "Nearby",
   "backend.filter.categories": "Categories",
   "backend.filter.attributes": "Features",

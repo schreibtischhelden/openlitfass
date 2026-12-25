@@ -29,7 +29,7 @@ test("longDate and dateText write the date out", () => {
 
 test("rangeText shows a day with its weekday, a period with both ends", () => {
   assert.equal(F.rangeText("tag", { start: "2027-01-02", from: "2027-01-02", to: "2027-01-02" }), "Sa, 02.01.");
-  assert.equal(F.rangeText("woche", { start: "2026-12-30", from: "2026-12-30", to: "2027-01-05" }), "30.12.–05.01.");
+  assert.equal(F.rangeText("zeitraum", { start: "2026-12-30", from: "2026-12-30", to: "2027-01-05" }), "30.12.–05.01.");
   assert.equal(F.rangeText("wochenende", { start: "2026-12-26", from: "2026-12-27", to: "2026-12-27" }), "27.12.");
 });
 

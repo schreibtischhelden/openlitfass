@@ -1,7 +1,8 @@
 /* openLitfass – changing the filters, the search and the period
    Everything that changes what the list shows, and the controls for it. */
-import { periodStart, stepDay } from "./lib/dates.js";
+import { DEFAULT_DAYS, MAX_DAYS, periodStart, stepDay } from "./lib/dates.js";
 import { toggleCategory } from "./lib/filter.js";
+import { periodHash } from "./lib/route.js";
 import { debounce } from "./lib/search.js";
 import { $, currentRange, el, nextEventAfterRange, state, todayISO } from "./state.js";
 import { eventSuggestions } from "./ui/event-suggestions.js";
@@ -93,17 +94,19 @@ const near = new Near(() => applyFilters({ scroll: false }));
  *
  * @param {import("./lib/dates.js").Period} period
  * @param {string} day A day in the period; days before today count as today.
+ * @param {number} [days] Length of a free period; without it as before.
  */
-export function setRange(period, day) {
+export function setRange(period, day, days = state.days) {
   const today = todayISO();
   const first = periodStart(period, today);
   const wanted = periodStart(period, day);
   const start = wanted < first ? first : wanted;
   const isDefault = period === "tag" && start === today;
   state.period = period;
+  state.days = days;
   // Today is kept as "", or yesterday would still count as today after midnight.
   state.anchor = isDefault ? "" : start;
-  history.replaceState(null, "", isDefault ? location.pathname + location.search : `#${period}/${start}`);
+  history.replaceState(null, "", isDefault ? location.pathname + location.search : `#${periodHash(period, start, days)}`);
   redraw(() => {
     syncToolbar();
     showList();
@@ -120,7 +123,7 @@ export function canStepRange(dir) {
 }
 
 /** @param {1 | -1} dir */
-export function stepRange(dir) { setRange(state.period, stepDay(state.period, currentRange(), dir)); }
+export function stepRange(dir) { setRange(state.period, stepDay(state.period, currentRange(), dir, state.days)); }
 
 /**
  * @param {string} text
@@ -233,8 +236,24 @@ function onActiveFilterClick(e) {
   applyFilters({ scroll: false });
 }
 
+// Choosing the free period starts with its default length.
+function onPeriodChange() {
+  const chosen = /** @type {HTMLInputElement} */ (el.periodSwitch.querySelector('[name="period"]:checked'));
+  setRange(/** @type {import("./lib/dates.js").Period} */ (chosen.value), currentRange().from, DEFAULT_DAYS);
+}
+
+function onDaysChange() {
+  // Empty or not a number: the length stays.
+  const days = Math.round(el.daysInput.valueAsNumber) || state.days;
+  setRange("zeitraum", currentRange().from, Math.min(Math.max(days, 1), MAX_DAYS));
+}
+
 function bindToolbar() {
   el.dateNav.addEventListener("click", onToolbarClick);
+  el.periodSwitch.addEventListener("change", (e) => {
+    if (e.target === el.daysInput) onDaysChange();
+    else onPeriodChange();
+  });
   // Without showPicker the click reaches the invisible date input on top.
   /** @type {HTMLElement} */ (el.dateNav.querySelector(".date-label")).addEventListener("click", (e) => {
     if (state.search) { e.preventDefault(); return; }
@@ -261,14 +280,13 @@ function onPanelClick(e) {
     if (e.target === el.filterSheet) closeFilterSheet();
     return;
   }
-  const { clear, close, show, period, near: distance, category, attr } = button.dataset;
+  const { clear, close, show, near: distance, category, attr } = button.dataset;
   if (clear) clearGroup(clear);
   else if (close !== undefined) closeFilterSheet();
   else if (show !== undefined) {
     closeFilterSheet();
     scrollToNow();
   } else if (button.hasAttribute("aria-expanded")) unfold(button);
-  else if (period) setRange(/** @type {import("./lib/dates.js").Period} */ (period), currentRange().from);
   else if (distance) near.toggle(distance);
   else if (category || attr) {
     if (category) switchCategory(category);

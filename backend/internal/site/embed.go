@@ -22,10 +22,14 @@ import (
 //
 // The list is pre-rendered (no events.json download, readable without
 // JavaScript); js/embed.js applies the filters from the URL (kategorie,
-// ort, tage, anzahl) and the look (design, akzent) on the visitor's side,
+// ort, beginn, tage, anzahl) and the look (design, akzent) on the visitor's side,
 // so it works on static hosting such as GitHub Pages. Unlike the app, the
 // page loads no instance script (custom-script.js), stores nothing and
 // registers no service worker: on a third-party site it must not track.
+//
+// The page holds the next embedDays days. The days after them are in
+// embed-later.html, made from the same template: embed.js adds them only when
+// beginn and tage ask for them, such as for a festival next summer.
 //
 // With calendar feeds (feeds.go) the footer offers a subscribe link: to the
 // feed of the one category or place the embed is filtered by, else to
@@ -35,11 +39,16 @@ import (
 // EmbedFile is the embeddable page in the output root.
 const EmbedFile = "embed.html"
 
+// embedLaterFile holds the days after those of EmbedFile, next to it. The name
+// is known to js/embed.js.
+const embedLaterFile = "embed-later.html"
+
 const (
 	// embedDays is how far ahead embed.html lists events.
 	embedDays = 60
 	// maxEmbedEvents caps the events rendered into embed.html, so a busy
-	// instance doesn't ship a page of several megabytes to every host.
+	// instance doesn't ship a page of several megabytes to every host. The
+	// day that reaches it is still listed completely.
 	maxEmbedEvents = 500
 )
 
@@ -69,7 +78,7 @@ type embedPage struct {
 	pageLinks
 	Days   []embedDay
 	Icons  []embedIcon
-	More   int    // upcoming events beyond the rendered window or cap
+	Later  string // first day in embedLaterFile, "" = there is none
 	AppURL string // the full calendar; event links append #<id>
 	// TimeZone is the instance's zone, in which embed.js computes "today".
 	TimeZone string
@@ -103,18 +112,49 @@ func (b *builder) embed(events []staticEvent, feeds *feedIndex) error {
 	if err := p.setFeeds(feeds); err != nil {
 		return err
 	}
+	n := embedCut(events, until)
+	// The icons are shared: an event of the later days refers to those of the
+	// page that embed.js adds it to.
 	iconIDs := map[string]string{} // category -> symbol id
-	n := 0
+	p.Days = p.embedDays(events[:n], cats, iconIDs)
+	laterDays := p.embedDays(events[n:], cats, iconIDs)
+	if len(laterDays) > 0 {
+		p.Later = laterDays[0].Date
+	}
+	if err := (&pageRenderer{}).render(tmpl, "embed.html", p, filepath.Join(b.dir(), EmbedFile)); err != nil {
+		return fmt.Errorf("%s: %w", EmbedFile, err)
+	}
+	b.l.Debug("embed written", slog.Int("events", n), slog.Int("later_events", len(events)-n))
+	if p.Later == "" {
+		return nil
+	}
+	p.Days, p.Later = laterDays, ""
+	if err := (&pageRenderer{}).render(tmpl, "embed.html", p, filepath.Join(b.dir(), embedLaterFile)); err != nil {
+		return fmt.Errorf("%s: %w", embedLaterFile, err)
+	}
+	return nil
+}
+
+// embedCut returns how many of the sorted events go into embed.html: whole
+// days before until, up to the day that reaches maxEmbedEvents.
+func embedCut(events []staticEvent, until string) int {
+	for i, e := range events {
+		isNewDay := i == 0 || events[i-1].Date != e.Date
+		if isNewDay && (e.Date >= until || i >= maxEmbedEvents) {
+			return i
+		}
+	}
+	return len(events)
+}
+
+// embedDays groups the sorted events by day. The icon of a category not yet
+// in iconIDs is added to p.Icons.
+func (p *embedPage) embedDays(events []staticEvent, cats map[string]categories.Entry, iconIDs map[string]string) []embedDay {
+	var days []embedDay
 	for _, e := range events {
-		if e.Date >= until || n == maxEmbedEvents {
-			p.More++
-			continue
+		if len(days) == 0 || days[len(days)-1].Date != e.Date {
+			days = append(days, embedDay{Date: e.Date, Heading: e.DateLong})
 		}
-		n++
-		if len(p.Days) == 0 || p.Days[len(p.Days)-1].Date != e.Date {
-			p.Days = append(p.Days, embedDay{Date: e.Date, Heading: e.DateLong})
-		}
-		d := &p.Days[len(p.Days)-1]
 		ee := newEmbedEvent(e, cats)
 		if c, ok := cats[e.Category]; ok && len(c.Icon) > 0 {
 			id, seen := iconIDs[e.Category]
@@ -125,13 +165,10 @@ func (b *builder) embed(events []staticEvent, feeds *feedIndex) error {
 			}
 			ee.IconID = id
 		}
+		d := &days[len(days)-1]
 		d.Events = append(d.Events, ee)
 	}
-	if err := (&pageRenderer{}).render(tmpl, "embed.html", p, filepath.Join(b.dir(), EmbedFile)); err != nil {
-		return fmt.Errorf("%s: %w", EmbedFile, err)
-	}
-	b.l.Debug("embed written", slog.Int("events", n), slog.Int("not_listed", p.More))
-	return nil
+	return days
 }
 
 func newEmbedEvent(e staticEvent, cats map[string]categories.Entry) embedEvent {

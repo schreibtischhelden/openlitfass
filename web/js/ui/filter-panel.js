@@ -1,6 +1,6 @@
 /* openLitfass – panel with the filters
-   Period, "In der Nähe" (near.js), categories and attributes as chips. Where
-   the panel is, in the sheet or in the sidebar, is up to filter-sheet.js. */
+   "In der Nähe" (near.js), categories and attributes as chips. Where the panel
+   is, in the sheet or in the sidebar, is up to filter-sheet.js. */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { frequentCategories } from "../lib/filter.js";
@@ -11,13 +11,6 @@ import { ATTRS } from "./cards.js";
 import { filterChip, inContent, setPressed } from "./markup.js";
 import { syncNearMenu } from "./near.js";
 import { syncToolbar } from "./toolbar.js";
-
-// The arrows of the toolbar move by exactly one of these.
-const PERIODS = [
-  { key: "tag", label: t("period.day"), icon: ICON.periodDay },
-  { key: "wochenende", label: t("period.weekend"), icon: ICON.periodWeekend },
-  { key: "woche", label: t("period.week"), icon: ICON.periodWeek }
-];
 
 // Main categories in sight; the ones with the fewest events are behind "Mehr".
 const MAX_CATEGORIES = 6;
@@ -59,7 +52,6 @@ function searchClearButton() {
 
 /** Builds the panel and the button that empties the search. */
 export function buildFilterPanel() {
-  setHtml($("periodMenu"), html`${PERIODS.map((p) => filterChip("period", p.key, p.label, p.icon))}`);
   setHtml(el.categoryMenu, categoriesHtml());
   /** @type {HTMLElement} */ (el.categoryMenu.closest(".fp-group")).hidden = state.categories.length === 0;
   setHtml(el.quickFilters, html`${ATTRS.map((a) => filterChip("attr", a.key, a.label, a.icon))}`);
