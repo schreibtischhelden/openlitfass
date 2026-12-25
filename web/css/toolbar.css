@@ -382,6 +382,10 @@
 .sg-item:hover, .sg-item.is-active { background: color-mix(in srgb, var(--color-primary-text) 10%, var(--color-surface)); }
 .sg-label { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: var(--leading-tight); }
 .sg-label mark { background: none; color: inherit; font-weight: 700; }
+.sg-hint { margin: 0; padding: var(--space-3) var(--space-4); font-size: var(--text-sm); }
+/* The commands of one language on one line, see js/ui/command-suggestions.js. */
+.sg-group--row { display: flex; flex-wrap: wrap; padding-inline: var(--space-2); }
+.sg-group--row .sg-item { padding-inline: var(--space-2); }
 .sg-count {
   min-width: 1.8em;
   padding: 0 var(--space-2);

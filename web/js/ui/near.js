@@ -8,13 +8,14 @@ import { RADII_KM, validCoords } from "../lib/distance.js";
 import { html, setHtml } from "../lib/html.js";
 import { $, state } from "../state.js";
 import { filterChip, resetLink, setPressed } from "./markup.js";
+import { toast } from "./toast.js";
 
 const GEO_OPTIONS = { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60 * 1000 };
 const PERMISSION_DENIED = 1;
 const TIMEOUT = 3;
 
-// A page that embeds this one may block the position.
-function isAllowed() {
+/** @returns {boolean} A page that embeds this one may block the position. */
+export function canLocate() {
   // Not in TypeScript's DOM types: Chromium only, under either name.
   const { permissionsPolicy, featurePolicy } = /** @type {Document & Record<"permissionsPolicy" | "featurePolicy",
     { allowsFeature?: (feature: string) => boolean } | undefined>} */ (document);
@@ -24,7 +25,7 @@ function isAllowed() {
 
 /** Builds the chips; without permission for the position the group stays hidden. */
 export function buildNearMenu() {
-  if (!isAllowed()) return;
+  if (!canLocate()) return;
   const radii = RADII_KM.map((km) => filterChip("near", String(km), t("near.radius", { km }), ICON.near));
   setHtml($("nearMenu"), html`${radii}${filterChip("near", "sort", t("near.sort"), ICON.sort)}`);
   setHtml($("nearClearSlot"), resetLink("near"));
@@ -87,6 +88,8 @@ export class Near {
   #fail(message) {
     state.near.message = message;
     syncNearMenu();
+    // After a command the filters may be closed.
+    if (!$("nearHint").getClientRects().length) toast(message);
   }
 
   /** @param {() => void} done */

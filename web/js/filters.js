@@ -1,10 +1,12 @@
 /* openLitfass – changing the filters, the search and the period
    Everything that changes what the list shows, and the controls for it. */
+import { isCommand } from "./lib/commands.js";
 import { DEFAULT_DAYS, MAX_DAYS, periodStart, stepDay } from "./lib/dates.js";
 import { toggleCategory } from "./lib/filter.js";
 import { periodHash } from "./lib/route.js";
 import { debounce } from "./lib/search.js";
 import { $, currentRange, el, nextEventAfterRange, state, todayISO } from "./state.js";
+import { chosenCategories, COMMAND_PERIODS, commandSuggestions, runCommand } from "./ui/command-suggestions.js";
 import { eventSuggestions } from "./ui/event-suggestions.js";
 import { syncFilters, toggleFilterPanel } from "./ui/filter-panel.js";
 import { moveLostFocus } from "./ui/focus.js";
@@ -131,7 +133,14 @@ export function stepRange(dir) { setRange(state.period, stepDay(state.period, cu
  */
 function setSearch(text, field = "") {
   el.searchInput.value = text;
-  state.search = text.trim();
+  takeSearch(field);
+}
+
+// A command is no search text; without one the list shows its filters again.
+/** @param {import("./lib/search.js").SearchField} [field] */
+function takeSearch(field = "") {
+  const text = el.searchInput.value.trim();
+  state.search = isCommand(text) ? "" : text;
   state.searchField = field;
   el.searchClear.hidden = !text;
 }
@@ -159,7 +168,7 @@ function toggleSearch() {
   const isOpen = el.searchBar.classList.toggle("is-open");
   el.searchToggle.setAttribute("aria-expanded", String(isOpen));
   if (isOpen) el.searchInput.focus();
-  else if (state.search) clearGroup("search");
+  else if (el.searchInput.value) clearGroup("search");
 }
 
 // Typing in another view leads to the list; a suggestion can also be picked
@@ -191,20 +200,61 @@ const suggestionTargets = {
   }
 };
 
+/** @type {Record<Exclude<import("./lib/commands.js").Section, "events">, string>} */
+const SECTION_HASHES = { places: "#orte", saved: "#gemerkt", about: "#ueber", settings: "#einstellungen" };
+
+/** @param {string} hash */
+function openSection(hash) {
+  setSearch("");
+  // Again the same address, e.g. to get back up to the settings.
+  if (location.hash === hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
+  else location.hash = hash;
+}
+
+// A command names all filters: those from before are gone. The period stays
+// unless it names one, as with a suggested category.
+/** @param {import("./lib/commands.js").Filters} filters */
+function openEvents({ radius, categories, attributes, period }) {
+  setSearch("");
+  state.categoriesOn = chosenCategories(categories);
+  state.attrsOn = new Set(attributes);
+  const { origin } = state.near;
+  near.clear();
+  openList();
+  if (period) setRange(COMMAND_PERIODS[period], todayISO(), DEFAULT_DAYS);
+  applyFilters();
+  if (!radius) return;
+  // A position found earlier is still good, else the browser asks for it.
+  state.near.origin = origin;
+  near.toggle(String(radius));
+}
+
 function bindSearch() {
+  /** @type {import("./ui/command-suggestions.js").CommandTargets} */
+  const commandTargets = {
+    type: (text) => {
+      setSearch(text);
+      suggestions.update();
+    },
+    run: (section, filters) => {
+      if (section === "events") openEvents(filters);
+      else openSection(SECTION_HASHES[section]);
+    }
+  };
   const suggestions = new Suggest(el.searchInput, $("searchSuggest"), {
-    source: (text) => eventSuggestions(text, suggestionTargets),
-    onSubmit: () => searchRedraw.flush()
+    source: (text) => (isCommand(text) ? commandSuggestions(text, commandTargets) : eventSuggestions(text, suggestionTargets)),
+    hint: $("searchHint"),
+    onSubmit: () => searchRedraw.flush(),
+    onEnter: (text) => (isCommand(text) ? runCommand(text, commandTargets) : [])
   });
   el.searchToggle.addEventListener("click", toggleSearch);
   // Typed before the app was ready: searched for, with suggestions as well.
   setSearch(el.searchInput.value);
   suggestions.update();
   el.searchInput.addEventListener("input", () => {
-    state.search = el.searchInput.value.trim();
-    state.searchField = "";
-    el.searchClear.hidden = !state.search;
-    searchRedraw.schedule();
+    const before = state.search;
+    takeSearch();
+    if (state.search || before) searchRedraw.schedule();
     if (!state.search) searchRedraw.flush();
     if (state.search) openList();
     suggestions.update();
