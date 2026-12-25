@@ -103,7 +103,8 @@
 .setting .fp-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .setting a.chip { text-decoration: none; }
 .setting .chip:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.setting .chip:has(input:disabled) { cursor: default; opacity: 0.7; }
+.setting .chip:has(input:disabled) { border: 1px dashed; background: transparent; color: var(--color-disabled); cursor: default; }
+.setting .chip.is-active:has(input:disabled) { border-style: solid; font-weight: 700; }
 .setting__warn { padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-s); background: var(--color-surface); }
 .local-data li { align-items: center; }
 .local-data small { white-space: normal; }
@@ -121,6 +122,11 @@
   font-size: var(--text-xs);
   line-height: var(--leading-normal);
   text-align: center;
+}
+
+@media (forced-colors: active) {
+  .badge { border: 1px solid; }
+  .toast:not(:empty) { border: 1px solid; }
 }
 
 /* ---------- Toast ---------- */
