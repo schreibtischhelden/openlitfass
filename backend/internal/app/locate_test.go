@@ -17,7 +17,7 @@ import (
 )
 
 const addressIndex = `{"streets":[
-	{"name":"Musterstraße","numbers":{"12345":{"4":[52.5,13.4],"6":[52.6,13.5]}}}]}`
+	{"name":"Musterstraße","numbers":{"99999":{"4":[52.5,13.4],"6":[52.6,13.5]}}}]}`
 
 // locateInstance is an instance with two events, at an address and at a
 // place, and index as its address index ("": none).
@@ -27,9 +27,9 @@ func locateInstance(t *testing.T, index string) instance.Instance {
 	files := map[string]string{
 		"instance.json":     `{"schemaVersion":"0.16.0","name":"test.example","timezone":"UTC","mapArea":{"south":52,"west":13,"north":53,"east":14}}`,
 		"categories.json":   `{"fallback":"Kultur","categories":[{"name":"Kultur","icon":["M0 0"]}]}`,
-		"places.json":       `{"types":[{"name":"Ort","icon":["M0 0"]}],"places":[{"id":"haus","name":"Haus","type":"Ort","address":"Musterstr. 6, 12345 Musterstadt"}]}`,
-		"inbox/lesung.json": `{"title":"Lesung","date":"2099-01-02","startTime":"18:00","location":{"name":"Saal","address":"Musterstraße 4, 12345 Musterstadt"}}`,
-		"inbox/fest.json":   `{"title":"Fest","date":"2099-01-03","startTime":"18:00","location":{"name":"Haus","address":"Musterstraße 6, 12345 Musterstadt"}}`,
+		"places.json":       `{"types":[{"name":"Ort","icon":["M0 0"]}],"places":[{"id":"haus","name":"Haus","type":"Ort","address":"Musterstr. 6, 99999 Musterstadt"}]}`,
+		"inbox/lesung.json": `{"title":"Lesung","date":"2099-01-02","startTime":"18:00","location":{"name":"Saal","address":"Musterstraße 4, 99999 Musterstadt"}}`,
+		"inbox/fest.json":   `{"title":"Fest","date":"2099-01-03","startTime":"18:00","location":{"name":"Haus","address":"Musterstraße 6, 99999 Musterstadt"}}`,
 	}
 	if index != "" {
 		files["cache/addresses.json"] = index

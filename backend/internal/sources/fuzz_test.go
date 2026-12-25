@@ -237,8 +237,8 @@ func FuzzWCS(f *testing.F) {
 func FuzzParseRSS(f *testing.F) {
 	f.Add(`<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
 <item><title>Mit Bild</title><pubDate>Tue, 01 Dec 2026 19:00:00 +0100</pubDate>
-<enclosure url="https://example.org/e.jpg" type="image/jpeg" length="1"/>
-<media:content url="https://example.org/m.jpg" medium="image"/></item></channel></rss>`)
+<enclosure url="https://musterstadt.test/e.jpg" type="image/jpeg" length="1"/>
+<media:content url="https://musterstadt.test/m.jpg" medium="image"/></item></channel></rss>`)
 	f.Add(`<rss><channel><item><title>A</title><title>B</title><pubDate>x</pubDate></item><item/></channel></rss>`)
 	f.Add(`<rss><channel><item><title><![CDATA[<b>x</b>]]></title><a:b xmlns:a="u"><c/></a:b></item></channel></rss>`)
 	f.Add(`not xml`)

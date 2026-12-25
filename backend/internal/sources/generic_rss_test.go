@@ -16,8 +16,8 @@ func TestRSSAttributesForImages(t *testing.T) {
 		_, _ = w.Write([]byte(`<?xml version="1.0"?>
 <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
 <item><title>Mit Bild</title><pubDate>Tue, 01 Dec 2026 19:00:00 +0100</pubDate>
-<enclosure url="https://example.org/e.jpg" type="image/jpeg" length="1"/>
-<media:content url="https://example.org/m.jpg" medium="image"/></item>
+<enclosure url="https://musterstadt.test/e.jpg" type="image/jpeg" length="1"/>
+<media:content url="https://musterstadt.test/m.jpg" medium="image"/></item>
 </channel></rss>`))
 	}))
 	defer srv.Close()
@@ -31,13 +31,13 @@ func TestRSSAttributesForImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(evs) != 1 || evs[0].Image != "https://example.org/e.jpg" {
+	if len(evs) != 1 || evs[0].Image != "https://musterstadt.test/e.jpg" {
 		t.Fatalf("enclosure@url: got %+v", evs)
 	}
 
 	m.Image = mapping.FieldRule{Path: "content@url"}
 	evs, _ = newRSSSource(config.Source{Name: "rss", URL: srv.URL, Mapping: m}, runAt(liveClock)).Fetch(t.Context())
-	if len(evs) != 1 || evs[0].Image != "https://example.org/m.jpg" {
+	if len(evs) != 1 || evs[0].Image != "https://musterstadt.test/m.jpg" {
 		t.Fatalf("content@url (media:content): got %+v", evs)
 	}
 	if evs[0].Title != "Mit Bild" {

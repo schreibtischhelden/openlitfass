@@ -65,7 +65,7 @@ func TestMonthPagesHoldTheEventsOfTheirMonth(t *testing.T) {
 	requireContains(t, out, "events/2030-06/index.html", "Events in June 2030</h1>", "Heute Abend", "Achter Tag",
 		`<a class="chip" href="#2030-06-21">Fri 21</a>`, `id="2030-06-21"`, `href="../../events/heute-1.html"`,
 		`href="../../css/style.css"`, `href="../../#zeitraum/2030-06-01/30"`,
-		`<link rel="canonical" href="https://example.org/events/2030-06/">`,
+		`<link rel="canonical" href="https://musterstadt.test/events/2030-06/">`,
 		`<a class="btn month-steps__next" href="../2030-07/" rel="next">`,
 		`<a class="chip is-active" href="../../events/2030-06/" aria-current="page">June 2030</a>`,
 		`<a class="app-nav__item is-active" href="../../events/" aria-current="true">`)
@@ -83,7 +83,7 @@ func TestMonthWithoutEventsLeadsToTheNextOneWithSome(t *testing.T) {
 	requireContains(t, out, "events/2030-07/index.html", "No events are listed for this month",
 		`href="../../events/2030-09/">Next events: September 2030</a>`)
 	requireLacks(t, out, "sitemap.xml", "2030-07", "2030-08")
-	requireContains(t, out, "sitemap.xml", "<loc>https://example.org/events/2030-06/</loc>", "<loc>https://example.org/events/2030-09/</loc>")
+	requireContains(t, out, "sitemap.xml", "<loc>https://musterstadt.test/events/2030-06/</loc>", "<loc>https://musterstadt.test/events/2030-09/</loc>")
 }
 
 func TestMonthPagesFollowTheLanguage(t *testing.T) {
@@ -176,8 +176,8 @@ func TestEventPageHasTheFactsOfTheApp(t *testing.T) {
 	// Assert: the event itself names neither address nor coordinates.
 	requireContains(t, out, "events/heute-1.html",
 		`<a class="detail__back" href="2030-06/#2030-06-14">`, `</svg> June 2030</a>`,
-		`<dl class="fact-list">`, `<a href="../places/hof.html">Hof</a><span class="fact-line">Weg 1, 10115 Berlin</span>`,
-		`<dd>Needed · Ticket needed</dd>`, `<dd>Family and children</dd>`, `<path d="M1 1"/>`, `data-lat="52.5"`,
+		`<dl class="fact-list">`, `<a href="../places/hof.html">Hof</a><span class="fact-line">Weg 1, 99999 Musterstadt</span>`,
+		`<dd>Needed · Ticket needed</dd>`, `<dd>Family and children</dd>`, `<path d="M1 1"/>`, `data-lat="51.16"`,
 		`href="../kalender/termin/heute-1.ics" download="heute-1.ics"`, `href="../#tag/2030-06-14"`,
 		`Source: Kiezkalender · As of`)
 	// The organiser is the place, and the link of the event leads to this site.
@@ -194,7 +194,7 @@ func TestPlacesPageHasTheCardsOfTheApp(t *testing.T) {
 	out := buildEvents(t, "events.json", "en")
 
 	// Assert
-	requireContains(t, out, "places/index.html", "Places (3)</h1>", "<span>Weg 1, 10115 Berlin</span>", "1 upcoming event</span>",
+	requireContains(t, out, "places/index.html", "Places (3)</h1>", "<span>Weg 1, 99999 Musterstadt</span>", "1 upcoming event</span>",
 		`<a class="app-nav__item is-active" href="../places/" aria-current="page">`)
 	page := readFile(t, filepath.Join(out, "places", "index.html"))
 	order := []int{strings.Index(page, ">Hof</h3>"), strings.Index(page, ">Ährenfeld</h3>"), strings.Index(page, ">Bude</h3>")}
@@ -234,7 +234,7 @@ func TestAddressWithoutName(t *testing.T) {
 		{"Weg 1", "", "Weg 1"},
 		{"HOF, Weg 1", "Hof", "Weg 1"},
 		{" Hof ", "hof", ""},
-		{"Hofgasse 2, Berlin", "Hof", "Hofgasse 2, Berlin"},
+		{"Hofgasse 2, Musterstadt", "Hof", "Hofgasse 2, Musterstadt"},
 	} {
 		if got := addressWithoutName(tt.address, tt.name); got != tt.want {
 			t.Errorf("addressWithoutName(%q, %q) = %q, want %q", tt.address, tt.name, got, tt.want)

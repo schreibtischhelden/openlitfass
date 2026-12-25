@@ -41,7 +41,7 @@ func TestPriceLabelled(t *testing.T) {
 		{"free path missing, regex frei", PriceRule{DoorPath: "t", DoorRegex: `(?i)eintritt\W{0,3}(frei)`, FreePath: "free", UnknownIfMissing: true}, `{"t":"Eintritt frei"}`, "free=true amount=- advance=- door=-"},
 		{"labelled wins over amount", PriceRule{AmountPath: "p", AdvancePath: "vvk"}, `{"p":9,"vvk":11}`, "free=false amount=- advance=11 door=-"},
 		{
-			"regex (peteredel.de)",
+			"regex (venue with box office price 0)",
 			PriceRule{AdvancePath: "vvk", AdvanceRegex: `(\d+(?:[.,]\d+)?)`, DoorPath: "ak", DoorRegex: `(\d+(?:[.,]\d+)?)`, UnknownIfMissing: true},
 			`{"vvk":"11.34 €","ak":"0.00 €"}`,
 			"free=false amount=- advance=11.34 door=-",

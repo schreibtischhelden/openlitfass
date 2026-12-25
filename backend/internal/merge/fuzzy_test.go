@@ -31,47 +31,48 @@ func titlesOf(events []model.Event) []string {
 
 //nolint:funlen // accepted: over the size or complexity limit, split when next changed
 func TestFuzzyMerge(t *testing.T) {
-	const theater = "Theater Vorpommern, Robert-Blum-Straße 22, 17489 Greifswald"
+	const theater = "Beispiel-Bühne, Musterstraße 5, 99999 Musterstadt"
 	tests := []struct {
 		name   string
 		events []model.Event
 		want   int // events after the merge
 	}{
-		// Examples from #64 (Greifswald: Kulturkalender, Theater Vorpommern, kirche-mv.de).
+		// Examples from #64 (a town calendar, a theatre and a church calendar),
+		// moved to the example town.
 		{"suffix after colon", []model.Event{
-			at("theater", "Hänsel und Gretel", "18:00", "Theater Vorpommern", theater),
+			at("theater", "Hänsel und Gretel", "18:00", "Beispiel-Bühne", theater),
 			at("kulturkalender", "Hänsel und Gretel: Kaisersaal-Spezial", "18:00", "Kaisersaal", ""),
 		}, 1},
 		{"suffix after colon, two-word title", []model.Event{
-			at("theater", "Sweeney Todd", "19:30", "Theater Vorpommern", theater),
+			at("theater", "Sweeney Todd", "19:30", "Beispiel-Bühne", theater),
 			at("kulturkalender", "Sweeney Todd: Kaisersaal-Spezial", "19:30", "", ""),
 		}, 1},
 		{"one shared word in the same church", []model.Event{
-			at("kirche-mv", "Frühbarocke Kirchenmusik", "17:00", "Dom St. Nikolai", "Domstraße 54, 17489 Greifswald"),
-			at("kulturkalender", "Konzert Kirchenmusik der Universität", "17:00", "Dom St. Nikolai Greifswald", ""),
+			at("kirche", "Frühbarocke Kirchenmusik", "17:00", "Dom St. Nikolai", "Musterstraße 54, 99999 Musterstadt"),
+			at("kulturkalender", "Konzert Kirchenmusik der Universität", "17:00", "Dom St. Nikolai Musterstadt", ""),
 		}, 1},
 		{"generic prefix and choir name", []model.Event{
-			at("kirche-mv", "Weihnachtskonzert des Kammerchors", "16:00", "Marienkirche", "17489 Greifswald"),
-			at("kulturkalender", "Konzert: Weihnachtskonzert", "16:00", "St. Marien", "Brüggstraße 35, 17489 Greifswald"),
+			at("kirche", "Weihnachtskonzert des Kammerchors", "16:00", "Marienkirche", "99999 Musterstadt"),
+			at("kulturkalender", "Konzert: Weihnachtskonzert", "16:00", "St. Marien", "Musterstraße 35, 99999 Musterstadt"),
 		}, 1},
 		{"reworded with genitive", []model.Event{
 			at("venue", "Kiezchor: Weihnachtskonzert", "18:00", "", ""),
 			at("aggregator", "Weihnachtskonzert des Kiezchors", "18:00", "", ""),
 		}, 1},
 		{"venue and two aggregators", []model.Event{
-			at("theater", "Sweeney Todd", "19:30", "Theater Vorpommern", theater),
+			at("theater", "Sweeney Todd", "19:30", "Beispiel-Bühne", theater),
 			at("kulturkalender", "Sweeney Todd: Kaisersaal-Spezial", "19:30", "", ""),
 			at("stadt", "Premiere: Sweeney Todd", "19:30", "", ""),
 		}, 1},
 
 		// Must stay apart.
 		{"same source, two rooms", []model.Event{
-			at("fz", "Yoga am Abend", "18:00", "Raum 1", "13086 Berlin"),
-			at("fz", "Yoga am Abend für Anfänger", "18:00", "Raum 2", "13086 Berlin"),
+			at("fz", "Yoga am Abend", "18:00", "Raum 1", "99999 Musterstadt"),
+			at("fz", "Yoga am Abend für Anfänger", "18:00", "Raum 2", "99999 Musterstadt"),
 		}, 2},
 		{"conflicting postcodes", []model.Event{
-			at("a", "Kiezcafé im Hof", "16:00", "", "Pistoriusstraße 23, 13086 Berlin"),
-			at("b", "Kiezcafé im Hof: Sommerfest", "16:00", "", "Musterweg 1, 10437 Berlin"),
+			at("a", "Kiezcafé im Hof", "16:00", "", "Musterstraße 23, 99999 Musterstadt"),
+			at("b", "Kiezcafé im Hof: Sommerfest", "16:00", "", "Musterstraße 1, 00000 Nachbarstadt"),
 		}, 2},
 		{"one word, different churches without postcodes", []model.Event{
 			at("a", "Weihnachtskonzert", "16:00", "Marienkirche", ""),
@@ -82,8 +83,8 @@ func TestFuzzyMerge(t *testing.T) {
 			at("b", "Weihnachtskonzert des Gospelchors", "16:00", "", ""),
 		}, 2},
 		{"no shared word at the same place", []model.Event{
-			at("a", "Tanztee", "15:00", "Peter Edel", "13088 Berlin"),
-			at("b", "Lesung im Hof", "15:00", "Peter Edel", "13088 Berlin"),
+			at("a", "Tanztee", "15:00", "Beispiel-Kulturzentrum", "99999 Musterstadt"),
+			at("b", "Lesung im Hof", "15:00", "Beispiel-Kulturzentrum", "99999 Musterstadt"),
 		}, 2},
 		{"different start times", []model.Event{
 			at("theater", "Sweeney Todd", "19:30", "", ""),
@@ -94,9 +95,9 @@ func TestFuzzyMerge(t *testing.T) {
 			at("b", "Konzert: Orgelnacht", "20:00", "Keller", ""),
 		}, 2},
 		{"ambiguous: two candidates from one source", []model.Event{
-			at("a", "Führung", "11:00", "Altstadt", "17489 Greifswald"),
-			at("b", "Führung Altstadt", "11:00", "Altstadt", "17489 Greifswald"),
-			at("b", "Führung Dom", "11:00", "Altstadt", "17489 Greifswald"),
+			at("a", "Führung", "11:00", "Altstadt", "99999 Musterstadt"),
+			at("b", "Führung Altstadt", "11:00", "Altstadt", "99999 Musterstadt"),
+			at("b", "Führung Dom", "11:00", "Altstadt", "99999 Musterstadt"),
 		}, 3},
 	}
 	for _, tt := range tests {
@@ -121,10 +122,10 @@ func TestFuzzyMerge(t *testing.T) {
 
 func TestFuzzyMergeWinnerAndAliases(t *testing.T) {
 	// Arrange
-	venue := at("theater", "Sweeney Todd", "19:30", "Theater Vorpommern", "")
-	venue.URL = "https://theater.example/sweeney"
-	agg := at("kulturkalender", "Sweeney Todd: Kaisersaal-Spezial", "19:30", "", "17489 Greifswald")
-	agg.URL = "https://kultur.example/1"
+	venue := at("theater", "Sweeney Todd", "19:30", "Beispiel-Bühne", "")
+	venue.URL = "https://buehne.test/sweeney"
+	agg := at("kulturkalender", "Sweeney Todd: Kaisersaal-Spezial", "19:30", "", "99999 Musterstadt")
+	agg.URL = "https://kulturzentrum.test/1"
 	agg.Description = "Musical."
 	aggID := EventID(MatchKey(agg), agg.Title)
 
@@ -142,7 +143,7 @@ func TestFuzzyMergeWinnerAndAliases(t *testing.T) {
 	if strings.Join(m.Sources, ",") != "theater,kulturkalender" {
 		t.Errorf("sources = %v", m.Sources)
 	}
-	if m.Description != "Musical." || m.Location.Address != "17489 Greifswald" {
+	if m.Description != "Musical." || m.Location.Address != "99999 Musterstadt" {
 		t.Errorf("gaps not filled: %+v", m)
 	}
 	if len(m.Aliases) != 1 || m.Aliases[0] != aggID {

@@ -19,16 +19,16 @@ import (
 func TestLaneKey(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
-		"https://example.org/feed.ics":       "example.org",
-		"https://WWW.Example.org./x":         "example.org",
-		"http://www.example.org:8080/x":      "example.org:8080",
-		"https://events.example.org/x":       "events.example.org",
-		"https://[2001:db8::1]:8443/feed":    "[2001:db8::1]:8443",
-		"":                                   "",
-		"not a url":                          "",
-		"https://%zz":                        "",
-		"/relative/path":                     "",
-		"  https://www.example.org/padded  ": "example.org",
+		"https://musterstadt.test/feed.ics":       "musterstadt.test",
+		"https://WWW.Musterstadt.Test./x":         "musterstadt.test",
+		"http://www.musterstadt.test:8080/x":      "musterstadt.test:8080",
+		"https://events.musterstadt.test/x":       "events.musterstadt.test",
+		"https://[2001:db8::1]:8443/feed":         "[2001:db8::1]:8443",
+		"":                                        "",
+		"not a url":                               "",
+		"https://%zz":                             "",
+		"/relative/path":                          "",
+		"  https://www.musterstadt.test/padded  ": "musterstadt.test",
 	}
 	for in, want := range cases {
 		if got := laneKey(in); got != want {

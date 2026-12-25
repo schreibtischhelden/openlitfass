@@ -267,11 +267,11 @@ func TestSourceTimeout(t *testing.T) {
 
 func TestUsesSteps(t *testing.T) {
 	t.Parallel()
-	plain := config.Source{Type: "html", URL: "https://example.org/list?x=1"}
+	plain := config.Source{Type: "html", URL: "https://musterstadt.test/list?x=1"}
 	if usesSteps(&plain) {
 		t.Error("plain source must not use steps")
 	}
-	dated := config.Source{Type: "ical", URL: "https://example.org/feed.ics?from={today}"}
+	dated := config.Source{Type: "ical", URL: "https://musterstadt.test/feed.ics?from={today}"}
 	if !usesSteps(&dated) {
 		t.Error("{today} in the url needs the step source")
 	}
@@ -391,10 +391,10 @@ func TestAllRunsPacedSourcesLast(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	files := map[string]string{
-		"a-paced.json": `{"type": "html", "url": "https://example.org/items", "requestDelaySeconds": 5,
-		  "steps": [{"url": "https://example.org/list", "collect": {"ids": {"selector": "[data-id]", "attr": "data-id"}}}],
+		"a-paced.json": `{"type": "html", "url": "https://musterstadt.test/items", "requestDelaySeconds": 5,
+		  "steps": [{"url": "https://musterstadt.test/list", "collect": {"ids": {"selector": "[data-id]", "attr": "data-id"}}}],
 		  "forEach": {"var": "ids", "param": "id"}}`,
-		"b-plain.json": `{"type": "rss", "url": "https://example.org/feed"}`,
+		"b-plain.json": `{"type": "rss", "url": "https://musterstadt.test/feed"}`,
 	}
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
@@ -497,8 +497,8 @@ func TestStepsMonthPagedICal(t *testing.T) {
 		q := r.URL.Query()
 		w.Header().Set("Content-Type", "text/calendar")
 		fmt.Fprint(w, cal(
-			"BEGIN:VEVENT\r\nUID:series@example.org\r\nDTSTART;TZID=Europe/Berlin:"+tomorrow+"T180000\r\nRRULE:FREQ=DAILY;COUNT=3\r\nSUMMARY:Serie\r\nEND:VEVENT\r\n",
-			"BEGIN:VEVENT\r\nUID:month-"+q.Get("yr")+"-"+q.Get("month")+"@example.org\r\nDTSTART;TZID=Europe/Berlin:"+tomorrow+"T100000\r\nSUMMARY:Monat "+q.Get("yr")+"-"+q.Get("month")+"\r\nEND:VEVENT\r\n",
+			"BEGIN:VEVENT\r\nUID:series@musterstadt.test\r\nDTSTART;TZID=Europe/Berlin:"+tomorrow+"T180000\r\nRRULE:FREQ=DAILY;COUNT=3\r\nSUMMARY:Serie\r\nEND:VEVENT\r\n",
+			"BEGIN:VEVENT\r\nUID:month-"+q.Get("yr")+"-"+q.Get("month")+"@musterstadt.test\r\nDTSTART;TZID=Europe/Berlin:"+tomorrow+"T100000\r\nSUMMARY:Monat "+q.Get("yr")+"-"+q.Get("month")+"\r\nEND:VEVENT\r\n",
 		))
 	})
 	srv := httptest.NewServer(mux)
@@ -637,7 +637,7 @@ func TestPacerWaitsForTheLongerCrawlDelay(t *testing.T) {
 		var left time.Duration
 
 		// Act
-		err := p.do(t.Context(), "https://example.org/", func(ctx context.Context) error {
+		err := p.do(t.Context(), "https://musterstadt.test/", func(ctx context.Context) error {
 			started = time.Now()
 			deadline, _ := ctx.Deadline()
 			left = time.Until(deadline)

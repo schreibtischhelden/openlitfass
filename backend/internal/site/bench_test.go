@@ -25,7 +25,7 @@ func BenchmarkBuild(b *testing.B) {
 		b.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(instDir, "instance.json"),
-		[]byte(`{"name":"Benchkiez","baseUrl":"https://example.org/"}`), 0o644); err != nil {
+		[]byte(`{"name":"Benchkiez","baseUrl":"https://musterstadt.test/"}`), 0o644); err != nil {
 		b.Fatal(err)
 	}
 
@@ -45,11 +45,11 @@ func BenchmarkBuild(b *testing.B) {
 		events = append(events, event{
 			ID:          fmt.Sprintf("event-%d", i),
 			Title:       fmt.Sprintf("Veranstaltung %d", i),
-			Description: "Ein Abend mit Musik, Lesung und Gesprächen. Mehr: https://example.org/info",
+			Description: "Ein Abend mit Musik, Lesung und Gesprächen. Mehr: https://musterstadt.test/info",
 			Category:    "Kultur",
 			Date:        start.AddDate(0, 0, 1+i%90).Format("2006-01-02"),
 			StartTime:   "19:00",
-			Location:    map[string]any{"name": "Hof", "address": "Weg 1, 13086 Berlin"},
+			Location:    map[string]any{"name": "Hof", "address": "Weg 1, 99999 Musterstadt"},
 			Price:       map[string]any{"free": i%3 == 0, "amount": nil},
 		})
 	}

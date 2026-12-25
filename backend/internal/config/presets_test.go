@@ -10,9 +10,9 @@ import (
 )
 
 const infomaxSource = `{
-  "label": "Veranstaltungen Stralsund",
+  "label": "Veranstaltungen Musterstadt",
   "preset": "infomax",
-  "params": { "host": "tmvwhl.infomaxnet.de", "permalink": "stadt-stralsund-de", "widgetToken": "4YRcdHbzey0." },
+  "params": { "host": "tmvwhl.infomaxnet.de", "permalink": "stadt-musterstadt-de", "widgetToken": "ABCdef123gh." },
   "daysAhead": 30,
   "extract": { "title": "h2" },
   "mapping": { "category": { "default": "Kultur" } }
@@ -26,10 +26,10 @@ func TestParseSourceAppliesPreset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Type != "html" || c.Label != "Veranstaltungen Stralsund" {
+	if c.Type != "html" || c.Label != "Veranstaltungen Musterstadt" {
 		t.Errorf("type/label = %q/%q", c.Type, c.Label)
 	}
-	if want := "https://tmvwhl.infomaxnet.de/stadt-stralsund-de/de/action/items?widgetToken=4YRcdHbzey0.&outputType=itemsPage&layout=listitem&showDate=1"; c.URL != want {
+	if want := "https://tmvwhl.infomaxnet.de/stadt-musterstadt-de/de/action/items?widgetToken=ABCdef123gh.&outputType=itemsPage&layout=listitem&showDate=1"; c.URL != want {
 		t.Errorf("url = %s, want %s (language default filled in)", c.URL, want)
 	}
 	if len(c.Steps) != 1 || !strings.Contains(c.Steps[0].URL, "dateFrom={today}") {
@@ -181,7 +181,7 @@ func TestShippedPresetsAreComplete(t *testing.T) {
 func TestRecordAttemptKeepsPresetFileSmall(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
-	path := filepath.Join(dir, "stralsund.json")
+	path := filepath.Join(dir, "musterstadt.json")
 	if err := os.WriteFile(path, []byte(infomaxSource), 0o644); err != nil {
 		t.Fatal(err)
 	}

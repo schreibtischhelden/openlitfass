@@ -42,7 +42,7 @@ func (s *exampleSource) Fetch(_ context.Context) ([]model.Event, error) {
 			StartTime:   startTime,
 			EndTime:     endTime,
 			Location: model.Location{
-				Name: "Antonplatz",
+				Name: "Marktplatz",
 			},
 			Price:     model.Price{Free: true, Amount: nil},
 			Organizer: "",

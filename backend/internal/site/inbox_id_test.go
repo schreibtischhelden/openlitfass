@@ -19,7 +19,7 @@ func TestBuildWritesPagesForRepeatingInboxEvents(t *testing.T) {
 	instDir := filepath.Join(root, "inst")
 	tomorrow := testNow.AddDate(0, 0, 1).Format("2006-01-02")
 	id := "markt@" + tomorrow
-	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://musterstadt.test"}`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
 	  {"id":"`+id+`","title":"Markt","date":"`+tomorrow+`","location":{"name":"Platz"},
 	   "price":{"free":true,"amount":null},"aliases":["markt-1a2b3c4d"]}

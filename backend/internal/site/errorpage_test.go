@@ -36,7 +36,7 @@ func TestBuildWritesAnErrorPagePerLanguage(t *testing.T) {
 func TestBuildErrorPageOfASiteInADirectory(t *testing.T) {
 	// Arrange: one language, no places, no static pages
 	inst, webDir, out := embedInstance(t)
-	inst.Config.BaseURL = "https://example.org/kiez/"
+	inst.Config.BaseURL = "https://musterstadt.test/kiez/"
 
 	// Act
 	err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{Language: "de"}, fixedNow, nil)

@@ -28,7 +28,7 @@ func originPlaces(place string) string {
 func TestLoadKeepsOrigin(t *testing.T) {
 	// Arrange
 	clk := withNow(t, "2026-12-14T12:00:00Z")
-	body := originPlaces(`{"id":"antonplatz","name":"Wochenmarkt","type":"Markt","hours":"Tu,Fr 09:00-18:00",
+	body := originPlaces(`{"id":"marktplatz","name":"Wochenmarkt","type":"Markt","hours":"Tu,Fr 09:00-18:00",
 		"origin":{"hours":{"name":"OpenStreetMap","url":"https://www.openstreetmap.org/way/1","checked":"2026-11-22","unconfirmed":true}}}`)
 
 	// Act
@@ -59,7 +59,7 @@ func TestLoadValidatesOrigin(t *testing.T) {
 		"names the key": {`"address":{"name":""}`, `place "a": origin "address"`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			body := originPlaces(`{"id":"a","name":"x","type":"Markt","address":"Antonplatz","hours":"Mo 10:00-12:00","origin":{` + tc.origin + `}}`)
+			body := originPlaces(`{"id":"a","name":"x","type":"Markt","address":"Marktplatz","hours":"Mo 10:00-12:00","origin":{` + tc.origin + `}}`)
 			_, err := Load(write(t, body), clk)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("error = %v, want it to contain %q", err, tc.want)

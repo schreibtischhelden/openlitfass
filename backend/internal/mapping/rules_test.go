@@ -22,11 +22,11 @@ func item(t *testing.T, s string) interface{} {
 func TestTemplate(t *testing.T) {
 	r := FieldRule{Template: "{venue.address}, {venue.zip} {venue.city}"}
 	tests := []struct{ in, want string }{
-		{`{"venue":{"address":"Caligariplatz 1","zip":"13086","city":"Berlin"}}`, "Caligariplatz 1, 13086 Berlin"},
-		{`{"venue":{"address":"","zip":"13086","city":"Berlin"}}`, "13086 Berlin"},
-		{`{"venue":{"address":"Caligariplatz 1"}}`, "Caligariplatz 1"},
+		{`{"venue":{"address":"Musterstraße 15","zip":"99999","city":"Musterstadt"}}`, "Musterstraße 15, 99999 Musterstadt"},
+		{`{"venue":{"address":"","zip":"99999","city":"Musterstadt"}}`, "99999 Musterstadt"},
+		{`{"venue":{"address":"Musterstraße 15"}}`, "Musterstraße 15"},
 		{`{"venue":[]}`, ""},
-		{`{"venue":{"zip":13086,"city":"Berlin"}}`, "13086 Berlin"},
+		{`{"venue":{"zip":99999,"city":"Musterstadt"}}`, "99999 Musterstadt"},
 	}
 	for _, tt := range tests {
 		if got := r.resolveString(item(t, tt.in)); got != tt.want {
@@ -169,16 +169,16 @@ func TestRegexValue(t *testing.T) {
 
 func TestPlaceRef(t *testing.T) {
 	// Arrange
-	m := &Rules{PlaceRef: FieldRule{Template: "brotfabrik:{venue.id}"}}
+	m := &Rules{PlaceRef: FieldRule{Template: "beispielkino:{venue.id}"}}
 
 	// Act
-	ev := BuildEvent(item(t, `{"venue":{"id":42}}`), m, "brotfabrik", testClock)
+	ev := BuildEvent(item(t, `{"venue":{"id":42}}`), m, "beispielkino", testClock)
 
 	// Assert
-	if ev.Place != "brotfabrik:42" {
+	if ev.Place != "beispielkino:42" {
 		t.Errorf("place = %q", ev.Place)
 	}
-	if data, _ := json.Marshal(m); string(data) != `{"placeRef":{"template":"brotfabrik:{venue.id}"}}` {
+	if data, _ := json.Marshal(m); string(data) != `{"placeRef":{"template":"beispielkino:{venue.id}"}}` {
 		t.Errorf("marshal = %s", data)
 	}
 }
@@ -285,7 +285,7 @@ func TestLocationCoordsRegexAndMarshal(t *testing.T) {
 }
 
 func TestBuildEventStatusRules(t *testing.T) {
-	// Arrange: peteredel.de marks each card with data-status.
+	// Arrange: buehne.test marks each card with data-status.
 	m := Rules{
 		Title:     FieldRule{Path: "t"},
 		SoldOut:   BoolRule{Path: "status", Equals: "ausverkauft"},

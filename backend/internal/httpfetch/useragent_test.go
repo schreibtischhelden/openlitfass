@@ -12,7 +12,7 @@ func TestBuildUserAgent(t *testing.T) {
 	tests := []struct {
 		name, version, contact, want string
 	}{
-		{"version and contact", "v0.9.0", "https://weissens.ee", "openLitfass/0.9.0 (+https://openlitfass.org; +https://weissens.ee)"},
+		{"version and contact", "v0.9.0", "https://termine.musterstadt.test", "openLitfass/0.9.0 (+https://openlitfass.org; +https://termine.musterstadt.test)"},
 		{"no contact", "0.9.0", "", "openLitfass/0.9.0 (+https://openlitfass.org)"},
 		{"no version", "", "", "openLitfass/dev (+https://openlitfass.org)"},
 		{"contact cleaned", "dev", " mailto:a@b.example\r\n(x); ", "openLitfass/dev (+https://openlitfass.org; +mailto:a@b.examplex)"},

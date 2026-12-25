@@ -33,7 +33,7 @@ func TestBuildNamesEveryLanguageVersionInTheHead(t *testing.T) {
 	}
 	for german, english := range pages {
 		address := func(file string) string {
-			return "https://example.org/" + strings.TrimSuffix(file, "index.html")
+			return "https://musterstadt.test/" + strings.TrimSuffix(file, "index.html")
 		}
 		wants := alternateTags(address(german), address(english))
 		requireContains(t, out, german, append(wants, `<meta property="og:locale:alternate" content="en_GB">`)...)
@@ -110,7 +110,7 @@ func TestSitemapListsEveryLanguageVersionWithItsAlternates(t *testing.T) {
 		}
 		got[u.Loc] = strings.Join(links, " ")
 	}
-	const base = "https://example.org/"
+	const base = "https://musterstadt.test/"
 	for german, english := range map[string]string{
 		"": "en/", "termine/": "en/events/", "termine/2030-06/": "en/events/2030-06/", "termine/lesung-1.html": "en/events/lesung-1.html",
 		"orte/": "en/places/", "orte/hof.html": "en/places/hof.html",

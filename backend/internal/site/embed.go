@@ -18,7 +18,7 @@ import (
 // Embedding: with SiteOptions.Embed, build-site renders embed.html, a slim
 // list of the upcoming events that other websites show in an iframe:
 //
-//	<iframe src="https://example.events/embed.html?kategorie=Musik&tage=14"></iframe>
+//	<iframe src="https://termine.musterstadt.example/embed.html?kategorie=Musik&tage=14"></iframe>
 //
 // The list is pre-rendered (no events.json download, readable without
 // JavaScript); js/embed.js applies the filters from the URL (kategorie,

@@ -15,9 +15,9 @@ func BenchmarkAssign(b *testing.B) {
 	for i := range list {
 		list[i] = Place{
 			ID:    fmt.Sprintf("ort-%d", i),
-			Name:  fmt.Sprintf("Kulturhaus Weißenseer Höfe %d", i),
+			Name:  fmt.Sprintf("Kulturhaus Musterhöfe %d", i),
 			Type:  "Ort",
-			Match: []string{fmt.Sprintf("Weißenseer Höfe %d,", i), fmt.Sprintf("Grünstraße %d,", i)},
+			Match: []string{fmt.Sprintf("Musterhöfe %d,", i), fmt.Sprintf("Musterstraße %d,", i)},
 			Refs:  []string{fmt.Sprintf("vow:%d", i)},
 		}
 	}
@@ -35,14 +35,14 @@ func BenchmarkAssign(b *testing.B) {
 	for i := range events {
 		e := &events[i]
 		e.Location = model.Location{
-			Name:    fmt.Sprintf("Kulturhaus Weißenseer Höfe %d, Großer Saal", i%79),
-			Address: fmt.Sprintf("Grünstraße %d, 13086 Berlin-Weißensee", i%79),
+			Name:    fmt.Sprintf("Kulturhaus Musterhöfe %d, Großer Saal", i%79),
+			Address: fmt.Sprintf("Musterstraße %d, 99999 Musterstadt", i%79),
 		}
 		switch {
 		case i%5 == 0:
 			e.Place = fmt.Sprintf("vow:%d", i%79)
 		case i%7 == 0:
-			e.Location = model.Location{Name: "Schloßpark Schönhausen", Address: "Tschaikowskistraße 1, 13156 Berlin"}
+			e.Location = model.Location{Name: "Schlosspark Musterstadt", Address: "Musterstraße 3, 99999 Musterstadt"}
 		}
 	}
 

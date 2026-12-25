@@ -52,32 +52,32 @@ func TestMainURLsMonths(t *testing.T) {
 		wantErr string
 	}{
 		"year and month": {
-			url:     "https://example.org/feed/?yr={year}&month={month}",
+			url:     "https://musterstadt.test/feed/?yr={year}&month={month}",
 			forEach: config.ForEach{Var: "months"},
-			want:    "https://example.org/feed/?yr=2026&month=12 https://example.org/feed/?yr=2027&month=1",
+			want:    "https://musterstadt.test/feed/?yr=2026&month=12 https://musterstadt.test/feed/?yr=2027&month=1",
 		},
 		"zero-padded month in the path": {
-			url:     "https://example.org/programm/{year}/{month2}",
+			url:     "https://musterstadt.test/programm/{year}/{month2}",
 			forEach: config.ForEach{Var: "months"},
-			want:    "https://example.org/programm/2026/12 https://example.org/programm/2027/01",
+			want:    "https://musterstadt.test/programm/2026/12 https://musterstadt.test/programm/2027/01",
 		},
 		"item is YYYY-MM": {
-			url:     "https://example.org/feed?m={item}&from={today}",
+			url:     "https://musterstadt.test/feed?m={item}&from={today}",
 			forEach: config.ForEach{Var: "months"},
-			want:    "https://example.org/feed?m=2026-12&from=2026-12-20 https://example.org/feed?m=2027-01&from=2026-12-20",
+			want:    "https://musterstadt.test/feed?m=2026-12&from=2026-12-20 https://musterstadt.test/feed?m=2027-01&from=2026-12-20",
 		},
 		"as query parameter": {
-			url:     "https://example.org/feed",
+			url:     "https://musterstadt.test/feed",
 			forEach: config.ForEach{Var: "months", Param: "m"},
-			want:    "https://example.org/feed?m=2026-12 https://example.org/feed?m=2027-01",
+			want:    "https://musterstadt.test/feed?m=2026-12 https://musterstadt.test/feed?m=2027-01",
 		},
 		"no month placeholder": {
-			url:     "https://example.org/feed",
+			url:     "https://musterstadt.test/feed",
 			forEach: config.ForEach{Var: "months"},
 			wantErr: "needs {year} or {item}",
 		},
 		"year without forEach months": {
-			url:     "https://example.org/feed?yr={year}",
+			url:     "https://musterstadt.test/feed?yr={year}",
 			wantErr: `need "forEach": {"var": "months"}`,
 		},
 	}

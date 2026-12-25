@@ -18,13 +18,13 @@ func TestBuildPlaces(t *testing.T) {
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
 	tomorrow := testNow.AddDate(0, 0, 1).Format("2006-01-02")
-	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"https://musterstadt.test"}`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
 	  {"id":"film-1","title":"Film am Hof","date":"`+tomorrow+`","startTime":"20:00","location":{"name":"KINO Hof"},"price":{"free":true,"amount":null}},
 	  {"id":"anders-1","title":"Woanders","date":"`+tomorrow+`","location":{"name":"Markt"},"price":{"free":true,"amount":null}}]}`)
 	writeFile(t, filepath.Join(instDir, "places.json"), `{
 	  "types":[{"name":"Kultur","icon":["M0 0"]}],
-	  "places":[{"id":"hof","name":"Hof","type":"Kultur","address":"Weg 1, 13086 Berlin","lat":52.55,"lon":13.45,"description":"Ein Hof."}]}`)
+	  "places":[{"id":"hof","name":"Hof","type":"Kultur","address":"Weg 1, 99999 Musterstadt","lat":52.55,"lon":13.45,"description":"Ein Hof."}]}`)
 	inst, err := instance.Load(instDir)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestBuildPlaces(t *testing.T) {
 	if list := readFile(t, filepath.Join(out, enPlaces, "index.html")); !strings.Contains(list, `href="hof.html"`) {
 		t.Error("places list lacks the place")
 	}
-	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); !strings.Contains(sm, "https://example.org/places/hof.html") {
+	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); !strings.Contains(sm, "https://musterstadt.test/places/hof.html") {
 		t.Error("sitemap lacks the place page")
 	}
 }
@@ -122,7 +122,7 @@ func TestBuildPlaceHours(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","language":"de","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","language":"de","baseUrl":"https://musterstadt.test"}`)
 	writeFile(t, filepath.Join(instDir, "holidays.json"), `{"feiertage":["12-25","easter+1"]}`)
 	writeFile(t, filepath.Join(instDir, "places.json"), `{
 	  "types":[{"name":"Kultur","icon":["M0 0"]}],
@@ -169,11 +169,11 @@ func TestBuildPlaceOrigin(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","language":"de","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","language":"de","baseUrl":"https://musterstadt.test"}`)
 	writeFile(t, filepath.Join(instDir, "places.json"), `{
 	  "types":[{"name":"Markt","icon":["M0 0"]}],
 	  "places":[{"id":"markt","name":"Markt","type":"Markt","hours":"Tu,Fr 09:00-18:00",
-	    "description":"Wochenmarkt","url":"https://markt.example.org/",
+	    "description":"Wochenmarkt","url":"https://markt.musterstadt.test/",
 	    "origin":{
 	      "hours":{"name":"OpenStreetMap","url":"https://www.openstreetmap.org/way/1","checked":"2026-11-22","unconfirmed":true},
 	      "description":{"name":"Aushang"}}}]}`)

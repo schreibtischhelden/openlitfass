@@ -9,12 +9,12 @@ func TestValidateAuthEnv(t *testing.T) {
 	tests := []struct {
 		name, env, url, wantErr string
 	}{
-		{"none", "", "http://example.org/feed", ""},
-		{"valid", "OL_AUTH_VERANSTALTER_2", "https://example.org/feed", ""},
-		{"other variable", "GITHUB_TOKEN", "https://example.org/feed", "must start with OL_AUTH_"},
-		{"prefix only", "OL_AUTH_", "https://example.org/feed", "must start with OL_AUTH_"},
-		{"lower case", "OL_AUTH_veranstalter", "https://example.org/feed", "must start with OL_AUTH_"},
-		{"http url", "OL_AUTH_X", "http://example.org/feed", "only sent over https"},
+		{"none", "", "http://musterstadt.test/feed", ""},
+		{"valid", "OL_AUTH_VERANSTALTER_2", "https://musterstadt.test/feed", ""},
+		{"other variable", "GITHUB_TOKEN", "https://musterstadt.test/feed", "must start with OL_AUTH_"},
+		{"prefix only", "OL_AUTH_", "https://musterstadt.test/feed", "must start with OL_AUTH_"},
+		{"lower case", "OL_AUTH_veranstalter", "https://musterstadt.test/feed", "must start with OL_AUTH_"},
+		{"http url", "OL_AUTH_X", "http://musterstadt.test/feed", "only sent over https"},
 		{"no url", "OL_AUTH_X", "", "only sent over https"},
 	}
 	for _, tt := range tests {

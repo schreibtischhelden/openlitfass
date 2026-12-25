@@ -53,9 +53,9 @@ test("blocked storage keeps the list for this page", () => {
 });
 
 for (const { name, address, key } of [
-  { name: "root of a host", address: "https://example.org/js/state.js", key: "openlitfass:saved:/" },
-  { name: "sub-path", address: "https://example.org/kiez/js/state.js", key: "openlitfass:saved:/kiez/" },
-  { name: "another instance on the host", address: "https://example.org/dorf/js/state.js", key: "openlitfass:saved:/dorf/" }
+  { name: "root of a host", address: "https://musterstadt.test/js/state.js", key: "openlitfass:saved:/" },
+  { name: "sub-path", address: "https://musterstadt.test/kiez/js/state.js", key: "openlitfass:saved:/kiez/" },
+  { name: "another instance on the host", address: "https://musterstadt.test/dorf/js/state.js", key: "openlitfass:saved:/dorf/" }
 ]) {
   test(`savedKeys: ${name}`, () => {
     assert.deepEqual(savedKeys(new URL("../", address)), { key, formerKeys: [`${key}index.html`] });

@@ -32,7 +32,7 @@ func BenchmarkMap(b *testing.B) {
 			"title":    fmt.Sprintf("Konzert: Band %d", i),
 			"text":     "Einlass 18:00, Beginn 19:00, Eintritt 12,50 € an der Abendkasse",
 			"category": "Musik, Live",
-			"venue":    "Brotfabrik, Caligariplatz 1",
+			"venue":    "Beispielkino, Musterstraße 15",
 			"start":    "2026-12-24T19:00:00",
 		}
 	}

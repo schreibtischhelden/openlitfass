@@ -34,22 +34,22 @@ func TestICalEventsManagerExport(t *testing.T) {
 	}
 	e := evs[0]
 	checks := map[string][2]string{
-		"title":    {e.Title, "Nach Haus – Die Seilschaft"},
+		"title":    {e.Title, "Sommerkonzert – Musterverein"},
 		"date":     {e.Date, "2027-07-09"},
 		"start":    {e.StartTime, "19:00"},
 		"end":      {e.EndTime, ""}, // DTEND == DTSTART means "no end"
 		"category": {e.Category, "Konzert"},
 		"place":    {e.Location.Name, "Große Bühne"},
-		"address":  {e.Location.Address, "Große Seestraße 10, Berlin-Weißensee, Berlin, 13086, Deutschland"},
-		"url":      {e.URL, "https://freilichtbuehne-weissensee.de/events/nach-haus-die-seilschaft/"},
-		"uid":      {e.Source.SourceID, "977@freilichtbuehne-weissensee.de"},
+		"address":  {e.Location.Address, "Musterstraße 5, Musterstadt, 99999, Deutschland"},
+		"url":      {e.URL, "https://buehne.test/events/sommerkonzert-musterverein/"},
+		"uid":      {e.Source.SourceID, "977@buehne.test"},
 	}
 	for name, c := range checks {
 		if c[0] != c[1] {
 			t.Errorf("%s = %q, want %q", name, c[0], c[1])
 		}
 	}
-	if !strings.Contains(e.Description, "Gundermann auf der Freilichtbühne") || !strings.Contains(e.Description, "\n\n") {
+	if !strings.Contains(e.Description, "Erika Mustermann auf der Beispiel-Bühne") || !strings.Contains(e.Description, "\n\n") {
 		t.Errorf("description not unfolded/unescaped properly: %q", e.Description)
 	}
 	if e.Price.Free || e.Price.Amount != nil {
@@ -235,14 +235,14 @@ func TestICalMultiDayEventEndsAtWindow(t *testing.T) {
 // after a fixed one-hour subtraction.
 const brokenExport = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" +
 	"BEGIN:VEVENT\r\nUID:1\r\n" +
-	"LOCATION:* Dorfkirche Beispielhausen\n\t* Kirchweg 3 \n\t* 12345 Beispielhausen\r\n" +
+	"LOCATION:* Dorfkirche Beispielhausen\n\t* Kirchweg 3 \n\t* 99999 Beispielhausen\r\n" +
 	"SUMMARY:Konzert mit dem Chor \\\"Klangfarben\\\" und dem\nPosaunenchor\r\n" +
-	"DESCRIPTION:Ein Abend mit Liedern zum Mitsingen. Weitere Infos unter\nhttps://example.org/konzert und vor Ort.\r\n" +
-	"ORGANIZER:Kirchengemeinde Beispielhausen -\nwww.example.org\r\n" +
+	"DESCRIPTION:Ein Abend mit Liedern zum Mitsingen. Weitere Infos unter\nhttps://musterstadt.test/konzert und vor Ort.\r\n" +
+	"ORGANIZER:Kirchengemeinde Beispielhausen -\nwww.musterstadt.test\r\n" +
 	"DTSTART:20261002T090000Z\r\nDTEND:20261002T100000Z\r\n" +
-	"URL:https://example.org/veranstaltung/1\r\nEND:VEVENT\r\n" +
+	"URL:https://musterstadt.test/veranstaltung/1\r\nEND:VEVENT\r\n" +
 	"BEGIN:VEVENT\r\nUID:2\r\nLOCATION:* Gemeindehaus\r\nSUMMARY:Andacht\r\n" +
-	"ORGANIZER:mailto:info@example.org\r\n" +
+	"ORGANIZER:mailto:info@musterstadt.test\r\n" +
 	"DTSTART:20261129T090000Z\r\nEND:VEVENT\r\n" +
 	"END:VCALENDAR\r\n"
 
@@ -259,11 +259,11 @@ func TestICalLenientBrokenExport(t *testing.T) {
 	e := evs[0]
 	checks := map[string][2]string{
 		"title":       {e.Title, `Konzert mit dem Chor "Klangfarben" und dem Posaunenchor`},
-		"description": {e.Description, "Ein Abend mit Liedern zum Mitsingen. Weitere Infos unter https://example.org/konzert und vor Ort."},
-		"organizer":   {e.Organizer, "Kirchengemeinde Beispielhausen - www.example.org"},
+		"description": {e.Description, "Ein Abend mit Liedern zum Mitsingen. Weitere Infos unter https://musterstadt.test/konzert und vor Ort."},
+		"organizer":   {e.Organizer, "Kirchengemeinde Beispielhausen - www.musterstadt.test"},
 		"place":       {e.Location.Name, "Dorfkirche Beispielhausen"},
-		"address":     {e.Location.Address, "Kirchweg 3, 12345 Beispielhausen"},
-		"url":         {e.URL, "https://example.org/veranstaltung/1"},
+		"address":     {e.Location.Address, "Kirchweg 3, 99999 Beispielhausen"},
+		"url":         {e.URL, "https://musterstadt.test/veranstaltung/1"},
 		"start":       {e.StartTime, "11:00"}, // UTC trusted without icalUTCAs
 	}
 	for name, c := range checks {
@@ -302,8 +302,8 @@ func TestICalUTCAs(t *testing.T) {
 func TestICalImage(t *testing.T) {
 	t.Parallel()
 	body := cal(
-		"BEGIN:VEVENT\r\nUID:image\r\nSUMMARY:Image\r\nDTSTART:20261201T170000Z\r\nIMAGE;VALUE=URI;DISPLAY=BADGE:https://example.org/i.png\r\nEND:VEVENT\r\n",
-		"BEGIN:VEVENT\r\nUID:attach\r\nSUMMARY:Attach\r\nDTSTART:20261201T170000Z\r\nATTACH;FMTTYPE=application/pdf:https://example.org/f.pdf\r\nATTACH;FMTTYPE=image/jpeg:https://example.org/a.jpg\r\nEND:VEVENT\r\n",
+		"BEGIN:VEVENT\r\nUID:image\r\nSUMMARY:Image\r\nDTSTART:20261201T170000Z\r\nIMAGE;VALUE=URI;DISPLAY=BADGE:https://musterstadt.test/i.png\r\nEND:VEVENT\r\n",
+		"BEGIN:VEVENT\r\nUID:attach\r\nSUMMARY:Attach\r\nDTSTART:20261201T170000Z\r\nATTACH;FMTTYPE=application/pdf:https://musterstadt.test/f.pdf\r\nATTACH;FMTTYPE=image/jpeg:https://musterstadt.test/a.jpg\r\nEND:VEVENT\r\n",
 		"BEGIN:VEVENT\r\nUID:inline\r\nSUMMARY:Inline\r\nDTSTART:20261201T170000Z\r\nATTACH;FMTTYPE=image/png;ENCODING=BASE64;VALUE=BINARY:AAAA\r\nEND:VEVENT\r\n",
 	)
 	from, to := icalWindow("2026-11-20", 60)
@@ -316,8 +316,8 @@ func TestICalImage(t *testing.T) {
 		got[e.Source.SourceID] = e.Image
 	}
 	want := map[string]string{
-		"image":  "https://example.org/i.png",
-		"attach": "https://example.org/a.jpg",
+		"image":  "https://musterstadt.test/i.png",
+		"attach": "https://musterstadt.test/a.jpg",
 		"inline": "",
 	}
 	for k, w := range want {

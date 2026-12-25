@@ -29,7 +29,7 @@ test.describe('without JavaScript', () => {
 
     await expect(page).toHaveURL(new RegExp(`${EVENTS_PATH}[^/]+\\.html$`));
     await expect(title(page, EVENTS.market)).toBeVisible();
-    await expect(page.getByRole('link', { name: new RegExp(t('event.toOrganiser')) })).toHaveAttribute('href', 'https://example.org/flohmarkt');
+    await expect(page.getByRole('link', { name: new RegExp(t('event.toOrganiser')) })).toHaveAttribute('href', 'https://api.musterstadt.example/flohmarkt');
     await requireLinksAnswer(page, request);
 
     await page.getByRole('main').getByRole('link', { name: monthName(day) }).click();

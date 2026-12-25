@@ -8,11 +8,11 @@ test("pageTitle names the view, then the site", (t) => {
   // Arrange
   const { site } = state;
   t.after(() => { state.site = site; });
-  state.site = { name: "example.events" };
+  state.site = { name: "Musterstadt-Termine" };
 
   // Act
   const title = pageTitle("Orte");
 
   // Assert
-  assert.equal(title, "Orte – example.events");
+  assert.equal(title, "Orte – Musterstadt-Termine");
 });

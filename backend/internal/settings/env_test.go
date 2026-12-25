@@ -161,9 +161,9 @@ func TestResolveUserAgentContact(t *testing.T) {
 		wantSource string
 	}{
 		{"nothing set", "", instance.Config{}, "", "default"},
-		{"baseUrl", "", instance.Config{BaseURL: " https://example.org "}, "https://example.org", "instance.json baseUrl"},
-		{"instance.json", "", instance.Config{BaseURL: "https://example.org", UserAgentContact: "mailto:a@example.org"}, "mailto:a@example.org", "instance.json userAgentContact"},
-		{"environment overrides instance.json", "https://fork.example", instance.Config{UserAgentContact: "mailto:a@example.org"}, "https://fork.example", EnvUserAgentContact},
+		{"baseUrl", "", instance.Config{BaseURL: " https://musterstadt.test "}, "https://musterstadt.test", "instance.json baseUrl"},
+		{"instance.json", "", instance.Config{BaseURL: "https://musterstadt.test", UserAgentContact: "mailto:a@musterstadt.test"}, "mailto:a@musterstadt.test", "instance.json userAgentContact"},
+		{"environment overrides instance.json", "https://fork.example", instance.Config{UserAgentContact: "mailto:a@musterstadt.test"}, "https://fork.example", EnvUserAgentContact},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -190,13 +190,13 @@ func TestResolveNamesOddUserAgentContacts(t *testing.T) {
 		cfg  instance.Config
 		want []string
 	}{
-		{"URL and mailto", "HTTPS://example.org/a?b=1", instance.Config{UserAgentContact: " mailto:a@example.org "}, nil},
-		{"baseUrl is not looked at", "", instance.Config{BaseURL: "example.org"}, nil},
+		{"URL and mailto", "HTTPS://musterstadt.test/a?b=1", instance.Config{UserAgentContact: " mailto:a@musterstadt.test "}, nil},
+		{"baseUrl is not looked at", "", instance.Config{BaseURL: "musterstadt.test"}, nil},
 		{"browser token", "Mozilla/5.0 (X11)", instance.Config{}, []string{EnvUserAgentContact}},
-		{"URL with a space", "", instance.Config{UserAgentContact: "https://example.org x"}, []string{fromFile}},
-		{"no-break space", "", instance.Config{UserAgentContact: "https://example.org/\u00a0x"}, []string{fromFile}},
-		{"brackets", "", instance.Config{UserAgentContact: "https://example.org/(x)"}, []string{fromFile}},
-		{"both", "a@example.org", instance.Config{UserAgentContact: "javascript:alert"}, []string{EnvUserAgentContact, fromFile}},
+		{"URL with a space", "", instance.Config{UserAgentContact: "https://musterstadt.test x"}, []string{fromFile}},
+		{"no-break space", "", instance.Config{UserAgentContact: "https://musterstadt.test/\u00a0x"}, []string{fromFile}},
+		{"brackets", "", instance.Config{UserAgentContact: "https://musterstadt.test/(x)"}, []string{fromFile}},
+		{"both", "a@musterstadt.test", instance.Config{UserAgentContact: "javascript:alert"}, []string{EnvUserAgentContact, fromFile}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -284,7 +284,7 @@ func TestSettingsStringNamesEverySource(t *testing.T) {
 	// Arrange
 	clearSettingsEnv(t)
 	t.Setenv(EnvFetchInterval, "1h")
-	cfg := instance.Config{Sitemap: ptr(true), BaseURL: "https://example.org"}
+	cfg := instance.Config{Sitemap: ptr(true), BaseURL: "https://musterstadt.test"}
 
 	// Act
 	got := mustResolve(t, cfg, Flags{StaticPages: ptr(true)}).String()
@@ -296,7 +296,7 @@ func TestSettingsStringNamesEverySource(t *testing.T) {
 		"fetch interval 1h0m0s (OL_FETCH_INTERVAL)",
 		"fetch timeout 5m0s (default)",
 		"http cache true (default)",
-		`user-agent contact "https://example.org" (instance.json baseUrl)`,
+		`user-agent contact "https://musterstadt.test" (instance.json baseUrl)`,
 		"private addresses false (default)",
 		"events per source 5000 (default)",
 		"connections 256 (default)",

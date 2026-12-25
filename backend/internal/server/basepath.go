@@ -7,7 +7,7 @@ import (
 )
 
 // An instance can run under a path of a domain (baseUrl
-// "https://example.org/calendar/"). The site's links are relative, so a reverse
+// "https://musterstadt.example/calendar/"). The site's links are relative, so a reverse
 // proxy that strips the path needs nothing from serve. One that keeps it sends
 // "/calendar/…": serve takes the path of baseUrl off such requests. A path
 // named like a directory of the site (such as "events") therefore needs a

@@ -20,7 +20,7 @@ import (
 
 // instanceSource ("type": "openlitfass") takes over the events another
 // openLitfass instance publishes: url is that instance's site (e.g.
-// "https://weissens.ee"), the source reads <url>/data/events.json and, for
+// "https://termine.musterstadt.example"), the source reads <url>/data/events.json and, for
 // the timezone and the link back, <url>/data/site.json.
 //
 // Only one hop: events the other instance itself took over from a third

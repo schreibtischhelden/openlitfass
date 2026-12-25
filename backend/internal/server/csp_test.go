@@ -28,7 +28,7 @@ func scriptInstance(t *testing.T) (instance.Instance, string) {
 	}
 	day := time.Now().In(loc).AddDate(0, 0, 1).Format("2006-01-02")
 	files := map[string]string{
-		"instance.json": `{"name":"Testkiez","baseUrl":"https://example.org"}`,
+		"instance.json": `{"name":"Testkiez","baseUrl":"https://musterstadt.test"}`,
 		filepath.Join("data", "events.json"): `{"events":[
 	  {"id":"film-1","title":"Film <am> Hof","category":"Kino","date":"` + day + `","startTime":"20:00","location":{"name":"KINO Hof"},"price":{"free":true,"amount":null},"cancelled":true},
 	  {"id":"markt-1","title":"Markt","category":"Markt","date":"` + day + `","location":{"name":"Platz"},"price":{"free":false,"amount":null}}]}`,

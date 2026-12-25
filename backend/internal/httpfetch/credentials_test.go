@@ -103,18 +103,18 @@ func TestParseCredentials(t *testing.T) {
 
 func TestCredentialsSendsTo(t *testing.T) {
 	t.Parallel()
-	c := &Credentials{host: "events.example.org", port: "443"}
+	c := &Credentials{host: "events.musterstadt.test", port: "443"}
 	tests := []struct {
 		url  string
 		want bool
 	}{
-		{"https://events.example.org/feed", true},
-		{"https://EVENTS.example.org./feed", true},
-		{"https://events.example.org:443/feed", true},
-		{"http://events.example.org/feed", false},
-		{"https://events.example.org:8443/feed", false},
-		{"https://www.events.example.org/feed", false},
-		{"https://example.org/feed", false},
+		{"https://events.musterstadt.test/feed", true},
+		{"https://EVENTS.musterstadt.test./feed", true},
+		{"https://events.musterstadt.test:443/feed", true},
+		{"http://events.musterstadt.test/feed", false},
+		{"https://events.musterstadt.test:8443/feed", false},
+		{"https://www.events.musterstadt.test/feed", false},
+		{"https://musterstadt.test/feed", false},
 		{"https://other.example/feed", false},
 	}
 	for _, tt := range tests {
@@ -328,7 +328,7 @@ func TestRejectedCredentialsAreAFailureNotABlock(t *testing.T) {
 
 func TestCredentialsAreRedactedWhenPrinted(t *testing.T) {
 	// Arrange
-	u, _ := url.Parse("https://example.org/feed.ics")
+	u, _ := url.Parse("https://musterstadt.test/feed.ics")
 	c, err := NewCredentials("OL_AUTH_X", "basic:"+testUser+":"+testPassword, u)
 	if err != nil {
 		t.Fatal(err)

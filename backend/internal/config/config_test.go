@@ -24,9 +24,9 @@ func TestLoadDirReportsSkippedSourceFiles(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	files := map[string]string{
-		"other.json":     `{"type":"ical","url":"https://example.org/cal.ics"}`,
-		"stralsund.json": "",
-		"broken.json":    `{"type":`,
+		"other.json":       `{"type":"ical","url":"https://musterstadt.test/cal.ics"}`,
+		"musterstadt.json": "",
+		"broken.json":      `{"type":`,
 	}
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
@@ -57,7 +57,7 @@ func TestLoadDirReportsSkippedSourceFiles(t *testing.T) {
 			t.Errorf("skipped %+v, want its path and error", s)
 		}
 	}
-	if got, want := strings.Join(names, ","), "broken,stralsund,unreadable"; got != want {
+	if got, want := strings.Join(names, ","), "broken,musterstadt,unreadable"; got != want {
 		t.Errorf("skipped = %s, want %s", got, want)
 	}
 	if !errors.Is(l.Skipped[1].Err, ErrEmptyFile) {
@@ -94,8 +94,8 @@ func TestLoadDirMissingAndUnlistable(t *testing.T) {
 
 func TestParseSourceChecksAuthEnv(t *testing.T) {
 	// Act
-	_, errHTTP := parseSource([]byte(`{"type":"ical","url":"http://example.org/cal.ics","authEnv":"OL_AUTH_X"}`))
-	c, errOK := parseSource([]byte(`{"type":"ical","url":"https://example.org/cal.ics","authEnv":"OL_AUTH_X"}`))
+	_, errHTTP := parseSource([]byte(`{"type":"ical","url":"http://musterstadt.test/cal.ics","authEnv":"OL_AUTH_X"}`))
+	c, errOK := parseSource([]byte(`{"type":"ical","url":"https://musterstadt.test/cal.ics","authEnv":"OL_AUTH_X"}`))
 
 	// Assert
 	if errHTTP == nil {
@@ -108,12 +108,12 @@ func TestParseSourceChecksAuthEnv(t *testing.T) {
 
 func TestParseSourceRefusesUnknownFields(t *testing.T) {
 	for name, tc := range map[string]struct{ body, field string }{
-		"top level":     {`{"type":"ical","url":"https://example.org/a.ics","auth_env":"OL_AUTH_X"}`, `"auth_env"`},
-		"typo":          {`{"type":"ical","url":"https://example.org/a.ics","disabld":true}`, `"disabld"`},
-		"in extract":    {`{"type":"html","url":"https://example.org/","extract":{"title":{"selector":"h2","atr":"href"}}}`, `"extract.title.atr"`},
-		"in mapping":    {`{"type":"json","url":"https://example.org/","mapping":{"title":{"paht":"name"}}}`, `"mapping.title.paht"`},
-		"in a step":     {`{"type":"json","url":"https://example.org/","steps":[{"url":"https://example.org/a","colect":{}}]}`, `"steps[0].colect"`},
-		"in the status": {`{"type":"ical","url":"https://example.org/a.ics","status":{"lastAttempt":"x","lastSucces":"y"}}`, `"status.lastSucces"`},
+		"top level":     {`{"type":"ical","url":"https://musterstadt.test/a.ics","auth_env":"OL_AUTH_X"}`, `"auth_env"`},
+		"typo":          {`{"type":"ical","url":"https://musterstadt.test/a.ics","disabld":true}`, `"disabld"`},
+		"in extract":    {`{"type":"html","url":"https://musterstadt.test/","extract":{"title":{"selector":"h2","atr":"href"}}}`, `"extract.title.atr"`},
+		"in mapping":    {`{"type":"json","url":"https://musterstadt.test/","mapping":{"title":{"paht":"name"}}}`, `"mapping.title.paht"`},
+		"in a step":     {`{"type":"json","url":"https://musterstadt.test/","steps":[{"url":"https://musterstadt.test/a","colect":{}}]}`, `"steps[0].colect"`},
+		"in the status": {`{"type":"ical","url":"https://musterstadt.test/a.ics","status":{"lastAttempt":"x","lastSucces":"y"}}`, `"status.lastSucces"`},
 	} {
 		_, err := parseSource([]byte(tc.body))
 		var unknown *strictjson.Error
@@ -144,9 +144,9 @@ func TestLoadDirSkipsSourceWithUnknownField(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	files := map[string]string{
-		"typo.json":  `{"type":"ical","url":"https://example.org/a.ics","auth_env":"OL_AUTH_X"}`,
-		"fine.json":  `{"type":"ical","url":"https://example.org/b.ics"}`,
-		"fixed.json": `{"type":"ical","url":"https://example.org/c.ics","authEnv":"OL_AUTH_X"}`,
+		"typo.json":  `{"type":"ical","url":"https://musterstadt.test/a.ics","auth_env":"OL_AUTH_X"}`,
+		"fine.json":  `{"type":"ical","url":"https://musterstadt.test/b.ics"}`,
+		"fixed.json": `{"type":"ical","url":"https://musterstadt.test/c.ics","authEnv":"OL_AUTH_X"}`,
 	}
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {

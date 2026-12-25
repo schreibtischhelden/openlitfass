@@ -10,11 +10,11 @@ test('a card has its facts in a fixed order, a missing one leaves its line out',
   await expect(names(page)).toHaveText(['Marktplatz', 'Alte Linde', 'Gemeinschaftsgarten']);
   const lines = (name) => page.locator('.place-card', { has: page.getByRole('heading', { name }) }).locator('.place-card__line');
   await expect(lines('Marktplatz')).toHaveText([
-    'Am Marktplatz, 10115 Berlin', t('hours.openTodayFrom', { time: '10:00' }), t('place.upcomingCount', { count: 2 })
+    'Musterstraße 40, 99999 Musterstadt', t('hours.openTodayFrom', { time: '10:00' }), t('place.upcomingCount', { count: 2 })
   ]);
   await expect(lines('Alte Linde')).toHaveCount(0);
   await expect(lines('Gemeinschaftsgarten')).toHaveText([
-    'Gartenweg 3, 10115 Berlin', t('hours.closedToday'), t('place.upcomingCount', { count: 1 })
+    'Musterstraße 30, 99999 Musterstadt', t('hours.closedToday'), t('place.upcomingCount', { count: 1 })
   ]);
   await expect(heading(page, 3)).toBeVisible();
   await expect(page.locator('#placeCount')).toHaveText(t('place.count', { count: 3 }));
@@ -22,7 +22,7 @@ test('a card has its facts in a fixed order, a missing one leaves its line out',
 
 test('the opening hours follow the clock', async ({ page }) => {
   await page.goto('/#orte');
-  const hours = page.locator('.place-card', { hasText: 'Am Marktplatz' }).locator('.place-card__line').nth(1);
+  const hours = page.locator('.place-card', { hasText: 'Musterstraße 40' }).locator('.place-card__line').nth(1);
   await expect(hours).toHaveText(t('hours.openTodayFrom', { time: '10:00' }));
   await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T11:00:00Z`));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -31,7 +31,7 @@ test('the opening hours follow the clock', async ({ page }) => {
 
 test('the search field searches the places and keeps the search of the events apart', async ({ page }) => {
   await page.goto('/#orte');
-  await field(page).fill('gartenweg');
+  await field(page).fill('musterstraße 30');
   await expect(names(page)).toHaveText(['Gemeinschaftsgarten']);
   await expect(heading(page, 1)).toBeVisible();
   await expect(page).toHaveURL(/#orte$/);
@@ -41,7 +41,7 @@ test('the search field searches the places and keeps the search of the events ap
   const events = page.getByRole('combobox', { name: t('backend.search.label') });
   await expect(events).toHaveValue('');
   await page.getByRole('link', { name: t('place.heading'), exact: true }).click();
-  await expect(field(page)).toHaveValue('gartenweg');
+  await expect(field(page)).toHaveValue('musterstraße 30');
   await expect(names(page)).toHaveText(['Gemeinschaftsgarten']);
 
   await page.getByRole('button', { name: t('search.clear') }).click();
@@ -54,7 +54,7 @@ test('on a phone closing the search field shows all places again', async ({ page
   await page.goto('/#orte');
   const lens = page.getByRole('button', { name: t('backend.search.open') });
   await lens.click();
-  await field(page).fill('gartenweg');
+  await field(page).fill('musterstraße 30');
   await expect(names(page)).toHaveCount(1);
   await lens.click();
   await expect(field(page)).toBeHidden();
@@ -96,7 +96,7 @@ for (const [width, columns] of [[320, 1], [768, 2], [1280, 3]]) {
 }
 
 test.describe('with a position', () => {
-  test.use({ geolocation: { latitude: 52.541, longitude: 13.45 }, permissions: ['geolocation'] });
+  test.use({ geolocation: { latitude: 51.171, longitude: 10.52 }, permissions: ['geolocation'] });
 
   test('the nearest place comes first, the list of events stays as it is', async ({ page }) => {
     await page.goto('/#orte');
@@ -161,7 +161,7 @@ test.describe('overview map', () => {
 
 test('a place is on the map when fetch found its address', async ({ page }) => {
   await page.goto('/#ort/marktplatz');
-  await expect(page.locator('.map-snippet:visible')).toHaveAttribute('data-lat', '52.53');
+  await expect(page.locator('.map-snippet:visible')).toHaveAttribute('data-lat', '51.16');
 
   await page.goto('/#ort/gemeinschaftsgarten');
   await expect(page.getByRole('heading', { level: 1, name: 'Gemeinschaftsgarten' })).toBeVisible();

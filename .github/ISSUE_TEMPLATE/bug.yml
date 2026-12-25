@@ -20,7 +20,7 @@ body:
     attributes:
       label: Wo?
       description: Adresse der Seite, auf der der Fehler auftritt.
-      placeholder: https://weissens.ee/#2026-11-21
+      placeholder: https://termine.musterstadt.example/#2026-11-21
   - type: input
     id: device
     attributes:

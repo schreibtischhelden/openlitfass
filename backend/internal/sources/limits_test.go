@@ -77,8 +77,8 @@ func TestApplyLimitsCutsOverLongFields(t *testing.T) {
 		Location:    model.Location{Name: long, Address: long},
 		Organizer:   long,
 		Place:       long,
-		URL:         "https://example.org/" + long,
-		Image:       "https://example.org/bild.jpg",
+		URL:         "https://musterstadt.test/" + long,
+		Image:       "https://musterstadt.test/bild.jpg",
 	}
 
 	// Act
@@ -110,7 +110,7 @@ func TestApplyLimitsCutsOverLongFields(t *testing.T) {
 	if e.StartTime != "" || e.URL != "" {
 		t.Errorf("startTime %.20q and url %.20q should be dropped", e.StartTime, e.URL)
 	}
-	if e.EndTime != "20:00" || e.Image != "https://example.org/bild.jpg" || e.Categories[1] != "Kurz" {
+	if e.EndTime != "20:00" || e.Image != "https://musterstadt.test/bild.jpg" || e.Categories[1] != "Kurz" {
 		t.Errorf("fields within the limits changed: %q %q %q", e.EndTime, e.Image, e.Categories[1])
 	}
 }
@@ -188,7 +188,7 @@ func TestSourcesFailOverTheItemLimit(t *testing.T) {
 	t.Run("html", func(t *testing.T) {
 		// Arrange
 		body := "<ul>" + strings.Repeat("<li>x</li>", items) + "</ul>"
-		cfg := config.Source{Name: "t", URL: "https://example.org/", ItemSelector: "li", Mapping: titleMapping}
+		cfg := config.Source{Name: "t", URL: "https://musterstadt.test/", ItemSelector: "li", Mapping: titleMapping}
 
 		// Act
 		_, err := parseHTMLEvents(body, cfg, fixedClock(now), maxEvents, nil)
@@ -253,7 +253,7 @@ func TestResponsesFailOverTheStructureLimit(t *testing.T) {
 		}},
 		{"html step", func() error {
 			body := strings.Repeat("<i>x", maxHTMLTags+1)
-			_, err := collectHTML([]byte(body), "https://example.org/", map[string]config.CollectRule{"id": {Selector: "i"}})
+			_, err := collectHTML([]byte(body), "https://musterstadt.test/", map[string]config.CollectRule{"id": {Selector: "i"}})
 			return err
 		}},
 		{"json step", func() error {

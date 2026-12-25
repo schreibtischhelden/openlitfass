@@ -21,7 +21,7 @@ func buildLanguages(t *testing.T, language string, further ...string) string {
 	now := time.Date(2030, 6, 14, 8, 0, 0, 0, time.UTC)
 	instDir := t.TempDir()
 	writeFile(t, filepath.Join(instDir, "instance.json"),
-		`{"name":"Testkiez","baseUrl":"https://example.org","imprintUrl":"impressum.html"}`)
+		`{"name":"Testkiez","baseUrl":"https://musterstadt.test","imprintUrl":"impressum.html"}`)
 	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[
 	  {"id":"lesung-1","aliases":["lesung-0"],"title":"Lesung","date":"2030-06-15","location":{"name":"Hof"},"price":{"free":true,"amount":null}}]}`)
 	writeFile(t, filepath.Join(instDir, "places.json"), `{"types":[{"name":"Kultur","icon":["M0 0"]}],
@@ -62,7 +62,7 @@ func TestBuildInOneGermanLanguageHasNoPrefixesRedirectsOrDetection(t *testing.T)
 	out := buildLanguages(t, "de")
 
 	// Assert
-	requireContains(t, out, "termine/lesung-1.html", `href="https://example.org/termine/lesung-1.html"`)
+	requireContains(t, out, "termine/lesung-1.html", `href="https://musterstadt.test/termine/lesung-1.html"`)
 	requireMissing(t, out, "en", "de", "events", "places", "js/language.js", "js/redirect.js")
 	for _, file := range []string{"index.html", "termine/lesung-1.html", "sw.js"} {
 		body := plainNames(readFile(t, filepath.Join(out, filepath.FromSlash(file))))
@@ -85,8 +85,8 @@ func TestBuildWritesEveryFurtherLanguageBelowItsPrefix(t *testing.T) {
 	requireContains(t, out, "orte/hof.html", `data-versions="en=../en/places/hof.html"`)
 	// The further one has its own words, shared files from the root, no detection.
 	requireContains(t, out, "en/index.html", `<html lang="en" data-root="../" data-content-lang="de">`, `href="../css/style.css"`,
-		`href="https://example.org/en/"`, `href="events/lesung-1.html"`, `href="../" hreflang="de" lang="de">Deutsch</a>`)
-	requireContains(t, out, "en/events/lesung-1.html", `href="https://example.org/en/events/lesung-1.html"`,
+		`href="https://musterstadt.test/en/"`, `href="events/lesung-1.html"`, `href="../" hreflang="de" lang="de">Deutsch</a>`)
+	requireContains(t, out, "en/events/lesung-1.html", `href="https://musterstadt.test/en/events/lesung-1.html"`,
 		`href="../events/"`, `href="../../css/style.css"`, `href="../../impressum.html"`,
 		`href="../../termine/lesung-1.html" hreflang="de"`)
 	requireContains(t, out, "en/places/hof.html", "Mon", `href="../events/lesung-1.html"`)
@@ -108,11 +108,11 @@ func TestBuildRedirectsThePrefixedDefaultLanguage(t *testing.T) {
 	out := buildLanguages(t, "de", "en")
 
 	// Assert
-	requireContains(t, out, "de/index.html", `data-to="../"`, `content="0; url=../"`, `href="https://example.org/"`)
+	requireContains(t, out, "de/index.html", `data-to="../"`, `content="0; url=../"`, `href="https://musterstadt.test/"`)
 	requireContains(t, out, "de/embed.html", `data-to="../embed.html"`)
 	requireContains(t, out, "de/termine/index.html", `data-to="../../termine/"`)
 	requireContains(t, out, "de/termine/lesung-1.html", `data-to="../../termine/lesung-1.html"`,
-		`src="../../js/redirect.js"`, `href="https://example.org/termine/lesung-1.html"`)
+		`src="../../js/redirect.js"`, `href="https://musterstadt.test/termine/lesung-1.html"`)
 	requireContains(t, out, "de/orte/hof.html", `data-to="../../orte/hof.html"`)
 }
 
@@ -122,8 +122,8 @@ func TestBuildKeepsTheFormerAddressesOfAnEnglishSite(t *testing.T) {
 	out := buildLanguages(t, "en")
 
 	// Assert
-	requireContains(t, out, "events/lesung-1.html", `href="https://example.org/events/lesung-1.html"`)
-	requireContains(t, out, "sitemap.xml", "https://example.org/events/lesung-1.html", "https://example.org/places/hof.html")
+	requireContains(t, out, "events/lesung-1.html", `href="https://musterstadt.test/events/lesung-1.html"`)
+	requireContains(t, out, "sitemap.xml", "https://musterstadt.test/events/lesung-1.html", "https://musterstadt.test/places/hof.html")
 	requireContains(t, out, "termine/index.html", `data-to="../events/"`)
 	requireContains(t, out, "termine/lesung-1.html", `data-to="../events/lesung-1.html"`)
 	requireContains(t, out, "termine/lesung-0.html", `data-to="../events/lesung-0.html"`)

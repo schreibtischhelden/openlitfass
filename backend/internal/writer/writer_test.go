@@ -50,7 +50,7 @@ func TestWriteCleansURLsAndControlCharacters(t *testing.T) {
 	src := func(id string) model.SourceRef { return model.SourceRef{Name: "inbox", SourceID: id} }
 	evs := []model.Event{
 		{ID: "a", Title: "A\rX-INJECTED:1", Description: "eins\r\nzwei\rdrei\x00", Date: day, StartTime: "10:00\r\nX:1",
-			Location: model.Location{Name: "Hof\x1b", Address: "Weg 1\nBerlin"}, Organizer: "Verein e. V.",
+			Location: model.Location{Name: "Hof\x1b", Address: "Weg 1\nMusterstadt"}, Organizer: "Verein e. V.",
 			URL: "https://a.example/x\r\nX-INJECTED:1", Image: "data:image/png;base64,AAAA", Source: src("a"), LastSeen: now},
 		{ID: "b", Title: "B", Date: day, URL: "javascript:alert(1)", Image: "javascript:alert(1)", Source: src("b"), LastSeen: now},
 		{ID: "c", Title: "C", Date: day, URL: " https://c.example/termin ", Image: "https://c.example/bild.jpg", Source: src("c"), LastSeen: now},
@@ -70,7 +70,7 @@ func TestWriteCleansURLsAndControlCharacters(t *testing.T) {
 	}
 	a := byID["a"]
 	if a.Title != "A X-INJECTED:1" || a.Description != "eins\nzwei\ndrei" || a.StartTime != "10:00  X:1" ||
-		a.Location.Name != "Hof" || a.Location.Address != "Weg 1 Berlin" || a.Organizer != "Verein e. V." {
+		a.Location.Name != "Hof" || a.Location.Address != "Weg 1 Musterstadt" || a.Organizer != "Verein e. V." {
 		t.Errorf("control characters left in %+v", a)
 	}
 	if a.URL != "https://kalender.example/#a" || a.Image != "" {

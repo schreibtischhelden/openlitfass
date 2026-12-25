@@ -195,7 +195,7 @@ func MultiLine(s string) string {
 
 // SafeURL returns raw, trimmed, if it is an absolute http or https URL with
 // a host and no user information and contains no whitespace or control
-// characters; otherwise "". A link such as "https://weissens.ee@evil.example/"
+// characters; otherwise "". A link such as "https://termine.musterstadt.example@evil.example/"
 // reads like the instance's own address, and credentials in a feed's link
 // would be published; such a link is dropped rather than stripped, as the
 // rest of it cannot be trusted either. URLs come from foreign feeds: a

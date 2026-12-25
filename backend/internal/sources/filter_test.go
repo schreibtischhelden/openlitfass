@@ -58,7 +58,7 @@ func TestMarkCancelledByTitle(t *testing.T) {
 		// not interpreted
 		{"SONNTAGSSCHÖN [Achtung: Terminverschiebung!]", false},
 		{"FIL - MIT NEUER SHOW - AUSVERKAUFT!", false},
-		{"Rudelsingen [AUSVERKAUFT!]", false},
+		{"Sommerkonzert [AUSVERKAUFT!]", false},
 		{"Talkshow [ZUSATZTERMIN]", false},
 		{"Abgesagt – ein Theaterstück über Absagen", false},
 		{"Die abgesagte Party", false},
@@ -80,17 +80,17 @@ func TestMarkCancelledByTitle(t *testing.T) {
 func TestCommonFiltersSourcePlace(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	cfg := config.Source{Place: "brotfabrik"}
+	cfg := config.Source{Place: "beispielkino"}
 	evs := []model.Event{
 		{Title: "own venue", Date: day(1)},
-		{Title: "other venue", Date: day(1), Place: "brotfabrik:7"},
+		{Title: "other venue", Date: day(1), Place: "beispielkino:7"},
 	}
 
 	// Act
 	got := applyCommonFilters(evs, cfg)
 
 	// Assert
-	if got[0].Place != "brotfabrik" || got[1].Place != "brotfabrik:7" {
+	if got[0].Place != "beispielkino" || got[1].Place != "beispielkino:7" {
 		t.Errorf("places = %q, %q", got[0].Place, got[1].Place)
 	}
 }
@@ -141,14 +141,14 @@ func TestCommonFiltersIncludeExclude(t *testing.T) {
 	t.Parallel()
 	cfg := config.Source{
 		Name:    "t",
-		Include: []config.MatchRule{{Field: "location", Regex: `(?i)weißensee|1308[68]`}},
+		Include: []config.MatchRule{{Field: "location", Regex: `(?i)musterstadt|99999`}},
 		Exclude: []config.MatchRule{{Field: "title", Regex: `(?i)bewerbung`}},
 	}
 	evs := []model.Event{
-		{Title: "Ausstellung", Date: day(1), Location: model.Location{Name: "Kunsthalle", Address: "Bühringstraße 20, 13086 Berlin"}},
-		{Title: "Film", Date: day(1), Location: model.Location{Name: "Kinemathek", Address: "Mauerstraße 79, 10117 Berlin"}},
+		{Title: "Ausstellung", Date: day(1), Location: model.Location{Name: "Kunsthalle", Address: "Musterstraße 20, 99999 Musterstadt"}},
+		{Title: "Film", Date: day(1), Location: model.Location{Name: "Kinemathek", Address: "Musterstraße 79, 00000 Nachbarstadt"}},
 		{Title: "Ohne Ort", Date: day(1)},
-		{Title: "Bewerbungsfrist", Date: day(1), Location: model.Location{Name: "Campus Weißensee"}},
+		{Title: "Bewerbungsfrist", Date: day(1), Location: model.Location{Name: "Campus Musterstadt"}},
 	}
 	got := applyCommonFilters(evs, cfg)
 	if len(got) != 1 || got[0].Title != "Ausstellung" {
@@ -299,10 +299,10 @@ func TestCommonFiltersWithoutSeparatorKeepsOneCategory(t *testing.T) {
 func TestCommonFiltersTownFromLocationName(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	cfg := config.Source{Name: "t", Include: []config.MatchRule{{Field: "location", Regex: `(?i),\s*Stralsund\s*$`}}}
+	cfg := config.Source{Name: "t", Include: []config.MatchRule{{Field: "location", Regex: `(?i),\s*Musterstadt\s*$`}}}
 	evs := []model.Event{
-		{Title: "in town", Date: day(1), Location: model.Location{Name: "Theater Vorpommern, Stralsund"}},
-		{Title: "venue name only", Date: day(1), Location: model.Location{Name: "Stralsund-Halle, Greifswald"}},
+		{Title: "in town", Date: day(1), Location: model.Location{Name: "Beispiel-Bühne, Musterstadt"}},
+		{Title: "venue name only", Date: day(1), Location: model.Location{Name: "Musterstadt-Halle, Nachbarstadt"}},
 	}
 
 	// Act
@@ -310,7 +310,7 @@ func TestCommonFiltersTownFromLocationName(t *testing.T) {
 
 	// Assert
 	if len(got) != 1 || got[0].Title != "in town" {
-		t.Errorf("kept %+v, want only the event whose town is Stralsund", got)
+		t.Errorf("kept %+v, want only the event whose town is Musterstadt", got)
 	}
 }
 
@@ -362,13 +362,13 @@ func TestKeptImage(t *testing.T) {
 		raw  string
 		want string
 	}{
-		{"https://example.org/a.jpg", "https://example.org/a.jpg"},
-		{"  https://example.org/a b.jpg ", "https://example.org/a%20b.jpg"},
-		{"http://example.org/a.jpg", ""},
+		{"https://musterstadt.test/a.jpg", "https://musterstadt.test/a.jpg"},
+		{"  https://musterstadt.test/a b.jpg ", "https://musterstadt.test/a%20b.jpg"},
+		{"http://musterstadt.test/a.jpg", ""},
 		{"/img/a.jpg", ""},
 		{"data:image/png;base64,AAAA", ""},
 		{"javascript:alert(1)", ""},
-		{"https://user:pw@example.org/a.jpg", ""},
+		{"https://user:pw@musterstadt.test/a.jpg", ""},
 		{"https:///a.jpg", ""},
 		{"", ""},
 	}
@@ -381,12 +381,12 @@ func TestKeptImage(t *testing.T) {
 
 func TestCommonFiltersDropImagesUnlessAllowed(t *testing.T) {
 	t.Parallel()
-	evs := []model.Event{{Title: "a", Date: day(1), Image: "https://example.org/a.jpg"}}
+	evs := []model.Event{{Title: "a", Date: day(1), Image: "https://musterstadt.test/a.jpg"}}
 
 	if got := applyCommonFilters(evs, config.Source{}); got[0].Image != "" {
 		t.Errorf("images off by default, got %q", got[0].Image)
 	}
-	if got := applyCommonFilters(evs, config.Source{Images: true}); got[0].Image != "https://example.org/a.jpg" {
+	if got := applyCommonFilters(evs, config.Source{Images: true}); got[0].Image != "https://musterstadt.test/a.jpg" {
 		t.Errorf("images on: got %q", got[0].Image)
 	}
 }

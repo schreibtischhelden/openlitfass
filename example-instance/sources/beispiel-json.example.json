@@ -1,8 +1,8 @@
 {
   "label": "Beispiel-Veranstaltungs-API",
-  "homepage": "https://example.org",
+  "homepage": "https://api.musterstadt.example",
   "type": "json",
-  "url": "https://example.org/api/events",
+  "url": "https://api.musterstadt.example/api/events",
   "itemsPath": "data.items",
   "daysAhead": 60,
   "mapping": {

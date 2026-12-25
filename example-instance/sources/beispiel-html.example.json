@@ -1,8 +1,8 @@
 {
   "label": "Beispiel-Stadtteilzentrum",
-  "homepage": "https://example.org",
+  "homepage": "https://stadtteilzentrum.example",
   "type": "html",
-  "url": "https://example.org/veranstaltungen.html",
+  "url": "https://stadtteilzentrum.example/veranstaltungen.html",
   "itemSelector": "#events .event",
   "extract": {
     "day": ".date .day",
@@ -20,9 +20,9 @@
     "title": { "path": "title" },
     "description": { "path": "description" },
     "category": { "path": "category" },
-    "url": { "path": "link", "default": "https://example.org/veranstaltungen.html" },
+    "url": { "path": "link", "default": "https://stadtteilzentrum.example/veranstaltungen.html" },
     "locationName": { "path": "place", "default": "Beispiel-Stadtteilzentrum" },
-    "locationAddress": { "default": "Musterstraße 23, 10115 Berlin" },
+    "locationAddress": { "default": "Musterstraße 23, 99999 Musterstadt" },
     "start": { "template": "{day} {month} {year} {start}", "format": "2 Jan 2006 15:04|2 Jan 2006" },
     "end": { "template": "{day} {month} {year} {end}", "format": "2 Jan 2006 15:04" }
   },

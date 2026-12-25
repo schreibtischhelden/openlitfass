@@ -35,7 +35,7 @@ func TestSitemapWithoutStaticPagesListsOnlyStart(t *testing.T) {
 	webDir, _ := filepath.Abs(filepath.Join("..", "..", "..", "web"))
 	root := t.TempDir()
 	instDir := filepath.Join(root, "inst")
-	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Nur Sitemap","baseUrl":"https://example.org"}`)
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Nur Sitemap","baseUrl":"https://musterstadt.test"}`)
 	inst, err := instance.Load(instDir)
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestSitemapWithoutStaticPagesListsOnlyStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	sm := readFile(t, filepath.Join(out, "sitemap.xml"))
-	if !strings.Contains(sm, "<loc>https://example.org/</loc>") || strings.Contains(sm, enEvents) {
+	if !strings.Contains(sm, "<loc>https://musterstadt.test/</loc>") || strings.Contains(sm, enEvents) {
 		t.Errorf("sitemap:\n%s", sm)
 	}
 }

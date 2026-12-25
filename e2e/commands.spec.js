@@ -104,7 +104,7 @@ test('a slash after a search shows the list again', async ({ page }) => {
 });
 
 test.describe('with a position', () => {
-  test.use({ geolocation: { latitude: 52.53, longitude: 13.38 }, permissions: ['geolocation'] });
+  test.use({ geolocation: { latitude: 51.16, longitude: 10.45 }, permissions: ['geolocation'] });
 
   test('a distance filters by the position', async ({ page }) => {
     await page.goto('/');

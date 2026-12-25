@@ -46,13 +46,13 @@ func TestLoadTimezone(t *testing.T) {
 
 func TestLoadRefusesUnknownTimezone(t *testing.T) {
 	// Arrange
-	dir := writeInstance(t, `{"name":"Kiez","timezone":"Europe/Weissensee"}`)
+	dir := writeInstance(t, `{"name":"Kiez","timezone":"Europe/Musterstadt"}`)
 
 	// Act
 	_, err := Load(dir)
 
 	// Assert
-	if err == nil || !strings.Contains(err.Error(), `"timezone"`) || !strings.Contains(err.Error(), "Europe/Weissensee") {
+	if err == nil || !strings.Contains(err.Error(), `"timezone"`) || !strings.Contains(err.Error(), "Europe/Musterstadt") {
 		t.Fatalf("err = %v, want one naming the setting and the zone", err)
 	}
 }

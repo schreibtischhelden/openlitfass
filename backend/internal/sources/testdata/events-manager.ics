@@ -2,32 +2,29 @@ BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//wp-events-plugin.com//7.6//EN
 BEGIN:VEVENT
-UID:977@freilichtbuehne-weissensee.de
+UID:977@buehne.test
 DTSTART;TZID=Europe/Berlin:20270709T190000
 DTEND;TZID=Europe/Berlin:20270709T190000
 DTSTAMP:20261025T190304Z
-URL:https://freilichtbuehne-weissensee.de/events/nach-haus-die-seilschaft/
-SUMMARY:Nach Haus – Die Seilschaft
-DESCRIPTION:1997 stand „Die Seilschaft“ zum letzten Mal mit Gerhard Gun
- dermann auf der Freilichtbühne Weißensee. Ein Jahr später\, nach seinem
-  Tod\, kamen Musiker und Publikum hier noch einmal zu einem allerletzten K
- onzert zusammen. So dachte man.\n\nJetzt kehrt Die Seilschaft an einen bes
- onderen Ort ihrer Geschichte zurück und unterbricht für diesen Abend die
-  aktuelle „UNGEFILTERT“-Tour.\n\nAm 09. Juli werden Menschen im Publik
- um stehen\, die vor 30 Jahren schon dabei waren und solche\, die Gunderman
- n nie live erleben konnten. Beides gehört zusammen.\n\nSo treffen in Wei
- ßensee zwei Zeiten aufeinander: die Erinnerung an Konzerte mit Gundermann
-  und die Gegenwart einer Band\, die ihre Geschichte kontinuierlich weiters
- chreibt.\n\nDie Seilschaft kommt „Nach Haus“: am 09. Juli 2027 auf die
-  Freilichtbühne Weißensee.\nVorverkauf
-ATTACH;FMTTYPE=image/jpeg:https://freilichtbuehne-weissensee.de/wp-content
- /uploads/2026/10/nach-haus-die-seilschaft-scaled.png
+URL:https://buehne.test/events/sommerkonzert-musterverein/
+SUMMARY:Sommerkonzert – Musterverein
+DESCRIPTION:1997 stand der Chor des Musterverein e. V. zum letzten Mal mit E
+ rika Mustermann auf der Beispiel-Bühne. Ein Jahr später\, nach ihrem Absch
+ ied\, kamen Sängerinnen und Publikum hier noch einmal zu einem allerletzten
+  Konzert zusammen. So dachte man.\n\nJetzt kehrt der Chor an einen beso
+ nderen Ort seiner Geschichte zurück und unterbricht für diesen Abend die
+  aktuelle „Sommer“-Tour.\n\nAm 09. Juli werden Menschen im Publikum ste
+ hen\, die vor 30 Jahren schon dabei waren\, und solche\, die den Chor nie l
+ ive erleben konnten. Beides gehört zusammen.\n\nSo treffen in Musterstadt
+  zwei Zeiten aufeinander: die Erinnerung an frühere Konzerte und die Gegen
+ wart eines Chors\, der seine Geschichte weiterschreibt.\n\nDer Musterverei
+ n kommt „Nach Haus“: am 09. Juli 2027 auf die Beispiel-Bühne.\nVorverkauf
+ATTACH;FMTTYPE=image/jpeg:https://buehne.test/wp-content
+ /uploads/2026/10/sommerkonzert-musterverein-scaled.png
 CATEGORIES:Konzert
-LOCATION:Große Bühne\, Große Seestraße 10\, Berlin-Weißensee\, Berlin\
- , 13086\, Deutschland
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Große Seestraße 10\, Berl
- in-Weißensee\, Berlin\, 13086\, Deutschland;X-APPLE-RADIUS=100;X-TITLE=Gr
- oße Bühne:geo:0,0
+LOCATION:Große Bühne\, Musterstraße 5\, Musterstadt\, 99999\, Deutschland
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Musterstraße 5\, Musterst
+ adt\, 99999\, Deutschland;X-APPLE-RADIUS=100;X-TITLE=Große Bühne:geo:0,0
 END:VEVENT
 BEGIN:VTIMEZONE
 TZID:Europe/Berlin

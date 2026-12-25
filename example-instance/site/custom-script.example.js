@@ -8,6 +8,6 @@
 // Security Policy, allow its origin there.
 const s = document.createElement("script");
 s.defer = true;
-s.src = "https://stats.example.events/js/script.js";
-s.dataset.domain = "example.events";
+s.src = "https://stats.musterstadt.example/js/script.js";
+s.dataset.domain = "termine.musterstadt.example";
 document.head.appendChild(s);

@@ -1,8 +1,8 @@
 {
   "label": "Beispiel-Familienzentrum",
-  "homepage": "https://example.org",
+  "homepage": "https://familienzentrum.example",
   "type": "wcs",
-  "url": "https://example.org",
+  "url": "https://familienzentrum.example",
   "daysAhead": 30,
   "organizer": "Beispiel-Familienzentrum",
   "locationDefault": "Beispiel-Familienzentrum, Musterstraße 1",

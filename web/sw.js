@@ -9,7 +9,7 @@
    index.html is not part of the hash, refreshPage keeps it up to date.
    build-site reads SHELL from this file: only paths in double quotes, no
    comments in the list. */
-/* Instances under paths of one domain (example.org/calendar/) share the
+/* Instances under paths of one domain (musterstadt.example/calendar/) share the
    origin and so its caches: the names carry the path, and each worker touches
    only its own. A site at the root keeps the plain names. */
 const SCOPE = new URL("./", self.location.href).pathname;

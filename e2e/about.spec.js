@@ -6,7 +6,7 @@ test('the about view names the site first and keeps its sources collapsed', asyn
   await page.goto('/');
   await page.getByRole('navigation', { name: t('backend.nav.label') }).getByRole('link', { name: t('about.label') }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'example.events' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Musterstadt-Termine' })).toBeVisible();
   await expect(page.getByRole('link', { name: t('about.submitButton') })).toHaveAttribute('href', /^mailto:/);
   await expect(page.getByRole('heading', { level: 3, name: EVENTS.market })).toBeHidden();
 

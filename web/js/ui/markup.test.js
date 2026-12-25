@@ -20,7 +20,7 @@ test("a page in the language of the content has no language marks", () => {
   onPage("de", "", () => {
     assert.equal(String(contentLang()), "");
     assert.equal(inContent("Hof"), "Hof");
-    assert.doesNotMatch(String(extLink("https://example.org", "x")), / lang=/);
+    assert.doesNotMatch(String(extLink("https://musterstadt.test", "x")), / lang=/);
   });
 });
 
@@ -29,7 +29,7 @@ test("a page in another language marks the content, and its own texts inside it"
     assert.equal(String(html`<p${contentLang()}>x</p>`), `<p lang="de">x</p>`);
     assert.equal(String(inContent("<Hof>")), `<span lang="de">&lt;Hof&gt;</span>`);
     assert.equal(inContent(""), "");
-    assert.match(String(extLink("https://example.org", "x")), /<span class="sr-only" lang="en">/);
+    assert.match(String(extLink("https://musterstadt.test", "x")), /<span class="sr-only" lang="en">/);
   });
 });
 
@@ -37,8 +37,8 @@ test("content that names its language is marked with it, unless the page has the
   onPage("de", "", () => {
     assert.equal(String(contentLang("en-GB")), ' lang="en-GB"');
     assert.equal(String(contentLang("de-AT")), "");
-    assert.match(String(textLink("en")("https://example.org")), /<span class="sr-only" lang="de">/);
-    assert.doesNotMatch(String(textLink()("https://example.org")), / lang=/);
+    assert.match(String(textLink("en")("https://musterstadt.test")), /<span class="sr-only" lang="de">/);
+    assert.doesNotMatch(String(textLink()("https://musterstadt.test")), / lang=/);
   });
   onPage("en", "de", () => {
     assert.equal(String(contentLang("en-GB")), "");

@@ -38,7 +38,7 @@ const jeventsSource = `{
     "category": { "path": "category" },
     "url": { "default": "https://test.example/veranstaltungen.html" },
     "locationName": { "path": "place", "default": "Testzentrum" },
-    "locationAddress": { "default": "Teststraße 1, 12345 Berlin" },
+    "locationAddress": { "default": "Musterstraße 23, 99999 Musterstadt" },
     "start": { "template": "{day} {month} {year} {start}", "format": "2 Jan 2006 15:04|2 Jan 2006" },
     "end": { "template": "{day} {month} {year} {end}", "format": "2 Jan 2006 15:04" }
   }
@@ -71,7 +71,7 @@ func TestHTMLSourceJEventsList(t *testing.T) {
 		"end":     {e.EndTime, "21:00"},
 		"cat":     {e.Category, "Spielen"},
 		"place":   {e.Location.Name, "Testzentrum, Saal"},
-		"address": {e.Location.Address, "Teststraße 1, 12345 Berlin"},
+		"address": {e.Location.Address, "Musterstraße 23, 99999 Musterstadt"},
 	} {
 		if c[0] != c[1] {
 			t.Errorf("%s = %q, want %q", name, c[0], c[1])

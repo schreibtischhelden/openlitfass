@@ -4,7 +4,7 @@
 import { card, EVENTS, EVENTS_PATH, expect, test, t } from './fixtures.js';
 
 const OSM = 'https://tile.openstreetmap.org/**';
-const AREA = { south: 52.5, west: 13.36, north: 52.56, east: 13.44 };
+const AREA = { south: 51.13, west: 10.43, north: 51.19, east: 10.51 };
 const OWN = { tiles: 'tiles/{z}/{x}/{y}.webp', area: AREA, minZoom: 13, maxZoom: 16 };
 
 test.use({ serviceWorkers: 'block' });
@@ -64,7 +64,7 @@ test('own tiles wait for a click when the visitor has chosen that', async ({ pag
 });
 
 test('beyond the area of own tiles there is the route only', async ({ page }) => {
-  const own = await useOwnTiles(page, { ...OWN, area: { ...AREA, south: 52.55 } });
+  const own = await useOwnTiles(page, { ...OWN, area: { ...AREA, south: 51.18 } });
 
   await page.goto('/');
   await card(page, EVENTS.market).click();

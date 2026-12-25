@@ -34,14 +34,14 @@ func TestLoadValidates(t *testing.T) {
 		"no name":           `{` + types + `,"places":[{"id":"a","type":"Park"}]}`,
 		"unknown type":      `{` + types + `,"places":[{"id":"a","name":"x","type":"Zoo"}]}`,
 		"type no icon":      `{"types":[{"name":"Park"}],"places":[]}`,
-		"url with userinfo": `{` + types + `,"places":[{"id":"a","name":"x","type":"Park","url":"https://weissens.ee@evil.example/"}]}`,
+		"url with userinfo": `{` + types + `,"places":[{"id":"a","name":"x","type":"Park","url":"https://termine.musterstadt.test@evil.example/"}]}`,
 		"url not http":      `{` + types + `,"places":[{"id":"a","name":"x","type":"Park","url":"javascript:alert(1)"}]}`,
 	} {
 		if _, err := load(write(t, body)); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
 	}
-	f, err := load(write(t, `{`+types+`,"places":[{"id":"weisser-see","name":"Weißer See","type":"Park"}]}`))
+	f, err := load(write(t, `{`+types+`,"places":[{"id":"weisser-see","name":"Weißer Teich","type":"Park"}]}`))
 	if err != nil || len(f.Places) != 1 {
 		t.Fatalf("valid file: %v, %+v", err, f)
 	}
@@ -51,19 +51,19 @@ func TestMatches(t *testing.T) {
 	ev := func(name, addr string) model.Event {
 		return model.Event{Location: model.Location{Name: name, Address: addr}}
 	}
-	delphi := Place{Name: "Theater im Delphi"}
-	if !delphi.Matches(ev("THEATER IM DELPHI", "")) {
+	musterhof := Place{Name: "Theater im Musterhof"}
+	if !musterhof.Matches(ev("THEATER IM MUSTERHOF", "")) {
 		t.Error("name match should ignore case")
 	}
-	brot := Place{Name: "Brotfabrik", Match: []string{"Brotfabrik", "Caligariplatz 1"}}
-	if !brot.Matches(ev("KINO Brotfabrik", "")) || !brot.Matches(ev("Kino", "Caligariplatz 1, 13086 Berlin")) {
+	brot := Place{Name: "Beispielkino", Match: []string{"Beispielkino", "Musterstraße 15"}}
+	if !brot.Matches(ev("KINO Beispielkino", "")) || !brot.Matches(ev("Kino", "Musterstraße 15, 99999 Musterstadt")) {
 		t.Error("match list should hit name and address")
 	}
-	see := Place{Name: "Park am Weißen See", Match: []string{"Weißer See"}}
-	if !see.Matches(ev("Am Weisser See", "")) {
+	see := Place{Name: "Park am Weißen Teich", Match: []string{"Weißer Teich"}}
+	if !see.Matches(ev("Am Weisser Teich", "")) {
 		t.Error("ß and ss should be equal")
 	}
-	if delphi.Matches(ev("Brotfabrik", "")) {
+	if musterhof.Matches(ev("Beispielkino", "")) {
 		t.Error("unrelated place must not match")
 	}
 	if got := Fold("Straße Ü"); !strings.Contains(got, "strasse u") {
@@ -88,7 +88,7 @@ func TestLoadValidatesRefs(t *testing.T) {
 func TestPlaceForResolutionOrder(t *testing.T) {
 	// Arrange
 	f, err := load(write(t, `{"types":[{"name":"Treff","icon":["M0 0"]}],"places":[
-	  {"id":"kubiz","name":"KuBiZ","type":"Treff","match":["Bernkasteler Str. 78"]},
+	  {"id":"kulturzentrum","name":"Beispiel-Kulturzentrum","type":"Treff","match":["Musterstraße 7"]},
 	  {"id":"bike-kitchen","name":"Bike Kitchen","type":"Treff","refs":["vow:5809"]}]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -102,10 +102,10 @@ func TestPlaceForResolutionOrder(t *testing.T) {
 		wantID    string
 		wantKnown bool
 	}{
-		{"ref beats match terms", at("vow:5809", "Bernkasteler Str. 78"), "bike-kitchen", true},
-		{"place id works as reference", at("kubiz", "Woanders"), "kubiz", true},
-		{"unknown ref falls back to match terms", at("vow:1", "Bernkasteler Str. 78"), "kubiz", false},
-		{"no ref uses match terms", at("", "Bernkasteler Str. 78"), "kubiz", true},
+		{"ref beats match terms", at("vow:5809", "Musterstraße 7"), "bike-kitchen", true},
+		{"place id works as reference", at("kulturzentrum", "Woanders"), "kulturzentrum", true},
+		{"unknown ref falls back to match terms", at("vow:1", "Musterstraße 7"), "kulturzentrum", false},
+		{"no ref uses match terms", at("", "Musterstraße 7"), "kulturzentrum", true},
 		{"nothing fits", at("", "Woanders"), "", true},
 	}
 	for _, tt := range tests {
@@ -197,10 +197,10 @@ func TestLoadRefusesUnknownFields(t *testing.T) {
 func TestPlaceForFoldedTerms(t *testing.T) {
 	// Arrange
 	f, err := load(write(t, `{"types":[{"name":"Ort","icon":["M0 0"]}],"places":[
-	  {"id":"see","name":"Park am Weißen See","type":"Ort","match":["Weißer See"]},
+	  {"id":"see","name":"Park am Weißen Teich","type":"Ort","match":["Weißer Teich"]},
 	  {"id":"hoefe","name":"Grüne Höfe","type":"Ort"},
 	  {"id":"strasse","name":"Straße","type":"Ort","match":["","GRUENSTRASSE","Grünstraße 7"]},
-	  {"id":"delphi","name":"Theater im Delphi","type":"Ort","match":[]},
+	  {"id":"musterhof","name":"Theater im Musterhof","type":"Ort","match":[]},
 	  {"id":"nichts","name":"Nichts","type":"Ort","match":[""]}]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -208,16 +208,16 @@ func TestPlaceForFoldedTerms(t *testing.T) {
 	tests := []struct {
 		name, location, address, want string
 	}{
-		{"ss for ß", "Am Weisser See", "", "see"},
-		{"ß for ss", "WEIẞER SEE", "", "see"},
+		{"ss for ß", "Am Weisser Teich", "", "see"},
+		{"ß for ss", "WEIẞER TEICH", "", "see"},
 		{"umlaut in name without match", "GRÜNE HÖFE", "", "hoefe"},
 		{"accents ignored", "Grune Hofe", "", "hoefe"},
-		{"term in address", "Kino", "Grunstraße 7, 13086 Berlin", "strasse"},
+		{"term in address", "Kino", "Grunstraße 7, 99999 Musterstadt", "strasse"},
 		{"ue is not ü", "", "Gruenstrasse 1", "strasse"},
-		{"first place wins", "Grüne Höfe am Weißer See", "", "see"},
+		{"first place wins", "Grüne Höfe am Weißer Teich", "", "see"},
 		{"earlier place wins over longer term", "Grüne Höfe", "Grünstraße 7", "hoefe"},
-		{"empty match list uses the name", "theater im delphi", "", "delphi"},
-		{"term across name and address", "Theater im", "Delphi", "delphi"},
+		{"empty match list uses the name", "theater im musterhof", "", "musterhof"},
+		{"term across name and address", "Theater im", "Musterhof", "musterhof"},
 		{"empty term matches nothing", "Nichts", "", ""},
 		{"empty location", "", "", ""},
 	}

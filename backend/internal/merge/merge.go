@@ -23,7 +23,7 @@ import (
 // own feed and an aggregator calendar. Events are matched by a
 // source-independent key: date + start time + normalised title. The venue
 // is deliberately not part of the key, because every source names it
-// differently ("Peter Edel" vs "Bildungs- und Kulturzentrum Peter Edel");
+// differently ("Beispiel-Kulturzentrum" vs "Bürgerhaus Beispiel-Kulturzentrum");
 // instead, two events whose addresses carry different postcodes are never
 // merged.
 //

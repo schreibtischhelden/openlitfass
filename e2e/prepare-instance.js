@@ -48,15 +48,15 @@ const square = ['M4 4h16v16h-16z'];
 const places = {
   types: [{ name: 'Platz', icon: square }, { name: 'Garten', icon: square }],
   places: [
-    { id: 'marktplatz', name: 'Marktplatz', type: 'Platz', address: 'Am Marktplatz, 10115 Berlin', hours: '10:00-18:00' },
-    { id: 'alte-linde', name: 'Alte Linde', type: 'Platz', lat: 52.54, lon: 13.45 },
-    { id: 'gemeinschaftsgarten', name: 'Gemeinschaftsgarten', type: 'Garten', address: 'Gartenweg 3, 10115 Berlin', hours: 'off' },
+    { id: 'marktplatz', name: 'Marktplatz', type: 'Platz', address: 'Musterstraße 40, 99999 Musterstadt', hours: '10:00-18:00' },
+    { id: 'alte-linde', name: 'Alte Linde', type: 'Platz', lat: 51.17, lon: 10.52 },
+    { id: 'gemeinschaftsgarten', name: 'Gemeinschaftsgarten', type: 'Garten', address: 'Musterstraße 30, 99999 Musterstadt', hours: 'off' },
   ],
 };
 writeFileSync(join(out, 'places.json'), JSON.stringify(places, null, 2));
 // As fetch writes them for addresses that it found in the address index.
 writeFileSync(join(out, 'data', 'place-coordinates.json'), JSON.stringify({
-  marktplatz: { address: 'Am Marktplatz, 10115 Berlin', lat: 52.53, lon: 13.38 },
+  marktplatz: { address: 'Musterstraße 40, 99999 Musterstadt', lat: 51.16, lon: 10.45 },
 }));
 
 // Categories without events of their own: two of a group and two rare ones,

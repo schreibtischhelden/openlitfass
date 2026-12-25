@@ -12,13 +12,13 @@
       "label": "Permalink",
       "description": "First path segment of the widget URL.",
       "required": true,
-      "example": "stadt-stralsund-de"
+      "example": "stadt-musterstadt-de"
     },
     "widgetToken": {
       "label": "Widget-Token",
       "description": "Value of the widgetToken query parameter.",
       "required": true,
-      "example": "4YRcdHbzey0."
+      "example": "ABCdef123gh."
     },
     "language": {
       "label": "Sprache",

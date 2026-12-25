@@ -2,7 +2,7 @@
 // 2.5.2, 4.1.3).
 import { card, cardHeading, EVENTS, expect, test, t, EVENTS_PATH } from './fixtures.js';
 
-const SITE = 'example.events';
+const SITE = 'Musterstadt-Termine';
 const navigation = (page) => page.getByRole('navigation', { name: t('backend.nav.label') });
 const star = (page, title) => page.getByRole('button', { name: `${t('event.save')}: ${title}` });
 

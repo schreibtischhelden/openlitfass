@@ -5,7 +5,7 @@
   "date": "2027-06-12",
   "startTime": "15:00",
   "endTime": "18:00",
-  "location": { "name": "Marktplatz", "address": "Musterstraße 1" },
+  "location": { "name": "Marktplatz", "address": "Musterstraße 40, 99999 Musterstadt" },
   "organizer": "Nachbarschaftsinitiative",
   "familyFriendly": true
 }

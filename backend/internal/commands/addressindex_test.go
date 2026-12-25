@@ -11,7 +11,7 @@ import (
 
 func TestAddressIndex(t *testing.T) {
 	t.Parallel()
-	const house = `{"geometry":{"coordinates":[13.4,52.5]},"properties":{"addr:street":"Musterstraße","addr:housenumber":"4","addr:postcode":"12345"}}`
+	const house = `{"geometry":{"coordinates":[13.4,52.5]},"properties":{"addr:street":"Musterstraße","addr:housenumber":"4","addr:postcode":"99999"}}`
 	path := filepath.Join(t.TempDir(), "addresses.json")
 	var stdout, stderr bytes.Buffer
 
@@ -24,7 +24,7 @@ func TestAddressIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := x.Find("Musterstraße 4, 12345 Musterstadt"); !ok {
+	if _, ok := x.Find("Musterstraße 4, 99999 Musterstadt"); !ok {
 		t.Error("the written index does not find the house")
 	}
 	if code := AddressIndex([]string{"-out", path}, strings.NewReader(""), &stdout, &stderr); code != 1 || stderr.Len() == 0 {

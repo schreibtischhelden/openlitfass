@@ -133,7 +133,7 @@ export function hoursTodayText(today) {
  *
  * @param {string} address
  * @param {string} name
- * @returns {string} "Musterstraße 1, 12345 Musterstadt"; "" when it is only the name.
+ * @returns {string} "Musterstraße 1, 99999 Musterstadt"; "" when it is only the name.
  */
 export function addressWithoutName(address, name) {
   const text = address.trim();
