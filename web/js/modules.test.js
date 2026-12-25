@@ -7,7 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const web = path.join(import.meta.dirname, "..");
-const read = (file) => fs.readFileSync(path.join(web, file), "utf8");
+// The templates name hashed files with {{asset "…"}} (build-site).
+const read = (file) => fs.readFileSync(path.join(web, file), "utf8").replace(/\{\{asset "([^"]+)"\}\}/g, "$1");
 
 // Files a module imports, as paths below web/.
 function importsOf(file) {
@@ -39,10 +40,23 @@ const pages = ["index.html", "templates/layout.html", "templates/embed.html"];
 // language.js is precached on a site with several languages only (build-site).
 const classic = ["js/error-language.js", "js/language.js", "js/redirect.js", "js/settings.js", "js/theme-init.js"];
 
+// The pages as build-site renders them without bundles (-bundle=false): the
+// lists below follow those.
+const unbundled = (page) => read(page).replace(/\{\{if \.Bundled\}\}[\s\S]*?\{\{else\}\}/g, "");
+
+// With bundles (backend/internal/site/bundle.go) a page loads one of them.
+for (const [page, bundle] of [["index.html", "app"], ["templates/layout.html", "static"], ["templates/embed.html", "embed"]]) {
+  test(`${page} loads ${bundle}.bundle.js when the site is bundled`, () => {
+    const bundled = [...read(page).matchAll(/\{\{if \.Bundled\}\}([\s\S]*?)\{\{else\}\}/g)].map((m) => m[1]);
+
+    assert.deepEqual(entriesOf(bundled.join("")), [`js/${bundle}.bundle.js`]);
+  });
+}
+
 for (const page of pages) {
   test(`${page} preloads exactly the import chain of its entries`, () => {
     // Arrange
-    const html = read(page);
+    const html = unbundled(page);
     const entries = entriesOf(html);
 
     // Act
@@ -57,7 +71,7 @@ for (const page of pages) {
 
 test("the data is requested before the app and without waiting for a module", () => {
   // The first module entry runs first; an import would hold it up.
-  const first = /<script type="module" src="(?:\{\{\.Assets\}\})?([^"]+)">/.exec(read("index.html"))[1];
+  const first = /<script type="module" src="(?:\{\{\.Assets\}\})?([^"]+)">/.exec(unbundled("index.html"))[1];
 
   assert.equal(first, "js/data.js");
   assert.deepEqual(importsOf(first), []);
@@ -75,7 +89,7 @@ for (const page of ["index.html", "templates/layout.html"]) {
 
 test("SHELL holds every module of the app and of the static pages", () => {
   // Arrange: the embed page registers no worker, so its entry stays out.
-  const entries = ["index.html", "templates/layout.html"].flatMap((page) => entriesOf(read(page)));
+  const entries = ["index.html", "templates/layout.html"].flatMap((page) => entriesOf(unbundled(page)));
 
   // Act
   const needed = new Set([...entries, ...importChain(entries), "js/theme-init.js"]);
@@ -85,7 +99,7 @@ test("SHELL holds every module of the app and of the static pages", () => {
 });
 
 test("every module is reachable from a page", () => {
-  const entries = pages.flatMap((page) => entriesOf(read(page)));
+  const entries = pages.flatMap((page) => entriesOf(unbundled(page)));
   const reachable = new Set([...entries, ...importChain(entries), ...classic]);
   const files = fs.readdirSync(path.join(web, "js"), { recursive: true })
     .map((f) => `js/${f.replaceAll("\\", "/")}`)

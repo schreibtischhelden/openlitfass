@@ -2,7 +2,7 @@
    Everything that changes what the list shows, and the controls for it. */
 import { t } from "./i18n.js";
 import { isCommand } from "./lib/commands.js";
-import { DEFAULT_DAYS, MAX_DAYS, periodStart, stepDay } from "./lib/dates.js";
+import { DEFAULT_DAYS, dayCount, editPeriod, isDay, periodRange, periodStart, stepDay } from "./lib/dates.js";
 import { toggleCategory } from "./lib/filter.js";
 import { periodHash } from "./lib/route.js";
 import { debounce } from "./lib/search.js";
@@ -113,6 +113,7 @@ export function setRange(period, day, days = state.days) {
   const isDefault = period === "tag" && start === today;
   state.period = period;
   state.days = days;
+  if (period === "zeitraum") state.freeFrom = start;
   // Today is kept as "", or yesterday would still count as today after midnight.
   state.anchor = isDefault ? "" : start;
   history.replaceState(null, "", isDefault ? location.pathname + location.search : `#${periodHash(period, start, days)}`);
@@ -257,7 +258,7 @@ function openEvents({ radius, categories, attributes, period }) {
   const { origin } = state.near;
   near.clear();
   openList();
-  if (period) setRange(COMMAND_PERIODS[period], todayISO(), DEFAULT_DAYS);
+  if (period) setRange(COMMAND_PERIODS[period], todayISO(), period === "week" ? DEFAULT_DAYS : state.days);
   applyFilters();
   if (!radius) return;
   // A position found earlier is still good, else the browser asks for it.
@@ -360,34 +361,66 @@ function onActiveFilterClick(e) {
   applyFilters({ scroll: false });
 }
 
-// Choosing the free period starts with its default length.
+// The free period comes back as it was last chosen; the first time it is today
+// and the days after it.
 function onPeriodChange() {
   const chosen = /** @type {HTMLInputElement} */ (el.periodSwitch.querySelector('[name="period"]:checked'));
-  setRange(/** @type {import("./lib/dates.js").Period} */ (chosen.value), currentRange().from, DEFAULT_DAYS);
+  const period = /** @type {import("./lib/dates.js").Period} */ (chosen.value);
+  if (period !== "zeitraum") {
+    setRange(period, currentRange().from);
+    return;
+  }
+  const { from, to } = periodRange(period, state.freeFrom, todayISO(), state.days);
+  setRange(period, from, dayCount(from, to));
 }
 
-function onDaysChange() {
-  // Empty or not a number: the length stays.
-  const days = Math.round(el.daysInput.valueAsNumber) || state.days;
-  setRange("zeitraum", currentRange().from, Math.min(Math.max(days, 1), MAX_DAYS));
+// A date that is typed changes with every digit, so a day that would need a
+// correction waits until the field is left or Enter is pressed. A day chosen
+// in the picker counts at once. Then the field shows what is listed.
+/**
+ * @param {HTMLInputElement} input
+ * @param {boolean} isDone Whether the date is final.
+ */
+function onDateField(input, isDone) {
+  const field = input === el.periodFrom ? "from" : "to";
+  const range = currentRange();
+  const { value } = input;
+  if (isDay(value)) {
+    const next = editPeriod(state.period, field, value, range, todayISO());
+    const isWanted = isDone || next[field] === value;
+    if (isWanted && (next.from !== range.from || next.to !== range.to)) {
+      setRange(state.period, next.from, state.period === "zeitraum" ? dayCount(next.from, next.to) : state.days);
+      return;
+    }
+  }
+  if (isDone) syncToolbar();
+}
+
+// Keys that change a date, as opposed to those that move on or open the picker.
+const TYPING = /^(\d|ArrowUp|ArrowDown|Backspace|Delete)$/;
+/** @type {EventTarget | null} The date field typed in last. */
+let typedIn = null;
+
+/** @param {Event} e */
+function onDateNavEvent(e) {
+  const { target, type } = e;
+  if (target !== el.periodFrom && target !== el.periodTo) {
+    if (type === "change") onPeriodChange();
+    return;
+  }
+  const input = /** @type {HTMLInputElement} */ (target);
+  const { key, altKey } = /** @type {KeyboardEvent} */ (e);
+  if (type === "pointerdown") typedIn = null;
+  else if (type === "change") onDateField(input, typedIn !== input);
+  else if (type === "focusout" || key === "Enter") {
+    typedIn = null;
+    onDateField(input, true);
+  } else if (!altKey && TYPING.test(key)) typedIn = input;
 }
 
 function bindToolbar() {
   el.dateNav.addEventListener("click", onToolbarClick);
-  el.periodSwitch.addEventListener("change", (e) => {
-    if (e.target === el.daysInput) onDaysChange();
-    else onPeriodChange();
-  });
-  // Without showPicker the click reaches the invisible date input on top.
-  /** @type {HTMLElement} */ (el.dateNav.querySelector(".date-label")).addEventListener("click", (e) => {
-    if (state.search) { e.preventDefault(); return; }
-    if (!el.dateInput.showPicker) return;
-    e.preventDefault();
-    try { el.dateInput.showPicker(); } catch { el.dateInput.focus(); }
-  });
-  el.dateInput.addEventListener("change", () => {
-    if (el.dateInput.value) setRange(state.period, el.dateInput.value);
-  });
+  for (const type of ["change", "focusout", "keydown", "pointerdown"]) el.dateNav.addEventListener(type, onDateNavEvent);
 }
 
 /** @param {string} name */

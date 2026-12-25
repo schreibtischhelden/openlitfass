@@ -595,7 +595,7 @@ func (s *Server) Handler() http.Handler {
 		securityHeaders(w, r.URL.Path, policies.For(r.URL.Path))
 		serveFile(w, r, noListing{http.Dir(*dir)})
 	})
-	return s.countRequests(checkRequest(mux))
+	return s.countRequests(checkRequest(underBasePath(basePath(s.Instance.Config.BaseURL), mux)))
 }
 
 // clock is Now, or time.Now if it is not set.

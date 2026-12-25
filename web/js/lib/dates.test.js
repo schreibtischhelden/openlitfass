@@ -90,3 +90,37 @@ test("stepDay moves by the length of the period", () => {
   assert.equal(D.stepDay("zeitraum", { start: day, from: day }, 1, 10), "2027-01-02");
   assert.equal(D.stepDay("zeitraum", { start: day, from: day }, -1, 3), "2026-12-20");
 });
+
+test("dayCount counts both ends, also across the change of the clock", () => {
+  assert.equal(D.dayCount("2026-12-23", "2026-12-23"), 1);
+  assert.equal(D.dayCount("2026-12-30", "2027-01-05"), 7);
+  assert.equal(D.dayCount("2027-03-27", "2027-03-29"), 3);
+  assert.equal(D.dayCount("2026-10-24", "2026-10-26"), 3);
+});
+
+const shown = { from: "2026-12-25", to: "2026-12-31" };
+for (const [name, field, value, want] of [
+  ["a later first day keeps the last one", "from", "2026-12-28", { from: "2026-12-28", to: "2026-12-31" }],
+  ["a first day after the last one takes it along", "from", "2027-02-01", { from: "2027-02-01", to: "2027-02-07" }],
+  ["a first day before today counts as today", "from", "2026-01-01", { from: day, to: "2026-12-31" }],
+  ["a later last day", "to", "2027-01-10", { from: "2026-12-25", to: "2027-01-10" }],
+  ["a last day before the first one is corrected to it", "to", "2026-12-24", { from: "2026-12-25", to: "2026-12-25" }],
+  ["at most 60 days", "to", "2027-06-01", { from: "2026-12-25", to: "2027-02-22" }]
+]) {
+  test(`editRange: ${name}`, () => assert.deepEqual(D.editRange(field, value, shown, day), want));
+}
+
+for (const [name, period, value, today, want] of [
+  ["a day is the new date", "tag", "2027-01-05", day, { from: "2027-01-05", to: "2027-01-05" }],
+  ["a day before today is today", "tag", "2026-01-01", day, { from: day, to: day }],
+  ["a weekday gives the weekend that follows", "wochenende", "2027-01-06", day, { from: "2027-01-09", to: "2027-01-10" }],
+  ["a Sunday gives its weekend", "wochenende", "2027-01-10", day, { from: "2027-01-09", to: "2027-01-10" }],
+  ["on a Sunday the weekend shows from today", "wochenende", "2026-01-01", "2026-12-27", { from: "2026-12-27", to: "2026-12-27" }]
+]) {
+  test(`editPeriod: ${name}`, () => assert.deepEqual(D.editPeriod(period, "to", value, shown, today), want));
+}
+
+test("editRange keeps at most 60 days when the first day moves back", () => {
+  const range = { from: "2027-03-01", to: "2027-04-29" };
+  assert.deepEqual(D.editRange("from", "2027-01-01", range, day), { from: "2027-01-01", to: "2027-03-01" });
+});

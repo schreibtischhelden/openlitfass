@@ -8,7 +8,7 @@
 //
 //	serve [-version] [-addr :8080] [-interval 6h] [-metrics-addr :9090] [-health-addr 127.0.0.1:8081]
 //	      [-web DIR] [-public DIR]
-//	      [-static-pages] [-sitemap] [-embed] [-log-client-ip full|truncated|off]
+//	      [-static-pages] [-sitemap] [-embed] [-bundle=false] [-log-client-ip full|truncated|off]
 //	      [-language TAG] [-languages LIST]
 //	      [-shutdown-delay 10s]
 //	      [-log-format text|json] [-log-level LEVEL] [INSTANCE_DIR]

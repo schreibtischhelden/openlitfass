@@ -173,6 +173,57 @@ export function periodRange(period, anchor, today, days = DEFAULT_DAYS) {
 }
 
 /**
+ * @param {string} from
+ * @param {string} to
+ * @returns {number} Days from one day to the other, both included.
+ */
+export function dayCount(from, to) {
+  // Rounded: a day on which the clock changes has 23 or 25 hours.
+  return Math.round((parseDate(to).getTime() - parseDate(from).getTime()) / (DAY_MINUTES * 60_000)) + 1;
+}
+
+/**
+ * The period after one of its two date fields changed: from today on, the last
+ * day never before the first one and at most MAX_DAYS. A first day after the
+ * last one takes the last one along, so that the length stays.
+ *
+ * @param {"from" | "to"} field The one that changed.
+ * @param {string} value Its day.
+ * @param {{ from: string, to: string }} range The period before the change.
+ * @param {string} today
+ * @returns {{ from: string, to: string }}
+ */
+export function editRange(field, value, range, today) {
+  const lastOf = (/** @type {string} */ day, /** @type {number} */ days) => iso(addDays(parseDate(day), days - 1));
+  let { from, to } = range;
+  if (field === "from") {
+    from = value < today ? today : value;
+    if (to < from) to = lastOf(from, dayCount(range.from, range.to));
+  } else {
+    to = value < from ? from : value;
+  }
+  const latest = lastOf(from, MAX_DAYS);
+  return { from, to: to > latest ? latest : to };
+}
+
+/**
+ * The period after one of the date fields changed. A day or a weekend is the
+ * one around the new date; for the two ends of a free period see editRange.
+ *
+ * @param {Period} period
+ * @param {"from" | "to"} field The one that changed.
+ * @param {string} value Its day.
+ * @param {{ from: string, to: string }} range The period before the change.
+ * @param {string} today
+ * @returns {{ from: string, to: string }}
+ */
+export function editPeriod(period, field, value, range, today) {
+  if (period === "zeitraum") return editRange(field, value, range, today);
+  const { from, to } = periodRange(period, value < today ? today : value, today);
+  return { from, to };
+}
+
+/**
  * Day to jump to for one step back or forward.
  *
  * @param {Period} period

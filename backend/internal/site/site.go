@@ -83,6 +83,9 @@ func skipWebFile(rel string) bool {
 //     redirects to the addresses in use (see addresses.go)
 //  9. data/site.json, manifest.webmanifest, sw.js with an id over the app shell
 //
+// Unless switched off (SiteOptions.Unbundled), the pages load the front end as
+// minified bundles (see bundle.go).
+//
 // out is wiped first, but only if Build created it (BuildMarker) or it
 // is empty/missing. now is the clock of the build (time.Now in production);
 // together with inst.Location it decides "today" for the static pages,
@@ -134,7 +137,17 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err != nil {
 		return err
 	}
-	b := &builder{ctx: ctx, inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], commands: commands}
+	b := &builder{ctx: ctx, inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], commands: commands, assets: map[string]string{}}
+	var bundles *bundled
+	if !opts.Unbundled {
+		if bundles, err = b.bundle(opts.Embed); err != nil {
+			return err
+		}
+		b.bundled = bundles != nil
+	}
+	if err := b.hashAssets(); err != nil {
+		return fmt.Errorf("asset names: %w", err)
+	}
 	if hasInlineStyle(logo) {
 		l.Warn("site/logo.svg has inline styles, so the pages allow them (Content-Security-Policy); presentation attributes such as fill=\"…\" avoid that")
 	}
@@ -208,6 +221,7 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err := b.redirects(); err != nil {
 		return fmt.Errorf("redirects: %w", err)
 	}
+	b.warnBasePath()
 	if err := writeJSON(filepath.Join(out, "data", "site.json"), siteJSON{Config: inst.Config, Version: footerVersion(inst.Config), Feeds: feeds}); err != nil {
 		return fmt.Errorf("write site.json: %w", err)
 	}
@@ -219,11 +233,19 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := stampServiceWorker(out, shellExtras(langs)); err != nil {
+	if err := stampServiceWorker(out, shellExtras(langs), bundles, b.assets); err != nil {
 		return fmt.Errorf("service worker: %w", err)
 	}
 	l.Info("site built", slog.String("instance", inst.Config.Name), slog.String("dir", out))
 	return nil
+}
+
+// warnBasePath names the one case of an instance under a path that serve cannot
+// tell apart (server/basepath.go).
+func (b *builder) warnBasePath() {
+	if root := b.rootPath(); root != "/" && fileExists(filepath.Join(b.out, filepath.FromSlash(root))) {
+		b.l.Warn("the path of baseUrl is also a directory of the site: a reverse proxy in front of serve must keep the path", slog.String("path", root))
+	}
 }
 
 // allStaticPages writes the static pages of the events and places in the
@@ -557,7 +579,7 @@ const (
 // a hash over the files the worker precaches (see web/sw.js): sw.js stays
 // byte-identical while the app shell is unchanged, and any change to it gives
 // visitors a new cache. It has to run after every shell file is written.
-func stampServiceWorker(out string, extras []string) error {
+func stampServiceWorker(out string, extras []string, bundles *bundled, assets map[string]string) error {
 	path := filepath.Join(out, "sw.js")
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -566,7 +588,11 @@ func stampServiceWorker(out string, extras []string) error {
 	if err != nil {
 		return err
 	}
-	data = withShell(data, extras)
+	if bundles != nil {
+		data = withoutShell(data, bundles.modules)
+		extras = slices.Concat(bundles.shell, extras)
+	}
+	data = renameShell(withShell(data, extras), assets)
 	id, err := shellID(out, data)
 	if err != nil {
 		return err
@@ -606,6 +632,36 @@ func withShell(sw []byte, files []string) []byte {
 		fmt.Fprintf(&add, ",\n  %q", f)
 	}
 	return slices.Concat(sw[:end], add.Bytes(), sw[end:])
+}
+
+// withoutShell takes files off the SHELL list of sw.js.
+func withoutShell(sw []byte, files []string) []byte {
+	list := swShellList.FindSubmatchIndex(sw)
+	if list == nil {
+		return sw
+	}
+	var keep []string
+	for _, m := range swShellEntry.FindAllSubmatch(sw[list[2]:list[3]], -1) {
+		if name := string(m[1]); !slices.Contains(files, name) {
+			keep = append(keep, fmt.Sprintf("\n  %q", name))
+		}
+	}
+	return slices.Concat(sw[:list[2]], []byte(strings.Join(keep, ",")+"\n"), sw[list[3]:])
+}
+
+// renameShell gives the files of the SHELL list of sw.js their hashed names.
+func renameShell(sw []byte, assets map[string]string) []byte {
+	list := swShellList.FindSubmatchIndex(sw)
+	if list == nil {
+		return sw
+	}
+	renamed := swShellEntry.ReplaceAllFunc(sw[list[2]:list[3]], func(entry []byte) []byte {
+		if hashed, ok := assets[string(entry[1:len(entry)-1])]; ok {
+			return []byte(`"` + hashed + `"`)
+		}
+		return entry
+	})
+	return slices.Concat(sw[:list[2]], renamed, sw[list[3]:])
 }
 
 // shellID hashes sw.js and every file in its SHELL list as built in out. A

@@ -22,26 +22,26 @@
 <meta property="og:locale:alternate" content="{{.}}">{{end}}
 <meta name="twitter:card" content="summary">{{if .Detect}}
 <!-- Sends a visitor who prefers another offered language there, before the first paint. -->
-<script src="{{.Assets}}js/language.js" data-language="{{.DetectLanguage}}" data-versions="{{.Detect}}"></script>{{end}}
+<script src="{{.Assets}}{{asset "js/language.js"}}" data-language="{{.DetectLanguage}}" data-versions="{{.Detect}}"></script>{{end}}
 <link rel="manifest" href="manifest.webmanifest">
 {{if .Feeds}}<link rel="alternate" type="text/calendar" title="{{.Name}} (iCalendar)" href="{{.Assets}}kalender/alle.ics">{{end}}
 <link rel="icon" href="{{.Assets}}favicon.svg" type="image/svg+xml">
 {{if .TouchIcon}}<link rel="apple-touch-icon" href="{{.Assets}}icon-192.png">{{end}}
-<link rel="stylesheet" href="{{.Assets}}css/tokens.css">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/tokens.css"}}">
 <!-- Instanz-Theme: überschreibt Tokens aus tokens.css. Der Kern liefert
      eine leere Datei, die Instanz ersetzt sie über site/css/theme.css. -->
-<link rel="stylesheet" href="{{.Assets}}css/theme.css">
-<link rel="stylesheet" href="{{.Assets}}css/style.css">
-<link rel="stylesheet" href="{{.Assets}}css/toolbar.css">
-<link rel="stylesheet" href="{{.Assets}}css/filters.css">
-<link rel="stylesheet" href="{{.Assets}}css/list.css">
-<link rel="stylesheet" href="{{.Assets}}css/views.css">
-<link rel="stylesheet" href="{{.Assets}}css/detail.css">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/theme.css"}}">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/style.css"}}">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/toolbar.css"}}">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/filters.css"}}">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/list.css"}}">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/views.css"}}">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/detail.css"}}">
 <!-- Applies the chosen colour scheme before the first paint, hence without
      defer: later the page would flash in the other scheme. After the
      stylesheets, because it stops the parser and would hold up their
      requests; the page waits for them anyway. -->
-<script src="{{.Assets}}js/theme-init.js"></script>
+<script src="{{.Assets}}{{asset "js/theme-init.js"}}"></script>
 <!-- Instanz-Skript (z. B. Statistik): nur wenn site/custom-script.js existiert. -->
 {{if .CustomScript}}<script src="{{.Assets}}custom-script.js" defer></script>{{end}}
 </head>
@@ -171,8 +171,9 @@
 <!-- The words of the commands in the search field, see js/lib/commands.js. -->
 <script type="application/json" id="commands">{{.Commands}}</script>
 <!-- Requests the data at once, see js/data.js. -->
-<script type="module" src="{{.Assets}}js/data.js"></script>
-<!-- The import chain of main.js, so the browser fetches it in one go
+<script type="module" src="{{.Assets}}{{asset "js/data.js"}}"></script>
+{{if .Bundled}}<script type="module" src="{{.Assets}}{{asset "js/app.bundle.js"}}"></script>
+{{else}}<!-- The import chain of main.js, so the browser fetches it in one go
      (modules.test.js keeps the list complete). -->
 <link rel="modulepreload" href="{{.Assets}}js/device-settings.js">
 <link rel="modulepreload" href="{{.Assets}}js/filters.js">
@@ -229,5 +230,6 @@
 <link rel="modulepreload" href="{{.Assets}}js/views/places.js">
 <link rel="modulepreload" href="{{.Assets}}js/views/settings.js">
 <script type="module" src="{{.Assets}}js/main.js"></script>
+{{end}}
 </body>
 </html>

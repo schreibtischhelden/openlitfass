@@ -109,12 +109,12 @@ test("clearAll removes entries, own caches and the worker", async () => {
   const deleted = [];
   let unregistered = 0;
   const { settings, data } = setup({ other: "1", [KEY]: "{}" }, {
-    caches: { keys: async () => ["openlitfass-1", "foreign"], delete: async (k) => { deleted.push(k); } },
+    caches: { keys: async () => ["openlitfass-1", "openlitfass:/kiez/:2", "foreign"], delete: async (k) => { deleted.push(k); } },
     serviceWorker: { getRegistrations: async () => [{ unregister: async () => { unregistered++; } }] }
   });
   await settings.clearAll();
   assert.deepEqual([...data.keys()], ["other"]);
-  assert.deepEqual(deleted, ["openlitfass-1"]);
+  assert.deepEqual(deleted, ["openlitfass-1", "openlitfass:/kiez/:2"]);
   assert.equal(unregistered, 1);
 });
 

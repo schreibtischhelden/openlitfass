@@ -64,6 +64,14 @@ writeFileSync(categoriesFile, JSON.stringify(categories, null, 2));
 writeFileSync(join(out, 'site', 'hinweis.html'),
   '<!DOCTYPE html><html lang="de"><title>Hinweis</title><p style="color:rgb(1, 2, 3)">Hinweis</p></html>\n');
 
+// Under a path of a domain (path.spec.js).
+if (process.env.E2E_BASE_URL) {
+  const configFile = join(out, 'instance.json');
+  const config = JSON.parse(readFileSync(configFile, 'utf8'));
+  config.baseUrl = process.env.E2E_BASE_URL;
+  writeFileSync(configFile, JSON.stringify(config, null, 2));
+}
+
 // Guards the tests against an example data set that no longer fits them.
 if (!data.events.some((event) => event.date === date)) {
   console.error(`no example event on ${FIRST_DAY}: adjust FIRST_DAY and the specs`);

@@ -1,10 +1,10 @@
 /* openLitfass – toolbar of the list
-   [‹] [today] [date] [›] … [filter button] [Tag | Wochenende | 7 Tage]
-   [length]. On narrow windows the period is in a second row. */
+   [‹] [today] [from – to] [›] … [filter button] [Tag | Wochenende | Zeitraum].
+   On narrow windows the dates have a row of their own, the period switch
+   another one. */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
-import { DEFAULT_DAYS, MAX_DAYS } from "../lib/dates.js";
-import { rangeText } from "../lib/format.js";
+import { editRange } from "../lib/dates.js";
 import { html, setHtml } from "../lib/html.js";
 import { $, currentRange, el, state, todayISO } from "../state.js";
 
@@ -19,7 +19,7 @@ function iconButton(className, attributes, label, content) {
   return html`<button type="button" class="${className}" ${attributes} aria-label="${label}" title="${label}">${content}</button>`;
 }
 
-// One of three; the free period shows its length and has a field for it.
+// One of three.
 /**
  * @param {import("../lib/dates.js").Period} period
  * @param {import("../lib/html.js").Html} label
@@ -33,25 +33,33 @@ function periodSwitch() {
     <div class="period-switch">
       ${periodChoice("tag", html`<span>${t("period.day")}</span>`)}
       ${periodChoice("wochenende", html`<span>${t("period.weekend")}</span>`)}
-      ${periodChoice("zeitraum", html`<span id="daysLabel"></span>`)}
+      ${periodChoice("zeitraum", html`<span>${t("period.label")}</span>`)}
     </div>
-    <label class="period-days" id="daysField" title="${t("period.length")}" hidden><span class="period-days__label">${t("period.length")}</span>
-      <input type="number" id="daysInput" inputmode="numeric" min="1" max="${MAX_DAYS}" step="1" required></label>
   </fieldset>`;
 }
 
-/** Builds the toolbar. The date opens the date picker of the browser. */
+// One box for the dates of the period: its fields are those of the browser,
+// named for screen readers only. With a search there is a text instead.
+function dateBox() {
+  return html`<div class="date-box" id="dateBox">
+    <input type="date" id="periodFrom" required>
+    <span class="date-box__dash" aria-hidden="true">–</span>
+    <input type="date" id="periodTo" required>
+    <span class="date-box__text" id="dateText"></span>
+  </div>`;
+}
+
+/** Builds the toolbar. */
 export function buildToolbar() {
   setHtml(el.dateNav, html`<div class="date-nav__row">
     ${iconButton("date-step", html`data-step="-1"`, t("period.earlier"), svg(ICON.back))}
     ${iconButton("date-step", "data-today", t("period.backToToday"), svg(ICON.calendarToday))}
-    <label class="date-label" title="${t("period.pickDate")}"><span class="date-label__text" id="dateText"></span>${svg(ICON.calendar)}
-      <input type="date" class="date-input" id="dateInput" aria-label="${t("period.pickDate")}"></label>
+    ${dateBox()}
     ${iconButton("date-step", html`data-step="1"`, t("period.later"), svg(ICON.forward))}
     ${iconButton("filter-toggle", html`id="filterToggle" aria-haspopup="dialog"`, t("filter.label"),
       html`${svg(ICON.filter)}<span class="badge" id="filterCount" hidden></span>`)}</div>
     ${periodSwitch()}`);
-  for (const id of ["dateText", "dateInput", "filterToggle", "filterCount", "periodSwitch", "daysLabel", "daysField", "daysInput"]) {
+  for (const id of ["dateBox", "dateText", "filterToggle", "filterCount", "periodSwitch", "periodFrom", "periodTo"]) {
     /** @type {Record<string, HTMLElement>} */ (/** @type {unknown} */ (el))[id] = $(id);
   }
 }
@@ -62,9 +70,8 @@ export function syncToolbar() {
   const today = todayISO();
   const range = currentRange();
   const isSearching = Boolean(state.search);
-  el.dateText.textContent = isSearching ? t("period.allDates") : rangeText(state.period, range);
-  el.dateInput.min = today;
-  el.dateInput.value = range.from;
+  el.dateText.textContent = isSearching ? t("period.allDates") : "";
+  syncDates(range, today);
   el.dateNav.classList.toggle("is-searching", isSearching);
   const isFirst = isSearching || range.from <= today;
   const dateButton = (/** @type {string} */ selector) => /** @type {HTMLButtonElement} */ (el.dateNav.querySelector(selector));
@@ -74,14 +81,38 @@ export function syncToolbar() {
   syncPeriod(isSearching);
 }
 
+/**
+ * @param {{ from: string, to: string }} range
+ * @param {string} today
+ */
+function syncDates(range, today) {
+  const isDay = state.period === "tag";
+  const isFree = state.period === "zeitraum";
+  el.dateBox.classList.toggle("is-day", isDay);
+  nameField(el.periodFrom, isDay ? t("period.pickDate") : t("period.from"));
+  nameField(el.periodTo, t("period.until"));
+  el.periodFrom.min = today;
+  el.periodTo.min = isFree ? range.from : today;
+  // The latest day the field offers: as many days as a free period may have.
+  el.periodTo.max = isFree ? editRange("to", "9999-12-31", range, today).to : "";
+  // Only when it differs: writing a field while its date is typed starts over.
+  if (el.periodFrom.value !== range.from) el.periodFrom.value = range.from;
+  if (el.periodTo.value !== range.to) el.periodTo.value = range.to;
+}
+
+/**
+ * @param {HTMLInputElement} field
+ * @param {string} name Also its tooltip.
+ */
+function nameField(field, name) {
+  field.setAttribute("aria-label", name);
+  field.title = name;
+}
+
 /** @param {boolean} isSearching */
 function syncPeriod(isSearching) {
-  const isFree = state.period === "zeitraum";
   el.periodSwitch.disabled = isSearching;
   for (const choice of /** @type {NodeListOf<HTMLInputElement>} */ (el.periodSwitch.querySelectorAll('[name="period"]'))) {
     choice.checked = choice.value === state.period;
   }
-  el.daysLabel.textContent = t("period.days", { count: isFree ? state.days : DEFAULT_DAYS });
-  el.daysField.hidden = !isFree;
-  el.daysInput.value = String(state.days);
 }

@@ -37,6 +37,7 @@ interface AppState {
   period: import("../web/js/lib/dates.js").Period;
   days: number;
   anchor: string;
+  freeFrom: string;
   near: NearState;
   placeType: string;
   placeSearch: string;
@@ -84,12 +85,11 @@ interface AppElements {
   // Added by ui/filter-panel.js, ui/filter-sheet.js and ui/toolbar.js when they build their parts.
   searchClear: HTMLElement;
   dateText: HTMLElement;
-  dateInput: HTMLInputElement;
+  dateBox: HTMLElement;
   filterSheet: HTMLDialogElement;
   periodSwitch: HTMLFieldSetElement;
-  daysLabel: HTMLElement;
-  daysField: HTMLElement;
-  daysInput: HTMLInputElement;
+  periodFrom: HTMLInputElement;
+  periodTo: HTMLInputElement;
   filterToggle: HTMLButtonElement;
   filterCount: HTMLElement;
 }

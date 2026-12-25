@@ -32,6 +32,10 @@ type builder struct {
 	lang   siteLanguage   // the one this builder writes
 	// commands are the words of the search field, the same on every page.
 	commands []commandWords
+	// bundled says that the pages load the bundles (bundle.go).
+	bundled bool
+	// assets are the hashed names of the files the pages load (assets.go).
+	assets map[string]string
 }
 
 // in returns a builder that writes the pages of another language.
@@ -71,7 +75,7 @@ func (b *builder) parse(paths ...string) (*template.Template, error) {
 		paths = append(paths, parts)
 	}
 	return template.New(filepath.Base(paths[0])).Funcs(b.texts.Funcs()).Funcs(b.contentFuncs()).
-		Funcs(template.FuncMap{"numericDate": b.numericDate}).ParseFiles(paths...)
+		Funcs(template.FuncMap{"numericDate": b.numericDate, "asset": b.asset}).ParseFiles(paths...)
 }
 
 // contentFuncs mark the content of the instance, which is in its own language,

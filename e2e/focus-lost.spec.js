@@ -73,7 +73,7 @@ test('an arrow key on an event goes on at the heading of the next day', async ({
 
 test('the time status keeps the focus on the heading of a day', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('radio', { name: t('period.days', { count: 7 }) }).check();
+  await page.getByRole('radio', { name: t('period.label') }).check();
   await tomorrow(page).evaluate((h2) => { h2.tabIndex = -1; h2.focus(); });
   // After midnight in Berlin everything is drawn again; "Morgen" is then "Heute".
   await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T23:30:00Z`));

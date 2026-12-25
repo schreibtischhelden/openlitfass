@@ -153,6 +153,8 @@ type pageLinks struct {
 	// of the default language load: "en=../en/events/ fr=../fr/…", "" else.
 	Detect         string
 	DetectLanguage string
+	// Bundled: the page loads the bundles instead of the modules (bundle.go).
+	Bundled bool
 }
 
 // menuEntry is one language in the menu of the header.
@@ -194,6 +196,7 @@ func (b *builder) links(sub func(Dirs) string) pageLinks {
 		}
 	}
 	l.ContentLang = b.contentLanguage()
+	l.Bundled = b.bundled
 	return l
 }
 

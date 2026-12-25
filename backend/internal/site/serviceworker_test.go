@@ -62,7 +62,7 @@ func TestServiceWorkerIsIdenticalForUnchangedShell(t *testing.T) {
 	if a != b {
 		t.Error("sw.js differs between two builds of the same input")
 	}
-	if !regexp.MustCompile(`const CACHE = "openlitfass-[0-9a-f]{16}";`).MatchString(a) {
+	if !regexp.MustCompile("const CACHE = `\\$\\{PREFIX\\}[0-9a-f]{16}`;").MatchString(a) {
 		t.Error("sw.js has no hash in the cache name")
 	}
 	if strings.Contains(a, "__BUILD_ID__") {
@@ -154,7 +154,7 @@ func TestStampServiceWorkerFailsOnMissingShellFile(t *testing.T) {
 	writeFile(t, filepath.Join(out, "sw.js"), `const CACHE = "__BUILD_ID__"; const SHELL = ["js/gone.js"];`)
 
 	// Act
-	err := stampServiceWorker(out, nil)
+	err := stampServiceWorker(out, nil, nil, nil)
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "gone.js") {
@@ -180,7 +180,7 @@ func TestEveryLinkedStylesheetIsPrecached(t *testing.T) {
 		t.Fatal(err)
 	}
 	shell := shellFiles(sw)
-	link := regexp.MustCompile(`href="(?:\{\{\.Assets\}\})?(css/[^"]+\.css)"`)
+	link := regexp.MustCompile(`href="(?:\{\{\.Assets\}\})?(?:\{\{asset ")?(css/[^"]+\.css)`)
 
 	for _, page := range []string{"index.html", filepath.Join("templates", "layout.html")} {
 		// Act
