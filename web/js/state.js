@@ -126,13 +126,18 @@ export function distanceTo(ev) {
   return /** @type {number | null} */ (known.get(ev.id));
 }
 
-/** @param {{ from: string, to: string } | null} range */
-function filteredEvents(range) {
+/** @typedef {Pick<AppState, "search" | "searchField" | "categoriesOn" | "attrsOn" | "near">} ChosenFilters */
+
+/**
+ * @param {{ from: string, to: string } | null} range
+ * @param {ChosenFilters} [filters]
+ */
+function filteredEvents(range, { search, searchField, categoriesOn, attrsOn, near } = state) {
   const found = filterEvents(state.events, {
-    today: todayISO(), range, search: state.search, searchField: state.searchField,
-    categories: state.categoriesOn, categoryGroup: state.categoryGroup, attributes: state.attrsOn
+    today: todayISO(), range, search, searchField,
+    categories: categoriesOn, categoryGroup: state.categoryGroup, attributes: attrsOn
   });
-  return filterNear(found, state.near, coordsOf, distanceTo);
+  return filterNear(found, near, coordsOf, distanceTo);
 }
 
 /** @returns {CalendarEvent[]} Upcoming saved events. */
@@ -148,6 +153,13 @@ export function shownEvents() {
 
 /** @returns {CalendarEvent[]} Events that match the filters on any day. */
 export function matchingEvents() { return filteredEvents(null).events; }
+
+/**
+ * @param {ChosenFilters} filters Instead of the current ones.
+ * @param {{ from: string, to: string } | null} range null: all days.
+ * @returns {number} Upcoming events that match.
+ */
+export function countMatching(filters, range) { return filteredEvents(range, filters).events.length; }
 
 /** @returns {CalendarEvent | undefined} First matching event after the period. */
 export function nextEventAfterRange() {

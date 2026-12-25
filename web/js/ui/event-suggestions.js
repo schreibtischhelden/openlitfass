@@ -43,7 +43,7 @@ export function eventSuggestions(text, { openPlace, filterCategory, showHits }) 
       label: t("search.groupPlaces"),
       // A location without a page of its own shows its events.
       entries: places.map(({ id, label, count }) => ({
-        icon: ICON.pin, label, count, isContent: true,
+        icon: ICON.pin, label, count: count || undefined, isContent: true,
         pick: () => (id === undefined ? showHits(label, "location") : openPlace(id))
       }))
     },

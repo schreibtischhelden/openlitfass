@@ -140,6 +140,7 @@ function bindWindow() {
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
+      refreshShownList();
       updateColumns();
       measureSticky();
     }, RESIZE_DELAY_MS);

@@ -87,6 +87,14 @@
   "search.hitsLocation.other": "{count} events at “{query}”",
   "search.allDays": "All upcoming days searched",
 
+  "command.show": "Show events",
+  "command.unknownSection": "“{word}” is not a command",
+  "command.noFilters": "“{word}” takes no filters",
+  "command.unknownFilter": "“{word}” is not a filter",
+  "command.repeated": "“{word}” can be used only once",
+  "command.noValue": "“{word}” needs a value",
+  "command.unknownValue": "“{word}” does not fit “{key}”",
+
   "list.eventCount.one": "{count} event",
   "list.eventCount.other": "{count} events",
   "list.cancelledCount": "{count} of them cancelled",
@@ -94,6 +102,9 @@
   "list.headingPeriod": "Events: {period}",
   "list.savedHeading": "Saved",
   "list.nextEvent": "Next event: {day}",
+  "list.moreOfDay.one": "+ {count} more",
+  "list.moreOfDay.other": "+ {count} more",
+  "list.emptyDay": "No events",
   "list.emptyRange": "No events in this period",
   "list.emptyFiltered": "No events match this selection",
   "list.emptyNoData": "There are no events at the moment",
@@ -243,6 +254,22 @@
 
   "backend.path.events": "events",
   "backend.path.places": "places",
+
+  "backend.command.saved": "saved",
+  "backend.command.about": "about",
+  "backend.command.settings": "settings",
+  "backend.command.location": "location",
+  "backend.command.category": "category",
+  "backend.command.feature": "feature",
+  "backend.command.period": "period",
+  "backend.command.free": "free",
+  "backend.command.family": "family",
+  "backend.command.ticket": "ticket",
+  "backend.command.registration": "registration",
+  "backend.command.today": "today",
+  "backend.command.weekend": "weekend",
+  "backend.command.week": "week",
+
   "backend.languageName": "English",
   "backend.language.label": "Language",
   "backend.ogLocale": "en_GB",
@@ -251,7 +278,7 @@
   "backend.skipLinkNavigation": "Skip to navigation",
 
   "backend.search.open": "Open search",
-  "backend.search.placeholder": "Place, type or name …",
+  "backend.search.placeholder": "Search or / for commands",
   "backend.search.label": "Search events",
   "backend.search.suggestions": "Search suggestions",
 

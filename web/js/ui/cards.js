@@ -54,7 +54,7 @@ function metaHtml(ev) {
   const distance = distanceText(distanceTo(ev));
   if (distance) meta.push(html`<span class="event-distance"><span class="sr-only">${t("distance.label")}: </span>${distance}</span>`);
   const price = priceText(ev.price);
-  if (price) meta.push(html`<span>${price}</span>`);
+  if (price) meta.push(html`<span class="event-price">${price}</span>`);
   for (const a of ATTRS) {
     if (a.key !== "free" && ATTRIBUTES[a.key](ev)) meta.push(html`<span role="img" title="${a.label}" aria-label="${a.label}">${svg(a.icon)}</span>`);
   }

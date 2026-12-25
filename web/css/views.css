@@ -136,8 +136,10 @@
   bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + var(--space-3));
   transform: translateX(-50%);
   z-index: var(--z-toast);
+  width: max-content;
+  max-width: min(32rem, calc(100vw - 2 * var(--space-4)));
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--color-text);
   color: var(--color-bg);
   font-size: var(--text-sm);

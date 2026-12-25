@@ -87,6 +87,14 @@
   "search.hitsLocation.other": "{count} Termine am Ort „{query}“",
   "search.allDays": "Alle kommenden Tage durchsucht",
 
+  "command.show": "Termine anzeigen",
+  "command.unknownSection": "„{word}“ ist kein Befehl",
+  "command.noFilters": "„{word}“ hat keine Filter",
+  "command.unknownFilter": "„{word}“ ist kein Filter",
+  "command.repeated": "„{word}“ geht nur einmal",
+  "command.noValue": "„{word}“ braucht einen Wert",
+  "command.unknownValue": "„{word}“ passt nicht zu „{key}“",
+
   "list.eventCount.one": "{count} Termin",
   "list.eventCount.other": "{count} Termine",
   "list.cancelledCount": "davon {count} abgesagt",
@@ -94,6 +102,9 @@
   "list.headingPeriod": "Termine: {period}",
   "list.savedHeading": "Gemerkt",
   "list.nextEvent": "Nächster Termin: {day}",
+  "list.moreOfDay.one": "+ {count} weiterer",
+  "list.moreOfDay.other": "+ {count} weitere",
+  "list.emptyDay": "Keine Termine",
   "list.emptyRange": "Keine Termine in diesem Zeitraum.",
   "list.emptyFiltered": "Keine Termine für diese Auswahl.",
   "list.emptyNoData": "Gerade stehen keine Termine an.",
@@ -243,6 +254,22 @@
 
   "backend.path.events": "termine",
   "backend.path.places": "orte",
+
+  "backend.command.saved": "gemerkt",
+  "backend.command.about": "über",
+  "backend.command.settings": "einstellungen",
+  "backend.command.location": "ort",
+  "backend.command.category": "kategorie",
+  "backend.command.feature": "merkmal",
+  "backend.command.period": "zeitraum",
+  "backend.command.free": "kostenlos",
+  "backend.command.family": "familie",
+  "backend.command.ticket": "ticket",
+  "backend.command.registration": "anmeldung",
+  "backend.command.today": "heute",
+  "backend.command.weekend": "wochenende",
+  "backend.command.week": "woche",
+
   "backend.languageName": "Deutsch",
   "backend.language.label": "Sprache",
   "backend.ogLocale": "de_DE",
@@ -251,7 +278,7 @@
   "backend.skipLinkNavigation": "Zur Navigation springen",
 
   "backend.search.open": "Suche öffnen",
-  "backend.search.placeholder": "Ort, Art oder Name …",
+  "backend.search.placeholder": "Suchen oder / für Befehle",
   "backend.search.label": "Events durchsuchen",
   "backend.search.suggestions": "Suchvorschläge",
 

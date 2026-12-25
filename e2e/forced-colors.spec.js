@@ -60,6 +60,12 @@ test('what is selected or has the focus shows in the selection colour', async ({
   await category.click();
   await expect(category).toHaveCSS('border-top-color', highlight);
 
+  // A command suggestion.
+  const search = page.getByRole('combobox', { name: t('backend.search.label') });
+  await search.fill('/');
+  await search.press('ArrowDown');
+  await expect(page.getByRole('option', { selected: true })).toHaveCSS('outline-color', highlight);
+
   await page.goto('/#einstellungen');
   const chosen = page.getByRole('group', { name: t('settings.theme') }).locator('.chip.is-active');
   await expect(chosen).toHaveCSS('border-top-color', highlight);

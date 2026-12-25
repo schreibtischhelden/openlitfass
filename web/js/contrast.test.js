@@ -39,6 +39,7 @@ const PAIRS = [
   ["--color-search-text", ["var(--color-search-bg)"], TEXT],
   ["--color-bg", ["var(--color-text)"], TEXT], // toast
   // Selected chips and buttons, focus ring, icons, map pin.
+  ["--color-accent", [PAGE], COMPONENT], // line below the heading of today
   ["--accent-primary", [PAGE, SURFACE], COMPONENT],
   ["--color-text-muted", [SUGGESTION], COMPONENT],
   ["--focus-ring", [PAGE, ...CARDS], COMPONENT],
