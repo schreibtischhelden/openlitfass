@@ -1,6 +1,7 @@
 package site
 
 import (
+	"context"
 	"errors"
 	"html/template"
 	"io/fs"
@@ -18,6 +19,8 @@ import (
 
 // builder is what every step of a Build needs.
 type builder struct {
+	// ctx cancels the Build that the builder belongs to and lives no longer.
+	ctx    context.Context
 	inst   instance.Instance
 	webDir string
 	out    string
@@ -37,6 +40,9 @@ func (b *builder) in(lang siteLanguage) *builder {
 	c.lang, c.texts, c.inst.Config.Language = lang, lang.texts, lang.Tag
 	return &c
 }
+
+// renderer renders the many pages of a step; it stops with the build.
+func (b *builder) renderer() pageRenderer { return pageRenderer{ctx: b.ctx} }
 
 // dir is where the pages of the language of b go.
 func (b *builder) dir() string { return filepath.Join(b.out, filepath.FromSlash(b.lang.Prefix)) }

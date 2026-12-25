@@ -81,6 +81,9 @@ func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
 		Zones:       &ics.ZoneCache{},
 	}
 	write := func(rel string, cal ics.Calendar) error {
+		if err := b.ctx.Err(); err != nil {
+			return err
+		}
 		path := filepath.Join(b.out, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err

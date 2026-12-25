@@ -69,7 +69,7 @@ func BenchmarkBuild(b *testing.B) {
 
 	b.ReportAllocs()
 	for b.Loop() {
-		if err := Build(inst, webDir, out, opts, fixedNow, nil); err != nil {
+		if err := Build(b.Context(), inst, webDir, out, opts, fixedNow, nil); err != nil {
 			b.Fatal(err)
 		}
 	}

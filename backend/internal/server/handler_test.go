@@ -10,7 +10,7 @@ import (
 func TestHandlerRejectsOtherMethods(t *testing.T) {
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	h := s.Handler()
@@ -36,7 +36,7 @@ func TestHandlerRejectsOtherMethods(t *testing.T) {
 func TestHandlerLongPaths(t *testing.T) {
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	h := s.Handler()

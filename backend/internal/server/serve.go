@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -109,6 +111,10 @@ type Server struct {
 	listen func(ctx context.Context, addr string) (net.Listener, error)
 	after  func(time.Duration) <-chan time.Time
 
+	// afterFirstBuild, set in tests, is called when the first build of Run
+	// has ended, however it ended.
+	afterFirstBuild func()
+
 	// policiesOf replaces site.PoliciesOf in tests.
 	policiesOf func(instance.Instance, string, string) (site.Policies, error)
 
@@ -157,15 +163,24 @@ func (s *Server) Status() Status {
 // log is s.Log, or a logger that drops everything.
 func (s *Server) log() *slog.Logger { return logging.OrDiscard(s.Log) }
 
-// Rebuild builds the site into a new directory and switches it live.
-func (s *Server) Rebuild() error {
+// Rebuild builds the site into a new directory and switches it live. Once
+// ctx is cancelled, the build stops and Rebuild returns an error that wraps
+// ctx.Err(); the live build stays as it is. What was built so far is never
+// served and is removed by a later build (cleanupStale), not now: on slow
+// storage that would hold up a shutdown.
+func (s *Server) Rebuild(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(s.PublicDir, 0o755); err != nil {
 		return fmt.Errorf("create build directory: %w", err)
 	}
 	dir := filepath.Join(s.PublicDir, "build-"+time.Now().UTC().Format("20060102T150405.000000000"))
-	policies, err := s.buildInto(dir)
+	policies, err := s.buildInto(ctx, dir)
 	if err != nil {
-		s.discardBuild(dir)
+		if !interrupted(ctx, err) {
+			s.discardBuild(ctx, dir)
+		}
 		return err
 	}
 	s.policies.Store(&policies)
@@ -186,30 +201,61 @@ func (s *Server) Rebuild() error {
 		// once the site is closed there are none left, so it goes at once.
 		p := *old
 		s.tasks.Go(func() {
+			// Not ctx: the old build is also removed at shutdown, if that
+			// is quick enough.
+			removal, cancel := s.removalContext()
+			defer cancel()
 			select {
 			case <-s.lifetimeDone():
 			case <-time.After(oldBuildGrace):
 			}
-			removeBuild(p, s.log())
+			removeBuild(removal, p, s.log())
 		})
 	}
-	s.cleanupStale(dir)
+	s.cleanupStale(ctx, dir)
 	return nil
+}
+
+// interrupted reports whether err is the cancellation of ctx rather than a
+// failure of its own.
+func interrupted(ctx context.Context, err error) bool {
+	return ctx.Err() != nil && errors.Is(err, ctx.Err())
+}
+
+// removalContext is cancelled removalBudget after the site's listener is
+// closed, so that removing an old build cannot hold up the shutdown until
+// it fails.
+func (s *Server) removalContext() (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(context.Background())
+	if s.lifetime == nil {
+		return ctx, cancel
+	}
+	stop := context.AfterFunc(s.lifetime, func() {
+		select {
+		case <-ctx.Done():
+		case <-time.After(removalBudget):
+			cancel()
+		}
+	})
+	return ctx, func() {
+		stop()
+		cancel()
+	}
 }
 
 // buildInto builds the site into dir, ready to be served, and returns its
 // policies.
-func (s *Server) buildInto(dir string) (site.Policies, error) {
-	if err := site.Build(s.Instance, s.WebDir, dir, s.Options, s.clock(), s.log()); err != nil {
+func (s *Server) buildInto(ctx context.Context, dir string) (site.Policies, error) {
+	if err := site.Build(ctx, s.Instance, s.WebDir, dir, s.Options, s.clock(), s.log()); err != nil {
 		return site.Policies{}, fmt.Errorf("build site: %w", err)
 	}
 	if old := s.current.Load(); old != nil {
-		if err := keepModTimes(*old, dir); err != nil {
+		if err := keepModTimes(ctx, *old, dir); err != nil && !interrupted(ctx, err) {
 			// The other files have the time of this build: sent again, not stale.
 			s.log().Warn("modification times not all kept", slog.String("dir", dir), logging.Err(err))
 		}
 	}
-	if err := precompress(dir); err != nil {
+	if err := precompress(ctx, dir); err != nil && !interrupted(ctx, err) {
 		// The files without a .gz version are served as they are.
 		s.log().Warn("build not fully compressed", slog.String("dir", dir), logging.Err(err))
 	}
@@ -221,12 +267,17 @@ func (s *Server) buildInto(dir string) (site.Policies, error) {
 	if err != nil {
 		return site.Policies{}, fmt.Errorf("content security policy: %w", err)
 	}
+	// Once cancelled, nothing goes live: the two steps above may have
+	// stopped half-way.
+	if err := ctx.Err(); err != nil {
+		return site.Policies{}, err
+	}
 	return policies, nil
 }
 
 // discardBuild removes the directory of a failed build and counts it.
-func (s *Server) discardBuild(dir string) {
-	if err := os.RemoveAll(dir); err != nil {
+func (s *Server) discardBuild(ctx context.Context, dir string) {
+	if err := removeTree(ctx, dir); err != nil && !interrupted(ctx, err) {
 		s.log().Warn("failed build not removed", slog.String("dir", dir), logging.Err(err))
 	}
 	s.mu.Lock()
@@ -236,17 +287,57 @@ func (s *Server) discardBuild(dir string) {
 }
 
 // removeBuild deletes a build directory, but only one site.Build created.
-func removeBuild(dir string, l *slog.Logger) {
-	if _, err := os.Stat(filepath.Join(dir, site.BuildMarker)); err == nil {
-		if err := os.RemoveAll(dir); err != nil {
-			l.Warn("old build not removed", slog.String("dir", dir), logging.Err(err))
-		}
+// The marker goes last: what a cancelled removal leaves is still known to be
+// a build and goes the next time.
+func removeBuild(ctx context.Context, dir string, l *slog.Logger) {
+	if _, err := os.Stat(filepath.Join(dir, site.BuildMarker)); err != nil {
+		return
+	}
+	if err := removeTree(ctx, dir, site.BuildMarker); err != nil && !interrupted(ctx, err) {
+		l.Warn("old build not removed", slog.String("dir", dir), logging.Err(err))
 	}
 }
 
+// removeTree deletes dir with everything in it, the files named in last
+// after all others. Unlike os.RemoveAll it stops between two files once ctx
+// is cancelled.
+func removeTree(ctx context.Context, dir string, last ...string) error {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if slices.Contains(last, e.Name()) {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		p := filepath.Join(dir, e.Name())
+		if e.IsDir() {
+			err = removeTree(ctx, p)
+		} else {
+			err = os.Remove(p)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	for _, name := range last {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return os.Remove(dir)
+}
+
 // cleanupStale removes leftover builds from earlier processes (crash,
-// restart), keeping the live one.
-func (s *Server) cleanupStale(live string) {
+// restart, a build or removal cut short by a shutdown), keeping the live
+// one.
+func (s *Server) cleanupStale(ctx context.Context, live string) {
 	entries, err := os.ReadDir(s.PublicDir)
 	if err != nil {
 		return
@@ -255,7 +346,7 @@ func (s *Server) cleanupStale(live string) {
 		p := filepath.Join(s.PublicDir, e.Name())
 		if e.IsDir() && strings.HasPrefix(e.Name(), "build-") && p != live {
 			if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > time.Minute {
-				removeBuild(p, s.log())
+				removeBuild(ctx, p, s.log())
 			}
 		}
 	}
@@ -312,7 +403,11 @@ func (s *Server) FetchAndRebuild(ctx context.Context) {
 	if !res.Written && s.current.Load() != nil {
 		return // nothing new; keep serving the current build
 	}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(ctx); err != nil {
+		if interrupted(ctx, err) {
+			s.log().Info("rebuild interrupted by shutdown, the previous version stays; the unfinished build is not served")
+			return
+		}
 		s.log().Error("rebuild failed, keeping the previous version online", logging.Err(err))
 		s.setStatus(func(st *Status) { st.LastError = "build: " + err.Error() })
 	}

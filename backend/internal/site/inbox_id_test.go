@@ -31,7 +31,7 @@ func TestBuildWritesPagesForRepeatingInboxEvents(t *testing.T) {
 	out := filepath.Join(root, "out")
 
 	// Act
-	if err := Build(inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
+	if err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{StaticPages: true, Sitemap: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 

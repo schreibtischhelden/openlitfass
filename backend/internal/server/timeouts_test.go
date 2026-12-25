@@ -338,7 +338,7 @@ func TestSiteCutsOffAClientThatDoesNotReadEventsJSON(t *testing.T) {
 	limits := testLimits()
 	limits.stall = 300 * time.Millisecond
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), MaxConnections: 1, limits: limits}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	ln := listenLocal(t)
@@ -366,7 +366,7 @@ func TestHealthListenerAnswersWhileTheSiteIsFull(t *testing.T) {
 	// the health listener.
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), MaxConnections: 1}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	ln := listenLocal(t)

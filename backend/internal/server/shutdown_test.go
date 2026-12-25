@@ -37,7 +37,12 @@ type running struct {
 	site, health, metrics string // addresses; empty if not opened
 }
 
-// start runs s; a listen of its own still has its addresses recorded.
+// buildTimeout only ends a hung test: a build of the 16 MB events file takes
+// more than 5 s with -race on a loaded machine.
+const buildTimeout = time.Minute
+
+// start runs s and returns once it listens and its first build is over; a
+// listen of its own still has its addresses recorded.
 func start(t *testing.T, s *Server) *running {
 	t.Helper()
 	r := &running{s: s, done: make(chan error, 1), delay: make(chan time.Duration, 1), endDelay: make(chan time.Time)}
@@ -58,6 +63,8 @@ func start(t *testing.T, s *Server) *running {
 		return r.endDelay
 	}
 	r.log = &lockedBuffer{}
+	built := make(chan struct{})
+	s.afterFirstBuild = func() { close(built) }
 	s.Log = loggerTo(r.log)
 	ctx, cancel := context.WithCancel(t.Context())
 	r.stop = cancel
@@ -76,6 +83,11 @@ func start(t *testing.T, s *Server) *running {
 		case <-time.After(5 * time.Second):
 			t.Fatal("listeners not opened")
 		}
+	}
+	select {
+	case <-built:
+	case <-time.After(buildTimeout):
+		t.Fatal("first build not finished")
 	}
 	return r
 }
@@ -165,7 +177,7 @@ func TestShutdownServes503WhileTheSiteStillServes(t *testing.T) {
 	r := start(t, &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"),
 		HealthAddr: "127.0.0.1:0", MetricsAddr: "127.0.0.1:0", ShutdownDelay: 10 * time.Second})
 	old := *r.s.current.Load()
-	if err := r.s.Rebuild(); err != nil {
+	if err := r.s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	wantStatus(t, "before", map[[2]string]int{

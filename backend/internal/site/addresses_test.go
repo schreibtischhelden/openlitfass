@@ -32,7 +32,7 @@ func buildLanguages(t *testing.T, language string, further ...string) string {
 	}
 	out := filepath.Join(t.TempDir(), "out")
 	opts := settings.SiteOptions{StaticPages: true, Sitemap: true, Embed: true, Language: language, Languages: further}
-	if err := Build(inst, coreWeb, out, opts, func() time.Time { return now }, nil); err != nil {
+	if err := Build(t.Context(), inst, coreWeb, out, opts, func() time.Time { return now }, nil); err != nil {
 		t.Fatal(err)
 	}
 	return out

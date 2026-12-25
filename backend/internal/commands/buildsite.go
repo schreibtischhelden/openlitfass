@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"context"
 	"flag"
 	"io"
 	"time"
@@ -38,7 +39,7 @@ func BuildSite(args []string, stdout, stderr io.Writer) int {
 	if out == "" {
 		out = l.inst.Path("public")
 	}
-	if err := site.Build(l.inst, webDirResolved, out, l.settings.SiteOptions(), time.Now, l.logger); err != nil {
+	if err := site.Build(context.Background(), l.inst, webDirResolved, out, l.settings.SiteOptions(), time.Now, l.logger); err != nil {
 		l.logger.Error("site not built", logging.Err(err))
 		return 1
 	}

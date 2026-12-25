@@ -30,7 +30,7 @@ func buildEvents(t *testing.T, events, language string, further ...string) strin
 	}
 	out := filepath.Join(t.TempDir(), "out")
 	opts := settings.SiteOptions{StaticPages: true, Sitemap: true, Language: language, Languages: further}
-	if err := Build(inst, coreWeb, out, opts, fixedNow, nil); err != nil {
+	if err := Build(t.Context(), inst, coreWeb, out, opts, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 	return out

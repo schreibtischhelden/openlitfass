@@ -72,7 +72,7 @@ func TestServerServesAndSwapsBuilds(t *testing.T) {
 		t.Errorf("before the first build: %d %q, want 503 with the text of the catalogue", before.StatusCode, body)
 	}
 
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	first := *s.current.Load()
@@ -99,7 +99,7 @@ func TestServerServesAndSwapsBuilds(t *testing.T) {
 
 	// A failed build keeps the previous version online.
 	s.WebDir = filepath.Join(web, "missing")
-	if err := s.Rebuild(); err == nil {
+	if err := s.Rebuild(t.Context()); err == nil {
 		t.Fatal("build with a missing web dir should fail")
 	}
 	if *s.current.Load() != first || get(t, h, "/").StatusCode != 200 {
@@ -108,7 +108,7 @@ func TestServerServesAndSwapsBuilds(t *testing.T) {
 
 	// A good build switches over.
 	s.WebDir = web
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if *s.current.Load() == first {
@@ -120,7 +120,7 @@ func TestRebuildDiscardsTheBuildWhenThePoliciesFail(t *testing.T) {
 	// Arrange: a live build, then a failing policy step
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	live := *s.current.Load()
@@ -130,7 +130,7 @@ func TestRebuildDiscardsTheBuildWhenThePoliciesFail(t *testing.T) {
 	}
 
 	// Act
-	err := s.Rebuild()
+	err := s.Rebuild(t.Context())
 
 	// Assert
 	if !errors.Is(err, broken) {
@@ -166,7 +166,7 @@ func TestPublicHealthzSaysOnlyWhetherTheSiteIsUp(t *testing.T) {
 	// Act
 	before := get(t, h, "/healthz")
 	beforeBody, _ := io.ReadAll(before.Body)
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	after := get(t, h, "/healthz")
@@ -196,7 +196,7 @@ func TestMetricsListenerHealthzReportsFullStatus(t *testing.T) {
 
 	// Act
 	before := get(t, h, "/healthz")
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	after := get(t, h, "/healthz")
@@ -220,7 +220,7 @@ func TestPublicHealthzCanBeSwitchedOff(t *testing.T) {
 	// Arrange
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), Disable: settings.Endpoints{PublicHealthz: true}}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -256,7 +256,7 @@ func TestMetricsListenerEndpointsCanBeSwitchedOff(t *testing.T) {
 			// Arrange
 			inst, web := testInstance(t)
 			s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), MetricsAddr: ":0", Disable: tt.disable}
-			if err := s.Rebuild(); err != nil {
+			if err := s.Rebuild(t.Context()); err != nil {
 				t.Fatal(err)
 			}
 			h := s.MetricsHandler()
@@ -340,7 +340,7 @@ func TestFetchAndRebuildSurvivesPanic(t *testing.T) {
 	// Arrange
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	before := *s.current.Load()
@@ -413,7 +413,7 @@ func TestRunShutsDownCleanlyDuringAFetch(t *testing.T) {
 		return app.Fetch(ctx, httpfetch.New(), i, c, now, nil)
 	}
 	// An old build that waits for its removal when the shutdown comes.
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	old := *s.current.Load()
@@ -465,7 +465,7 @@ func TestHealthzIs503ButLivezStays200OnceShutdownStarts(t *testing.T) {
 	// Arrange
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), MetricsAddr: ":0", HealthAddr: "127.0.0.1:0"}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	handlers := map[string]http.Handler{"site": s.Handler(), "health listener": s.HealthHandler()}
@@ -509,7 +509,7 @@ func TestLivezIs200BeforeTheFirstBuild(t *testing.T) {
 func TestLivezSwitchesOffWithThePublicHealthz(t *testing.T) {
 	inst, web := testInstance(t)
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public"), Disable: settings.Endpoints{PublicHealthz: true}}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 

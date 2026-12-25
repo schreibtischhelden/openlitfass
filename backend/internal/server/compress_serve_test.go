@@ -36,7 +36,7 @@ func compressDir(t *testing.T) (string, map[string][]byte) {
 			t.Fatal(err)
 		}
 	}
-	if err := precompress(dir); err != nil {
+	if err := precompress(t.Context(), dir); err != nil {
 		t.Fatal(err)
 	}
 	return dir, files

@@ -2,6 +2,7 @@ package server
 
 import (
 	"compress/gzip"
+	"context"
 	"io"
 	"io/fs"
 	"os"
@@ -24,7 +25,7 @@ const compressMinSize = 1024
 // accept gzip (serveFile), so compression costs CPU once per build rather
 // than once per request. A file it cannot compress is simply served as it
 // is.
-func precompress(dir string) error {
+func precompress(ctx context.Context, dir string) error {
 	// One compressor for the whole build, reset for each file: a new one
 	// allocates about 1 MB.
 	zw, err := gzip.NewWriterLevel(io.Discard, gzip.DefaultCompression)
@@ -33,6 +34,9 @@ func precompress(dir string) error {
 	}
 	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !compressibleExt[filepath.Ext(p)] {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		info, err := d.Info()

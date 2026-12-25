@@ -32,7 +32,7 @@ var redirectPage = template.Must(template.New("redirect").Parse(`<!DOCTYPE html>
 // writeRedirects writes a redirect page for every page of the default
 // language below the From of each rewrite. A file that exists is left alone.
 func (b *builder) writeRedirects(rewrites []Rewrite) error {
-	var r pageRenderer
+	r := b.renderer()
 	for _, rw := range rewrites {
 		pages, err := defaultPages(b.out, rw, b.langs[0].Dirs)
 		if err != nil {

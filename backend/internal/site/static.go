@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -179,7 +180,7 @@ func (b *builder) staticPages(events []staticEvent) error {
 		return err
 	}
 
-	var r pageRenderer
+	r := b.renderer()
 
 	if err := b.listPages(&r, dir, events, at); err != nil {
 		return fmt.Errorf("%s: %w", eventsDir, err)
@@ -314,11 +315,17 @@ func newStartDay(events []staticEvent, clk model.Clock) *startDay {
 // pageRenderer renders one page at a time into a buffer that it reuses, so
 // that a build writes each of its many pages with a single call instead of
 // one system call per template fragment. Not safe for concurrent use.
-type pageRenderer struct{ buf bytes.Buffer }
+type pageRenderer struct {
+	ctx context.Context // nil: never cancelled
+	buf bytes.Buffer
+}
 
 // render executes the template name of t and writes the result to dst. A
 // template that fails leaves dst untouched.
 func (r *pageRenderer) render(t *template.Template, name string, data any, dst string) error {
+	if r.ctx != nil && r.ctx.Err() != nil {
+		return r.ctx.Err()
+	}
 	r.buf.Reset()
 	if err := t.ExecuteTemplate(&r.buf, name, data); err != nil {
 		return err

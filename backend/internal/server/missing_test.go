@@ -22,7 +22,7 @@ func errorSite(t *testing.T) func(method, path string, header map[string]string)
 	inst, webDir := scriptInstance(t)
 	s := &Server{Instance: inst, WebDir: webDir, PublicDir: inst.Path("public"),
 		Options: settings.SiteOptions{Language: "de", Languages: []string{"en"}}}
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	h := s.Handler()

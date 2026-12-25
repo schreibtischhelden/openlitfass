@@ -201,7 +201,7 @@ func TestFetchServesUnchangedSourceFromHTTPCache(t *testing.T) {
 		t.Errorf("cache/http holds %d file(s), want 1", len(entries))
 	}
 	out := filepath.Join(t.TempDir(), "public")
-	if err := site.Build(inst, web, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
+	if err := site.Build(t.Context(), inst, web, out, settings.SiteOptions{}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(out, "cache")); !os.IsNotExist(err) {

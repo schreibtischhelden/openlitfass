@@ -70,7 +70,7 @@ func TestRebuildPrecompressesTheBuild(t *testing.T) {
 	s := &Server{Instance: inst, WebDir: web, PublicDir: inst.Path("public")}
 
 	// Act
-	if err := s.Rebuild(); err != nil {
+	if err := s.Rebuild(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
@@ -114,7 +114,7 @@ func BenchmarkPrecompress(b *testing.B) {
 
 	b.ReportAllocs()
 	for b.Loop() {
-		if err := precompress(dir); err != nil {
+		if err := precompress(b.Context(), dir); err != nil {
 			b.Fatal(err)
 		}
 	}

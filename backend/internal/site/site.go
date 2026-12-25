@@ -5,6 +5,7 @@ package site
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -87,9 +88,12 @@ func skipWebFile(rel string) bool {
 // feeds, sitemap and embed.
 // l receives the log of the build (nil: nothing is logged).
 //
+// Once ctx is cancelled, Build stops before the next file and returns an
+// error that wraps ctx.Err(). out is then incomplete and must not be served.
+//
 //nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
 //revive:disable-next-line:argument-limit accepted: over the argument limit, reduced when next changed
-func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions, now func() time.Time, l *slog.Logger) error {
+func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts settings.SiteOptions, now func() time.Time, l *slog.Logger) error {
 	l = logging.OrDiscard(l)
 	clk := model.Clock{Loc: inst.Location, Now: now}.Frozen()
 	// inst is a copy: the resolved languages replace those of instance.json
@@ -103,13 +107,13 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	if err := prepareOut(out, inst.Dir, webDir); err != nil {
 		return fmt.Errorf("prepare %s: %w", out, err)
 	}
-	if err := copyTree(webDir, out, skipWebFile); err != nil {
+	if err := copyTree(ctx, webDir, out, skipWebFile); err != nil {
 		return fmt.Errorf("copy core web: %w", err)
 	}
-	if err := copyTree(inst.SiteDir(), out, nil); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := copyTree(ctx, inst.SiteDir(), out, nil); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("copy instance site: %w", err)
 	}
-	if err := copyTree(inst.DataDir(), filepath.Join(out, "data"), func(rel string) bool {
+	if err := copyTree(ctx, inst.DataDir(), filepath.Join(out, "data"), func(rel string) bool {
 		return !strings.HasSuffix(rel, "/") && !strings.HasSuffix(rel, ".json")
 	}); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("copy data: %w", err)
@@ -126,7 +130,7 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	if err != nil {
 		return err
 	}
-	b := &builder{inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], commands: commands}
+	b := &builder{ctx: ctx, inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], commands: commands}
 	if hasInlineStyle(logo) {
 		l.Warn("site/logo.svg has inline styles, so the pages allow them (Content-Security-Policy); presentation attributes such as fill=\"…\" avoid that")
 	}
@@ -206,6 +210,11 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	if err := writeJSON(filepath.Join(out, "manifest.webmanifest"), manifest(inst.Config, out)); err != nil {
 		return fmt.Errorf("write manifest: %w", err)
 	}
+	// The last steps write little, but a cancelled build must not pass for a
+	// complete one.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := stampServiceWorker(out, shellExtras(langs)); err != nil {
 		return fmt.Errorf("service worker: %w", err)
 	}
@@ -241,6 +250,9 @@ func (b *builder) otherLanguages(pl *places.File, feeds *feedIndex, opts setting
 }
 
 func (b *builder) languagePages(pl *places.File, feeds *feedIndex, opts settings.SiteOptions) error {
+	if err := b.ctx.Err(); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(b.dir(), 0o755); err != nil {
 		return err
 	}
@@ -344,12 +356,15 @@ func prepareOut(out, instDir, webDir string) error {
 // paths and overwriting existing files. skip (may be nil) gets the
 // slash-separated path relative to src; directories end in "/" and are
 // skipped as a whole.
-func copyTree(src, dst string, skip func(rel string) bool) error {
+func copyTree(ctx context.Context, src, dst string, skip func(rel string) bool) error {
 	if _, err := os.Stat(src); err != nil {
 		return err
 	}
 	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		rel, err := filepath.Rel(src, path)

@@ -29,7 +29,7 @@ func buildWithVersion(t *testing.T, instanceJSON string) string {
 	settings.Version = "v0.10.0"
 	t.Cleanup(func() { settings.Version = old })
 	out := filepath.Join(root, "out")
-	if err := Build(inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil); err != nil {
+	if err := Build(t.Context(), inst, webDir, out, settings.SiteOptions{StaticPages: true}, fixedNow, nil); err != nil {
 		t.Fatal(err)
 	}
 	return out
