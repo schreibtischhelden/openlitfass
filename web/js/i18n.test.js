@@ -40,7 +40,8 @@ test("every key in the catalogue is used", () => {
 
 test("the static pages carry every text their scripts use", () => {
   // Arrange: the areas in the template, the modules it loads for them.
-  const layout = read("templates/layout.html");
+  // Without bundles (build-site -bundle=false): the modules that a bundle holds.
+  const layout = read("templates/layout.html").replace(/\{\{if \.Bundled\}\}[\s\S]*?\{\{else\}\}/g, "");
   const areas = [.../\{\{texts ([^}]+)\}\}/.exec(layout)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const modules = [...layout.matchAll(/(?:href|src)="\{\{\.Assets\}\}(js\/[^"]+\.js)"/g)].map((m) => m[1]);
 

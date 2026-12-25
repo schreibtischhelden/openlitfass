@@ -16,13 +16,26 @@ test('loads the data early and nothing twice', async ({ page }) => {
   expect(requested.filter((path, i) => requested.indexOf(path) !== i)).toEqual([]);
 });
 
+test('loads the app as one bundle', async ({ page }) => {
+  const scripts = [];
+  page.on('request', (request) => {
+    if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname);
+  });
+
+  await page.goto('/');
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
+
+  // language.js is the classic script of a site with several languages.
+  expect(scripts.filter((path) => path !== '/js/language.js').sort()).toEqual(['/js/app.bundle.js', '/js/data.js', '/js/theme-init.js']);
+});
+
 test('requests the data without waiting for the modules', async ({ page }) => {
-  // main.js waits until the data has been requested: a request that started
+  // The app's bundle waits until the data has been requested: a request that started
   // only after the modules would never come.
   let requestedData;
   const dataRequested = new Promise((resolve) => { requestedData = resolve; });
   await page.route('**/data/events.json', async (route) => { requestedData(); await route.continue(); });
-  await page.route('**/js/main.js', async (route) => { await dataRequested; await route.continue(); });
+  await page.route('**/js/app.bundle.js', async (route) => { await dataRequested; await route.continue(); });
 
   await page.goto('/');
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();

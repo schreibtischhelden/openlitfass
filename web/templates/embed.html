@@ -22,10 +22,12 @@
 <link rel="stylesheet" href="{{.Assets}}css/theme.css">
 <link rel="stylesheet" href="{{.Assets}}css/style.css">
 <link rel="stylesheet" href="{{.Assets}}css/embed.css">
-<script type="module" src="{{.Assets}}js/embed.js"></script>
+{{if .Bundled}}<script type="module" src="{{.Assets}}js/embed.bundle.js"></script>
+{{else}}<script type="module" src="{{.Assets}}js/embed.js"></script>
 <link rel="modulepreload" href="{{.Assets}}js/lib/dates.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/embed.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/html.js">
+{{end}}
 </head>
 <body class="embed-page">
 {{if .Icons}}<svg hidden aria-hidden="true">{{range .Icons}}<symbol id="{{.ID}}" viewBox="0 0 24 24">{{range .Paths}}<path d="{{.}}"/>{{end}}</symbol>{{end}}</svg>

@@ -19,7 +19,7 @@ func BuildSite(args []string, stdout, stderr io.Writer) int {
 	outDir := fs.String("out", "", "output directory (default <instance>/public)")
 	setSiteFlags := siteFlags(fs)
 	setLogFlags := cli.LogFlags(fs)
-	if done, code := cli.Parse(fs, "Assembles the static site of an openLitfass instance.", "build-site [-web DIR] [-out DIR] [-static-pages] [-sitemap] [-embed] [-language TAG] [-languages LIST] [-log-format FORMAT] [-log-level LEVEL] [INSTANCE_DIR]", args, stdout, stderr); done {
+	if done, code := cli.Parse(fs, "Assembles the static site of an openLitfass instance.", "build-site [-web DIR] [-out DIR] [-static-pages] [-sitemap] [-embed] [-bundle=false] [-language TAG] [-languages LIST] [-log-format FORMAT] [-log-level LEVEL] [INSTANCE_DIR]", args, stdout, stderr); done {
 		return code
 	}
 	var flags settings.Flags
@@ -53,6 +53,7 @@ func siteFlags(fs *flag.FlagSet) (set func(f *settings.Flags)) {
 	staticPages := fs.Bool("static-pages", false, "static event pages and pre-rendered start page (default: $OL_STATIC_PAGES, else instance.json staticPages)")
 	sitemap := fs.Bool("sitemap", false, "sitemap.xml and robots.txt, needs baseUrl (default: $OL_SITEMAP_GENERATOR, else instance.json sitemap)")
 	embed := fs.Bool("embed", false, "embed.html for iframes on other websites (default: $OL_EMBED, else instance.json embed)")
+	bundle := fs.Bool("bundle", true, "bundled and minified scripts; -bundle=false for working on the front end (default: $OL_BUNDLE, else true)")
 	language := fs.String("language", "", "language of the content and default interface language (default: $OL_LANGUAGE, else instance.json language, else en)")
 	languages := fs.String("languages", "", "further interface languages, comma-separated (default: $OL_LANGUAGES, else instance.json languages)")
 	return func(f *settings.Flags) {
@@ -64,6 +65,8 @@ func siteFlags(fs *flag.FlagSet) (set func(f *settings.Flags)) {
 				f.Sitemap = sitemap
 			case "embed":
 				f.Embed = embed
+			case "bundle":
+				f.Bundle = bundle
 			case "language":
 				f.Language = language
 			case "languages":

@@ -83,6 +83,9 @@ func skipWebFile(rel string) bool {
 //     redirects to the addresses in use (see addresses.go)
 //  9. data/site.json, manifest.webmanifest, sw.js with an id over the app shell
 //
+// Unless switched off (SiteOptions.Unbundled), the pages load the front end as
+// minified bundles (see bundle.go).
+//
 // out is wiped first, but only if Build created it (BuildMarker) or it
 // is empty/missing. now is the clock of the build (time.Now in production);
 // together with inst.Location it decides "today" for the static pages,
@@ -135,6 +138,13 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 		return err
 	}
 	b := &builder{ctx: ctx, inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], commands: commands}
+	var bundles *bundled
+	if !opts.Unbundled {
+		if bundles, err = b.bundle(opts.Embed); err != nil {
+			return err
+		}
+		b.bundled = bundles != nil
+	}
 	if hasInlineStyle(logo) {
 		l.Warn("site/logo.svg has inline styles, so the pages allow them (Content-Security-Policy); presentation attributes such as fill=\"…\" avoid that")
 	}
@@ -219,7 +229,7 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := stampServiceWorker(out, shellExtras(langs)); err != nil {
+	if err := stampServiceWorker(out, shellExtras(langs), bundles); err != nil {
 		return fmt.Errorf("service worker: %w", err)
 	}
 	l.Info("site built", slog.String("instance", inst.Config.Name), slog.String("dir", out))
@@ -557,7 +567,7 @@ const (
 // a hash over the files the worker precaches (see web/sw.js): sw.js stays
 // byte-identical while the app shell is unchanged, and any change to it gives
 // visitors a new cache. It has to run after every shell file is written.
-func stampServiceWorker(out string, extras []string) error {
+func stampServiceWorker(out string, extras []string, bundles *bundled) error {
 	path := filepath.Join(out, "sw.js")
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -565,6 +575,10 @@ func stampServiceWorker(out string, extras []string) error {
 	}
 	if err != nil {
 		return err
+	}
+	if bundles != nil {
+		data = withoutShell(data, bundles.modules)
+		extras = slices.Concat(bundles.shell, extras)
 	}
 	data = withShell(data, extras)
 	id, err := shellID(out, data)
@@ -606,6 +620,21 @@ func withShell(sw []byte, files []string) []byte {
 		fmt.Fprintf(&add, ",\n  %q", f)
 	}
 	return slices.Concat(sw[:end], add.Bytes(), sw[end:])
+}
+
+// withoutShell takes files off the SHELL list of sw.js.
+func withoutShell(sw []byte, files []string) []byte {
+	list := swShellList.FindSubmatchIndex(sw)
+	if list == nil {
+		return sw
+	}
+	var keep []string
+	for _, m := range swShellEntry.FindAllSubmatch(sw[list[2]:list[3]], -1) {
+		if name := string(m[1]); !slices.Contains(files, name) {
+			keep = append(keep, fmt.Sprintf("\n  %q", name))
+		}
+	}
+	return slices.Concat(sw[:list[2]], []byte(strings.Join(keep, ",")+"\n"), sw[list[3]:])
 }
 
 // shellID hashes sw.js and every file in its SHELL list as built in out. A

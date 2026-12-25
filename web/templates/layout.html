@@ -39,7 +39,7 @@
 <script src="{{.Assets}}js/theme-init.js"></script>
 {{/* static-frame.js: colour scheme and search field of every page. The event and
      place pages also need the map, the image and the share button. */}}
-<link rel="modulepreload" href="{{.Assets}}js/device-settings.js">
+{{if not .Bundled}}<link rel="modulepreload" href="{{.Assets}}js/device-settings.js">
 <link rel="modulepreload" href="{{.Assets}}js/i18n.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/theme.js">
 {{if or .Event .Place}}<link rel="modulepreload" href="{{.Assets}}js/icons.js">
@@ -50,11 +50,13 @@
 <link rel="modulepreload" href="{{.Assets}}js/ui/links.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/map.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/share-button.js">
-{{end}}{{/* The texts these scripts use (i18n.test.js checks the list), see index.html. */}}
+{{end}}{{end}}{{/* The texts these scripts use (i18n.test.js checks the list), see index.html. */}}
 <script type="application/json" id="texts" data-locale="{{textsLocale}}">{{texts "common." "image." "map." "theme."}}</script>
-<script type="module" src="{{.Assets}}js/static-frame.js"></script>
+{{/* One bundle with what the three scripts below import (bundle.go). */}}
+{{if .Bundled}}<script type="module" src="{{.Assets}}js/static.bundle.js"></script>
+{{else}}<script type="module" src="{{.Assets}}js/static-frame.js"></script>
 {{if or .Event .Place}}<script type="module" src="{{.Assets}}js/static-page.js"></script>{{end}}
-{{if .Menu}}<script type="module" src="{{.Assets}}js/ui/language-menu.js"></script>{{end}}
+{{if .Menu}}<script type="module" src="{{.Assets}}js/ui/language-menu.js"></script>{{end}}{{end}}
 {{if .JSONLD}}<script type="application/ld+json">{{.JSONLD}}</script>{{end}}
 {{if .CustomScript}}<script src="{{.Assets}}custom-script.js" defer></script>{{end}}
 </head>
