@@ -29,7 +29,8 @@ for (const [name, hash] of [['places', '#orte'], ['saved', '#gemerkt'], ['about'
       await field(page).fill(`/${command}`);
       await field(page).press('Enter');
       await expect(page).toHaveURL(new RegExp(`${hash}$`));
-      await expect(field(page)).toHaveValue('');
+      // The field has another name on the places.
+      await expect(page.locator('#searchInput')).toHaveValue('');
     }
   });
 }
