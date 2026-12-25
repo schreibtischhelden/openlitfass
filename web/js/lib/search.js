@@ -20,7 +20,7 @@ export function fold(s) {
   return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
 }
 
-// The words of a name, without its punctuation: "Kino-Lumen!" -> "kino toni".
+// The words of a name, without its punctuation: "Kino-Lumen!" -> "kino lumen".
 // A name of punctuation only stays as it is.
 /** @param {string | undefined} name */
 function wordsOf(name) {

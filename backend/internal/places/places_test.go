@@ -88,7 +88,7 @@ func TestLoadValidatesRefs(t *testing.T) {
 func TestPlaceForResolutionOrder(t *testing.T) {
 	// Arrange
 	f, err := load(write(t, `{"types":[{"name":"Treff","icon":["M0 0"]}],"places":[
-	  {"id":"kubiz","name":"KuBiZ","type":"Treff","match":["Bernkasteler Str. 78"]},
+	  {"id":"kulturzentrum","name":"Beispiel-Kulturzentrum","type":"Treff","match":["Musterstraße 7"]},
 	  {"id":"bike-kitchen","name":"Bike Kitchen","type":"Treff","refs":["vow:5809"]}]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -102,10 +102,10 @@ func TestPlaceForResolutionOrder(t *testing.T) {
 		wantID    string
 		wantKnown bool
 	}{
-		{"ref beats match terms", at("vow:5809", "Bernkasteler Str. 78"), "bike-kitchen", true},
-		{"place id works as reference", at("kubiz", "Woanders"), "kubiz", true},
-		{"unknown ref falls back to match terms", at("vow:1", "Bernkasteler Str. 78"), "kubiz", false},
-		{"no ref uses match terms", at("", "Bernkasteler Str. 78"), "kubiz", true},
+		{"ref beats match terms", at("vow:5809", "Musterstraße 7"), "bike-kitchen", true},
+		{"place id works as reference", at("kulturzentrum", "Woanders"), "kulturzentrum", true},
+		{"unknown ref falls back to match terms", at("vow:1", "Musterstraße 7"), "kulturzentrum", false},
+		{"no ref uses match terms", at("", "Musterstraße 7"), "kulturzentrum", true},
 		{"nothing fits", at("", "Woanders"), "", true},
 	}
 	for _, tt := range tests {

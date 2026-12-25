@@ -275,9 +275,9 @@ const SITES = [
 ];
 
 test("a worker under a path deletes only the old caches of its own path", async () => {
-  assert.deepEqual(await activate("https://example.org/kiez/", SITES), ["openlitfass:/kiez/:old"]);
+  assert.deepEqual(await activate("https://musterstadt.test/kiez/", SITES), ["openlitfass:/kiez/:old"]);
 });
 
 test("a worker at the root leaves the caches of instances under paths", async () => {
-  assert.deepEqual(await activate("https://example.org/", SITES), ["openlitfass-old"]);
+  assert.deepEqual(await activate("https://musterstadt.test/", SITES), ["openlitfass-old"]);
 });

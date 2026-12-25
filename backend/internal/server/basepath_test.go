@@ -9,12 +9,12 @@ import (
 
 func TestBasePath(t *testing.T) {
 	tests := map[string]string{
-		"":                                "/",
-		"https://example.org":             "/",
-		"https://example.org/":            "/",
-		"https://example.org/calendar":    "/calendar/",
-		"https://example.org/a/calendar/": "/a/calendar/",
-		"://broken":                       "/",
+		"":                                     "/",
+		"https://musterstadt.test":             "/",
+		"https://musterstadt.test/":            "/",
+		"https://musterstadt.test/calendar":    "/calendar/",
+		"https://musterstadt.test/a/calendar/": "/a/calendar/",
+		"://broken":                            "/",
 	}
 	for baseURL, want := range tests {
 		if got := basePath(baseURL); got != want {

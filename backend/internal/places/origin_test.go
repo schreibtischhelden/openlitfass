@@ -28,7 +28,7 @@ func originPlaces(place string) string {
 func TestLoadKeepsOrigin(t *testing.T) {
 	// Arrange
 	clk := withNow(t, "2026-12-14T12:00:00Z")
-	body := originPlaces(`{"id":"antonplatz","name":"Wochenmarkt","type":"Markt","hours":"Tu,Fr 09:00-18:00",
+	body := originPlaces(`{"id":"marktplatz","name":"Wochenmarkt","type":"Markt","hours":"Tu,Fr 09:00-18:00",
 		"origin":{"hours":{"name":"OpenStreetMap","url":"https://www.openstreetmap.org/way/1","checked":"2026-11-22","unconfirmed":true}}}`)
 
 	// Act

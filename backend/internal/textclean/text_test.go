@@ -103,7 +103,7 @@ func TestSafeURLAndSafeLinkOrMailto(t *testing.T) {
 	}{
 		{"https://musterstadt.test/termin?id=1&x=ä#top", true, "https://musterstadt.test/termin?id=1&x=ä#top"},
 		{"  http://musterstadt.test/a  ", false, "http://musterstadt.test/a"},
-		{"HTTPS://Example.org/A", false, "HTTPS://Example.org/A"},
+		{"HTTPS://Musterstadt.test/A", false, "HTTPS://Musterstadt.test/A"},
 		{"mailto:info@musterstadt.test", true, "mailto:info@musterstadt.test"},
 		{"mailto:info@musterstadt.test", false, ""},
 		{"mailto:", true, ""},
