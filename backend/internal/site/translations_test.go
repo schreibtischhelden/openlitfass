@@ -78,7 +78,7 @@ func buildMixed(t *testing.T) string {
 	t.Helper()
 	instDir := t.TempDir()
 	for file, body := range map[string]string{
-		"instance.json": `{"name":"Testkiez","baseUrl":"https://example.org","language":"en","languages":["de"],"contentLanguage":"de"}`,
+		"instance.json": `{"name":"Testkiez","baseUrl":"https://musterstadt.test","language":"en","languages":["de"],"contentLanguage":"de"}`,
 		"data/events.json": `{"events":[
 		  {"id":"lesung-1","title":"Lesung","description":"Aus dem Buch.","date":"2030-06-15","location":{"name":"Hof"},"price":{"free":true,"amount":null}},
 		  {"id":"tanz-1","title":"Tanz","description":"Im Hof.","date":"2030-06-15","location":{"name":"Hof"},"price":{"free":true,"amount":null}},

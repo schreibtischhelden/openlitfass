@@ -37,8 +37,8 @@ test("content that names its language is marked with it, unless the page has the
   onPage("de", "", () => {
     assert.equal(String(contentLang("en-GB")), ' lang="en-GB"');
     assert.equal(String(contentLang("de-AT")), "");
-    assert.match(String(textLink("en")("https://example.org")), /<span class="sr-only" lang="de">/);
-    assert.doesNotMatch(String(textLink()("https://example.org")), / lang=/);
+    assert.match(String(textLink("en")("https://musterstadt.test")), /<span class="sr-only" lang="de">/);
+    assert.doesNotMatch(String(textLink()("https://musterstadt.test")), / lang=/);
   });
   onPage("en", "de", () => {
     assert.equal(String(contentLang("en-GB")), "");
