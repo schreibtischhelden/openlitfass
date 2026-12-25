@@ -105,6 +105,9 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if opts.Language != "" {
 		inst.Config.Language, inst.Config.Languages = opts.Language, opts.Languages
 	}
+	if opts.MapTiles != "" {
+		inst.Config.MapTiles = opts.MapTiles
+	}
 	if inst.Config.Language == "" {
 		inst.Config.Language = instance.DefaultLanguage
 	}

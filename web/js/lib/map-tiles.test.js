@@ -1,7 +1,7 @@
 // Unit tests for lib/map-tiles.js. Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { offsetIn, sectionAround, TILE_SIZE, tilePoint, tilesOf } from "./map-tiles.js";
+import { isInArea, keepInside, movedBy, offsetIn, sectionAround, TILE_SIZE, tilePoint, tilesOf, zoomedTo } from "./map-tiles.js";
 
 const frame = { width: 600, height: 320, padding: 24, maxZoom: 17 };
 const berlin = { lat: 52.52, lng: 13.405 };
@@ -57,4 +57,68 @@ test("tilesOf: the tiles cover the frame without a gap", () => {
 test("tilesOf: goes on around the world, ends at the poles", () => {
   const tiles = tilesOf({ zoom: 1, x: 0, y: 0.5 }, 512, 1024);
   assert.deepEqual(tiles.map((tile) => tile.path), ["1/1/0", "1/0/0", "1/1/1", "1/0/1"]);
+});
+
+const district = { south: 52.53, west: 13.42, north: 52.58, east: 13.51 };
+
+test("sectionAround: never farther out than the lowest zoom level", () => {
+  assert.equal(sectionAround([berlin, { lat: -33.9, lng: 151.2 }], { ...frame, minZoom: 12 }).zoom, 12);
+});
+
+test("tilesOf: leaves out what lies beyond the edge of the area", () => {
+  const { x, y } = tilePoint(district.north, district.west, 15);
+  const corner = { zoom: 15, x, y };
+  const isBeyond = ({ path }) => {
+    const [, column, row] = path.split("/").map(Number);
+    return column + 1 <= x || row + 1 <= y;
+  };
+  assert.ok(tilesOf(corner, 1024, 768).some(isBeyond));
+  const tiles = tilesOf(corner, 1024, 768, district);
+  assert.ok(tiles.length > 0);
+  assert.ok(!tiles.some(isBeyond));
+});
+
+test("tilesOf: the copies of a tile around the world have different keys", () => {
+  const tiles = tilesOf({ zoom: 0, x: 0.5, y: 0.5 }, 700, 200);
+  assert.deepEqual(tiles.map((tile) => tile.path), ["0/0/0", "0/0/0", "0/0/0"]);
+  assert.equal(new Set(tiles.map((tile) => tile.key)).size, 3);
+});
+
+test("isInArea: the edge belongs to the area", () => {
+  assert.ok(isInArea(district, { lat: 52.53, lng: 13.42 }));
+  assert.ok(!isInArea(district, { lat: 52.52, lng: 13.45 }));
+  assert.ok(!isInArea(district, { lat: 52.55, lng: 13.52 }));
+});
+
+test("keepInside: a map moved beyond the edge stops there", () => {
+  const size = { width: 300, height: 200 };
+  const far = movedBy({ zoom: 16, ...tilePoint(52.55, 13.45, 16) }, -100000, -100000);
+  const kept = keepInside(far, size, district);
+  const corner = offsetIn(kept, { lat: district.north, lng: district.west });
+  assert.deepEqual(corner, { left: -150, top: -100 });
+});
+
+test("keepInside: an area smaller than the frame is in the middle", () => {
+  const kept = keepInside({ zoom: 10, x: 0, y: 0 }, { width: 900, height: 700 }, district);
+  const northWest = offsetIn(kept, { lat: district.north, lng: district.west });
+  const southEast = offsetIn(kept, { lat: district.south, lng: district.east });
+  assert.ok(Math.abs(northWest.left + southEast.left) <= 1 && Math.abs(northWest.top + southEast.top) <= 1);
+});
+
+test("keepInside: without an area the map ends at the poles only", () => {
+  const kept = keepInside({ zoom: 3, x: -20, y: -5 }, { width: 256, height: 512 }, null);
+  assert.deepEqual(kept, { zoom: 3, x: -20, y: 1 });
+});
+
+test("zoomedTo: the spot under the pointer stays there", () => {
+  const section = sectionAround([berlin], { ...frame, maxZoom: 14 });
+  const pointer = { left: 120, top: -60 };
+  const spot = movedBy(section, pointer.left, pointer.top);
+  for (const zoom of [13, 15, 17]) {
+    const next = zoomedTo(section, zoom, pointer);
+    const factor = 2 ** (zoom - 14);
+    const same = movedBy(next, pointer.left, pointer.top);
+    assert.equal(next.zoom, zoom);
+    assert.ok(Math.abs(same.x - spot.x * factor) < 1e-6 && Math.abs(same.y - spot.y * factor) < 1e-6);
+  }
 });

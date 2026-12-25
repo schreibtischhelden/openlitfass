@@ -4,6 +4,8 @@
 
 /** @typedef {import("./distance.js").Coords} Coords */
 /** @typedef {{ zoom: number, x: number, y: number }} Section Zoom level and centre. */
+/** @typedef {{ south: number, west: number, north: number, east: number }} Area In degrees. */
+/** @typedef {{ width: number, height: number }} Size In px. */
 
 /** Width and height of a tile in px. */
 export const TILE_SIZE = 256;
@@ -31,11 +33,11 @@ export function tilePoint(lat, lon, zoom) {
  * centre.
  *
  * @param {Coords[]} points At least one.
- * @param {{ width: number, height: number, padding: number, maxZoom: number }} frame In px;
- *   padding is kept free around the points.
+ * @param {{ width: number, height: number, padding: number, minZoom?: number, maxZoom: number }} frame In px;
+ *   padding is kept free around the points, as far as minZoom allows it.
  * @returns {Section}
  */
-export function sectionAround(points, { width, height, padding, maxZoom }) {
+export function sectionAround(points, { width, height, padding, minZoom = 0, maxZoom }) {
   const world = points.map(({ lat, lng }) => tilePoint(lat, lng, 0));
   const xs = world.map((p) => p.x);
   const ys = world.map((p) => p.y);
@@ -45,7 +47,7 @@ export function sectionAround(points, { width, height, padding, maxZoom }) {
     return (right - left) * size <= width - 2 * padding && (bottom - top) * size <= height - 2 * padding;
   };
   let zoom = maxZoom;
-  while (zoom > 0 && !fits(zoom)) zoom--;
+  while (zoom > minZoom && !fits(zoom)) zoom--;
   const n = 2 ** zoom;
   return { zoom, x: (left + right) / 2 * n, y: (top + bottom) / 2 * n };
 }
@@ -67,17 +69,22 @@ export function offsetIn(section, { lat, lng }) {
  * @param {Section} section
  * @param {number} width
  * @param {number} height
- * @returns {{ path: string, left: number, top: number }[]} path "zoom/column/row",
- *   offsets from the centre of the section.
+ * @param {Area | null} [area] Leaves out the tiles beyond its edge.
+ * @returns {{ key: string, path: string, left: number, top: number }[]} path "zoom/column/row",
+ *   offsets from the centre of the section; key also tells the copies of a
+ *   tile around the world apart.
  */
-export function tilesOf({ zoom, x, y }, width, height) {
+export function tilesOf({ zoom, x, y }, width, height, area = null) {
   const n = 2 ** zoom;
   const halfX = width / 2 / TILE_SIZE;
   const halfY = height / 2 / TILE_SIZE;
+  const edge = area && edgeOf(area, zoom);
   const tiles = [];
   for (let row = Math.max(0, Math.floor(y - halfY)); row < Math.min(n, y + halfY); row++) {
     for (let column = Math.floor(x - halfX); column < x + halfX; column++) {
+      if (edge && (row + 1 <= edge.top || row >= edge.bottom || column + 1 <= edge.left || column >= edge.right)) continue;
       tiles.push({
+        key: `${zoom}/${column}/${row}`,
         path: `${zoom}/${((column % n) + n) % n}/${row}`,
         left: Math.round((column - x) * TILE_SIZE),
         top: Math.round((row - y) * TILE_SIZE)
@@ -85,4 +92,77 @@ export function tilesOf({ zoom, x, y }, width, height) {
     }
   }
   return tiles;
+}
+
+/**
+ * @param {Area} area
+ * @param {number} zoom
+ * @returns {{ left: number, right: number, top: number, bottom: number }} On the tile grid.
+ */
+function edgeOf({ south, west, north, east }, zoom) {
+  const { x: left, y: top } = tilePoint(north, west, zoom);
+  const { x: right, y: bottom } = tilePoint(south, east, zoom);
+  return { left, right, top, bottom };
+}
+
+/**
+ * @param {Area} area
+ * @param {Coords} point
+ */
+export function isInArea({ south, west, north, east }, { lat, lng }) {
+  return lat >= south && lat <= north && lng >= west && lng <= east;
+}
+
+// The centre of a view of the given extent that shows nothing beyond the edge,
+// or the middle when there is less to show than room.
+/**
+ * @param {number} centre
+ * @param {number} extent
+ * @param {number} from
+ * @param {number} to
+ */
+function clampCentre(centre, extent, from, to) {
+  if (to - from <= extent) return (from + to) / 2;
+  return Math.max(from + extent / 2, Math.min(to - extent / 2, centre));
+}
+
+/**
+ * Moves a section back so that it does not go beyond the edge of the area;
+ * without one only the north and south end of the world count.
+ *
+ * @param {Section} section
+ * @param {Size} size
+ * @param {Area | null} area
+ * @returns {Section}
+ */
+export function keepInside({ zoom, x, y }, { width, height }, area) {
+  const w = width / TILE_SIZE;
+  const h = height / TILE_SIZE;
+  if (!area) return { zoom, x, y: clampCentre(y, h, 0, 2 ** zoom) };
+  const { left, right, top, bottom } = edgeOf(area, zoom);
+  return { zoom, x: clampCentre(x, w, left, right), y: clampCentre(y, h, top, bottom) };
+}
+
+/**
+ * @param {Section} section
+ * @param {number} left In px; the map shows what lies there.
+ * @param {number} top
+ * @returns {Section}
+ */
+export function movedBy({ zoom, x, y }, left, top) {
+  return { zoom, x: x + left / TILE_SIZE, y: y + top / TILE_SIZE };
+}
+
+/**
+ * Another zoom level, with the same spot of the map under the pointer.
+ *
+ * @param {Section} section
+ * @param {number} zoom
+ * @param {{ left: number, top: number }} [pointer] From the centre in px.
+ * @returns {Section}
+ */
+export function zoomedTo(section, zoom, { left, top } = { left: 0, top: 0 }) {
+  const factor = 2 ** (zoom - section.zoom);
+  const at = movedBy(section, left, top);
+  return movedBy({ zoom, x: at.x * factor, y: at.y * factor }, -left, -top);
 }

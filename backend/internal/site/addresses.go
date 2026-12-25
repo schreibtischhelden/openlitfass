@@ -153,6 +153,8 @@ type pageLinks struct {
 	// of the default language load: "en=../en/events/ fr=../fr/…", "" else.
 	Detect         string
 	DetectLanguage string
+	// Map is what the maps of the page show and where their tiles are.
+	Map mapView
 	// Bundled: the page loads the bundles instead of the modules (bundle.go).
 	Bundled bool
 }
@@ -196,6 +198,7 @@ func (b *builder) links(sub func(Dirs) string) pageLinks {
 		}
 	}
 	l.ContentLang = b.contentLanguage()
+	l.Map = mapViewOf(b.inst.Config, l.Assets)
 	l.Bundled = b.bundled
 	return l
 }

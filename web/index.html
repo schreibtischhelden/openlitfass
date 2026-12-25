@@ -170,6 +170,8 @@
 <script type="application/json" id="texts" data-locale="{{textsLocale}}">{{texts}}</script>
 <!-- The words of the commands in the search field, see js/lib/commands.js. -->
 <script type="application/json" id="commands">{{.Commands}}</script>
+<!-- What the maps show, see js/lib/map-source.js. -->
+<script type="application/json" id="map">{{.Map}}</script>
 <!-- Requests the data at once, see js/data.js. -->
 <script type="module" src="{{.Assets}}js/data.js"></script>
 {{if .Bundled}}<script type="module" src="{{.Assets}}js/app.bundle.js"></script>
@@ -187,6 +189,7 @@
 <link rel="modulepreload" href="{{.Assets}}js/lib/format.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/hours.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/html.js">
+<link rel="modulepreload" href="{{.Assets}}js/lib/map-source.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/map-tiles.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/places.js">
 <link rel="modulepreload" href="{{.Assets}}js/lib/route.js">
@@ -210,6 +213,7 @@
 <link rel="modulepreload" href="{{.Assets}}js/ui/layout.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/links.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/map.js">
+<link rel="modulepreload" href="{{.Assets}}js/ui/map-view.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/markup.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/message.js">
 <link rel="modulepreload" href="{{.Assets}}js/ui/navigation.js">

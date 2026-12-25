@@ -51,7 +51,6 @@
 .places-map.map-snippet { max-width: none; }
 .places-map .map-snippet__map { height: 20rem; }
 @media (min-width: 48rem) { .places-map .map-snippet__map { height: 28rem; } }
-.places-map__points { position: absolute; left: 50%; top: 50%; }
 /* The colour is the border, which stays in forced colours. */
 .places-map__point {
   position: absolute;
@@ -61,6 +60,8 @@
   border-radius: var(--radius-pill);
   box-shadow: 0 0 0 2px var(--color-map-pin-outline), 0 1px 4px 2px var(--color-shadow-strong);
 }
+/* A larger target than the point itself. */
+.places-map__point::after { content: ""; position: absolute; inset: -12px; border-radius: inherit; }
 
 /* ---------- About page ---------- */
 .about h1 { font-size: var(--text-lg); margin: 0 0 var(--space-3); }

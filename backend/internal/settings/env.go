@@ -65,6 +65,9 @@ type SiteOptions struct {
 	// interface languages; an empty Language leaves those of instance.json.
 	Language  string
 	Languages []string
+	// MapTiles is the address of the map tiles; empty for the servers of
+	// OpenStreetMap.
+	MapTiles string
 }
 
 // Setting is the effective value of a setting and where it comes from:
@@ -99,6 +102,8 @@ type Settings struct {
 	Language                Setting[string]
 	// Languages are the further interface languages, comma-separated.
 	Languages Setting[string]
+	// MapTiles is the address of the map tiles, empty for OpenStreetMap.
+	MapTiles  Setting[string]
 	LogFormat Setting[string]
 	LogLevel  Setting[string]
 	serveSettings
@@ -142,6 +147,8 @@ type Flags struct {
 	// Language is -language, Languages is -languages (comma-separated).
 	Language  *string
 	Languages *string
+	// MapTiles is -map-tiles.
+	MapTiles *string
 	// Addresses are the listen addresses of serve; unlike the fields above
 	// they are passed in with their defaults and variables applied.
 	Addresses []Address
@@ -165,7 +172,7 @@ type Fetch struct {
 
 // SiteOptions are the settings of a site build.
 func (s Settings) SiteOptions() SiteOptions {
-	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value, Embed: s.Embed.Value, Unbundled: !s.Bundle.Value, Language: s.Language.Value, Languages: s.languageList()}
+	return SiteOptions{StaticPages: s.StaticPages.Value, Sitemap: s.Sitemap.Value, Embed: s.Embed.Value, Unbundled: !s.Bundle.Value, Language: s.Language.Value, Languages: s.languageList(), MapTiles: s.MapTiles.Value}
 }
 
 // Fetch returns the settings of a fetch run.
@@ -181,7 +188,7 @@ func (s Settings) Disabled() Endpoints {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), bundle %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), %s",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), bundle %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), map tiles %q (%s), %s",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.Embed.Value, s.Embed.Source,
@@ -201,7 +208,8 @@ func (s Settings) String() string {
 		s.LogFormat.Value, s.LogFormat.Source,
 		s.LogLevel.Value, s.LogLevel.Source,
 		s.Language.Value, s.Language.Source,
-		s.Languages.Value, s.Languages.Source, s.serveSettings)
+		s.Languages.Value, s.Languages.Source,
+		s.MapTiles.Value, s.MapTiles.Source, s.serveSettings)
 }
 
 // Resolve combines flags, the OL_ variables and instance.json.
@@ -219,6 +227,7 @@ func Resolve(c instance.Config, f Flags) (Settings, error) {
 	var s Settings
 	resolveSite(&r, c, f, file, &s)
 	resolveLanguages(&r, c, f, &s)
+	resolveMapTiles(&r, c, f, &s)
 	resolveFetch(&r, c, file, &s)
 	resolveMonitoring(&r, c, file, &s)
 	s.serveSettings = resolveServe(&r, c, f)

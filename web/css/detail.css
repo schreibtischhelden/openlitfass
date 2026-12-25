@@ -99,28 +99,37 @@
 .event-image__credit { margin: var(--space-1) 0 0; font-size: var(--text-xs); color: var(--color-text-muted); text-align: right; }
 
 /* ---------- Map snippet (js/ui/map.js) ----------
-   A button first; after the click 5 x 3 OSM tiles with the point in the
-   middle; the frame crops them. */
+   The map of js/ui/map-view.js: tiles and marks lie around its centre, the
+   frame crops them. A button comes first when the tiles are from another
+   server. */
 .map-snippet { margin: 0 0 var(--space-4); max-width: 720px; }
 .map-snippet__note { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.map-snippet__frame { position: relative; }
 .map-snippet__map {
   position: relative;
   height: 220px;
   overflow: hidden;
+  cursor: grab;
+  touch-action: none; /* a finger moves the map, not the page */
   border: 1px solid var(--color-border);
   border-radius: var(--radius-s);
   background: var(--color-surface);
 }
-.map-snippet__tiles { position: absolute; left: 50%; top: 50%; }
-.map-snippet__tiles img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; }
+.map-snippet__map:active { cursor: grabbing; }
+.map-snippet__tiles, .map-snippet__marks { position: absolute; left: 50%; top: 50%; }
+.map-snippet__tiles img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; pointer-events: none; }
 .map-snippet__pin {
-  position: absolute; left: 50%; top: 50%;
+  position: absolute;
+  pointer-events: none;
   width: 34px; height: 34px;
   transform: translate(-50%, -92%);
   fill: var(--accent-primary); stroke: var(--color-map-pin-outline); stroke-width: 1.5;
   filter: drop-shadow(0 1px 2px var(--color-shadow-strong));
 }
 .map-snippet__pin circle { fill: var(--color-map-pin-outline); stroke: none; }
+.map-snippet__zoom { position: absolute; top: var(--space-2); right: var(--space-2); display: grid; gap: var(--space-1); }
+.map-snippet__zoom .btn { padding: 0; width: var(--control-min); }
+.map-snippet__zoom .btn[aria-disabled="true"] { border-style: dashed; color: var(--color-disabled); cursor: default; }
 .map-snippet__credit { margin: var(--space-1) 0 0; font-size: var(--text-xs); color: var(--color-text-muted); text-align: right; }
 .map-snippet__route { margin-top: var(--space-2); }
 @media (prefers-color-scheme: dark) {
