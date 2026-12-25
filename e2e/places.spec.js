@@ -130,7 +130,7 @@ test.describe('overview map', () => {
     expect(requests).toEqual([]);
 
     await button.press('Enter');
-    const map = page.getByRole('img', { name: t('map.placesLabel', { count: 2 }) });
+    const map = page.getByRole('application', { name: t('map.placesLabel', { count: 2 }) });
     await expect(map).toBeFocused();
     await expect.poll(() => requests.length).toBeGreaterThan(0);
     const points = map.locator('.places-map__point');
@@ -157,4 +157,13 @@ test.describe('overview map', () => {
     await page.getByRole('button', { name: t('place.all'), exact: true }).click();
     await expect(map).toBeVisible();
   });
+});
+
+test('a place is on the map when fetch found its address', async ({ page }) => {
+  await page.goto('/#ort/marktplatz');
+  await expect(page.locator('.map-snippet:visible')).toHaveAttribute('data-lat', '51.16');
+
+  await page.goto('/#ort/gemeinschaftsgarten');
+  await expect(page.getByRole('heading', { level: 1, name: 'Gemeinschaftsgarten' })).toBeVisible();
+  await expect(page.locator('.map-snippet:visible')).toHaveCount(0);
 });

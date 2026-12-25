@@ -1,0 +1,176 @@
+name: Render map
+
+# Renders the map tiles of the area of this instance (instance.json mapArea,
+# mapMinZoom, mapMaxZoom) from OpenStreetMap data and stores them in the
+# branch "tiles". update-events.yml takes them from there into the site, so
+# that visitors get the map without asking a third party. With EXTRACT_URL it
+# also makes the index of addresses in the area, with which fetch puts events
+# and places on the map that have an address but no coordinates.
+# https://docs.openlitfass.org/?page=maps
+#
+# Run it by hand (Actions → Render map → Run workflow): once at the start,
+# after a change of the area or the zoom levels, and now and then for newer
+# map data. The branch holds a single commit that every run replaces, so old
+# tiles do not pile up in the repository.
+#
+# The data is the vector tiles of VersaTiles, of which only the part for the
+# area is downloaded; bulk downloads from the tile servers of OpenStreetMap
+# are not allowed. TileServer GL turns them into images of 512 px, which the
+# maps show at 256 px so that they stay sharp on phones.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-map
+  cancel-in-progress: false
+
+env:
+  # The tools, each pinned to a version and its digest or checksum.
+  VERSATILES_IMAGE: versatiles/versatiles:v5.20.0-alpine@sha256:ecb26a919b65731817d79db26735dd4d0973a1b104ef14b2bd0ddc4dcc44ed5d
+  RENDERER_IMAGE: maptiler/tileserver-gl:v5.8.0@sha256:927d17fd850e406a837dfb7ea9028c92ab25acc84a6a9d300a6d2c0fddd32102
+  STYLE_URL: https://github.com/versatiles-org/versatiles-style/releases/download/v9.1.3
+  STYLES_SHA256: c294d0a6e9150cc908bf4a9152f71206b95453ba0d9aaa924f098ea5a7bd9e67
+  SPRITES_SHA256: f5c7514afe3c64ff9902c358a4b167cb63d3df56d7fecdf1ebc6afe182358c58
+  FONTS_URL: https://github.com/versatiles-org/versatiles-fonts/releases/download/v3.2.0/noto_sans.tar.gz
+  FONTS_SHA256: 738b174c6fd15a5b894eb1482b252740cf637cea384c8d27703cdf917091c382
+  # The look of the map: a style of versatiles-style, e.g. colorful or natural.
+  MAP_STYLE: colorful
+  # The OpenStreetMap extract for the index of addresses: the smallest region of
+  # https://download.geofabrik.de that holds the area, e.g.
+  # https://download.geofabrik.de/europe/germany/berlin-latest.osm.pbf
+  # Empty: no index.
+  EXTRACT_URL: ""
+  # A larger number is more likely a slip in the area than a wish.
+  MAX_TILES: "20000"
+
+jobs:
+  render:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # push the branch "tiles"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # tiles.txt lists the tiles as "zoom first-column last-column first-row
+      # last-row". The defaults of the zoom levels are those of the core.
+      - name: Read the area from instance.json
+        run: |
+          mkdir -p "$RUNNER_TEMP/map" "$RUNNER_TEMP/branch"
+          cd "$RUNNER_TEMP/map"
+          if ! jq -e '.mapArea | [.west, .south, .east, .north] | all(type == "number")' "$GITHUB_WORKSPACE/instance.json" >/dev/null; then
+            echo '::error file=instance.json::"mapArea" with south, west, north and east is missing.'
+            exit 1
+          fi
+          jq -r '.mapArea | [.west, .south, .east, .north] | map(tostring) | join(",")' "$GITHUB_WORKSPACE/instance.json" > bbox.txt
+          jq -r '
+            def column($zoom): (. + 180) / 360 * pow(2; $zoom) | floor;
+            def row($zoom): (. * 3.141592653589793 / 180) as $lat
+              | (1 - ((($lat | sin) + 1) / ($lat | cos) | log) / 3.141592653589793) / 2 * pow(2; $zoom) | floor;
+            .mapArea as $area | (.mapMaxZoom // 17) as $max
+            | range([.mapMinZoom // 12, $max] | min; $max + 1) as $zoom
+            | [$zoom, ($area.west | column($zoom)), ($area.east | column($zoom)), ($area.north | row($zoom)), ($area.south | row($zoom))]
+            | map(tostring) | join(" ")' "$GITHUB_WORKSPACE/instance.json" > tiles.txt
+          count=$(awk '{ n += ($3 - $2 + 1) * ($5 - $4 + 1) } END { print n }' tiles.txt)
+          echo "$count tiles for the area $(cat bbox.txt)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$count" -gt "$MAX_TILES" ]; then
+            echo "::error file=instance.json::$count tiles are more than MAX_TILES ($MAX_TILES): check mapArea and mapMaxZoom."
+            exit 1
+          fi
+          echo "TILE_COUNT=$count" >> "$GITHUB_ENV"
+
+      - name: Get the style, its symbols and fonts
+        run: |
+          cd "$RUNNER_TEMP/map"
+          get() { curl -fsSL --retry 3 -o "$1" "$2" && echo "$3  $1" | sha256sum --check --quiet; }
+          get styles.tar.gz "$STYLE_URL/styles.tar.gz" "$STYLES_SHA256"
+          get sprites.tar.gz "$STYLE_URL/sprites.tar.gz" "$SPRITES_SHA256"
+          get fonts.tar.gz "$FONTS_URL" "$FONTS_SHA256"
+          mkdir -p styles sprites fonts
+          tar -xzf styles.tar.gz -C styles
+          tar -xzf sprites.tar.gz -C sprites
+          tar -xzf fonts.tar.gz -C fonts
+          # The style names the servers of VersaTiles; here everything is local.
+          jq '.glyphs = "{fontstack}/{range}.pbf"
+            | .sprite = [{ id: "base", url: "base" }]
+            | .sources |= map_values({ type: "vector", url: "mbtiles://area" })' "styles/$MAP_STYLE/style.json" > styles/map.json
+          jq -n '{
+            options: {
+              paths: { root: "/data", fonts: "fonts", sprites: "sprites", styles: "styles", mbtiles: "." },
+              formatOptions: { webp: { quality: 80 } }
+            },
+            styles: { map: { style: "map.json", serve_data: false } },
+            data: { area: { mbtiles: "area.mbtiles" } }
+          }' > config.json
+
+      # Vector tiles go up to level 14, the renderer enlarges them beyond.
+      - name: Get the map data of the area
+        run: |
+          cd "$RUNNER_TEMP/map"
+          lowest=$(awk 'NR == 1 { print ($1 < 14 ? $1 : 14) }' tiles.txt)
+          docker run --rm -v "$PWD:/data" "$VERSATILES_IMAGE" convert \
+            --bbox "$(cat bbox.txt)" --bbox-border 1 --min-zoom "$lowest" \
+            https://download.versatiles.org/osm-vector/osm-vector.versatiles /data/area.mbtiles
+
+      - name: Render the tiles
+        run: |
+          cd "$RUNNER_TEMP/map"
+          docker run -d --name renderer -v "$PWD:/data:ro" -p 127.0.0.1:8080:8080 "$RENDERER_IMAGE" --config /data/config.json
+          curl -fsS --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:8080/health 2>/dev/null ||
+            { docker logs renderer; exit 1; }
+          # --retry: a tile that fails is asked for again.
+          while read -r zoom first_column last_column first_row last_row; do
+            curl -fsS --retry 3 --parallel --parallel-max 4 --create-dirs \
+              -o "$RUNNER_TEMP/branch/tiles/$zoom/#1/#2.webp" \
+              "http://127.0.0.1:8080/styles/map/256/$zoom/[$first_column-$last_column]/[$first_row-$last_row]@2x.webp"
+          done < tiles.txt
+          docker rm -f renderer >/dev/null
+          rendered=$(find "$RUNNER_TEMP/branch/tiles" -name '*.webp' -size +0 | wc -l)
+          echo "$rendered tiles, $(du -sh "$RUNNER_TEMP/branch/tiles" | cut -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$rendered" -ne "$TILE_COUNT" ]; then
+            echo "::error::Only $rendered of $TILE_COUNT tiles were rendered; the branch stays as it is."
+            exit 1
+          fi
+
+      # Everything with a house number, the streets and the squares. The index
+      # is not part of the site: only fetch reads it.
+      - name: Make the index of addresses
+        if: env.EXTRACT_URL != ''
+        run: |
+          set -o pipefail
+          cd "$RUNNER_TEMP/map"
+          sudo apt-get update -q
+          sudo apt-get install -q -y --no-install-recommends osmium-tool
+          curl -fsSL --retry 3 -o region.osm.pbf "$EXTRACT_URL"
+          osmium extract --no-progress --bbox "$(cat bbox.txt)" -o area.osm.pbf region.osm.pbf
+          osmium tags-filter --no-progress -o addresses.osm.pbf area.osm.pbf nwr/addr:housenumber w/highway nwr/place=square
+          osmium export --no-progress -f geojsonseq -x print_record_separator=false -o addresses.geojsonseq addresses.osm.pbf
+          image=$(sed -n 's/^FROM[[:space:]]*//p' "$GITHUB_WORKSPACE/.github/openlitfass/Dockerfile")
+          docker run --rm -i -v "$RUNNER_TEMP/branch:/out" --user "$(id -u):$(id -g)" "$image" \
+            openlitfass address-index -out /out/addresses.json < addresses.geojsonseq | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish to branch tiles
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/branch"
+          {
+            echo "# Map"
+            echo
+            echo "Written by .github/workflows/render-map.yml, which replaces this branch on every run."
+            echo
+            echo "Map data © OpenStreetMap contributors, available under the Open Database License:"
+            echo "https://www.openstreetmap.org/copyright"
+          } > README.md
+          git init -q -b tiles
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Map of $(date -u +%Y-%m-%d)"
+          git push -q --force "https://x-access-token:${TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git" tiles

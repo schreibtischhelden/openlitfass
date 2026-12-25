@@ -62,9 +62,9 @@ func parseInterfaceLanguages(s string) (string, error) {
 	return interfaceLanguages(strings.Split(s, ","))
 }
 
-// checkedLanguage runs parse over raw, the value of the setting name; nil and
+// checkedText runs parse over raw, the value of the setting name; nil and
 // a record in r if it is invalid.
-func checkedLanguage(r *resolver, name, raw string, parse func(string) (string, error)) *string {
+func checkedText(r *resolver, name, raw string, parse func(string) (string, error)) *string {
 	v, err := parse(raw)
 	if err != nil {
 		r.fail(name, raw, err)
@@ -78,13 +78,13 @@ func checkedLanguage(r *resolver, name, raw string, parse func(string) (string, 
 func resolveLanguages(r *resolver, c instance.Config, f Flags, s *Settings) {
 	var flag, file, flagList, fileList *string
 	if f.Language != nil {
-		flag = checkedLanguage(r, "-language", *f.Language, parseLanguage)
+		flag = checkedText(r, "-language", *f.Language, parseLanguage)
 	}
 	if c.Language != "" {
-		file = checkedLanguage(r, "instance.json language", c.Language, parseLanguage)
+		file = checkedText(r, "instance.json language", c.Language, parseLanguage)
 	}
 	if f.Languages != nil {
-		flagList = checkedLanguage(r, "-languages", *f.Languages, parseInterfaceLanguages)
+		flagList = checkedText(r, "-languages", *f.Languages, parseInterfaceLanguages)
 	}
 	if c.Languages != nil {
 		if v, err := interfaceLanguages(c.Languages); err != nil {

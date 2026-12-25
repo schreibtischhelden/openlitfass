@@ -67,6 +67,8 @@ func TestMainOutputAndExitCode(t *testing.T) {
 		{"build-site as subcommand", []string{"openlitfass", "build-site", "-h"}, 0, "  build-site [-web", ""},
 		{"serve by name", []string{"serve", "-h"}, 0, "  serve [-addr", ""},
 		{"serve as subcommand", []string{"openlitfass", "serve", "-h"}, 0, "  serve [-addr", ""},
+		{"address-index as subcommand", []string{"openlitfass", "address-index", "-h"}, 0, "  address-index [-out", ""},
+		{"address-index with an argument", []string{"openlitfass", "address-index", "x"}, 2, "", "takes no arguments"},
 		{"version of a command", []string{"serve", "-version"}, 0, version, ""},
 		{"bad flag", []string{"fetch", "-nope"}, 2, "", "-nope"},
 		{"missing instance", []string{"fetch", missing}, 1, "", "instance not loaded"},

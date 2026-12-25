@@ -285,7 +285,7 @@ func TestLocationCoordsRegexAndMarshal(t *testing.T) {
 }
 
 func TestBuildEventStatusRules(t *testing.T) {
-	// Arrange: peteredel.de marks each card with data-status.
+	// Arrange: buehne.test marks each card with data-status.
 	m := Rules{
 		Title:     FieldRule{Path: "t"},
 		SoldOut:   BoolRule{Path: "status", Equals: "ausverkauft"},

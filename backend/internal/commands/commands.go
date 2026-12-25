@@ -1,4 +1,4 @@
-// Package commands holds the commands fetch, build-site and serve. Each one
+// Package commands holds the commands fetch, build-site, serve and address-index. Each one
 // takes its arguments without the program name and returns the exit code, so
 // that the binaries in cmd/ only pass on os.Args. Main selects the command
 // for the multi-call binary cmd/openlitfass.
@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	_ "time/tzdata" // the IANA zone database, for minimal images without tzdata
@@ -25,9 +26,10 @@ Usage:
   openlitfass COMMAND [OPTIONS] [INSTANCE_DIR]
 
 Commands:
-  fetch       run every source of an instance and write its data/ directory
-  build-site  assemble the static site of an instance
-  serve       serve an instance and refresh it on an interval
+  fetch          run every source of an instance and write its data/ directory
+  build-site     assemble the static site of an instance
+  serve          serve an instance and refresh it on an interval
+  address-index  make the address index of an instance from OpenStreetMap data
 
 openlitfass COMMAND -h lists the options of a command. Called as fetch,
 build-site or serve (for example through a symlink), it runs that command.
@@ -44,6 +46,8 @@ func Main(argv []string, stdout, stderr io.Writer) int {
 		return BuildSite(args, stdout, stderr)
 	case "serve":
 		return Serve(args, stdout, stderr)
+	case "address-index":
+		return AddressIndex(args, os.Stdin, stdout, stderr)
 	case "-h", "-help", "--help":
 		fmt.Fprint(stdout, usage)
 		return cli.ExitOK

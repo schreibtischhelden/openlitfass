@@ -47,7 +47,7 @@ func (p Price) Known() bool { return p.Free || p.Amount != nil || p.Labelled() }
 // Normalize applies the price rules to a price that didn't come through a
 // mapping (an inbox file, another instance's events.json): free clears the
 // amounts, labelled prices win over Amount, a labelled price of 0 or less
-// next to a positive one means "not given" (peteredel.de shows
+// next to a positive one means "not given" (buehne.example shows
 // "Abendkasse 0.00 €" next to the advance price), and labelled prices that
 // are all 0 mean free.
 func (p Price) Normalize() Price {

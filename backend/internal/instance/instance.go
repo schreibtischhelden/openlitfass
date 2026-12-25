@@ -67,6 +67,14 @@ type Config struct {
 	// exact match on date, start time and title never merges different
 	// events by mistake. See merge.Fuzzy for the rules.
 	FuzzyMerge bool `json:"fuzzyMerge,omitempty"`
+	// MapArea is the area of the instance. Maps end at its edge, and the
+	// workflow render-map.yml renders the tiles for it. Without it the maps
+	// have no edge.
+	MapArea *MapArea `json:"mapArea,omitempty"`
+	// MapMinZoom and MapMaxZoom are the zoom levels of the maps, 0 (the
+	// world) to MaxMapZoom; see MapZoom for the defaults.
+	MapMinZoom *int `json:"mapMinZoom,omitempty"`
+	MapMaxZoom *int `json:"mapMaxZoom,omitempty"`
 
 	// The settings below can also be set as OL_ environment variables,
 	// which win over instance.json (resolved by settings.Resolve).
@@ -81,6 +89,11 @@ type Config struct {
 	// show in an iframe (filters as URL parameters). Off by default;
 	// OL_EMBED overrides it.
 	Embed *bool `json:"embed,omitempty"`
+	// MapTiles is the address of the map tiles with the placeholders {z}, {x}
+	// and {y}: an https URL, or a path within the site for tiles of its own
+	// ("tiles/{z}/{x}/{y}.webp"), which no visitor needs to ask a third party
+	// for. Defaults to the servers of OpenStreetMap; OL_MAP_TILES overrides it.
+	MapTiles string `json:"mapTiles,omitempty"`
 	// FetchIntervalMinutes is how often serve fetches; 0 only serves (data
 	// updated elsewhere). A pointer, so 0 differs from "not set". Defaults
 	// to 360; OL_FETCH_INTERVAL overrides it.
@@ -240,6 +253,9 @@ func Load(dir string) (Instance, error) {
 	if err != nil {
 		return Instance{}, fmt.Errorf(`%s: "timezone": %w`, path, err)
 	}
+	if err := c.checkMap(); err != nil {
+		return Instance{}, fmt.Errorf("%s: %w", path, err)
+	}
 	if c.Title == "" {
 		c.Title = c.Name
 	}
@@ -283,6 +299,11 @@ func (i Instance) CategoriesOutput() string { return i.Path("data", "categories.
 // HTTPCacheDir holds the HTTP cache of the sources. It is neither
 // committed (instances gitignore cache/) nor part of the built site.
 func (i Instance) HTTPCacheDir() string { return i.Path("cache", "http") }
+
+// AddressIndex is the index fetch looks addresses up in (see package
+// addresses). The workflow that renders the map makes it; like the rest of
+// cache/ it is neither committed nor published.
+func (i Instance) AddressIndex() string { return i.Path("cache", "addresses.json") }
 
 // Dir resolves the instance directory: the first command-line argument if
 // given, else $OL_INSTANCE_DIR, else the current directory.
