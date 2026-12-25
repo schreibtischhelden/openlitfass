@@ -106,13 +106,9 @@ func keepTranslations(events, previous []model.Event, failed map[string][]string
 func WriteTranslations(dir string, events []model.Event, languages []string) error {
 	for _, lang := range instance.InterfaceLanguages() {
 		path := filepath.Join(dir, TranslationsFile(lang))
-		out := TranslationsOutput{Format: Format, Language: lang, Events: map[string]model.Translation{}}
+		out := TranslationsOutput{Format: Format, Language: lang}
 		if slices.Contains(languages, lang) {
-			for _, e := range events {
-				if t, ok := e.Translations[lang]; ok && t != (model.Translation{}) {
-					out.Events[e.ID] = t
-				}
-			}
+			out.Events = textsIn(lang, events)
 		}
 		if len(out.Events) == 0 {
 			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -129,4 +125,16 @@ func WriteTranslations(dir string, events []model.Event, languages []string) err
 		}
 	}
 	return nil
+}
+
+// textsIn returns the texts of the events that have any in the language, by
+// event id.
+func textsIn(lang string, events []model.Event) map[string]model.Translation {
+	texts := map[string]model.Translation{}
+	for _, e := range events {
+		if t := e.Translations[lang]; t != (model.Translation{}) {
+			texts[e.ID] = t
+		}
+	}
+	return texts
 }

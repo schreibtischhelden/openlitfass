@@ -3,7 +3,9 @@ package sources
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -119,8 +121,14 @@ func (s *translatedSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		if err == nil {
 			translated, err = t.src.Fetch(ctx)
 		}
-		if err == nil && len(translated) == 0 {
+		listed := len(translated)
+		translated = slices.DeleteFunc(translated, func(e model.Event) bool { return e.Date == "" || e.Title == "" })
+		switch {
+		case err != nil:
+		case listed == 0:
 			err = errors.New("no events")
+		case len(translated) == 0:
+			err = fmt.Errorf("none of %d events has a title and a valid date", listed)
 		}
 		if err != nil {
 			s.log.Warn("translation failed, the events are kept without it", slog.String("source", s.Name()), slog.String("language", t.lang), logging.Err(err))
@@ -128,7 +136,7 @@ func (s *translatedSource) Fetch(ctx context.Context) ([]model.Event, error) {
 			continue
 		}
 		n := addTranslation(events, translated, t.lang)
-		s.log.Info("translation fetched", slog.String("source", s.Name()), slog.String("language", t.lang), slog.Int("events", len(translated)), slog.Int("translated", n))
+		s.log.Info("translation fetched", slog.String("source", s.Name()), slog.String("language", t.lang), slog.Int("events", listed), slog.Int("usable", len(translated)), slog.Int("translated", n))
 	}
 	return events, nil
 }
