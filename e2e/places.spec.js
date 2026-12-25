@@ -158,3 +158,12 @@ test.describe('overview map', () => {
     await expect(map).toBeVisible();
   });
 });
+
+test('a place is on the map when fetch found its address', async ({ page }) => {
+  await page.goto('/#ort/marktplatz');
+  await expect(page.locator('.map-snippet:visible')).toHaveAttribute('data-lat', '52.53');
+
+  await page.goto('/#ort/gemeinschaftsgarten');
+  await expect(page.getByRole('heading', { level: 1, name: 'Gemeinschaftsgarten' })).toBeVisible();
+  await expect(page.locator('.map-snippet:visible')).toHaveCount(0);
+});
