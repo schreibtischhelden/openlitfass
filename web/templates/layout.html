@@ -10,7 +10,7 @@
 <title>{{.PageTitle}}</title>
 {{if .MetaDesc}}<meta name="description" content="{{.MetaDesc}}">{{end}}
 {{with .Error}}<meta name="robots" content="noindex">{{with .Languages}}
-<script src="{{$.Assets}}js/error-language.js" data-base="{{$.Assets}}" data-languages="{{.}}"></script>{{end}}{{end}}
+<script src="{{$.Assets}}{{asset "js/error-language.js"}}" data-base="{{$.Assets}}" data-languages="{{.}}"></script>{{end}}{{end}}
 {{if .ThemeColor}}<meta name="theme-color" content="{{.ThemeColor}}">{{end}}
 {{if .Canonical}}<link rel="canonical" href="{{.Canonical}}">
 <meta property="og:url" content="{{.Canonical}}">{{end}}{{range .Alternates}}
@@ -27,16 +27,16 @@
 <meta name="twitter:image" content="{{.Event.Image}}">
 <meta name="twitter:card" content="summary_large_image">
 {{else}}<meta name="twitter:card" content="summary">{{end}}{{if .Detect}}
-<script src="{{.Assets}}js/language.js" data-language="{{.DetectLanguage}}" data-versions="{{.Detect}}"></script>{{end}}
+<script src="{{.Assets}}{{asset "js/language.js"}}" data-language="{{.DetectLanguage}}" data-versions="{{.Detect}}"></script>{{end}}
 <link rel="icon" href="{{.Assets}}favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{{.Assets}}css/tokens.css">
-<link rel="stylesheet" href="{{.Assets}}css/theme.css">
-<link rel="stylesheet" href="{{.Assets}}css/style.css">
-<link rel="stylesheet" href="{{.Assets}}css/toolbar.css">
-<link rel="stylesheet" href="{{.Assets}}css/views.css">
-<link rel="stylesheet" href="{{.Assets}}css/detail.css">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/tokens.css"}}">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/theme.css"}}">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/style.css"}}">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/toolbar.css"}}">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/views.css"}}">
+<link rel="stylesheet" href="{{.Assets}}{{asset "css/detail.css"}}">
 {{/* Colour scheme before the first paint, after the stylesheets (see index.html). */}}
-<script src="{{.Assets}}js/theme-init.js"></script>
+<script src="{{.Assets}}{{asset "js/theme-init.js"}}"></script>
 {{/* static-frame.js: colour scheme and search field of every page. The event and
      place pages also need the map, the image and the share button. */}}
 {{if not .Bundled}}<link rel="modulepreload" href="{{.Assets}}js/device-settings.js">
@@ -53,7 +53,7 @@
 {{end}}{{end}}{{/* The texts these scripts use (i18n.test.js checks the list), see index.html. */}}
 <script type="application/json" id="texts" data-locale="{{textsLocale}}">{{texts "common." "image." "map." "theme."}}</script>
 {{/* One bundle with what the three scripts below import (bundle.go). */}}
-{{if .Bundled}}<script type="module" src="{{.Assets}}js/static.bundle.js"></script>
+{{if .Bundled}}<script type="module" src="{{.Assets}}{{asset "js/static.bundle.js"}}"></script>
 {{else}}<script type="module" src="{{.Assets}}js/static-frame.js"></script>
 {{if or .Event .Place}}<script type="module" src="{{.Assets}}js/static-page.js"></script>{{end}}
 {{if .Menu}}<script type="module" src="{{.Assets}}js/ui/language-menu.js"></script>{{end}}{{end}}

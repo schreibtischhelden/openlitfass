@@ -30,6 +30,9 @@ import (
 // once. The bundles are in js/ like the modules, because those address files
 // relative to their own URL (import.meta.url).
 //
+// The bundles and data.js are written under hashed names (assets.go), and the
+// app bundle imports data.js under that name.
+//
 // The core's style sheets are minified in place, each with its source map.
 // They stay separate files: css/theme.css, the instance's own, which is left as
 // it is, belongs between tokens.css and the rest.
@@ -75,7 +78,6 @@ func (b *builder) bundle(embed bool) (*bundled, error) {
 	result := &bundled{shell: []string{appBundle, staticBundle}}
 	app := bundleOptions(root, appBundle)
 	app.EntryPoints = []string{"js/main.js"}
-	app.Plugins = []api.Plugin{externalData}
 
 	static := bundleOptions(root, staticBundle)
 	static.Stdin = &api.StdinOptions{
@@ -85,27 +87,29 @@ func (b *builder) bundle(embed bool) (*bundled, error) {
 		Sourcefile: "static-entry.js",
 	}
 
-	builds := []api.BuildOptions{app, static}
+	// data.js first: the app bundle imports it under its hashed name.
+	data := minifyOptions(root, dataScript)
+	js, sourceMap, _, err := runBundle(data)
+	if err != nil {
+		return nil, err
+	}
+	if err := b.addAsset(dataScript, js, sourceMap); err != nil {
+		return nil, err
+	}
+	app.Plugins = []api.Plugin{externalData(b.asset(dataScript))}
+
+	builds := []scriptBuild{{appBundle, app}, {staticBundle, static}}
 	if embed {
 		o := bundleOptions(root, embedBundle)
 		o.EntryPoints = []string{"js/embed.js"}
-		builds = append(builds, o)
+		builds = append(builds, scriptBuild{embedBundle, o})
 	}
-	for _, o := range builds {
-		if err := b.ctx.Err(); err != nil {
-			return nil, err
-		}
-		modules, err := runBundle(o)
-		if err != nil {
-			return nil, err
-		}
-		// embed.html registers no service worker.
-		if !strings.HasSuffix(filepath.ToSlash(o.Outfile), embedBundle) {
-			result.modules = append(result.modules, modules...)
-		}
+	if result.modules, err = b.writeBundles(builds); err != nil {
+		return nil, err
 	}
 
-	// data.js last: the bundles above have read the module it replaces.
+	// In place last: the bundles above have read the modules. data.js stays
+	// under its plain name too, for the unbundled modules that import it.
 	sheets, err := b.styleSheets()
 	if err != nil {
 		return nil, err
@@ -114,11 +118,42 @@ func (b *builder) bundle(embed bool) (*bundled, error) {
 		if err := b.ctx.Err(); err != nil {
 			return nil, err
 		}
-		if _, err := runBundle(minifyOptions(root, file)); err != nil {
+		o := minifyOptions(root, file)
+		o.Write = true
+		if _, _, _, err := runBundle(o); err != nil {
 			return nil, err
 		}
 	}
 	return result, nil
+}
+
+// scriptBuild is one bundle and its name without the hash.
+type scriptBuild struct {
+	name    string
+	options api.BuildOptions
+}
+
+// writeBundles writes the bundles under their hashed names and returns the
+// modules that sw.js then need not precache.
+func (b *builder) writeBundles(builds []scriptBuild) ([]string, error) {
+	var precached []string
+	for _, build := range builds {
+		if err := b.ctx.Err(); err != nil {
+			return nil, err
+		}
+		js, sourceMap, modules, err := runBundle(build.options)
+		if err != nil {
+			return nil, err
+		}
+		if err := b.addAsset(build.name, js, sourceMap); err != nil {
+			return nil, err
+		}
+		// embed.html registers no service worker.
+		if build.name != embedBundle {
+			precached = append(precached, modules...)
+		}
+	}
+	return precached, nil
 }
 
 // styleSheets are the core's style sheets, relative to the output, without
@@ -152,7 +187,6 @@ func bundleOptions(root, out string) api.BuildOptions {
 		AbsWorkingDir:     root,
 		Outfile:           filepath.Join(root, filepath.FromSlash(out)),
 		Bundle:            true,
-		Write:             true,
 		Metafile:          true,
 		Format:            api.FormatESModule,
 		Platform:          api.PlatformBrowser,
@@ -169,33 +203,43 @@ func bundleOptions(root, out string) api.BuildOptions {
 }
 
 // externalData keeps every import of data.js an import of the file next to the
-// bundle.
-var externalData = api.Plugin{
-	Name: "external-data",
-	Setup: func(p api.PluginBuild) {
-		p.OnResolve(api.OnResolveOptions{Filter: `(^|/)data\.js$`}, func(api.OnResolveArgs) (api.OnResolveResult, error) {
-			return api.OnResolveResult{Path: "./" + path.Base(dataScript), External: true}, nil
-		})
-	},
+// bundle, under the name file.
+func externalData(file string) api.Plugin {
+	return api.Plugin{
+		Name: "external-data",
+		Setup: func(p api.PluginBuild) {
+			p.OnResolve(api.OnResolveOptions{Filter: `(^|/)data\.js$`}, func(api.OnResolveArgs) (api.OnResolveResult, error) {
+				return api.OnResolveResult{Path: "./" + path.Base(file), External: true}, nil
+			})
+		},
+	}
 }
 
-// runBundle runs one build and returns the modules that went into it.
-func runBundle(o api.BuildOptions) ([]string, error) {
+// runBundle runs one build and returns the file, its source map and the
+// modules that went into it. Without Write the two are not on disk.
+func runBundle(o api.BuildOptions) (out, sourceMap []byte, modules []string, err error) {
 	res := api.Build(o)
 	if len(res.Errors) > 0 {
 		msgs := api.FormatMessages(res.Errors, api.FormatMessagesOptions{Kind: api.ErrorMessage})
-		return nil, fmt.Errorf("bundle %s: %s", filepath.Base(o.Outfile), strings.TrimSpace(strings.Join(msgs, "")))
+		return nil, nil, nil, fmt.Errorf("bundle %s: %s", filepath.Base(o.Outfile), strings.TrimSpace(strings.Join(msgs, "")))
+	}
+	for _, f := range res.OutputFiles {
+		if strings.HasSuffix(f.Path, ".map") {
+			sourceMap = f.Contents
+		} else {
+			out = f.Contents
+		}
 	}
 	var meta struct {
 		Inputs map[string]json.RawMessage `json:"inputs"`
 	}
 	if err := json.Unmarshal([]byte(res.Metafile), &meta); err != nil {
-		return nil, fmt.Errorf("bundle %s: metafile: %w", filepath.Base(o.Outfile), err)
+		return nil, nil, nil, fmt.Errorf("bundle %s: metafile: %w", filepath.Base(o.Outfile), err)
 	}
-	modules := make([]string, 0, len(meta.Inputs))
+	modules = make([]string, 0, len(meta.Inputs))
 	for name := range meta.Inputs {
 		modules = append(modules, name)
 	}
 	slices.Sort(modules)
-	return modules, nil
+	return out, sourceMap, modules, nil
 }
