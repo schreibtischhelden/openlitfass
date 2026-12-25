@@ -159,3 +159,43 @@ test.describe('without JavaScript', () => {
     await expect(page).toHaveURL(new RegExp(`${prefixed}$`));
   });
 });
+
+// An event with a title of its own in either language (prepare-instance.js):
+// the pages of the other language show it, those of the default language don't.
+test.describe('a translated event', () => {
+  const translated = `Summer party (${other})`;
+  const original = EVENTS.festival;
+  const heading = (page, name) => page.getByRole('heading', { name, exact: true });
+
+  test('is shown in the language of the app and found by either title', async ({ page }) => {
+    await page.goto(`/${other}/`);
+    // An event without a translation stays as it is, marked with its language.
+    await expect(cardHeading(page, EVENTS.market)).toHaveAttribute('lang', language);
+
+    for (const query of [translated, original]) {
+      await page.locator('#searchInput').fill(query);
+      await expect(cardHeading(page, translated)).toBeVisible();
+      await expect(cardHeading(page, translated)).not.toHaveAttribute('lang');
+    }
+
+    await page.goto(`/${other}/#sommerfest-e2e`);
+    await expect(page.getByRole('dialog').getByRole('heading', { name: translated, exact: true })).toBeVisible();
+  });
+
+  test('keeps its title in the default language', async ({ page }) => {
+    const requests = [];
+    page.on('request', (request) => requests.push(request.url()));
+    await page.goto('/#sommerfest-e2e');
+
+    await expect(page.getByRole('dialog').getByRole('heading', { name: original, exact: true })).toBeVisible();
+    expect(requests.filter((url) => url.includes('translations.'))).toEqual([]);
+  });
+
+  test('has it on its static page', async ({ page }) => {
+    await page.goto(`${prefixed}sommerfest-e2e.html`);
+    await expect(heading(page, translated)).toBeVisible();
+
+    await page.goto(`/${own}/sommerfest-e2e.html`);
+    await expect(heading(page, original)).toBeVisible();
+  });
+});

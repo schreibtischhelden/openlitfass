@@ -15,11 +15,12 @@ const classAttr = (/** @type {string | undefined} */ className) => (className ? 
  * Marks an element whose text comes from the instance with its language, on a
  * page in another interface language (WCAG 3.1.2).
  *
+ * @param {boolean} [isPageLanguage] The text is translated, see isTranslated.
  * @returns {import("../lib/html.js").Html | ""} The attribute, "" when the
  *   page is in the language of the content.
  */
-export function contentLang() {
-  const lang = contentTag();
+export function contentLang(isPageLanguage = false) {
+  const lang = isPageLanguage ? "" : contentTag();
   return lang ? html` lang="${lang}"` : "";
 }
 
@@ -29,10 +30,11 @@ export function contentLang() {
  *
  * @template {string | import("../lib/html.js").Html | undefined} T
  * @param {T} content
+ * @param {boolean} [isPageLanguage]
  * @returns {T | import("../lib/html.js").Html}
  */
-export function inContent(content) {
-  const lang = contentLang();
+export function inContent(content, isPageLanguage = false) {
+  const lang = contentLang(isPageLanguage);
   return lang && content ? html`<span${lang}>${content}</span>` : content;
 }
 

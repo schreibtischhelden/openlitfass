@@ -47,6 +47,10 @@ interface CalendarEvent {
   place?: string;
   placeId?: string;
   imported?: boolean;
+  /** Fields whose text comes from data/translations.<language>.json, set by js/lib/translations.js. */
+  translated?: string[];
+  /** The event as events.json has it, only with "translated". */
+  original?: CalendarEvent;
 }
 
 /** writer.Output, data/events.json */
@@ -133,6 +137,9 @@ interface Place {
   hoursView?: HoursPeriod[];
   /** hoursView in further interface languages, by language. */
   hoursViews?: Record<string, HoursPeriod[]>;
+  /** As in CalendarEvent. */
+  translated?: string[];
+  original?: Place;
 }
 
 /** places.Type */
@@ -146,6 +153,14 @@ interface PlacesFile {
   types?: PlaceType[];
   places?: Place[];
   holidayDates?: string[];
+}
+
+/** site.publicTranslations, data/translations.<language>.json: texts by id, then by field */
+interface TranslationsFile {
+  format?: number;
+  language?: string;
+  events?: Record<string, Record<string, string>>;
+  places?: Record<string, Record<string, string>>;
 }
 
 /** data/site.json: the parts of instance.json the front end reads, plus what

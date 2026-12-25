@@ -56,8 +56,8 @@ export function eventSuggestions(text, { openPlace, filterCategory, showHits }) 
     },
     {
       label: t("search.groupEvents"),
-      entries: titles.map(({ label, count }) => ({
-        icon: ICON.calendar, label, count, isContent: true, pick: () => showHits(label, "title")
+      entries: titles.map(({ label, count, isTranslated }) => ({
+        icon: ICON.calendar, label, count, isContent: true, isTranslated, pick: () => showHits(label, "title")
       }))
     },
     { label: "", entries: [{ icon: ICON.search, label: t("search.showAll", { query }), pick: () => showHits(query, "") }] }

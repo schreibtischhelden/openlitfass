@@ -3,10 +3,12 @@
    searched text of an event is prepared once, the query once per filter run,
    the names for the suggestions once per data set and day. Also the delay
    with which the list is rebuilt while typing. */
+import { isTranslated } from "./translations.js";
 
 /** @typedef {"" | "title" | "location"} SearchField "": anywhere in the event. */
-/** @typedef {{ label: string, count: number, words: Set<string>, id?: string }} SuggestionEntry
- *    words: the spellings it is found by; id: only for a place with a page. */
+/** @typedef {{ label: string, count: number, words: Set<string>, id?: string, isTranslated?: boolean }} SuggestionEntry
+ *    words: the spellings it is found by; isTranslated: in the language of
+ *    the page; id: only for a place with a page. */
 /** @typedef {{ places: SuggestionEntry[], categories: SuggestionEntry[], titles: SuggestionEntry[] }} SuggestionIndex */
 
 /**
@@ -42,7 +44,7 @@ const texts = new WeakMap();
 function searchText(ev) {
   let text = texts.get(ev);
   if (text === undefined) {
-    text = fold([ev.title, ev.description, ev.category, ev.organizer, ev.location?.name]
+    text = fold([ev.title, ev.description, ev.original?.title, ev.original?.description, ev.category, ev.organizer, ev.location?.name]
       .filter(Boolean).join(" "));
     texts.set(ev, text);
   }
@@ -51,6 +53,8 @@ function searchText(ev) {
 
 /**
  * Returns the check for a query: does it occur in the event?
+ * A translated event is also found by the text it has in the language of the
+ * instance.
  *
  * @param {string} query
  * @param {SearchField} [field] With a field: is that its title or location,
@@ -60,17 +64,17 @@ function searchText(ev) {
 export function matcher(query, field = "") {
   if (field) {
     const key = nameKey(query);
-    return (ev) => nameKey(field === "title" ? ev.title : ev.location?.name) === key;
+    return (ev) => (field === "title" ? [ev.title, ev.original?.title] : [ev.location?.name]).some((name) => nameKey(name) === key);
   }
   const q = fold(query);
   return (ev) => searchText(ev).includes(q);
 }
 
-/** @param {Map<string, SuggestionEntry>} pool @param {string | undefined} label */
-function count(pool, label) {
+/** @param {Map<string, SuggestionEntry>} pool @param {string | undefined} label @param {boolean} [isPageLanguage] */
+function count(pool, label, isPageLanguage = false) {
   const key = nameKey(label);
   if (!label || !key) return;
-  const entry = pool.get(key) ?? { label, count: 0, words: new Set() };
+  const entry = pool.get(key) ?? { label, count: 0, words: new Set(), ...(isPageLanguage && { isTranslated: true }) };
   entry.count++;
   entry.words.add(wordsOf(label));
   pool.set(key, entry);
@@ -121,7 +125,7 @@ export function suggestionIndex(events, today, places = [], categoryGroup = new 
   for (const ev of upcoming) {
     count(categories, ev.category);
     count(categories, categoryGroup.get(ev.category));
-    count(titles, ev.title);
+    count(titles, ev.title, isTranslated(ev, "title"));
   }
   return { places: placeEntries(upcoming, places), categories: [...categories.values()], titles: [...titles.values()] };
 }
