@@ -10,7 +10,7 @@ test('a card has its facts in a fixed order, a missing one leaves its line out',
   await expect(names(page)).toHaveText(['Marktplatz', 'Alte Linde', 'Gemeinschaftsgarten']);
   const lines = (name) => page.locator('.place-card', { has: page.getByRole('heading', { name }) }).locator('.place-card__line');
   await expect(lines('Marktplatz')).toHaveText([
-    'Marktplatz, 99999 Musterstadt', t('hours.openTodayFrom', { time: '10:00' }), t('place.upcomingCount', { count: 2 })
+    'Musterstraße 40, 99999 Musterstadt', t('hours.openTodayFrom', { time: '10:00' }), t('place.upcomingCount', { count: 2 })
   ]);
   await expect(lines('Alte Linde')).toHaveCount(0);
   await expect(lines('Gemeinschaftsgarten')).toHaveText([
@@ -22,7 +22,7 @@ test('a card has its facts in a fixed order, a missing one leaves its line out',
 
 test('the opening hours follow the clock', async ({ page }) => {
   await page.goto('/#orte');
-  const hours = page.locator('.place-card', { hasText: 'Marktplatz, 99999' }).locator('.place-card__line').nth(1);
+  const hours = page.locator('.place-card', { hasText: 'Musterstraße 40' }).locator('.place-card__line').nth(1);
   await expect(hours).toHaveText(t('hours.openTodayFrom', { time: '10:00' }));
   await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T11:00:00Z`));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -31,7 +31,7 @@ test('the opening hours follow the clock', async ({ page }) => {
 
 test('the search field searches the places and keeps the search of the events apart', async ({ page }) => {
   await page.goto('/#orte');
-  await field(page).fill('gartenweg');
+  await field(page).fill('musterstraße 30');
   await expect(names(page)).toHaveText(['Gemeinschaftsgarten']);
   await expect(heading(page, 1)).toBeVisible();
   await expect(page).toHaveURL(/#orte$/);
@@ -41,7 +41,7 @@ test('the search field searches the places and keeps the search of the events ap
   const events = page.getByRole('combobox', { name: t('backend.search.label') });
   await expect(events).toHaveValue('');
   await page.getByRole('link', { name: t('place.heading'), exact: true }).click();
-  await expect(field(page)).toHaveValue('gartenweg');
+  await expect(field(page)).toHaveValue('musterstraße 30');
   await expect(names(page)).toHaveText(['Gemeinschaftsgarten']);
 
   await page.getByRole('button', { name: t('search.clear') }).click();
@@ -54,7 +54,7 @@ test('on a phone closing the search field shows all places again', async ({ page
   await page.goto('/#orte');
   const lens = page.getByRole('button', { name: t('backend.search.open') });
   await lens.click();
-  await field(page).fill('gartenweg');
+  await field(page).fill('musterstraße 30');
   await expect(names(page)).toHaveCount(1);
   await lens.click();
   await expect(field(page)).toBeHidden();

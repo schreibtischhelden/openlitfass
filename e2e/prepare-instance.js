@@ -41,7 +41,7 @@ const square = ['M4 4h16v16h-16z'];
 const places = {
   types: [{ name: 'Platz', icon: square }, { name: 'Garten', icon: square }],
   places: [
-    { id: 'marktplatz', name: 'Marktplatz', type: 'Platz', address: 'Marktplatz, 99999 Musterstadt', lat: 51.16, lon: 10.45, hours: '10:00-18:00' },
+    { id: 'marktplatz', name: 'Marktplatz', type: 'Platz', address: 'Musterstraße 40, 99999 Musterstadt', lat: 51.16, lon: 10.45, hours: '10:00-18:00' },
     { id: 'alte-linde', name: 'Alte Linde', type: 'Platz', lat: 51.17, lon: 10.52 },
     { id: 'gemeinschaftsgarten', name: 'Gemeinschaftsgarten', type: 'Garten', address: 'Musterstraße 30, 99999 Musterstadt', hours: 'off' },
   ],

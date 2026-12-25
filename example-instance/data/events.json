@@ -26,7 +26,7 @@
       "date": "2026-11-21",
       "startTime": "10:00",
       "endTime": "16:00",
-      "location": { "name": "Marktplatz", "address": "Marktplatz, 99999 Musterstadt" },
+      "location": { "name": "Marktplatz", "address": "Musterstraße 40, 99999 Musterstadt" },
       "price": { "free": true, "amount": null },
       "organizer": "Nachbarschaftsinitiative",
       "url": "https://api.musterstadt.example/flohmarkt",
