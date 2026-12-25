@@ -84,6 +84,18 @@ test.describe('with near-duplicates', () => {
     await expect(list(page)).toBeHidden();
     await expect(cardHeading(page, 'Kaffeeklatsch')).toBeVisible();
   });
+
+  test('a search for one title stays as it was after a visit to the places', async ({ page }) => {
+    await group(page, KINDS[2]).getByRole('option', { name: EVENTS.market }).click();
+    const hits = t('search.hitsTitle', { count: 3, query: EVENTS.market });
+    await expect(heading(page)).toHaveText(hits);
+
+    await page.getByRole('link', { name: t('place.heading'), exact: true }).click();
+    await expect(page.getByRole('combobox', { name: t('search.placesLabel') })).toHaveValue('');
+    await page.getByRole('link', { name: t('list.heading'), exact: true }).click();
+    await expect(heading(page)).toHaveText(hits);
+    await expect(field(page)).toHaveValue(EVENTS.market);
+  });
 });
 
 test('a search names its term, the number of hits and the days', async ({ page }) => {

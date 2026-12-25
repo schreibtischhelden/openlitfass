@@ -61,5 +61,7 @@ export const EVENTS = {
   festival: 'Sommerfest im Park',
 };
 
-export const card = (page, title) => page.getByRole('link', { name: title });
+// Only the cards of the app: until it has started, the page shows prerendered
+// ones that lead to the static pages.
+export const card = (page, title) => page.getByRole('link', { name: title }).and(page.locator('[href^="#"]'));
 export const cardHeading = (page, title) => page.getByRole('heading', { level: 3, name: title });

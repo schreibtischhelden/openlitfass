@@ -19,7 +19,7 @@ test('each view has its title, and the focus moves to its heading', async ({ pag
   await expect(page.locator('body')).toBeFocused();
 
   const views = [
-    { link: t('place.heading'), heading: t('place.heading'), title: `${t('place.heading')} – ${SITE}` },
+    { link: t('place.heading'), heading: `${t('place.heading')} (3)`, title: `${t('place.heading')} – ${SITE}` },
     { link: new RegExp(t('list.savedHeading')), heading: t('list.savedHeading'), title: `${t('list.savedHeading')} – ${SITE}` },
     { link: t('about.label'), heading: SITE, title: `${t('about.label')} – ${SITE}` },
     { link: t('list.heading'), heading: /^\p{L}+: .*\d/u, title: start },

@@ -1,5 +1,6 @@
 /* openLitfass – changing the filters, the search and the period
    Everything that changes what the list shows, and the controls for it. */
+import { t } from "./i18n.js";
 import { isCommand } from "./lib/commands.js";
 import { DEFAULT_DAYS, MAX_DAYS, periodStart, stepDay } from "./lib/dates.js";
 import { toggleCategory } from "./lib/filter.js";
@@ -15,6 +16,7 @@ import { Near } from "./ui/near.js";
 import { Suggest } from "./ui/suggest.js";
 import { syncToolbar } from "./ui/toolbar.js";
 import { listStart, redrawList, refreshList, renderList } from "./views/list.js";
+import { choosePlaceType, drawPlaces, refreshPlaces } from "./views/places.js";
 
 /** @typedef {import("./lib/filter.js").Attribute} Attribute */
 
@@ -23,6 +25,7 @@ import { listStart, redrawList, refreshList, renderList } from "./views/list.js"
 // (about 240 ms).
 const SEARCH_DELAY_MS = 300;
 const searchRedraw = debounce(() => {
+  if (state.view === "places") { drawPlaces(); return; }
   syncToolbar();
   showList();
 }, SEARCH_DELAY_MS);
@@ -38,8 +41,9 @@ export function showList() {
   if (isListView()) renderList();
 }
 
-/** Brings the time status of the list up to date, if it is the current view. */
+/** Brings the time status of the list or of the places up to date, if one is the current view. */
 export function refreshShownList() {
+  if (state.view === "places") refreshPlaces();
   if (isListView() && !searchRedraw.pending()) refreshList();
 }
 
@@ -88,7 +92,10 @@ function applyFilters({ scroll = true } = {}) {
   });
 }
 
-const near = new Near(() => applyFilters({ scroll: false }));
+const near = new Near(() => {
+  applyFilters({ scroll: false });
+  if (state.view === "places") drawPlaces();
+});
 
 /**
  * Chooses a period and writes it to the address, so that it can be shared,
@@ -127,22 +134,53 @@ export function canStepRange(dir) {
 /** @param {1 | -1} dir */
 export function stepRange(dir) { setRange(state.period, stepDay(state.period, currentRange(), dir, state.days)); }
 
+// The field searches the events, or the places on their pages. Each keeps its
+// own text; the labels for the events are those of index.html.
+const typed = { events: "", places: "" };
+const eventsLabels = { placeholder: "", name: "" };
+let searched = /** @type {keyof typeof typed} */ ("events");
+
+// A command is no search text: while it is typed, nothing is searched for.
+/** @param {import("./lib/search.js").SearchField} [field] Of the events. */
+function takeSearch(field = "") {
+  const text = el.searchInput.value;
+  const query = isCommand(text) ? "" : text.trim();
+  typed[searched] = text;
+  if (searched === "places") state.placeSearch = query;
+  else Object.assign(state, { search: query, searchField: field });
+  el.searchClear.hidden = !text.trim();
+}
+
 /**
  * @param {string} text
  * @param {import("./lib/search.js").SearchField} [field]
  */
-function setSearch(text, field = "") {
+function setSearch(text, field) {
   el.searchInput.value = text;
   takeSearch(field);
 }
 
-// A command is no search text; without one the list shows its filters again.
-/** @param {import("./lib/search.js").SearchField} [field] */
-function takeSearch(field = "") {
-  const text = el.searchInput.value.trim();
-  state.search = isCommand(text) ? "" : text;
-  state.searchField = field;
-  el.searchClear.hidden = !text;
+/** Turns the search field to what the current view shows. */
+export function syncSearchTarget() {
+  const next = state.view === "places" || state.view === "place" ? "places" : "events";
+  if (next === searched) return;
+  searched = next;
+  const isPlaces = searched === "places";
+  el.searchInput.placeholder = isPlaces ? t("search.placesPlaceholder") : eventsLabels.placeholder;
+  el.searchInput.setAttribute("aria-label", isPlaces ? t("search.placesLabel") : eventsLabels.name);
+  setSearch(typed[searched], state.searchField);
+}
+
+/** Empties the search for events and that for places. */
+function clearSearches() {
+  Object.assign(typed, { events: "", places: "" });
+  Object.assign(state, { search: "", searchField: "", placeSearch: "" });
+  setSearch("");
+}
+
+function redrawSearch() {
+  searchRedraw.schedule();
+  searchRedraw.flush();
 }
 
 /** @param {string | undefined} group data-clear of the button. */
@@ -168,7 +206,11 @@ function toggleSearch() {
   const isOpen = el.searchBar.classList.toggle("is-open");
   el.searchToggle.setAttribute("aria-expanded", String(isOpen));
   if (isOpen) el.searchInput.focus();
-  else if (el.searchInput.value) clearGroup("search");
+  else if (typed.events || typed.places) {
+    // Both: without the field nobody sees what the other view is searched for.
+    clearSearches();
+    redrawSearch();
+  }
 }
 
 // Typing in another view leads to the list; a suggestion can also be picked
@@ -205,7 +247,7 @@ const SECTION_HASHES = { places: "#orte", saved: "#gemerkt", about: "#ueber", se
 
 /** @param {string} hash */
 function openSection(hash) {
-  setSearch("");
+  clearSearches();
   // Again the same address, e.g. to get back up to the settings.
   if (location.hash === hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
   else location.hash = hash;
@@ -215,7 +257,7 @@ function openSection(hash) {
 // unless it names one, as with a suggested category.
 /** @param {import("./lib/commands.js").Filters} filters */
 function openEvents({ radius, categories, attributes, period }) {
-  setSearch("");
+  clearSearches();
   state.categoriesOn = chosenCategories(categories);
   state.attrsOn = new Set(attributes);
   const { origin } = state.near;
@@ -242,7 +284,10 @@ function bindSearch() {
     }
   };
   const suggestions = new Suggest(el.searchInput, $("searchSuggest"), {
-    source: (text) => (isCommand(text) ? commandSuggestions(text, commandTargets) : eventSuggestions(text, suggestionTargets)),
+    source: (text) => {
+      if (isCommand(text)) return commandSuggestions(text, commandTargets);
+      return searched === "events" ? eventSuggestions(text, suggestionTargets) : [];
+    },
     hint: $("searchHint"),
     onSubmit: () => searchRedraw.flush(),
     onEnter: (text) => (isCommand(text) ? runCommand(text, commandTargets) : [])
@@ -252,15 +297,22 @@ function bindSearch() {
   setSearch(el.searchInput.value);
   suggestions.update();
   el.searchInput.addEventListener("input", () => {
-    const before = state.search;
+    const wasSearched = searched === "places" ? state.placeSearch : state.search;
     takeSearch();
-    if (state.search || before) searchRedraw.schedule();
-    if (!state.search) searchRedraw.flush();
-    if (state.search) openList();
+    const hasCommand = isCommand(el.searchInput.value);
+    if (wasSearched || !hasCommand) searchRedraw.schedule();
+    if (el.searchClear.hidden || hasCommand) searchRedraw.flush(); // no search text any more
+    else if (searched === "places") {
+      if (state.view === "place") location.hash = "orte";
+    } else openList();
     suggestions.update();
   });
   el.searchClear.addEventListener("click", () => {
-    clearGroup("search");
+    if (searched === "events") clearGroup("search");
+    else {
+      setSearch("");
+      redrawSearch();
+    }
     el.searchInput.focus();
   });
 }
@@ -343,11 +395,21 @@ const LIST_BUTTONS = {
   }
 };
 
+/** @param {Event} e */
+function onPlacesClick(e) {
+  const button = /** @type {Element} */ (e.target).closest("button");
+  if (button?.dataset.near) near.toggle(button.dataset.near);
+  if (button?.id !== "placesReset") return;
+  setSearch("");
+  moveLostFocus(() => choosePlaceType(""), () => el.viewPlaces.querySelector("[data-place-type]"));
+}
+
 /** Binds the controls of the filters. */
 export function bindFilters() {
   bindSearch();
   bindToolbar();
   el.filterPanel.addEventListener("click", onPanelClick);
+  el.viewPlaces.addEventListener("click", onPlacesClick);
   el.viewList.addEventListener("click", (e) => {
     const { id } = /** @type {Element} */ (e.target).closest("button") ?? {};
     if (id && Object.hasOwn(LIST_BUTTONS, id)) LIST_BUTTONS[/** @type {keyof typeof LIST_BUTTONS} */ (id)]();

@@ -120,3 +120,17 @@ test('without a position a distance says so', async ({ page, browserName }) => {
   await field(page).press('Enter');
   await expect(page.locator('#toast')).toHaveText(t('near.denied'));
 });
+
+test('a command typed on the places leads to the events', async ({ page }) => {
+  await page.goto('/#orte');
+  const search = page.getByRole('combobox', { name: t('search.placesLabel') });
+  await search.fill('garten');
+  await search.fill('/events category:sport');
+  await expect(options(page).first()).toHaveText(new RegExp(t('command.show')));
+  await search.press('Enter');
+  await expect(chip(page, 'Sport')).toBeVisible();
+  await expect(field(page)).toHaveValue('');
+  // The search of the places is over, too.
+  await page.getByRole('link', { name: t('place.heading'), exact: true }).click();
+  await expect(search).toHaveValue('');
+});
