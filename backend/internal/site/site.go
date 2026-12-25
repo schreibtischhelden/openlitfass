@@ -160,7 +160,7 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	if err := assignPlaces(out, pl, events, l); err != nil {
 		return fmt.Errorf("places: %w", err)
 	}
-	withPlaceGeo(events, pl)
+	withPlaces(events, pl)
 	feeds, err := b.feeds(pl)
 	if err != nil {
 		return fmt.Errorf("calendar feeds: %w", err)
@@ -179,7 +179,7 @@ func Build(inst instance.Instance, webDir, out string, opts settings.SiteOptions
 	if opts.Sitemap {
 		var pages *sitemapPages
 		if opts.StaticPages {
-			pages = &sitemapPages{events: events, placeIDs: placeIDs}
+			pages = &sitemapPages{events: events, months: b.staticMonths(events), placeIDs: placeIDs}
 		}
 		if err := b.sitemap(pages); err != nil {
 			return err
@@ -249,7 +249,7 @@ func (b *builder) languagePages(pl *places.File, feeds *feedIndex, opts settings
 		if err := assignPlaces(b.out, pl, events, logging.OrDiscard(nil)); err != nil {
 			return fmt.Errorf("places: %w", err)
 		}
-		withPlaceGeo(events, pl)
+		withPlaces(events, pl)
 	}
 	var start *startDay
 	if opts.StaticPages {

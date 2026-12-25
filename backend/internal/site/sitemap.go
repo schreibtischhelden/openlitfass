@@ -46,9 +46,10 @@ func (b *builder) sitemap(pages *sitemapPages) error {
 // JavaScript-only variant (e.g. via an XSLT polyfill).
 
 // sitemapPages are the static pages a sitemap lists besides the start
-// page: the event pages and the place pages.
+// page and the overview pages: the event, month and place pages.
 type sitemapPages struct {
 	events   []staticEvent
+	months   []staticMonth
 	placeIDs []string
 }
 
@@ -95,6 +96,11 @@ func writeSitemap(path, siteURL string, langs []siteLanguage, pages *sitemapPage
 		return writeSitemapFile(path, set)
 	}
 	add(today, func(d Dirs) string { return d.Events + "/" })
+	for _, m := range pages.months {
+		if len(m.Events) > 0 {
+			add(today, func(d Dirs) string { return d.Events + "/" + m.Slug + "/" })
+		}
+	}
 	for _, e := range pages.events {
 		add("", func(d Dirs) string { return d.Events + "/" + e.Page })
 	}

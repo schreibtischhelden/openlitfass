@@ -37,6 +37,11 @@ func (c *Catalogue) ShortDate(d time.Time) string {
 	return c.T("backend.date.short", "weekday", c.WeekdayShort(d.Weekday()), "day", d.Day(), "month", int(d.Month()))
 }
 
+// DayShort is a day within its month: "Sa 21.".
+func (c *Catalogue) DayShort(d time.Time) string {
+	return c.T("backend.date.weekdayAndDay", "weekday", c.WeekdayShort(d.Weekday()), "day", d.Day())
+}
+
 // NumericDate is a day in digits: "01.03.2027".
 func (c *Catalogue) NumericDate(d time.Time) string {
 	return c.T("backend.date.numeric", "day", fmt.Sprintf("%02d", d.Day()), "month", fmt.Sprintf("%02d", int(d.Month())), "year", d.Year())

@@ -1,25 +1,32 @@
-{{template "top" .}}{{with .Event}}
+{{/* Same structure as js/views/detail.js. */}}{{template "top" .}}{{with .Event}}
     <article class="view detail">
-      <p class="static-back"><a href="../{{$.Dirs.Events}}/">‹ {{t "backend.list.title"}}</a></p>
-      {{if .Postponed}}<div class="cancelled-notice" role="status"><strong>{{t "event.postponed"}}</strong> {{t "backend.event.postponedNotice"}}</div>{{else if .Cancelled}}<div class="cancelled-notice" role="status"><strong>{{t "event.cancelled"}}</strong> {{t "backend.event.cancelledNotice"}}</div>{{else if .SoldOut}}<p class="soldout-notice" role="status"><span class="soldout-badge">{{t "event.soldOut"}}</span> {{t "event.soldOutNotice"}}</p>{{end}}
-      {{if .Category}}<p class="category-label"{{contentLang}}>{{.Category}}</p>{{end}}
+      <div class="detail__bar"><a class="detail__back" href="{{.Month}}/#{{.Date}}">{{template "icon-back"}} {{$.MonthName}}</a></div>
+      {{if .Cancelled}}<div class="cancelled-notice"><strong>{{if .Postponed}}{{t "event.postponed"}}{{else}}{{t "event.cancelled"}}{{end}}</strong> {{if .Postponed}}{{t "event.postponedNotice"}}{{else}}{{t "event.cancelledNotice"}}{{end}}</div>{{else if .SoldOut}}<p class="soldout-notice"><span class="soldout-badge">{{t "event.soldOut"}}</span> {{t "event.soldOutNotice"}}</p>{{end}}
+      {{template "eventCategory" .}}
       <h1 class="detail__title{{if .Cancelled}} is-cancelled{{end}}"{{contentLang}}>{{.Title}}</h1>
       {{/* Bild von der Quelle: nur mit JavaScript und je nach Einstellung
            (js/ui/image.js); ohne JavaScript wird nichts nachgeladen. */}}
       {{if .Image}}<figure class="event-image" data-src="{{.Image}}" data-alt="{{t "image.alt" "title" .Title}}" hidden></figure>{{end}}
-      <ul class="facts static-facts">
-        <li><strong>{{t "backend.fact.date"}}</strong> <time datetime="{{.Date}}">{{.DateLong}}</time></li>
-        <li><strong>{{t "backend.fact.time"}}</strong> {{.TimeText}}</li>
-        {{if or .Location.Name .Location.Address}}<li><strong>{{t "backend.fact.place"}}</strong> {{inContent .Location.Name}}{{if and .Location.Name .Location.Address}}, {{end}}{{inContent .Location.Address}}{{if .MapURL}} · <a href="{{.MapURL}}" target="_blank" rel="noopener">{{t "place.openMap"}}{{template "ext"}}</a>{{end}}</li>{{end}}
-        {{if .PriceText}}<li><strong>{{t "backend.fact.price"}}</strong> {{.PriceText}}</li>{{end}}
-        {{if .Organizer}}<li><strong>{{t "backend.fact.organiser"}}</strong> {{inContent .Organizer}}</li>{{end}}
-      </ul>
-      {{if and .Lat .Lon}}<div class="map-snippet" data-lat="{{.Lat}}" data-lon="{{.Lon}}" data-label="{{or .Location.Name .Location.Address}}" hidden></div>{{end}}
+      <dl class="fact-list">
+        <div><dt>{{template "icon-clock"}}{{t "fact.when"}}</dt><dd><time datetime="{{.Date}}">{{.DateLong}}</time><span class="fact-line">{{.TimeText}}</span></dd></div>
+        {{if or .PlaceName .Address}}<div><dt>{{template "icon-pin"}}{{t "fact.place"}}</dt><dd>{{if .PlacePage}}<a href="{{$.Root}}{{$.Dirs.Places}}/{{.PlacePage}}"{{contentLang}}>{{.PlaceName}}</a>{{else}}{{inContent .PlaceName}}{{end}}{{with .Address}}<span class="fact-line"{{contentLang}}>{{.}}</span>{{end}}{{/*
+          The map below needs JavaScript. */}}{{with .MapURL}}<noscript><span class="fact-line"><a href="{{.}}" target="_blank" rel="noopener">{{t "place.openMap"}}{{template "ext"}}</a></span></noscript>{{end}}</dd></div>{{end}}
+        {{with .PriceText}}<div><dt>{{template "icon-coin"}}{{t "fact.price"}}</dt><dd>{{.}}</dd></div>{{end}}
+        <div><dt>{{template "icon-ticket"}}{{t "fact.registration"}}</dt><dd>{{if .TicketRequired}}{{if .RegistrationRequired}}{{t "fact.registrationNeeded"}} · {{end}}{{t "attribute.ticket"}}{{else if .RegistrationRequired}}{{t "fact.registrationNeeded"}}{{else}}{{t "fact.registrationNotNeeded"}}{{end}}</dd></div>
+        {{if .FamilyFriendly}}<div><dt>{{template "icon-family"}}{{t "fact.suitableFor"}}</dt><dd>{{t "attribute.family"}}</dd></div>{{end}}
+        {{with .OtherOrganiser}}<div><dt>{{template "icon-users"}}{{t "fact.organiser"}}</dt><dd>{{inContent .}}</dd></div>{{end}}
+      </dl>
+      {{if and .Lat .Lon}}<div class="map-snippet" data-lat="{{.Lat}}" data-lon="{{.Lon}}" data-label="{{or .PlaceName .Address}}" hidden></div>{{end}}
       {{if .Description}}<p class="detail__desc"{{contentLang}}>{{.Description}}</p>{{end}}
       <div class="btn-row">
-        <a class="btn" href="../#{{.ID}}">{{t "backend.event.openInCalendar"}}</a>
-        <button type="button" class="btn" id="staticShare" hidden>{{t "event.share"}}</button>
-        {{if .URL}}<a class="btn btn--primary" href="{{.URL}}" target="_blank" rel="noopener">{{t "event.toOrganiser"}}{{template "ext"}}</a>{{end}}
+        <a class="btn" href="{{$.Assets}}{{.ICS}}" download="{{.ID}}.ics">{{template "icon-calendarPlus"}} {{t "event.addToCalendar"}}</a>
+        <button type="button" class="btn" id="staticShare" hidden>{{template "icon-share"}} {{t "event.share"}}</button>
       </div>
+      {{if $.EventLink}}<div class="btn-row"><a class="btn btn--primary" href="{{$.EventLink}}" target="_blank" rel="noopener">{{t "event.toOrganiser"}}{{template "ext"}}</a></div>{{end}}
+      <div class="btn-row needs-script">
+        <a class="btn" href="{{$.Root}}#{{.ID}}">{{t "backend.event.openInCalendar"}}</a>
+        <a class="btn" href="{{$.Root}}#tag/{{.Date}}">{{t "backend.event.sameDay"}}</a>
+      </div>
+      <p class="detail__source">{{with $.EventSources}}{{if gt (len .) 1}}{{t "event.sources"}}{{else}}{{t "event.source"}}{{end}}: {{range $i, $s := .}}{{if $i}}, {{end}}{{if $s.IsInbox}}{{t "event.enteredByHand"}}{{else}}{{inContent $s.Label}}{{end}}{{end}} · {{end}}{{t "backend.updated" "time" $.Generated}}</p>
     </article>
 {{end}}{{template "bottom" .}}

@@ -55,7 +55,7 @@ func TestPriceTextAndOffers(t *testing.T) {
 		wantOffer string // JSON of ld["offers"], "" = none
 	}{
 		{"unknown", model.Price{}, false, "", ""},
-		{"free", model.Price{Free: true}, false, "kostenlos", ""},
+		{"free", model.Price{Free: true}, false, "Kostenlos", ""},
 		{"amount", model.Price{Amount: f(12)}, false, "12 €", `{"@type":"Offer","price":12,"priceCurrency":"EUR","url":"https://x.example/e"}`},
 		{"advance", model.Price{Advance: f(11.34)}, false, "VVK 11,34 €", `{"@type":"Offer","name":"Vorverkauf","price":11.34,"priceCurrency":"EUR","url":"https://x.example/e"}`},
 		{"door", model.Price{Door: f(15)}, false, "AK 15 €", `{"@type":"Offer","name":"Abendkasse","price":15,"priceCurrency":"EUR","url":"https://x.example/e"}`},

@@ -86,7 +86,7 @@ func TestBuildStaticPages(t *testing.T) {
 	}
 
 	list := readFile(t, filepath.Join(out, enEvents, "index.html"))
-	if !strings.Contains(list, `href="lesung-abc123.html"`) || strings.Contains(list, "Vorbei") || strings.Contains(list, "Böse") {
+	if !strings.Contains(list, `href="../events/lesung-abc123.html"`) || strings.Contains(list, "Vorbei") || strings.Contains(list, "Böse") {
 		t.Errorf("list page has wrong events:\n%s", list)
 	}
 	for _, name := range []string{"alt-1.html", "boese.html"} {

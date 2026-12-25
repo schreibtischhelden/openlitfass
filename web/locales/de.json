@@ -292,34 +292,32 @@
   "backend.start.more.other": "Alle weiteren {count} Termine",
 
   "backend.nav.label": "Ansicht",
-  "backend.nav.calendar": "Zum Kalender",
 
   "backend.eventCount.one": "{count} Termine",
   "backend.eventCount.other": "{count} Termine",
 
-  "backend.eventCountMore": "{count}+ Termine",
   "backend.updated": "Stand {time}",
 
-  "backend.list.title": "Alle Termine",
+  "backend.list.week": "Termine der nächsten sieben Tage",
+  "backend.list.weekShort": "Nächste sieben Tage",
+  "backend.list.weekEmpty": "In den nächsten sieben Tagen gibt es keine Termine.",
+  "backend.list.month": "Termine im {month}",
+  "backend.list.monthEmpty": "Für diesen Monat sind keine Termine eingetragen.",
+  "backend.list.nextEvents": "Nächste Termine: {month}",
+  "backend.list.steps": "Voriger und nächster Monat",
+  "backend.list.previousMonth": "Voriger Monat",
+  "backend.list.nextMonth": "Nächster Monat",
+  "backend.list.days": "Tage mit Terminen",
+  "backend.list.months": "Termine nach Monaten",
   "backend.list.interactive": "Zum interaktiven Kalender",
   "backend.list.empty": "Zurzeit sind keine Termine eingetragen.",
 
-  "backend.event.cancelledNotice": "Dieser Termin findet nicht statt.",
-  "backend.event.postponedNotice": "Dieser Termin findet nicht an diesem Tag statt.",
   "backend.event.cancelledTitle": "Abgesagt: {title}",
   "backend.event.postponedTitle": "Verschoben: {title}",
   "backend.event.soldOutTitle": "Ausverkauft: {title}",
   "backend.event.soldOutNote": "Ausverkauft.",
   "backend.event.openInCalendar": "Im Kalender ansehen",
-
-  "backend.fact.date": "Datum:",
-  "backend.fact.time": "Zeit:",
-  "backend.fact.place": "Ort:",
-  "backend.fact.price": "Eintritt:",
-  "backend.fact.organiser": "Veranstalter:",
-  "backend.fact.address": "Adresse:",
-  "backend.fact.hours": "Öffnungszeiten:",
-  "backend.fact.season": "Saison:",
+  "backend.event.sameDay": "Alle Termine an diesem Tag",
 
   "backend.places.interactive": "Im interaktiven Kalender",
   "backend.places.description": "Sehenswürdigkeiten, Parks, Spielstätten und Treffpunkte",
@@ -329,7 +327,6 @@
   "backend.number.decimal": ",",
 
   "backend.price.euro": "{amount} €",
-  "backend.price.free": "kostenlos",
 
   "backend.offer.advance": "Vorverkauf",
   "backend.offer.door": "Abendkasse",
@@ -341,6 +338,8 @@
 
   "backend.date.long": "{weekday}, {day}. {month} {year}",
   "backend.date.short": "{weekday} {day}.{month}.",
+  "backend.date.weekdayAndDay": "{weekday} {day}.",
+  "backend.date.monthAndYear": "{month} {year}",
   "backend.date.numeric": "{day}.{month}.{year}",
   "backend.date.andTime": "{date}, {time}",
   "backend.date.dayAndMonth": "{day}. {month}",

@@ -1,0 +1,5 @@
+{
+  "events": [
+    { "id": "spaeter-1", "title": "Später", "date": "2030-08-02", "location": { "name": "" }, "price": { "free": false, "amount": null } }
+  ]
+}

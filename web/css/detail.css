@@ -18,7 +18,7 @@
 .detail__actions, .detail__paging { display: flex; align-items: center; gap: var(--space-1); }
 .detail__nav { color: var(--color-primary-text); }
 .detail__nav:disabled { color: var(--color-text-muted); opacity: 0.4; cursor: default; background: transparent; }
-.detail__back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-min); padding: var(--space-2) var(--space-2) var(--space-2) 0; border: none; background: none; color: var(--color-primary-text); font-weight: 600; cursor: pointer; }
+.detail__back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-min); padding: var(--space-2) var(--space-2) var(--space-2) 0; border: none; background: none; color: var(--color-primary-text); font-weight: 600; text-decoration: none; cursor: pointer; }
 .detail__back svg { width: 20px; height: 20px; }
 .star-btn { color: var(--color-text-muted); border: 1px solid var(--color-border); background: var(--color-surface); }
 .star-btn.is-active { color: var(--color-accent); border-color: var(--color-accent); }
@@ -72,8 +72,6 @@
 .ext-icon svg { width: 0.9em; height: 0.9em; vertical-align: -0.1em; }
 .btn .ext-icon svg { width: 18px; height: 18px; vertical-align: -3px; }
 .detail__desc a { overflow-wrap: anywhere; }
-/* Static event and place pages: one fact per line. */
-.static-facts li { display: block; }
 /* ---------- Places (data/places.json) ----------
    Place page like the event details; the list is in views.css. */
 .place-card { height: 100%; }
