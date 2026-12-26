@@ -4,6 +4,12 @@
   "shortName": "Termine",
   "title": "Musterstadt-Termine – Veranstaltungen in Musterstadt",
   "description": "Der Event-Kalender für Musterstadt.",
+  "translations": {
+    "en": {
+      "title": "Musterstadt-Termine – events in Musterstadt",
+      "description": "The event calendar for Musterstadt."
+    }
+  },
   "about": "Musterstadt-Termine sammelt Veranstaltungen aus Musterstadt an einem Ort: Märkte, Konzerte, Lesungen, Sport und alles, was die Nachbarschaft auf die Beine stellt.\n\nDie Termine kommen automatisch von den Websites der Veranstalter und werden mehrmals täglich aktualisiert. Für die Richtigkeit sind die jeweiligen Veranstalter verantwortlich.",
   "baseUrl": "https://termine.musterstadt.example",
   "timezone": "Europe/Berlin",

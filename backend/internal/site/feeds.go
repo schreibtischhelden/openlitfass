@@ -134,7 +134,7 @@ func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
 		stamp = b.clk.Now()
 	}
 
-	c := b.inst.Config
+	c := b.inst.Config.In(b.lang.Tag)
 	base := ics.Calendar{
 		Description: c.Description,
 		Host:        feedHost(c.BaseURL),

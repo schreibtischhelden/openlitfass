@@ -1,6 +1,7 @@
 package instance
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"openlitfass/backend/internal/langtag"
 	"openlitfass/backend/internal/model"
 	"openlitfass/backend/internal/strictjson"
 )
@@ -25,6 +27,10 @@ type Config struct {
 	Title string `json:"title,omitempty"`
 	// Description is the HTML meta description.
 	Description string `json:"description,omitempty"`
+	// Translations are Title and Description in further languages, by
+	// language ("en"). A language without an entry, or a field without a
+	// text, has the plain one above (see In).
+	Translations map[string]Translation `json:"translations,omitempty"`
 	// BaseURL is the public URL of the site, e.g. "https://termine.musterstadt.example".
 	// Used as fallback link for events without their own URL. Optional.
 	BaseURL string `json:"baseUrl,omitempty"`
@@ -209,6 +215,31 @@ type Config struct {
 	ShowVersion bool `json:"showVersion,omitempty"`
 }
 
+// Translation holds the texts of the instance in one language.
+type Translation struct {
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+// In returns c with Title and Description of the language of tag.
+func (c Config) In(tag string) Config {
+	t := c.Translations[langtag.Base(tag)]
+	c.Title = cmp.Or(t.Title, c.Title)
+	c.Description = cmp.Or(t.Description, c.Description)
+	return c
+}
+
+// checkTranslations checks that the languages of "translations" are primary
+// subtags, as In looks them up.
+func (c Config) checkTranslations() error {
+	for lang := range c.Translations {
+		if _, err := langtag.Parse(lang); err != nil || lang != langtag.Base(lang) {
+			return fmt.Errorf(`translations: want a language such as "en", got %q`, lang)
+		}
+	}
+	return nil
+}
+
 // DefaultFetchTimeout is the time limit of a fetch run when neither
 // OL_FETCH_TIMEOUT nor fetchTimeoutMinutes is set.
 const DefaultFetchTimeout = 5 * time.Minute
@@ -259,6 +290,9 @@ func Load(dir string) (Instance, error) {
 		return Instance{}, fmt.Errorf(`%s: "timezone": %w`, path, err)
 	}
 	if err := c.checkMap(); err != nil {
+		return Instance{}, fmt.Errorf("%s: %w", path, err)
+	}
+	if err := c.checkTranslations(); err != nil {
 		return Instance{}, fmt.Errorf("%s: %w", path, err)
 	}
 	if c.Title == "" {

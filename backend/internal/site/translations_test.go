@@ -161,3 +161,30 @@ func TestBuildWritesFeedsForALanguageWithTranslatedEvents(t *testing.T) {
 	requireContains(t, out, "data/site.json", `"all": "feeds/all.ics"`)
 	requireMissing(t, out, "en/kalender")
 }
+
+func TestBuildTakesTitleAndDescriptionOfTheLanguageOfThePage(t *testing.T) {
+	// Arrange
+	instDir, out := t.TempDir(), filepath.Join(t.TempDir(), "out")
+	writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","title":"Events im Kiez",
+	  "description":"Was im Kiez los ist.","translations":{"en":{"title":"Events around here","description":"What is on around here."}}}`)
+	writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[]}`)
+	inst, err := instance.Load(instDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := settings.SiteOptions{Language: "de", Languages: []string{"en"}}
+
+	// Act
+	err = Build(t.Context(), inst, coreWeb, out, opts, time.Now, nil)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireContains(t, out, "events/index.html", "<title>Events im Kiez</title>", `content="Was im Kiez los ist."`)
+	requireContains(t, out, "en/events/index.html", "<title>Events around here</title>", `content="What is on around here."`,
+		`property="og:title" content="Events around here"`)
+	requireContains(t, out, "en/index.html", "<title>Events around here</title>", `content="What is on around here."`)
+	requireContains(t, out, "manifest.webmanifest", `"name": "Events im Kiez"`, `"description": "Was im Kiez los ist."`)
+	requireContains(t, out, "en/manifest.webmanifest", `"name": "Events around here"`, `"description": "What is on around here."`)
+}

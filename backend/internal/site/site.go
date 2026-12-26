@@ -482,7 +482,7 @@ func (b *builder) appPages(events []staticEvent, pl *places.File, opts settings.
 	if err != nil {
 		return err
 	}
-	c := b.inst.Config
+	c := b.inst.Config.In(b.lang.Tag)
 	r := b.renderer()
 	for _, view := range views {
 		path := view + "/"
@@ -564,7 +564,7 @@ const manifestFile = "manifest.webmanifest"
 // instance ships them in site/ (recommended - some platforms ignore SVG
 // icons when installing).
 func (b *builder) manifest() map[string]any {
-	c := b.inst.Config
+	c := b.inst.Config.In(b.lang.Tag)
 	root := strings.Repeat("../", strings.Count(b.lang.Prefix, "/")) // from the directory of the language
 	icons := []manifestIcon{{Src: root + FaviconFile, Sizes: "any", Type: "image/svg+xml"}}
 	for _, size := range []string{"192", "512"} {

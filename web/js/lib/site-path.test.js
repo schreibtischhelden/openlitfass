@@ -1,7 +1,7 @@
 // Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { siteUnderRoot, underRoot } from "./site-path.js";
+import { siteInLanguage, siteUnderRoot, underRoot } from "./site-path.js";
 
 test("a relative path is seen from the root, anything else stays", () => {
   assert.equal(underRoot("impressum.html", "../"), "../impressum.html");
@@ -46,4 +46,17 @@ test("a language with feeds of its own has them in its directory", () => {
   assert.equal(seen.imprintUrl, "../../impressum.html");
   assert.equal(seen.feeds?.all, "../../en/feeds/all.ics");
   assert.equal(seen.feeds?.events, "../../en/feeds/event/");
+});
+
+test("title and description follow the language, else stay as they are", () => {
+  // Arrange
+  const site = { title: "Kiez", description: "Events", translations: { de: { description: "Termine" } } };
+
+  // Act
+  const german = siteInLanguage(site, "de-AT");
+
+  // Assert
+  assert.equal(german.title, "Kiez");
+  assert.equal(german.description, "Termine");
+  assert.equal(siteInLanguage(site, "en"), site);
 });

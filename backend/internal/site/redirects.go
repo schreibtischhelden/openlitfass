@@ -161,7 +161,8 @@ func (b *builder) startPages() error {
 
 // startPageAt writes a page that leads to one of langs, the first by default.
 func (b *builder) startPageAt(file string, langs []siteLanguage) error {
-	c, def := b.inst.Config, langs[0]
+	def := langs[0]
+	c := b.inst.Config.In(def.Tag)
 	root := strings.Repeat("../", strings.Count(file, "/"))
 	versions := make([]string, 0, len(langs))
 	links := make([]version, 0, len(langs))
