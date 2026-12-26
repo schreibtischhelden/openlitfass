@@ -31,8 +31,8 @@ type builder struct {
 	l      *slog.Logger
 	langs  []siteLanguage // every language of the site, the default first
 	lang   siteLanguage   // the one this builder writes
-	// feedsPrefix is the directory above the feeds the pages link: that of the
-	// language with feeds of its own, "" for the common ones.
+	// feedsPrefix is the directory above the feeds the pages link: that of a
+	// further language, "" for the default one.
 	feedsPrefix string
 	// content is the language of the texts of the instance and of the events
 	// that name none.

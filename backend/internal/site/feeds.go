@@ -27,9 +27,10 @@ import (
 //	feeds/place/<place-id>.ics  one per place in places.json
 //	feeds/event/<id>.ics        a single event
 //
-// A further language has the same files below its directory (en/feeds/...),
-// with its own texts, when events have texts in it (languageFeeds). Without
-// them its pages link the feeds above.
+// Every further language has the same files below its directory (en/feeds/...),
+// with the translated texts where events have them and the original ones else.
+// They are always written, also with nothing translated: a subscription to
+// them must not start to fail when the last translated event is over.
 //
 // Every category and place gets a feed, an empty one too, so a subscribed
 // feed does not turn into an error while nothing is on. data/site.json
@@ -58,20 +59,12 @@ type feedIndex struct {
 	Events     string            `json:"events"`               // directory, + <event-id>.ics
 }
 
-// languageFeeds writes the feeds of every further language that has translated
-// events and returns them by language.
+// languageFeeds writes the feeds of every further language and returns them
+// by language.
 func (b *builder) languageFeeds(pl *places.File) (map[string]*feedIndex, error) {
 	all := map[string]*feedIndex{}
 	for _, lang := range b.langs[1:] {
-		lb := b.in(lang)
-		translated, err := lb.hasTranslatedEvents()
-		if err != nil {
-			return nil, err
-		}
-		if !translated {
-			continue
-		}
-		idx, err := lb.feeds(pl)
+		idx, err := b.in(lang).feeds(pl)
 		if err != nil {
 			return nil, fmt.Errorf("language %s: %w", lang.Code, err)
 		}
@@ -80,19 +73,6 @@ func (b *builder) languageFeeds(pl *places.File) (map[string]*feedIndex, error) 
 		}
 	}
 	return all, nil
-}
-
-// hasTranslatedEvents reports whether an event has a text in the language of b.
-func (b *builder) hasTranslatedEvents() (bool, error) {
-	events, err := writer.LoadPrevious(b.inst.EventsOutput())
-	if err != nil {
-		return false, fmt.Errorf("load events: %w", err)
-	}
-	texts, err := writer.ReadTranslations(b.inst.DataDir(), b.lang.Code)
-	if err != nil {
-		return false, err
-	}
-	return len(b.otherTexts(events, b.lang.Code, texts.Events)) > 0, nil
 }
 
 // feeds writes the calendar files of the language of b into out. It reads the

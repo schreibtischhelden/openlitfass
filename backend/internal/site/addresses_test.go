@@ -78,16 +78,20 @@ func TestBuildWritesFurtherLanguagesBelowTheirDirectory(t *testing.T) {
 	requireContains(t, out, "events/index.html", `<html lang="de" data-root="../">`, `href="../css/style.css"`,
 		`href="https://musterstadt.test/events/"`, `href="lesung-1.html"`, `href="2030-06/"`,
 		`href="../en/events/" hreflang="en" lang="en">English</a>`)
-	requireContains(t, out, "en/events/index.html", `<html lang="en" data-root="../../" data-content-lang="de">`,
+	requireContains(t, out, "en/events/index.html", `<html lang="en" data-root="../../" data-content-lang="de" data-feeds="en/">`,
 		`href="https://musterstadt.test/en/events/"`, `href="../../events/" hreflang="de" lang="de">Deutsch</a>`)
 	requireContains(t, out, "en/events/lesung-1.html", `href="https://musterstadt.test/en/events/lesung-1.html"`,
 		`href="../events/"`, `href="../../css/style.css"`, `href="../../impressum.html"`,
 		`href="../../events/lesung-1.html" hreflang="de"`)
 	requireContains(t, out, "en/places/hof.html", "Mon", `href="../events/lesung-1.html"`)
-	requireContains(t, out, "en/embed.html", `href="../css/embed.css"`, `href="../feeds/all.ics"`)
+	requireContains(t, out, "en/embed.html", `href="../css/embed.css"`, `href="../en/feeds/all.ics"`)
 	requireContains(t, out, "en/events/lesung-0.html", "url=lesung-1.html")
 	requireContains(t, out, "data/places.json", `"hoursViews"`, "Mon")
-	requireMissing(t, out, "en/data", "en/feeds", "en/kalender")
+	// Nothing is translated: the feeds of the language are there all the same,
+	// with the original texts.
+	requireContains(t, out, "en/feeds/all.ics", "SUMMARY:Lesung")
+	requireContains(t, out, "en/feeds/place/hof.ics", "SUMMARY:Lesung")
+	requireMissing(t, out, "en/data", "en/kalender")
 }
 
 func TestBuildWritesAPageForEveryView(t *testing.T) {
