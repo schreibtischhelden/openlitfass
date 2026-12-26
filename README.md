@@ -42,7 +42,7 @@ reminder at start-up when it listens on a non-loopback address.
 ## Documentation
 
 The documentation is at **<https://docs.openlitfass.org>**; its source is in
-[schreibtischhelden/openlitfass-docs](https://github.com/schreibtischhelden/openlitfass-docs).
+[openlitfass/openlitfass-docs](https://github.com/openlitfass/openlitfass-docs).
 
 - [Setup](https://docs.openlitfass.org/?page=setup): create an instance, run
   it with Docker or GitHub Actions
