@@ -29,6 +29,9 @@
 #
 #   scripts/check.sh workflows  actionlint and zizmor on the workflows, tests
 #                               of scripts/release-guard.sh
+#   scripts/check.sh containerfiles  hadolint (.hadolint.yaml) and the Docker
+#                               build checks on the Containerfile and the
+#                               Dockerfiles
 #   scripts/check.sh image      build the image, try its health check and
 #                               licence files, scan it and the Containerfile
 #                               with Trivy
@@ -81,7 +84,7 @@
 # workflows and image also write SARIF reports there for code scanning.
 set -eu
 
-# Tool versions. The golang, golangci-lint, actionlint, zizmor, Trivy, Node and
+# Tool versions. The golang, golangci-lint, actionlint, zizmor, Trivy, hadolint, Node and
 # Biome images are pinned by version and digest in scripts/check-tools/Dockerfile,
 # which Dependabot updates. The Go image matches the go line of backend/go.mod
 # (GOTOOLCHAIN=local makes a too old image fail instead of downloading Go).
@@ -116,6 +119,7 @@ zizmor_image=$(tool_image zizmor)
 trivy_image=$(tool_image trivy)
 node_image=$(tool_image node)
 biome_image=$(tool_image biome)
+hadolint_image=$(tool_image hadolint)
 # Debian rather than Alpine: the race detector needs cgo and gcc.
 go_image=$(tool_image golang)
 golangci_lint_image=$(tool_image golangci-lint)
@@ -272,6 +276,21 @@ check_workflows() {
 	fi
 	docker run --rm -v "$host_repo:/src" -w /src "$@" \
 		--min-severity low .github example-instance/.github
+}
+
+# The Containerfile and every Dockerfile in git.
+container_files() {
+	git ls-files | grep -E '(^|/)(Containerfile|Dockerfile)[^/]*$'
+}
+
+check_containerfiles() {
+	# shellcheck disable=SC2046 # word splitting of the file list is wanted
+	docker run --rm -v "$host_repo:/src:ro" -w /src "$hadolint_image" \
+		hadolint --config .hadolint.yaml $(cd "$repo" && container_files)
+	# The build checks read a file without building it.
+	(cd "$repo" && container_files) | while read -r file; do
+		docker build --check -f "$host_repo/$file" "$host_repo"
+	done
 }
 
 # All checkouts share one database volume. flock lets one Trivy use it at a
@@ -494,10 +513,10 @@ fi
 
 for step in "$@"; do
 	case $step in
-	fmt | vet | lint | tidy | verify | test | lint-js | types | js | smoke | vuln | workflows | image | pushed | bench | fuzz | e2e) run "$step" ;;
+	fmt | vet | lint | tidy | verify | test | lint-js | types | js | smoke | vuln | workflows | containerfiles | image | pushed | bench | fuzz | e2e) run "$step" ;;
 	clean) run "$step" ;;
 	*)
-		echo "unknown check: $step (fmt, vet, lint, tidy, verify, test, lint-js, types, js, smoke, vuln, workflows, image, pushed, bench, fuzz, e2e, clean)" >&2
+		echo "unknown check: $step (fmt, vet, lint, tidy, verify, test, lint-js, types, js, smoke, vuln, workflows, containerfiles, image, pushed, bench, fuzz, e2e, clean)" >&2
 		exit 2
 		;;
 	esac

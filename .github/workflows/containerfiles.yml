@@ -1,0 +1,44 @@
+name: Containerfiles
+
+# Lints the Containerfile and the Dockerfiles with hadolint and runs the
+# Docker build checks on them, when one of them or the settings of the check
+# change. security.yml and image.yml build and scan the image itself.
+#
+# Locally: scripts/check.sh containerfiles
+#
+# The paths filter is fine here: this is not a required check on main (a
+# filtered-out workflow never reports, which would block a merge).
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/Containerfile*'
+      - '**/Dockerfile*'
+      - .hadolint.yaml
+      - .github/workflows/containerfiles.yml
+  pull_request:
+    paths:
+      - '**/Containerfile*'
+      - '**/Dockerfile*'
+      - .hadolint.yaml
+      - .github/workflows/containerfiles.yml
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  containerfiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: hadolint and build checks
+        run: scripts/check.sh containerfiles

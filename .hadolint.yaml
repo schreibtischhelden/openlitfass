@@ -1,0 +1,8 @@
+# hadolint settings for scripts/check.sh containerfiles.
+failure-threshold: warning
+# No version pins for OS packages: the base image digest already fixes the
+# package set, and distribution repositories drop old versions, so a pin
+# breaks the rebuild that brings a security fix.
+ignored:
+  - DL3008
+  - DL3018

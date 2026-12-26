@@ -39,7 +39,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
       -X openlitfass/backend/internal/settings.BuildTime=$BUILD_TIME" \
       -o /out/openlitfass ./cmd/openlitfass
 # One binary for all commands: it runs the one it is called as.
-RUN cd /out && for cmd in fetch build-site serve; do ln -s openlitfass "$cmd"; done
+WORKDIR /out
+RUN for cmd in fetch build-site serve; do ln -s openlitfass "$cmd"; done
 
 # Runtime stage. Deliberately alpine, not scratch: `docker run … sh -c`
 # and the HEALTHCHECK need busybox (sh, wget). Nothing else: no git and no
@@ -132,6 +133,8 @@ EXPOSE 8080
 # 127.0.0.1.
 # The start period is long because the first build can take several minutes on
 # slow storage; the first successful check ends it.
+# Shell form on purpose: the address is worked out from a variable.
+# hadolint ignore=DL3025
 HEALTHCHECK --interval=1m --timeout=5s --start-period=10m \
   CMD a="${OL_HEALTH_ADDR-127.0.0.1:8081}"; case $a in :*) a="127.0.0.1$a" ;; 0.0.0.0:*) a="127.0.0.1:${a#*:}" ;; esac; wget -qO- "http://${a:-127.0.0.1:8080}/healthz" >/dev/null || exit 1
 # Unprivileged by default, so a container escape does not get root. The
