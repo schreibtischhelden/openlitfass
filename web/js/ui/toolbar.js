@@ -1,5 +1,5 @@
 /* openLitfass – toolbar of the list
-   [‹] [today] [from – to] [›] … [filter button] [Tag | Wochenende | Zeitraum].
+   [‹] [today] [from – to] [›] … [filter button] [day | weekend | period].
    On narrow windows the dates have a row of their own, the period switch
    another one. */
 import { t } from "../i18n.js";
@@ -31,9 +31,9 @@ function periodChoice(period, label) {
 function periodSwitch() {
   return html`<fieldset class="period" id="periodSwitch"><legend class="sr-only">${t("period.label")}</legend>
     <div class="period-switch">
-      ${periodChoice("tag", html`<span>${t("period.day")}</span>`)}
-      ${periodChoice("wochenende", html`<span>${t("period.weekend")}</span>`)}
-      ${periodChoice("zeitraum", html`<span>${t("period.label")}</span>`)}
+      ${periodChoice("day", html`<span>${t("period.day")}</span>`)}
+      ${periodChoice("weekend", html`<span>${t("period.weekend")}</span>`)}
+      ${periodChoice("period", html`<span>${t("period.label")}</span>`)}
     </div>
   </fieldset>`;
 }
@@ -86,8 +86,8 @@ export function syncToolbar() {
  * @param {string} today
  */
 function syncDates(range, today) {
-  const isDay = state.period === "tag";
-  const isFree = state.period === "zeitraum";
+  const isDay = state.period === "day";
+  const isFree = state.period === "period";
   el.dateBox.classList.toggle("is-day", isDay);
   nameField(el.periodFrom, isDay ? t("period.pickDate") : t("period.from"));
   nameField(el.periodTo, t("period.until"));

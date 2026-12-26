@@ -67,7 +67,7 @@ func TestBuildEmbed(t *testing.T) {
 		`Film &lt;am&gt; Hof`,
 		`data-category="Kino|Kultur" data-place="hof" data-place-name="KINO Hof"`,
 		`data-category="Markt" data-place="" data-place-name="Platz"`,
-		`href="./#film-1" rel="noopener"`,
+		`href="events/#film-1" rel="noopener"`,
 		`<symbol id="i0" viewBox="0 0 24 24"><path d="M2 2"/></symbol>`,
 		`<use href="#i0"/>`,
 		`event-card--cancelled`,
@@ -87,8 +87,8 @@ func TestBuildEmbed(t *testing.T) {
 			t.Errorf("%s missing: %v", f, err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(out, enEvents)); err == nil {
-		t.Errorf("embed alone must not write %s/", enEvents)
+	if _, err := os.Stat(filepath.Join(out, "events", "film-1.html")); err == nil {
+		t.Error("embed alone must not write the pages of the events")
 	}
 }
 
@@ -119,7 +119,7 @@ func TestBuildEmbedWithSitemapListsNoEventPages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); strings.Contains(sm, enEvents+"/") {
+	if sm := readFile(t, filepath.Join(out, "sitemap.xml")); strings.Contains(sm, "film-1") {
 		t.Errorf("sitemap lists static pages that were not built:\n%s", sm)
 	}
 }
@@ -165,7 +165,7 @@ func TestBuildEmbedLaterDays(t *testing.T) {
 		t.Fatal(err)
 	}
 	later := readFile(t, filepath.Join(out, embedLaterFile))
-	if !strings.Contains(later, `href="./#spaeter-1"`) || strings.Contains(later, "#film-1") {
+	if !strings.Contains(later, `href="events/#spaeter-1"`) || strings.Contains(later, "#film-1") {
 		t.Errorf("%s must hold the days after the embed window only", embedLaterFile)
 	}
 	for _, unwanted := range []string{"data-later", CustomScriptFile} {

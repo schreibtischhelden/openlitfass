@@ -105,8 +105,8 @@ func (b *builder) embed(events []staticEvent, feeds *feedIndex) error {
 		return err
 	}
 	until := b.clk.LocalNow().AddDate(0, 0, embedDays).Format("2006-01-02")
-	p := embedPage{Config: b.inst.Config, AppURL: "./", TimeZone: b.inst.Location.String(),
-		pageLinks: b.links(func(Dirs) string { return EmbedFile })}
+	p := embedPage{Config: b.inst.Config, AppURL: eventsDir + "/", TimeZone: b.inst.Location.String(),
+		pageLinks: b.links(EmbedFile)}
 	// Another website chose the address: no detection.
 	p.Detect = ""
 	if err := p.setFeeds(feeds); err != nil {

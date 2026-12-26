@@ -1,6 +1,7 @@
 /* openLitfass – overview map of the places
    All places as points on one map, at first as close as shows all of them.
    When its tiles load is up to mountMap (map.js). */
+import { placeAddress } from "../address.js";
 import { t } from "../i18n.js";
 import { validCoords } from "../lib/distance.js";
 import { html, setHtml } from "../lib/html.js";
@@ -48,7 +49,7 @@ export function syncPlacesMap(box, places) {
 // Only for the mouse and touch: the list below has the same links.
 /** @param {Point} point */
 function pointHtml({ id, name }) {
-  return html`<a class="places-map__point" href="#ort/${encodeURIComponent(id)}" data-place="${id}" title="${name}" tabindex="-1"></a>`;
+  return html`<a class="places-map__point" href="${placeAddress(id)}" data-place="${id}" title="${name}" tabindex="-1"></a>`;
 }
 
 /**

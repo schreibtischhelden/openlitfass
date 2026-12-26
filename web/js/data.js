@@ -9,7 +9,7 @@
 // copy sw.js answers much earlier.
 const TIMEOUT_MS = 30 * 1000;
 
-// "" or "../" on a page below a language directory: the data is at the root.
+// The way from the page of a view (events/, de/events/) to the root, where the data is.
 const ROOT = document.documentElement.dataset.root || "";
 
 /** Paths of the files that sw.js answered with an older copy. */

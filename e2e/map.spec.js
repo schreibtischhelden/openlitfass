@@ -1,7 +1,7 @@
 // The map: moving it, its edge, and tiles of the site's own. The instance of
 // the suite has the tiles of OpenStreetMap; the tests with own tiles change
 // what build-site wrote into the page.
-import { card, EVENTS, EVENTS_PATH, expect, test, t } from './fixtures.js';
+import { at, card, EVENTS, EVENTS_PATH, expect, t, test } from './fixtures.js';
 
 const OSM = 'https://tile.openstreetmap.org/**';
 const AREA = { south: 51.13, west: 10.43, north: 51.19, east: 10.51 };
@@ -47,7 +47,7 @@ test('own tiles load after a click, without another server', async ({ page }) =>
   const others = await serveTiles(page, OSM);
   const own = await useOwnTiles(page);
 
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await card(page, EVENTS.market).click();
   const load = page.getByRole('button', { name: t('map.load') });
   await expect(load).toBeVisible();
@@ -65,7 +65,7 @@ test('own tiles load at once when the visitor has chosen that', async ({ page })
   const own = await useOwnTiles(page);
   await alwaysLoad(page);
 
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await card(page, EVENTS.market).click();
   await expect(map(page)).toBeVisible();
   await expect.poll(() => own.length).toBeGreaterThan(0);
@@ -74,7 +74,7 @@ test('own tiles load at once when the visitor has chosen that', async ({ page })
 test('beyond the area of own tiles there is the route only', async ({ page }) => {
   const own = await useOwnTiles(page, { ...OWN, area: { ...AREA, south: 51.18 } });
 
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await card(page, EVENTS.market).click();
 
   await expect(page.locator('#viewDetail').getByRole('link', { name: t('map.route') })).toBeVisible();
@@ -84,9 +84,9 @@ test('beyond the area of own tiles there is the route only', async ({ page }) =>
 
 test('a static page has the same map', async ({ page }) => {
   const own = await useOwnTiles(page, { ...OWN, tiles: '../tiles/{z}/{x}/{y}.webp' });
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const id = await page.evaluate(async (title) => {
-    const { events } = await (await fetch('data/events.json')).json();
+    const { events } = await (await fetch('/data/events.json')).json();
     return events.find((event) => event.title === title).id;
   }, EVENTS.market);
 
@@ -103,7 +103,7 @@ test.describe('moving the map', () => {
   test.beforeEach(async ({ page }) => {
     paths = await useOwnTiles(page);
     await alwaysLoad(page);
-    await page.goto('/');
+    await page.goto(EVENTS_PATH);
     await card(page, EVENTS.market).click();
     await expect.poll(() => paths.length).toBeGreaterThan(0);
   });
@@ -191,7 +191,7 @@ test.describe('with fingers', () => {
   async function openMap(page) {
     const paths = await useOwnTiles(page);
     await alwaysLoad(page);
-    await page.goto('/');
+    await page.goto(EVENTS_PATH);
     await card(page, EVENTS.market).click();
     await expect.poll(() => paths.length).toBeGreaterThan(0);
     await map(page).evaluate((element) => {
@@ -242,7 +242,7 @@ test.describe('with fingers', () => {
 test('a point of the overview map leads to its place, a drag across it does not', async ({ page }) => {
   await useOwnTiles(page);
   await alwaysLoad(page);
-  await page.goto('/#orte');
+  await page.goto(at('places'));
   const point = map(page).locator('.places-map__point').first();
   const name = await point.getAttribute('title');
   await expect(point).toBeVisible();
@@ -253,7 +253,7 @@ test('a point of the overview map leads to its place, a drag across it does not'
   await page.mouse.move(x + 26, y + 6);
   await page.mouse.move(x + 36, y + 6);
   await page.mouse.up();
-  await expect(page).toHaveURL(/#orte$/);
+  await expect(page).toHaveURL(at('places'));
 
   await point.click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
@@ -263,7 +263,7 @@ test('own tiles fill the overview map on a wide screen, closer up they end with 
   const paths = await useOwnTiles(page, { ...OWN, minZoom: 12 });
   await alwaysLoad(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto('/#orte');
+  await page.goto(at('places'));
   await expect(map(page)).toBeVisible();
   for (let i = 0; i < 6; i++) await zoomOut(page).click({ force: true });
   await expect(zoomOut(page)).toHaveAttribute('aria-disabled', 'true');

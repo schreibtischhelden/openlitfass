@@ -11,14 +11,18 @@ export const language = process.env.E2E_LANGUAGE || 'de';
 const catalogue = (code) => JSON.parse(readFileSync(join(import.meta.dirname, '..', 'web', 'locales', `${code}.json`), 'utf8'));
 const texts = catalogue(language);
 
-// The directories of the static pages in a language.
-export function pageDirs(code) {
-  const { 'backend.path.events': events, 'backend.path.places': places } = catalogue(code);
-  return { events, places };
-}
+export const other = language === 'de' ? 'en' : 'de';
 
-// The static event pages in the language of the site.
-export const EVENTS_PATH = `/${pageDirs(language).events}/`;
+// The path of a view (events, weekend, period, places, saved, about, settings).
+// Only the pages of the other language are below a directory of theirs.
+export const pathOf = (view, code = language) => `${code === language ? '' : `/${code}`}/${view}/`;
+
+// The address of a view with what follows the "#": a day, an event or a place.
+export const at = (view, hash = '') => pathOf(view) + (hash && `#${hash}`);
+
+// The app, and next to it the static event pages.
+export const EVENTS_PATH = pathOf('events');
+export const EMBED_PATH = '/embed.html';
 
 // The text of a key, like t() of the app; a count chooses the plural form.
 export function t(key, params = {}) {
@@ -63,5 +67,5 @@ export const EVENTS = {
 
 // Only the cards of the app: until it has started, the page shows prerendered
 // ones that lead to the static pages.
-export const card = (page, title) => page.getByRole('link', { name: title }).and(page.locator('[href^="#"]'));
+export const card = (page, title) => page.getByRole('link', { name: title }).and(page.locator('[href*="/#"]'));
 export const cardHeading = (page, title) => page.getByRole('heading', { level: 3, name: title });

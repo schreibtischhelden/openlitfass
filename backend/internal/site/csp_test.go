@@ -56,7 +56,7 @@ func TestPagePolicyAllowsInlineStylesOnlyForTheLogo(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := page{Logo: tt.logo}.CSP()
+			got := (&page{Logo: tt.logo}).CSP()
 			if strings.Contains(got, "style-src 'self' 'unsafe-inline'") != tt.inline {
 				t.Errorf("policy %q, want inline styles %v", got, tt.inline)
 			}
@@ -117,6 +117,9 @@ func TestBuiltPagesCarryPolicyAndNoInlineScripts(t *testing.T) {
 			return err
 		}
 		page := string(b)
+		if strings.Contains(page, `http-equiv="refresh"`) && !strings.Contains(page, "<main") {
+			return nil // it only leads on
+		}
 		pages++
 		m := metaCSP.FindStringSubmatch(page)
 		if m == nil {
@@ -124,7 +127,7 @@ func TestBuiltPagesCarryPolicyAndNoInlineScripts(t *testing.T) {
 			return nil
 		}
 		want := ContentPolicyWithCustomScript()
-		if rel == EmbedFile || rel == embedLaterFile {
+		if name := filepath.Base(rel); name == EmbedFile || name == embedLaterFile {
 			want = ContentPolicy()
 		}
 		if got := html.UnescapeString(m[1]); got != want {

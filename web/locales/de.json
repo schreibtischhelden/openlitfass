@@ -290,9 +290,8 @@
   "storage.offlineEntry": "Offline-Kopie dieser Seite",
   "storage.cleared": "Alles gelöscht",
 
-  "backend.path.events": "termine",
-  "backend.path.places": "orte",
-
+  "backend.command.events": "termine",
+  "backend.command.places": "orte",
   "backend.command.saved": "gemerkt",
   "backend.command.about": "über",
   "backend.command.settings": "einstellungen",
@@ -339,9 +338,6 @@
 
   "backend.updated": "Stand {time}",
 
-  "backend.list.week": "Termine der nächsten sieben Tage",
-  "backend.list.weekShort": "Nächste sieben Tage",
-  "backend.list.weekEmpty": "In den nächsten sieben Tagen gibt es keine Termine.",
   "backend.list.month": "Termine im {month}",
   "backend.list.monthEmpty": "Für diesen Monat sind keine Termine eingetragen.",
   "backend.list.nextEvents": "Nächste Termine: {month}",
@@ -351,7 +347,6 @@
   "backend.list.days": "Tage mit Terminen",
   "backend.list.months": "Termine nach Monaten",
   "backend.list.interactive": "Zum interaktiven Kalender",
-  "backend.list.empty": "Zurzeit sind keine Termine eingetragen",
 
   "backend.event.cancelledTitle": "Abgesagt: {title}",
   "backend.event.postponedTitle": "Verschoben: {title}",
@@ -360,7 +355,6 @@
   "backend.event.openInCalendar": "Im Kalender ansehen",
   "backend.event.sameDay": "Alle Termine an diesem Tag",
 
-  "backend.places.interactive": "Im interaktiven Kalender",
   "backend.places.description": "Sehenswürdigkeiten, Parks, Spielstätten und Treffpunkte",
 
   "backend.place.summary": "{type} in {name}",

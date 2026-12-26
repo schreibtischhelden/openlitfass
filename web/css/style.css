@@ -24,8 +24,8 @@
 
 * { box-sizing: border-box; }
 
-/* Platz für die Scrollleiste immer freihalten: sonst rückt der Kopf auf
-   dem Desktop um ihre Breite, wenn ein Tag nur wenige Termine hat. */
+/* Always keep the space for the scroll bar: else the header moves by its width
+   on a desktop when a day has only a few events. */
 html {
   scrollbar-gutter: stable;
   /* What gets the focus or is jumped to must not end up below a sticky bar. */
@@ -271,12 +271,12 @@ button { font: inherit; }
     z-index: var(--z-sticky);
   }
 }
-/* minmax(0, 1fr): lange Wörter im Titel ("KINDERPHILHARMONIE") dürfen
-   die Liste nicht breiter als den Bildschirm machen - sonst wird die ganze
-   Seite samt Kopf auf dem Handy je nach Tag unterschiedlich breit. */
+/* minmax(0, 1fr): long words in a title ("KINDERPHILHARMONIE") must not make
+   the list wider than the screen, or the whole page with its header has another
+   width on a phone depending on the day. */
 .event-list { container: cards / inline-size; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 
-/* Event-Karte (ganze Karte ist ein Link auf die Detailansicht) */
+/* Card of an event (all of it is a link to the event) */
 .event-card {
   display: flex;
   gap: var(--space-3);
@@ -387,11 +387,11 @@ h1.empty-state__title { font-size: var(--text-lg); line-height: var(--leading-ti
   .app-nav { transition: transform .2s ease-out; }
 }
 
-/* ---------- Abgesagte Termine ----------
-   Bleiben sichtbar, sind aber eindeutig markiert: Text-Etikett (nicht nur
-   Farbe, für Screenreader und Farbfehlsichtige), durchgestrichener Titel,
-   Karte auf dem Seitengrund. Die Uhrzeit bleibt normal. Farben aus den
-   Danger-Tokens (tokens.css). */
+/* ---------- Cancelled events ----------
+   Stay in sight, but clearly marked: a label in text (not only colour, for
+   screen readers and colour blindness), a struck title, the card on the ground
+   of the page. The time stays as it is. Colours of the danger tokens
+   (tokens.css). */
 .cancelled-badge {
   display: inline-block;
   margin-right: var(--space-2);
@@ -413,9 +413,9 @@ h1.empty-state__title { font-size: var(--text-lg); line-height: var(--leading-ti
   color: var(--color-text-muted);
 }
 
-/* ---------- Ausverkaufte Termine ----------
-   Finden statt, nur ohne Karten: Etikett wie bei Absagen, Karte bleibt sonst
-   unverändert. */
+/* ---------- Sold-out events ----------
+   Take place, only without tickets: a label as on cancelled ones, the card is
+   the same otherwise. */
 .soldout-badge {
   display: inline-block;
   margin-right: var(--space-2);

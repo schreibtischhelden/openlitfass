@@ -10,22 +10,24 @@ import (
 )
 
 func TestRedirectTargetIsRelativeToTheRequest(t *testing.T) {
-	rewrites := []site.Rewrite{{From: "de/"}, {From: "termine/", To: "events/"}}
+	rewrites := []site.Rewrite{{From: "termine/", To: "events/"}, {From: "de/termine/", To: "events/"}, {From: "de/"}}
 	for path, want := range map[string]string{
-		"/de":                   "./",
-		"/de/":                  "../",
-		"/de/embed.html":        "../embed.html",
-		"/de/events/a.html":     "../../events/a.html",
-		"/de//musterstadt.test": "../..//musterstadt.test",
-		"/termine":              "events/",
-		"/termine/":             "../events/",
-		"/termine/a.html":       "../events/a.html",
-		"/":                     "",
-		"/den":                  "",
-		"/en/termine/a.html":    "",
-		"/feeds/all.ics":        "",
-		"/events/a.html":        "",
-		"/data/termine/a.txt":   "",
+		"/termine":                   "events/",
+		"/termine/":                  "../events/",
+		"/termine/a.html":            "../events/a.html",
+		"/termine/2027-01/":          "../../events/2027-01/",
+		"/termine//musterstadt.test": "../../events//musterstadt.test",
+		"/de/termine/a.html":         "../../events/a.html",
+		"/de/weekend/":               "../../weekend/",
+		"/de/embed.html":             "../embed.html",
+		"/de/":                       "../",
+		"/de":                        "./",
+		"/embed.html":                "",
+		"/":                          "",
+		"/termin":                    "",
+		"/events/a.html":             "",
+		"/feeds/all.ics":             "",
+		"/data/termine/a.txt":        "",
 	} {
 		t.Run(path, func(t *testing.T) {
 			// Act
@@ -49,7 +51,7 @@ func TestServeAnswersTheLanguagesOfTheSite(t *testing.T) {
 	}
 	h := s.Handler()
 
-	t.Run("the prefixed default language is moved, query kept", func(t *testing.T) {
+	t.Run("the default language with its code is moved, query kept", func(t *testing.T) {
 		// Act
 		r := get(t, h, "/de/embed.html?category=Musik")
 
@@ -58,14 +60,14 @@ func TestServeAnswersTheLanguagesOfTheSite(t *testing.T) {
 			t.Errorf("status %d, Location %q", r.StatusCode, r.Header.Get("Location"))
 		}
 	})
-	t.Run("another start page is revalidated", func(t *testing.T) {
+	t.Run("a start page is revalidated", func(t *testing.T) {
 		r := get(t, h, "/en/")
 
 		if r.StatusCode != http.StatusOK || r.Header.Get("Cache-Control") != "no-cache" {
 			t.Errorf("status %d, Cache-Control %q", r.StatusCode, r.Header.Get("Cache-Control"))
 		}
 	})
-	t.Run("another embed page may be framed", func(t *testing.T) {
+	t.Run("an embed page may be framed", func(t *testing.T) {
 		r := get(t, h, "/en/embed.html")
 
 		if csp := r.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors *") || r.Header.Get("X-Frame-Options") != "" {

@@ -1,6 +1,6 @@
 // The first visit: requests, a dead connection and a stable layout. Without
 // the service worker, which would answer or repeat the requests.
-import { cardHeading, EVENTS, EVENTS_PATH, expect, test, t } from './fixtures.js';
+import { cardHeading, EMBED_PATH, EVENTS, EVENTS_PATH, expect, t, test } from './fixtures.js';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -8,7 +8,7 @@ test('loads the data early and nothing twice', async ({ page }) => {
   const requested = [];
   page.on('request', (request) => requested.push(new URL(request.url()).pathname));
 
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   await page.waitForLoadState('networkidle');
 
@@ -22,7 +22,7 @@ test('loads the app as one bundle', async ({ page }) => {
     if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname);
   });
 
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
 
   // Each under a name with its hash, so that no cache hands out the script of
@@ -37,7 +37,7 @@ test('no page names a script or style sheet without its hash', async ({ request 
   const eventPage = /class="event-card[^"]*" href="(?:[^"]*\/)?([^"/]+\.html)"/.exec(list)?.[1];
   expect(eventPage).toBeTruthy();
 
-  for (const path of ['/', EVENTS_PATH, `${EVENTS_PATH}${eventPage}`, '/embed.html', '/404.html']) {
+  for (const path of ['/', EVENTS_PATH, `${EVENTS_PATH}${eventPage}`, EMBED_PATH, '/404.html']) {
     const html = await (await request.get(path)).text();
     const named = [...html.matchAll(/(?:src|href)="([^"]*(?:js|css)\/[^"]*\.(?:js|css))"/g)].map((m) => m[1]);
     expect(named.length, path).toBeGreaterThan(0);
@@ -53,7 +53,7 @@ test('requests the data without waiting for the modules', async ({ page }) => {
   await page.route('**/data/events.json', async (route) => { requestedData(); await route.continue(); });
   await page.route('**/js/app.bundle.*.js', async (route) => { await dataRequested; await route.continue(); });
 
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
 });
 
@@ -64,7 +64,7 @@ test('a dead connection ends in a message', async ({ page }) => {
     AbortSignal.timeout = (ms) => timeout(ms / 30);
   });
   await page.route('**/data/events.json', () => {}); // never answered
-  await page.goto('/', { waitUntil: 'commit' });
+  await page.goto(EVENTS_PATH, { waitUntil: 'commit' });
   await expect(page.locator('#emptyState').getByText(t('common.loadError'))).toBeVisible();
 });
 
@@ -81,7 +81,7 @@ test('the page does not jump when the app fills the toolbar', async ({ page, bro
     await new Promise((resolve) => { setTimeout(resolve, 500); });
     await route.continue();
   });
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await expect(page.getByRole('button', { name: t('period.later') })).toBeVisible();
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
 

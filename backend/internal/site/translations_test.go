@@ -53,7 +53,7 @@ func TestBuildShowsTranslationsOnThePagesOfTheirLanguage(t *testing.T) {
 	requireContains(t, out, "en/events/lesung-0.html", `lesung-1.html">Reading</a>`)
 	requireContains(t, out, "en/events/film-1.html", `detail__title">Silent film</h1>`, `detail__desc" lang="de">Stumm.</p>`, `"inLanguage":["en","de"]`)
 	requireContains(t, out, "en/events/tanz-1.html", `detail__title" lang="de">Tanz</h1>`, `"inLanguage":"de"`)
-	requireContains(t, out, "en/index.html", `data-translations="en"`, `event-card__title">Reading</h3>`, `event-card__title" lang="de">Tanz</h3>`)
+	requireContains(t, out, "en/events/index.html", `data-translations="en"`, `event-card__title">Reading</h3>`, `event-card__title" lang="de">Tanz</h3>`)
 	requireContains(t, out, "en/embed.html", `event-card__title">Reading</h3>`)
 	requireContains(t, out, "en/places/hof.html", `detail__desc">A garden.</p>`, `<span lang="de">nur im Sommer</span>`)
 	requireContains(t, out, "data/translations.en.json", `"title": "Reading"`, `"description": "A garden."`)
@@ -64,9 +64,9 @@ func TestBuildLeavesTheDefaultLanguageWithoutTranslations(t *testing.T) {
 	out := buildTranslated(t, "en")
 
 	// Assert
-	requireContains(t, out, "termine/lesung-1.html", `detail__title">Lesung</h1>`, `"inLanguage":"de"`)
-	requireContains(t, out, "orte/hof.html", `Ein Garten.</p>`)
-	requireLacks(t, out, "index.html", "data-translations", "Reading")
+	requireContains(t, out, "events/lesung-1.html", `detail__title">Lesung</h1>`, `"inLanguage":"de"`)
+	requireContains(t, out, "places/hof.html", `Ein Garten.</p>`)
+	requireLacks(t, out, "events/index.html", "data-translations", "Reading")
 	requireMissing(t, out, "data/translations.de.json")
 	requireLacks(t, out, "data/events.json", "Reading")
 	requireLacks(t, out, "data/places.json", "A garden.", "translations")
@@ -113,7 +113,7 @@ func TestBuildMarksContentThatIsNotInTheDefaultLanguage(t *testing.T) {
 	out := buildMixed(t)
 
 	// Assert
-	requireContains(t, out, "index.html", `<html lang="en" data-content-lang="de" data-translations="en"`, `event-card__title">Reading</h3>`, `event-card__title" lang="de">Tanz</h3>`)
+	requireContains(t, out, "events/index.html", `<html lang="en" data-root="../" data-content-lang="de" data-translations="en"`, `event-card__title">Reading</h3>`, `event-card__title" lang="de">Tanz</h3>`)
 	requireContains(t, out, "events/lesung-1.html", `detail__title">Reading</h1>`, `lang="de">Hof</a>`, `"inLanguage":"en"`)
 	requireContains(t, out, "events/tanz-1.html", `detail__title" lang="de">Tanz</h1>`, `"inLanguage":"de"`)
 	requireContains(t, out, "events/quiz-1.html", `detail__title">Pub quiz</h1>`, `<dd>The Yard`, `"inLanguage":"en-GB"`)
@@ -127,11 +127,11 @@ func TestBuildMarksContentInAnotherLanguageOnThePagesOfTheContentLanguage(t *tes
 	out := buildMixed(t)
 
 	// Assert
-	requireContains(t, out, "de/termine/tanz-1.html", `detail__title">Tanz</h1>`, `"inLanguage":"de"`)
-	requireContains(t, out, "de/termine/quiz-1.html", `detail__title">Kneipenquiz</h1>`, `detail__desc" lang="en-GB">In teams.</p>`, `<span lang="en-GB">The Yard</span>`)
-	requireContains(t, out, "de/termine/film-1.html", `detail__title">Film</h1>`, `detail__desc" lang="en">A silent one.</p>`)
-	requireContains(t, out, "de/orte/hof.html", `detail__desc">Ein Garten.</p>`)
-	requireLacks(t, out, "de/index.html", "data-content-lang")
+	requireContains(t, out, "de/events/tanz-1.html", `detail__title">Tanz</h1>`, `"inLanguage":"de"`)
+	requireContains(t, out, "de/events/quiz-1.html", `detail__title">Kneipenquiz</h1>`, `detail__desc" lang="en-GB">In teams.</p>`, `<span lang="en-GB">The Yard</span>`)
+	requireContains(t, out, "de/events/film-1.html", `detail__title">Film</h1>`, `detail__desc" lang="en">A silent one.</p>`)
+	requireContains(t, out, "de/places/hof.html", `detail__desc">Ein Garten.</p>`)
+	requireLacks(t, out, "de/events/index.html", "data-content-lang")
 	requireLacks(t, out, "data/translations.de.json", "veraltet")
 	requireLacks(t, out, "data/translations.en.json", "outdated")
 }

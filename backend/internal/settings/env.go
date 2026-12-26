@@ -47,8 +47,8 @@ const (
 
 // SiteOptions switches optional parts of the built site on.
 type SiteOptions struct {
-	// StaticPages renders termine/ (a page per event, list of all events)
-	// and pre-renders today's events into index.html - for search engines,
+	// StaticPages renders a page per event, month and place and pre-renders
+	// today's events and the places into the pages of the app - for search engines,
 	// link previews and visitors without JavaScript. Shared links then point
 	// to the event's static page.
 	StaticPages bool

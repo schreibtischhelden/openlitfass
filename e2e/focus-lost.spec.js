@@ -1,6 +1,6 @@
 // A control that goes away through its own use hands the keyboard focus on
 // (WCAG 2.4.3), one case per control, always with the keyboard.
-import { card, EVENTS, expect, test, t } from './fixtures.js';
+import { at, card, EVENTS, EVENTS_PATH, expect, t, test } from './fixtures.js';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const chip = (page, group, name) => page.getByRole('group', { name: group }).getByRole('button', { name, exact: true });
@@ -12,14 +12,14 @@ const tomorrowDate = () => new Date(Date.parse(process.env.E2E_DATE) + 24 * 60 *
 const activate = (locator) => locator.press('Enter');
 
 test('"zurück zu heute" in the list goes on at the heading of today', async ({ page }) => {
-  await page.goto(`/#tag/${tomorrowDate()}`);
+  await page.goto(at('events', tomorrowDate()));
   await activate(page.locator('#backToToday'));
   await expect(today(page)).toBeFocused();
 });
 
 for (const name of [t('period.backToToday'), t('period.earlier')]) {
   test(`"${name}" in the toolbar goes on at "Später" when it ends at today`, async ({ page }) => {
-    await page.goto(`/#tag/${tomorrowDate()}`);
+    await page.goto(at('events', tomorrowDate()));
     const control = page.locator('#dateNav').getByRole('button', { name });
     await activate(control);
     await expect(control).toBeDisabled();
@@ -28,21 +28,21 @@ for (const name of [t('period.backToToday'), t('period.earlier')]) {
 }
 
 test('"Nächster Termin" in the empty list goes on at the heading of that day', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await activate(chip(page, t('backend.filter.categories'), 'Natur'));
   await activate(page.locator('#emptyNext'));
   await expect(tomorrow(page)).toBeFocused();
 });
 
 test('"Suche leeren" in the empty list goes on at the heading of today', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await page.getByRole('combobox', { name: t('backend.search.label') }).fill('gibtesnicht');
   await activate(page.locator('#emptySearch'));
   await expect(today(page)).toBeFocused();
 });
 
 test('"Zurücksetzen" of the filters goes on at the first choice', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await activate(chip(page, t('backend.filter.categories'), 'Markt'));
   await activate(chip(page, t('backend.filter.attributes'), t('attribute.free')));
   await activate(button(page, t('common.reset')));
@@ -51,7 +51,7 @@ test('"Zurücksetzen" of the filters goes on at the first choice', async ({ page
 });
 
 test('removing a chosen filter goes on at the next one, then at the list', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await activate(chip(page, t('backend.filter.categories'), 'Markt'));
   await activate(chip(page, t('backend.filter.categories'), 'Sport'));
   const chosen = page.getByRole('group', { name: t('filter.active') }).getByRole('button');
@@ -66,13 +66,13 @@ test('removing a chosen filter goes on at the next one, then at the list', async
 });
 
 test('an arrow key on an event goes on at the heading of the next day', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await card(page, EVENTS.market).press('ArrowRight');
   await expect(tomorrow(page)).toBeFocused();
 });
 
 test('the time status keeps the focus on the heading of a day', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await page.getByRole('radio', { name: t('period.label') }).check();
   await tomorrow(page).evaluate((h2) => { h2.tabIndex = -1; h2.focus(); });
   // After midnight in Berlin everything is drawn again; "Morgen" is then "Heute".
@@ -89,14 +89,14 @@ test.describe('location', () => {
   });
 
   test('"Entfernung aus" goes on at the list', async ({ page }) => {
-    await page.goto('/');
+    await page.goto(EVENTS_PATH);
     await activate(button(page, t('near.radius', { km: 3 })));
     await activate(page.locator('#nearOff'));
     await expect(today(page)).toBeFocused();
   });
 
   test('"Zurücksetzen" also forgets the location', async ({ page }) => {
-    await page.goto('/');
+    await page.goto(EVENTS_PATH);
     await activate(button(page, t('near.sort')));
     await activate(button(page, t('common.reset')));
     await expect(button(page, t('near.sort'))).toHaveAttribute('aria-pressed', 'false');
@@ -111,7 +111,7 @@ test.describe('location', () => {
           window.answer = () => (found ? ok({ coords: { latitude: 51.13, longitude: 10.47 } }) : fail({ code: 1 }));
         };
       }, isFound);
-      await page.goto('/');
+      await page.goto(EVENTS_PATH);
       const radius = button(page, t('near.radius', { km: 3 }));
       await activate(radius);
       await expect(radius).toHaveAttribute('aria-disabled', 'true');
@@ -144,7 +144,7 @@ test.describe('maps and images', () => {
   });
 
   async function openMarket(page) {
-    await page.goto('/');
+    await page.goto(EVENTS_PATH);
     await activate(card(page, EVENTS.market));
   }
 

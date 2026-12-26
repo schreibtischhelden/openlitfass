@@ -3,8 +3,8 @@
    (YYYY-MM-DD), which compare correctly as they are. */
 
 /**
- * @typedef {"tag" | "wochenende" | "zeitraum"} Period A day, a weekend, or a
- *   number of days from a chosen one. Part of the address, never translated.
+ * @typedef {"day" | "weekend" | "period"} Period A day, a weekend, or a number of
+ *   days from a chosen one.
  */
 
 /** Length of a free period unless another one is chosen. */
@@ -139,7 +139,7 @@ export function isDay(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parseDate
  * @returns {string}
  */
 export function periodStart(period, day) {
-  if (period !== "wochenende") return day;
+  if (period !== "weekend") return day;
   const d = parseDate(day);
   const weekday = d.getDay(); // 0 = Sunday
   return iso(addDays(d, weekday === 0 ? -1 : 6 - weekday));
@@ -150,7 +150,7 @@ export function periodStart(period, day) {
  * @param {number} days
  */
 function periodLength(period, days) {
-  return period === "zeitraum" ? days : period === "wochenende" ? 2 : 1;
+  return period === "period" ? days : period === "weekend" ? 2 : 1;
 }
 
 /**
@@ -218,7 +218,7 @@ export function editRange(field, value, range, today) {
  * @returns {{ from: string, to: string }}
  */
 export function editPeriod(period, field, value, range, today) {
-  if (period === "zeitraum") return editRange(field, value, range, today);
+  if (period === "period") return editRange(field, value, range, today);
   const { from, to } = periodRange(period, value < today ? today : value, today);
   return { from, to };
 }
@@ -233,6 +233,6 @@ export function editPeriod(period, field, value, range, today) {
  * @returns {string}
  */
 export function stepDay(period, range, dir, days = DEFAULT_DAYS) {
-  const step = period === "wochenende" ? 7 : periodLength(period, days);
+  const step = period === "weekend" ? 7 : periodLength(period, days);
   return iso(addDays(parseDate(dir > 0 ? range.start : range.from), dir * step));
 }

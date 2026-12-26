@@ -1,7 +1,7 @@
-import { cardHeading, EVENTS, expect, test, t } from './fixtures.js';
+import { at, cardHeading, EVENTS, EVENTS_PATH, expect, t, test } from './fixtures.js';
 
 test('the arrow keys go through the suggestions and wrap', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const search = page.getByRole('combobox', { name: t('backend.search.label') });
   await search.fill('markt');
   const options = page.getByRole('listbox', { name: t('backend.search.suggestions') }).getByRole('option');
@@ -41,7 +41,7 @@ test.describe('with near-duplicates', () => {
       data.events.push({ ...market, id: 'mention', title: 'Kaffeeklatsch', description: `Nach dem ${EVENTS.market}` });
       await route.fulfill({ response, json: data });
     });
-    await page.goto('/');
+    await page.goto(EVENTS_PATH);
     await field(page).fill('markt');
   });
 
@@ -57,7 +57,7 @@ test.describe('with near-duplicates', () => {
 
   test('a place opens its page', async ({ page }) => {
     await group(page, KINDS[0]).getByRole('option', { name: /^Marktplatz / }).click();
-    await expect(page).toHaveURL(/#ort\/marktplatz$/);
+    await expect(page).toHaveURL(at('places', 'marktplatz'));
     await expect(heading(page)).toHaveText('Marktplatz');
     await expect(heading(page)).toBeFocused();
   });
@@ -99,7 +99,7 @@ test.describe('with near-duplicates', () => {
 });
 
 test('a search names its term, the number of hits and the days', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const heading = page.getByRole('heading', { level: 1 });
   await expect(heading).toHaveClass(/sr-only/);
   const search = page.getByRole('combobox', { name: t('backend.search.label') });
@@ -120,7 +120,7 @@ test.describe('on a slow connection', () => {
     let answer;
     const typed = new Promise((resolve) => { answer = resolve; });
     await page.route('**/data/events.json', async (route) => { await typed; await route.continue(); });
-    await page.goto('/', { waitUntil: 'commit' });
+    await page.goto(EVENTS_PATH, { waitUntil: 'commit' });
     await page.getByRole('combobox', { name: t('backend.search.label') }).fill('flohm');
     answer();
     await expect(page.getByRole('option', { name: EVENTS.market })).toBeVisible();

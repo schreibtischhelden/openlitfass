@@ -132,12 +132,10 @@ func (b *builder) abs(rel string) string {
 }
 
 // staticPage is the part that all static pages of the language have in common.
-// sub is the path of the page within its language, as in linksOf.
-func (b *builder) staticPage(sub func(Dirs) string) *staticPage {
+// path is that of the page within its language.
+func (b *builder) staticPage(path string) *staticPage {
 	c := b.inst.Config
-	path := sub(b.lang.Dirs)
-	p := &staticPage{Config: c, pageLinks: b.links(sub), Logo: b.logo, SiteURL: b.siteURL(), Dirs: b.lang.Dirs,
-		Root:         strings.Repeat("../", strings.Count(path, "/")),
+	p := &staticPage{Config: c, pageLinks: b.links(path), Logo: b.logo, SiteURL: b.siteURL(),
 		Canonical:    b.abs(path),
 		HasPlaces:    fileExists(filepath.Join(b.inst.Dir, places.FileName)),
 		CustomScript: fileExists(filepath.Join(b.out, CustomScriptFile)),

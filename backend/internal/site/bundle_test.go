@@ -48,9 +48,9 @@ func TestBuildLoadsBundles(t *testing.T) {
 
 	// Assert
 	for file, script := range map[string]string{
-		"index.html":      `src="js/app.bundle.js"`,
-		"events/a-1.html": `src="../js/static.bundle.js"`,
-		"embed.html":      `src="js/embed.bundle.js"`,
+		"events/index.html": `src="../js/app.bundle.js"`,
+		"events/a-1.html":   `src="../js/static.bundle.js"`,
+		"embed.html":        `src="js/embed.bundle.js"`,
 	} {
 		page := plainNames(readFile(t, filepath.Join(out, filepath.FromSlash(file))))
 		if !strings.Contains(page, script) {
@@ -76,7 +76,7 @@ func TestBuildPrecachesBundlesInsteadOfModules(t *testing.T) {
 	for i, f := range scripts {
 		scripts[i] = plainNames(f)
 	}
-	want := []string{"js/theme-init.js", "js/data.js", appBundle, staticBundle}
+	want := []string{"js/start.js", "js/theme-init.js", "js/data.js", appBundle, staticBundle}
 	if !slices.Equal(scripts, want) {
 		t.Errorf("scripts in SHELL = %v, want %v", scripts, want)
 	}
@@ -147,7 +147,7 @@ func TestBuildUnbundledLoadsModules(t *testing.T) {
 	out := buildBundles(t, settings.SiteOptions{Unbundled: true}, nil)
 
 	// Assert
-	if page := readFile(t, filepath.Join(out, "index.html")); !strings.Contains(page, `src="js/main.js"`) || strings.Contains(page, "bundle") {
+	if page := readFile(t, filepath.Join(out, eventsDir, "index.html")); !strings.Contains(page, `src="../js/main.js"`) || strings.Contains(page, "bundle") {
 		t.Error("index.html does not load the modules")
 	}
 	requireMissing(t, out, appBundle, staticBundle, embedBundle)

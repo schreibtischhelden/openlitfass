@@ -233,19 +233,32 @@ test("the texts of another language are kept for the next time without a network
   assert.equal(await offline.response.text(), "older");
 });
 
-// build-site adds the start page of each further language to SHELL.
-const withEnglish = source.replace(`"manifest.webmanifest"\n];`, `"manifest.webmanifest",\n  "en/"\n];`);
+// build-site adds the start page and the app of each language.
+const withEnglish = source
+  .replace(`"favicon.svg"\n];`, `"favicon.svg",\n  "en/",\n  "en/events/"\n];`)
+  .replace("const APP_PAGES = [];", 'const APP_PAGES = [["en/events/","en/weekend/","en/saved/"]];');
 
-for (const url of [base + "en/", base + "en/index.html", base + "en/?utm_source=flyer"]) {
-  test(`a navigation to ${url} gets the cached start page of its language`, async () => {
+for (const [path, cached] of [
+  ["en/", "en/"], ["en/index.html", "en/"], ["en/?utm_source=flyer", "en/"],
+  ["en/events/", "en/events/"], ["en/weekend/#2026-12-26", "en/events/"], ["en/saved/index.html", "en/events/"]
+]) {
+  test(`a navigation to ${path} gets the cached page ${cached}`, async () => {
     // Act
-    const { response, stored } = await dispatch(url, { code: withEnglish, entries: { [base + "en/"]: startPage } });
+    const { response, stored } = await dispatch(base + path, { code: withEnglish, entries: { [base + cached]: startPage } });
 
     // Assert
     assert.equal(response, startPage);
-    assert.deepEqual(stored, [base + "en/"]);
+    assert.deepEqual(stored, [base + cached]);
   });
 }
+
+test("a static page below a view is not answered with the app", async () => {
+  // Act
+  const { fetched } = await dispatch(base + "en/events/2027-01/", { code: withEnglish, entries: { [base + "en/events/"]: startPage } });
+
+  // Assert
+  assert.deepEqual(fetched, [base + "en/events/2027-01/"]);
+});
 
 // Runs the activate step of a worker at `scope` with these caches and returns
 // the ones it deletes.

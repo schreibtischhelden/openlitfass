@@ -1,4 +1,5 @@
 /* openLitfass – page about the instance, and the footer */
+import { addressOf } from "../address.js";
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { subscribeOptions } from "../lib/feeds.js";
@@ -77,6 +78,6 @@ export function renderAbout() {
 /** Fills the footer of the page. */
 export function renderFooter() {
   const { version } = state.site;
-  setHtml(el.footer, html`${legalLinks()}<a href="#ueber">${t("about.label")}</a><a href="#einstellungen">${t("settings.label")}</a>${
+  setHtml(el.footer, html`${legalLinks()}<a href="${addressOf("about")}">${t("about.label")}</a><a href="${addressOf("settings")}">${t("settings.label")}</a>${
     version ? html`<span class="site-footer__version">openLitfass ${version}</span>` : ""}`);
 }

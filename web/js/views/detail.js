@@ -1,4 +1,5 @@
 /* openLitfass – one event */
+import { listAddress, open, placeAddress } from "../address.js";
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { eventIcsPath } from "../lib/feeds.js";
@@ -12,7 +13,7 @@ import { contentLang, eventImage, extLink, inContent, labelledFact, mapSnippet, 
 import { shareEvent } from "../ui/share.js";
 
 // Order as in the view the event was opened from: the list with its filters
-// (beyond the period), "Gemerkt" or the page of a place. When the event is
+// (beyond the period), the saved events or the page of a place. When the event is
 // not in there (a link from outside), all upcoming events.
 /** @param {CalendarEvent} ev */
 function sequence(ev) {
@@ -95,7 +96,7 @@ function placeHtml(ev) {
   const nameLanguage = ev.location?.name ? languageOf(ev) : undefined;
   const addressLanguage = ev.location?.address ? languageOf(ev) : undefined;
   return [
-    name && place ? html`<a href="#ort/${encodeURIComponent(place.id)}"${contentLang(nameLanguage)}>${name}</a>` : inContent(name, nameLanguage),
+    name && place ? html`<a href="${placeAddress(place.id)}"${contentLang(nameLanguage)}>${name}</a>` : inContent(name, nameLanguage),
     address ? html`<span class="fact-line"${contentLang(addressLanguage)}>${address}</span>` : "",
     distance ? html`<small class="fact-line">${t("distance.away", { distance })}</small>` : ""
   ];
@@ -151,7 +152,7 @@ function mapHtml(ev) {
 /** @param {string} url */
 function isSelfLink(url) {
   const base = (state.site.baseUrl || "").replace(/\/+$/, "");
-  return (base && url.startsWith(`${base}/#`)) || url.startsWith("#");
+  return (base && url.startsWith(`${base}/#`));
 }
 
 /** @param {CalendarEvent} ev */
@@ -182,7 +183,7 @@ function sourceHtml(ev) {
 
 /**
  * Draws the buttons to the events before and after again: opened from
- * "Gemerkt", those are the saved ones. A focused button keeps the focus.
+ * the saved events, those are the saved ones. A focused button keeps the focus.
  *
  * @param {CalendarEvent} ev
  */
@@ -205,7 +206,7 @@ export function renderDetail(ev) {
   $("detailBack").addEventListener("click", () => {
     // Back keeps the scroll position of the list.
     if (state.cameFromList && history.length > 1) history.back();
-    else location.hash = "";
+    else open(listAddress());
   });
   $("detailStar").addEventListener("click", (e) => {
     toggleStar(/** @type {HTMLElement} */ (e.currentTarget));

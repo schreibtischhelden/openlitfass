@@ -114,9 +114,9 @@ EXPOSE 8080
 # Optional: OL_MAX_EVENTS_PER_SOURCE=5000 is the number of events one source
 # may contribute to a run (overrides instance.json "maxEventsPerSource").
 # Optional SEO extras, off by default (see https://docs.openlitfass.org/?page=seo):
-# OL_STATIC_PAGES=true (termine/, pre-rendered start page),
+# OL_STATIC_PAGES=true (a page per event, month and place),
 # OL_SITEMAP_GENERATOR=true (sitemap.xml, robots.txt).
-# Optional: OL_EMBED=true writes embed.html, an event list that other
+# Optional: OL_EMBED=true writes <language>/embed.html, an event list that other
 # websites can show in an iframe (overrides instance.json "embed"); off by
 # default (see https://docs.openlitfass.org/?page=embed).
 # The health check has a listener of its own, reachable only from inside the

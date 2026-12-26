@@ -452,8 +452,9 @@ const maxInboxSlug = 100
 
 var (
 	plainInboxName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
-	// reservedInboxName are the app's views (web/js/lib/route.js), the
-	// overview page of the static pages and the device names of Windows.
+	// reservedInboxName are the page of the events next to the static ones,
+	// the former addresses that /#<id> shares (web/js/start.js) and the
+	// device names of Windows.
 	reservedInboxName = regexp.MustCompile(`^(index|gemerkt|ueber|einstellungen|orte|con|prn|aux|nul|com[0-9]|lpt[0-9])$`)
 )
 

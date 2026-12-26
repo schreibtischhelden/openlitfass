@@ -38,7 +38,9 @@ const SHELL = [
   "css/list.css",
   "css/views.css",
   "css/detail.css",
+  "js/start.js",
   "js/theme-init.js",
+  "js/address.js",
   "js/data.js",
   "js/device-settings.js",
   "js/filters.js",
@@ -101,9 +103,12 @@ const SHELL = [
   "js/views/place.js",
   "js/views/places.js",
   "js/views/settings.js",
-  "favicon.svg",
-  "manifest.webmanifest"
+  "favicon.svg"
 ];
+/* Filled by build-site: for each language the addresses of the app, one per
+   view. They all show the same app, so only the first is in SHELL. */
+/** @type {string[][]} */
+const APP_PAGES = [];
 
 /* How long a page waits for new data when there is an older copy. A slow
    connection usually makes it in this time, a hanging one never does. */
@@ -229,21 +234,25 @@ function answerData(event) {
   return Promise.race([orOlder, late]);
 }
 
-/* The start pages: "./" and, added by build-site, one per further language
-   ("en/"). "index.html" and the directory are the same page, also with a query
-   (a link with a campaign parameter, the start address of an installed app).
-   Only the directory is in the cache: serve redirects "index.html" there, and
+/* The start pages lead on: "./" and, added by build-site, one per language
+   ("en/"). The app answers at every address of its views. "index.html" and the
+   directory are the same page, also with a query (a link with a campaign
+   parameter, the start address of an installed app). Only the directory is in the cache: serve redirects "index.html" there, and
    the browser refuses a redirected response for a navigation. */
 const START_PAGES = SHELL.filter((path) => path.endsWith("/"));
 
 /**
  * @param {URL} url
- * @returns {string | undefined} The address the start page of url is cached as.
+ * @returns {string | undefined} The address the page of url is cached as.
  */
-function startPageOf(url) {
+function cachedPageOf(url) {
   const worker = /** @type {string} */ (/** @type {unknown} */ (self.location));
-  return START_PAGES.map((path) => new URL(path, worker))
-    .find((start) => url.pathname === start.pathname || url.pathname === `${start.pathname}index.html`)?.href;
+  const isAt = (/** @type {string} */ path) => {
+    const { pathname } = new URL(path, worker);
+    return url.pathname === pathname || url.pathname === `${pathname}index.html`;
+  };
+  const page = START_PAGES.find(isAt) ?? APP_PAGES.find((views) => views.some(isAt))?.[0];
+  return page && new URL(page, worker).href;
 }
 
 worker.addEventListener("fetch", (event) => {
@@ -260,7 +269,7 @@ worker.addEventListener("fetch", (event) => {
   }
 
   const navigation = req.mode === "navigate";
-  const page = (navigation && startPageOf(url)) || req;
+  const page = (navigation && cachedPageOf(url)) || req;
 
   const cached = caches.match(page, { cacheName: CACHE });
   event.respondWith(cached.then((hit) =>

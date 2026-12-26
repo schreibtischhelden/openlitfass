@@ -1,6 +1,6 @@
 // Forced colours, e.g. the contrast themes of Windows: the system replaces the
 // colours, so states have to show in borders and system colours.
-import { card, EVENTS, expect, language, test, t } from './fixtures.js';
+import { at, card, EVENTS, EVENTS_PATH, expect, language, t, test } from './fixtures.js';
 
 // The service worker would answer before the route below.
 test.use({ serviceWorkers: 'block' });
@@ -40,7 +40,7 @@ const star = (page, title) => page.getByRole('button', { name: `${t('event.save'
 const savedStar = (page, title) => page.getByRole('button', { name: `${t('event.unsave')}: ${title}` });
 
 test('what is selected or has the focus shows in the selection colour', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const highlight = await system(page, 'Highlight');
   expect(highlight).not.toBe(await system(page, 'CanvasText'));
 
@@ -66,14 +66,14 @@ test('what is selected or has the focus shows in the selection colour', async ({
   await search.press('ArrowDown');
   await expect(page.getByRole('option', { selected: true })).toHaveCSS('outline-color', highlight);
 
-  await page.goto('/#einstellungen');
+  await page.goto(at('settings'));
   const chosen = page.getByRole('group', { name: t('settings.theme') }).locator('.chip.is-active');
   await expect(chosen).toHaveCSS('border-top-color', highlight);
   await expect(chosen).toHaveCSS('border-top-width', '2px');
 });
 
 test('every state of a card has a text with a border', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   for (const [title, text] of [['Frühstück', 'event.ended'], ['Flohmarkt', 'event.running'], ['Führung', 'event.cancelled'], ['Konzert', 'event.soldOut']]) {
     const badge = card(page, title).getByText(t(text), { exact: true });
     await expect(badge).toBeVisible();
@@ -87,7 +87,7 @@ test('every state of a card has a text with a border', async ({ page }) => {
 test('the list looks as before', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one browser is enough for the picture');
   await page.setViewportSize({ width: 375, height: 900 });
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await star(page, 'Lesung').click();
   await page.mouse.move(0, 0);
   await expect(page.locator('.event-list')).toHaveScreenshot(`forced-colors-list-${language}.png`, { maxDiffPixelRatio: 0.01 });

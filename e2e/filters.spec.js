@@ -1,7 +1,7 @@
 // The filters: a sheet below 64rem, a sidebar from there on, and the chosen
 // ones as chips above the list. The example day has two events, one in Markt
 // and one in Sport.
-import { cardHeading, EVENTS, expect, test, t } from './fixtures.js';
+import { at, cardHeading, EVENTS, EVENTS_PATH, expect, t, test } from './fixtures.js';
 
 const PHONE = { width: 375, height: 700 };
 const toggle = (page) => page.getByRole('button', { name: t('filter.label'), exact: true });
@@ -16,7 +16,7 @@ test.describe('on a phone', () => {
   test.use({ viewport: PHONE });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    await page.goto(EVENTS_PATH);
     await expect(sidebar(page)).toBeHidden();
     await toggle(page).press('Enter');
     await expect(sheet(page)).toBeVisible();
@@ -113,7 +113,7 @@ test.describe('when the window becomes narrow again', () => {
       window.held = [];
       window.setTimeout = (run, ...rest) => (window.hold ? window.held.push(run) : later(run, ...rest));
     });
-    await page.goto('/');
+    await page.goto(EVENTS_PATH);
     const place = await toggle(page).boundingBox();
     await page.setViewportSize(WIDE);
     // The app has measured the header, which stays at the top here.
@@ -135,7 +135,7 @@ test.describe('when the window becomes narrow again', () => {
         listen.call(this, type, (event) => (window.hold ? window.held.push(() => run(event)) : run(event)), options);
       };
     });
-    await page.goto('/');
+    await page.goto(EVENTS_PATH);
     await page.setViewportSize(WIDE);
     await expect(chip(sidebar(page), 'Markt')).toBeVisible();
 
@@ -151,7 +151,7 @@ test.describe('when the window becomes narrow again', () => {
 
 test('the sidebar is there from 64rem on, only next to the list', async ({ page }) => {
   await page.setViewportSize({ width: 1023, height: 700 });
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await expect(toggle(page)).toBeVisible();
   await expect(sidebar(page)).toBeHidden();
   await page.setViewportSize({ width: 1024, height: 700 });
@@ -160,29 +160,30 @@ test('the sidebar is there from 64rem on, only next to the list', async ({ page 
   const { x, width } = await sidebar(page).boundingBox();
   expect((await page.locator('#viewList').boundingBox()).x).toBeGreaterThanOrEqual(x + width);
 
-  for (const [address, heading] of [['/#gemerkt', t('list.savedHeading')], ['/#ueber', 'Musterstadt-Termine']]) {
+  for (const [address, heading] of [[at('saved'), t('list.savedHeading')], [at('about'), 'Musterstadt-Termine']]) {
     await page.goto(address);
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     await expect(sidebar(page)).toBeHidden();
   }
 });
 
-test('a chosen filter is a chip above the list that removes it, but not in "Gemerkt"', async ({ page }) => {
-  await page.goto('/');
+test('a chosen filter is a chip above the list that removes it, but not among the saved events', async ({ page }) => {
+  await page.goto(EVENTS_PATH);
   await chip(sidebar(page), 'Markt').click();
   await expect(chosen(page)).toHaveText(['Markt']);
   await expect(cardHeading(page, EVENTS.sport)).toBeHidden();
 
-  await page.goto('/#gemerkt');
+  const entry = (key) => page.getByRole('navigation', { name: t('backend.nav.label') }).getByRole('link', { name: t(key) });
+  await entry('list.savedHeading').click();
   await expect(chosen(page)).toHaveCount(0);
-  await page.goto('/#');
+  await entry('list.heading').click();
   await chosen(page).click();
   await expect(cardHeading(page, EVENTS.sport)).toBeVisible();
   await expect(chip(sidebar(page), 'Markt')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('a chosen chip carries a check mark and keeps its width', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const market = chip(sidebar(page), 'Markt');
   const mark = () => market.evaluate((button) => getComputedStyle(button, '::before').content);
   const { width } = await market.boundingBox();
@@ -193,7 +194,7 @@ test('a chosen chip carries a check mark and keeps its width', async ({ page }) 
 });
 
 test('sub-categories unfold on demand, below their name', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const unfold = chip(sidebar(page), t('filter.subcategories', { name: 'Kultur' }));
   const group = sidebar(page).getByRole('group', { name: t('filter.subcategories', { name: 'Kultur' }) });
   await expect(unfold).toHaveAttribute('aria-expanded', 'false');
@@ -210,7 +211,7 @@ test('sub-categories unfold on demand, below their name', async ({ page }) => {
 });
 
 test('rare categories are behind "Mehr", a chosen one is in sight', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const more = chip(sidebar(page), t('filter.more'));
   await expect(chip(sidebar(page), 'Unkategorisiert')).toBeVisible();
   await expect(chip(sidebar(page), 'Beratung')).toBeHidden();

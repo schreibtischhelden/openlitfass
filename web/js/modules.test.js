@@ -38,7 +38,7 @@ const pages = ["index.html", "templates/layout.html", "templates/embed.html"];
 
 // Classic scripts: they block rendering, or serve pages of the instances.
 // language.js is precached on a site with several languages only (build-site).
-const classic = ["js/error-language.js", "js/language.js", "js/redirect.js", "js/settings.js", "js/theme-init.js"];
+const classic = ["js/error-language.js", "js/language.js", "js/redirect.js", "js/settings.js", "js/start.js", "js/theme-init.js"];
 
 // The pages as build-site renders them without bundles (-bundle=false): the
 // lists below follow those.
@@ -92,7 +92,7 @@ test("SHELL holds every module of the app and of the static pages", () => {
   const entries = ["index.html", "templates/layout.html"].flatMap((page) => entriesOf(unbundled(page)));
 
   // Act
-  const needed = new Set([...entries, ...importChain(entries), "js/theme-init.js"]);
+  const needed = new Set([...entries, ...importChain(entries), "js/start.js", "js/theme-init.js"]);
 
   // Assert
   assert.deepEqual(shell, [...needed].sort());

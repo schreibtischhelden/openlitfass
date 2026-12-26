@@ -30,10 +30,10 @@ export const state = {
   searchField: "",            // "" = all texts, title | location = exactly this one
   categoriesOn: new Set(),
   attrsOn: new Set(),
-  period: "tag",              // tag | wochenende | zeitraum
-  days: DEFAULT_DAYS,         // length of the period "zeitraum"
+  period: "day",              // day | weekend | period
+  days: DEFAULT_DAYS,         // length of the period "period"
   anchor: "",                 // first day of the period, "" = today
-  freeFrom: "",               // first day of the last "zeitraum", "" = none yet
+  freeFrom: "",               // first day of the last free period, "" = none yet
   // origin is the position of the device: only in memory, never in the
   // address, in the storage or in a request.
   near: { radius: 0, sort: false, places: false, origin: null, locating: false, message: "" },
@@ -81,14 +81,14 @@ export function bindElements() {
   el.navItems = document.querySelectorAll(".app-nav__item");
 }
 
-// The title of index.html, before router.js sets the one of a view.
+// The title of the page as built, before router.js sets the one of a view.
 const startTitle = globalThis.document?.title ?? "";
 
 /**
  * @param {string} [label] Name of the view; without it the title of the site.
  * @returns {string} Title of the page.
  */
-export function pageTitle(label) { return label ? `${label} – ${siteName()}` : startTitle; }
+export function pageTitle(label) { return label ? `${label} – ${siteName()}` : state.site.title || siteName(); }
 
 /** @returns {string} */
 export function siteName() { return state.site.name || startTitle; }
@@ -149,7 +149,7 @@ export function savedEvents() {
   return state.events.filter((ev) => ev.date >= today && saved.has(ev.id));
 }
 
-/** @returns {{ events: CalendarEvent[], noCoords: number }} Events of the list or of "Gemerkt"; see filterNear. */
+/** @returns {{ events: CalendarEvent[], noCoords: number }} Events of the list or the saved ones; see filterNear. */
 export function shownEvents() {
   return state.view === "saved" ? { events: savedEvents(), noCoords: 0 } : filteredEvents(currentRange());
 }

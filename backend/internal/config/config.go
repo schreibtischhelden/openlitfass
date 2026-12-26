@@ -26,7 +26,7 @@ type Source struct {
 	// truth for identity.
 	Name string `json:"name,omitempty"`
 	// Label is the human-readable source name shown in the frontend (event
-	// detail "Quelle: ...", "Über"-Seite). Optional: defaults to Name.
+	// detail "Source: ...", page about the site). Optional: defaults to Name.
 	Label string `json:"label,omitempty"`
 	// Homepage is the public website of the source (not the feed URL),
 	// linked from the frontend's source list. Optional.

@@ -1,5 +1,6 @@
 /* openLitfass – one place with its upcoming events
    build-site finds the place of each event (ev.placeId). */
+import { addressOf, listAddress, open } from "../address.js";
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { iso } from "../lib/dates.js";
@@ -91,7 +92,7 @@ function eventsHtml(place) {
   const events = upcomingAt(place);
   const heading = html`<h2 class="place-events-heading">${t("place.upcoming")}${events.length ? ` (${events.length})` : ""}</h2>`;
   if (!events.length) {
-    const action = { label: t("list.showEvents"), href: "#" };
+    const action = { label: t("list.showEvents"), href: listAddress() };
     return html`${heading}<div class="empty-state">${messageHtml({ title: t("place.noUpcoming"), hint: t("place.noUpcomingHint"), action })}</div>`;
   }
   const now = instanceNow();
@@ -119,7 +120,7 @@ export function renderPlace(place) {
     ${eventsHtml(place)}`);
   $("placeBack").addEventListener("click", () => {
     if (history.length > 1 && state.cameFromPlaces) history.back();
-    else location.hash = "orte";
+    else open(addressOf("places"));
   });
   $("placeShare").addEventListener("click", () => sharePlace(place));
   $("placeSubscribe")?.addEventListener("click", () => openSubscribe([{ label: place.name, path: placeFeedPath(feeds(), place.id) }]));

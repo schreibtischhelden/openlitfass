@@ -1,5 +1,5 @@
 // The days of a period next to each other in windows from 80rem on.
-import { cardHeading, expect, test, t } from './fixtures.js';
+import { at, cardHeading, expect, t, test } from './fixtures.js';
 
 // The service worker would answer before the route below.
 test.use({ serviceWorkers: 'block' });
@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-const week = `/#woche/${day(0)}`;
+const week = at('period', day(0));
 const columns = (page) => page.locator('.day-group');
 const cardsOf = (page, index) => columns(page).nth(index).locator('.event-card');
 const more = (page) => page.locator('.day-more');
@@ -98,7 +98,7 @@ test('a full day leads to all its events, and back to the week', async ({ page }
   await more(page).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.event-card')).toHaveCount(14);
-  expect(new URL(page.url()).hash).toBe(`#tag/${day(0)}`);
+  await expect(page).toHaveURL(at('events', day(0)));
   await expect(page.locator('.day-heading')).toBeFocused();
 
   await page.goBack();
@@ -135,7 +135,7 @@ test('the Tab key goes through a day from top to bottom, then to the next day', 
 });
 
 test('up to three days stay as wide as the page and show all events', async ({ page }) => {
-  await open(page, 1920, `/#zeitraum/${day(0)}/3`);
+  await open(page, 1920, at('period', `${day(0)}/3`));
   await expect(columns(page)).toHaveCount(3);
   await expect(cardsOf(page, 0)).toHaveCount(14);
   expect(new Set(await tops(page)).size).toBe(1);
@@ -165,7 +165,7 @@ test('in a week the filters fold to their button and open in the sheet', async (
 });
 
 test('more than seven days and a search are a list', async ({ page }) => {
-  await open(page, 1920, `/#zeitraum/${day(0)}/8`);
+  await open(page, 1920, at('period', `${day(0)}/8`));
   await expect(columns(page)).toHaveCount(7); // the days with events
   await expect(columns(page).nth(2)).not.toContainText(t('list.emptyDay'));
   expect(new Set(await tops(page)).size).toBe(7);

@@ -96,18 +96,15 @@ func (b *builder) writePlaces() (*places.File, error) {
 	return pl, nil
 }
 
-// placePages renders index.html and <id>.html in the place directory (with
-// OL_STATIC_PAGES). events are the upcoming events (loadStaticEvents).
-//
-//nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
+// placePages renders <id>.html in the place directory (with OL_STATIC_PAGES).
+// events are the upcoming events (loadStaticEvents).
 func (b *builder) placePages(pl *places.File, events []staticEvent) error {
-	tmpl, err := b.template("place.html", "places.html", "layout.html")
+	tmpl, err := b.template("place.html", "layout.html")
 	if err != nil || tmpl == nil {
 		return err
 	}
-	placesDir := b.lang.Dirs.Places
 	at := func(page string) *staticPage {
-		p := b.staticPage(func(d Dirs) string { return d.Places + "/" + page })
+		p := b.staticPage(placesDir + "/" + page)
 		p.Section = "places"
 		return p
 	}
@@ -116,6 +113,25 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 		return err
 	}
 
+	r := b.renderer()
+	all := b.staticPlaces(pl, events)
+	for i := range all {
+		p := &all[i]
+		pp := at(p.Page)
+		pp.Place = p
+		pp.PageTitle = p.Name + " – " + pp.Name
+		pp.MetaDesc = truncate(firstNonEmpty(p.Description, b.texts.T("backend.place.summary", "type", p.Type, "name", pp.Name)), 160)
+		pp.JSONLD = placeJSONLD(*p, pp.Canonical)
+		if err := r.render(tmpl, "place.html", pp, filepath.Join(dir, p.Page)); err != nil {
+			return fmt.Errorf("%s: %w", p.Page, err)
+		}
+	}
+	b.l.Debug("place pages written", slog.Int("places", len(all)))
+	return nil
+}
+
+// staticPlaces are the places with their events, in the language of b.
+func (b *builder) staticPlaces(pl *places.File, events []staticEvent) []staticPlace {
 	icons := make(map[string][]string, len(pl.Types))
 	for _, t := range pl.Types {
 		icons[t.Name] = t.Icon
@@ -134,15 +150,18 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 			}
 		}
 		// The overview in the language of the pages.
-		if view, ok := p.HoursViews[b.lang.Code]; ok && b.lang.Prefix != "" {
+		if view, ok := p.HoursViews[b.lang.Code]; ok {
 			sp.HoursView = view
 		}
 		all = append(all, sp)
 	}
+	return all
+}
 
-	r := b.renderer()
-
-	// List page, grouped by type in the order of types[].
+// placeGroups are the places by type, in the order of types[], for the page of
+// the app (appPages).
+func (b *builder) placeGroups(pl *places.File, events []staticEvent) []staticPlaceGroup {
+	all := b.staticPlaces(pl, events)
 	var groups []staticPlaceGroup
 	for _, t := range pl.Types {
 		g := staticPlaceGroup{Type: t.Name}
@@ -156,28 +175,7 @@ func (b *builder) placePages(pl *places.File, events []staticEvent) error {
 			groups = append(groups, g)
 		}
 	}
-	lp := at("")
-	lp.PageTitle = b.texts.T("place.heading") + " – " + lp.Name
-	lp.MetaDesc = b.texts.T("backend.places.description") + " – " + lp.Name
-	lp.Count = len(all)
-	lp.PlaceGroups = groups
-	if err := r.render(tmpl, "places.html", lp, filepath.Join(dir, "index.html")); err != nil {
-		return fmt.Errorf("%s/index.html: %w", placesDir, err)
-	}
-
-	for i := range all {
-		p := &all[i]
-		pp := at(p.Page)
-		pp.Place = p
-		pp.PageTitle = p.Name + " – " + pp.Name
-		pp.MetaDesc = truncate(firstNonEmpty(p.Description, b.texts.T("backend.place.summary", "type", p.Type, "name", pp.Name)), 160)
-		pp.JSONLD = placeJSONLD(*p, pp.Canonical)
-		if err := r.render(tmpl, "place.html", pp, filepath.Join(dir, p.Page)); err != nil {
-			return fmt.Errorf("%s: %w", p.Page, err)
-		}
-	}
-	b.l.Debug("place pages written", slog.Int("places", len(all)))
-	return nil
+	return groups
 }
 
 // sortPlaces orders the places of a type as the app does: those with upcoming

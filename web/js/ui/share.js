@@ -1,6 +1,7 @@
 /* openLitfass – sharing events and places, subscribing to calendars
    build-site writes the .ics files and lists them in data/site.json under
    "feeds" (lib/feeds.js). */
+import { eventAddress, placeAddress } from "../address.js";
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { dayHeading } from "../lib/format.js";
@@ -36,10 +37,10 @@ function copyLink(url) {
 /**
  * @param {string} title
  * @param {string} text
- * @param {string} hash
+ * @param {string} address
  */
-function shareLink(title, text, hash) {
-  const url = `${pageUrl()}#${hash}`;
+function shareLink(title, text, address) {
+  const url = new URL(address, pageUrl()).href;
   if (!navigator.share) { copyLink(url); return; }
   // Rejects when the visitor closes the share sheet; nothing to report.
   navigator.share({ title, text, url }).catch(() => {});
@@ -53,12 +54,12 @@ function shareLink(title, text, hash) {
 export function shareEvent(ev) {
   const status = ev.cancelled ? `${cancelLabel(ev)}: ` : ev.soldOut ? `${t("event.soldOut")}: ` : "";
   const when = dayHeading(ev.date, instanceNow()) + (ev.startTime ? `, ${ev.startTime}` : "");
-  shareLink(ev.title, `${status}${ev.title} · ${when}`, encodeURIComponent(ev.id));
+  shareLink(ev.title, `${status}${ev.title} · ${when}`, eventAddress(ev.id));
 }
 
 /** @param {Place} place */
 export function sharePlace(place) {
-  shareLink(place.name, [place.type, place.address].filter(Boolean).join(" · "), `ort/${encodeURIComponent(place.id)}`);
+  shareLink(place.name, [place.type, place.address].filter(Boolean).join(" · "), placeAddress(place.id));
 }
 
 function createSubscribeDialog() {

@@ -46,18 +46,23 @@ type page struct {
 	instance.Config
 	pageLinks
 	Logo         template.HTML
-	SiteURL      string         // BaseURL without trailing slash
-	StaticDir    string         // static event pages, see static.go
+	PageTitle    string
+	MetaDesc     string
+	Canonical    string         // absolute URL of this page, "" without BaseURL
+	NoIndex      bool           // shows only what the visitor's device holds
 	StaticPages  bool           // OL_STATIC_PAGES: the static pages exist
 	TouchIcon    bool           // site/icon-192.png exists (apple-touch-icon)
 	CustomScript bool           // site/custom-script.js exists
 	Feeds        bool           // calendar feeds exist (data/events.json, see feeds.go)
 	Places       bool           // the instance has places.json (data/places.json)
 	Commands     []commandWords // words of the commands in the search field, see commands.go
-	// Start is pre-rendered into the list (today's events, else the next
-	// day with events) for crawlers and visitors without JavaScript; the
-	// app replaces it once it has loaded the data. nil = no events.
-	Start *startDay
+	// What follows is for crawlers and visitors without JavaScript; the app
+	// replaces it once it has loaded the data. Start is pre-rendered into the
+	// list of events (today's, else the next day with some), nil = none; Months
+	// are the static pages of the months, PlaceGroups those of the places.
+	Start       *startDay
+	Months      []staticMonth
+	PlaceGroups []staticPlaceGroup
 }
 
 // skipWebFile leaves out what is not part of the site: index.html (rendered
@@ -72,16 +77,17 @@ func skipWebFile(rel string) bool {
 //  2. overlaid with <instance>/site/ (theme.css, logo.svg, fonts, ...); the
 //     theme of an outdated instance with its custom properties renamed
 //  3. plus <instance>/data/*.json (written by Fetch)
-//  4. webDir/index.html rendered as a Go html/template with the values from
+//  4. for every interface language a page per view (see addresses.go):
+//     webDir/index.html rendered as a Go html/template with the values from
 //     instance.json and the instance logo inlined
 //  5. optional (SiteOptions): static pages for search engines and visitors
-//     without JavaScript (termine/, pre-rendered start page), sitemap.xml
+//     without JavaScript (one per event, month and place, pre-rendered lists), sitemap.xml
 //     and robots.txt (see static.go), embed.html for iframes on other
 //     websites (see embed.go)
 //  6. calendar feeds and per-event .ics files (feeds/, see feeds.go)
 //  7. the error page (404.html, see errorpage.go)
-//  8. the pages of every further interface language below <language>/ and the
-//     redirects to the addresses in use (see addresses.go)
+//  8. "/", which leads to a language, and the redirects from other addresses
+//     to those in use (see redirects.go)
 //  9. data/site.json, manifest.webmanifest, sw.js with an id over the app shell
 //
 // Unless switched off (SiteOptions.Unbundled), the pages load the front end as
@@ -167,69 +173,56 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err := os.WriteFile(filepath.Join(out, FaviconFile), fav, 0o644); err != nil {
 		return fmt.Errorf("favicon: %w", err)
 	}
-	// Optional parts (SiteOptions, off by default): static pages incl. the
-	// pre-rendered start page, the sitemap and embed.html.
-	var events []staticEvent
-	var start *startDay
-	if opts.StaticPages || opts.Embed {
-		if events, err = b.loadStaticEvents(); err != nil {
-			return err
-		}
-	}
-	if opts.StaticPages {
-		start = newStartDay(events, clk)
-	}
 	// Places (<instance>/places.json, optional): data/places.json for the
 	// app, with OL_STATIC_PAGES also their pages.
 	pl, err := b.writePlaces()
 	if err != nil {
 		return fmt.Errorf("places: %w", err)
 	}
+	if err := assignPlaces(out, pl, nil, l); err != nil {
+		return fmt.Errorf("places: %w", err)
+	}
 	// Before the pages, which name the file only if there is one.
 	if err := b.writeTranslations(pl); err != nil {
 		return fmt.Errorf("translations: %w", err)
 	}
-	if err := b.index(start, opts); err != nil {
-		return fmt.Errorf("render index.html: %w", err)
-	}
-	if err := b.errorPage(opts); err != nil {
-		return err
-	}
-	if err := assignPlaces(out, pl, events, l); err != nil {
-		return fmt.Errorf("places: %w", err)
-	}
-	withPlaces(events, pl)
 	feeds, err := b.feeds(pl)
 	if err != nil {
 		return fmt.Errorf("calendar feeds: %w", err)
 	}
-	var placeIDs []string
-	if opts.StaticPages {
-		if err := b.allStaticPages(events, pl); err != nil {
-			return err
+	if err := b.errorPage(); err != nil {
+		return err
+	}
+	var events []staticEvent // in the default language
+	for i, lang := range langs {
+		lb := b.in(lang)
+		if i > 0 {
+			lb.l = logging.OrDiscard(nil) // the same as for the default language
 		}
-		if pl != nil {
-			for _, p := range pl.Places {
-				placeIDs = append(placeIDs, p.ID)
-			}
+		found, err := lb.languagePages(pl, feeds, opts)
+		if err != nil {
+			return fmt.Errorf("language %s: %w", lang.Code, err)
+		}
+		if i == 0 {
+			events = found
 		}
 	}
 	if opts.Sitemap {
-		var pages *sitemapPages
+		pages := sitemapPages{hasPlaces: pl != nil}
 		if opts.StaticPages {
-			pages = &sitemapPages{events: events, months: b.staticMonths(events), placeIDs: placeIDs}
+			pages.events, pages.months = events, b.staticMonths(events)
+			if pl != nil {
+				for _, p := range pl.Places {
+					pages.placeIDs = append(pages.placeIDs, p.ID)
+				}
+			}
 		}
 		if err := b.sitemap(pages); err != nil {
 			return err
 		}
 	}
-	if opts.Embed {
-		if err := b.embed(events, feeds); err != nil {
-			return fmt.Errorf("embed: %w", err)
-		}
-	}
-	if err := b.otherLanguages(pl, feeds, opts); err != nil {
-		return err
+	if err := b.startPages(); err != nil {
+		return fmt.Errorf("start page: %w", err)
 	}
 	if err := b.redirects(); err != nil {
 		return fmt.Errorf("redirects: %w", err)
@@ -238,15 +231,12 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err := writeJSON(filepath.Join(out, "data", "site.json"), siteJSON{Config: inst.Config, Version: footerVersion(inst.Config), Feeds: feeds}); err != nil {
 		return fmt.Errorf("write site.json: %w", err)
 	}
-	if err := writeJSON(filepath.Join(out, "manifest.webmanifest"), manifest(inst.Config, out)); err != nil {
-		return fmt.Errorf("write manifest: %w", err)
-	}
 	// The last steps write little, but a cancelled build must not pass for a
 	// complete one.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := stampServiceWorker(out, shellExtras(langs), bundles, b.assets); err != nil {
+	if err := stampServiceWorker(out, langs, bundles, b.assets); err != nil {
 		return fmt.Errorf("service worker: %w", err)
 	}
 	l.Info("site built", slog.String("instance", inst.Config.Name), slog.String("dir", out))
@@ -275,85 +265,62 @@ func (b *builder) allStaticPages(events []staticEvent, pl *places.File) error {
 	return nil
 }
 
-// otherLanguages writes the pages of the further interface languages: the app,
-// its manifest and, as far as opts ask for them, the static pages and the
-// embed page. Data and feeds exist once, for all languages.
-func (b *builder) otherLanguages(pl *places.File, feeds *feedIndex, opts settings.SiteOptions) error {
-	for _, lang := range b.langs[1:] {
-		lb := b.in(lang)
-		if err := lb.languagePages(pl, feeds, opts); err != nil {
-			return fmt.Errorf("language %s: %w", lang.Code, err)
-		}
-	}
-	return nil
-}
-
-func (b *builder) languagePages(pl *places.File, feeds *feedIndex, opts settings.SiteOptions) error {
+// languagePages writes the pages of the language of b: the app, its manifest
+// and, as far as opts ask for them, the static pages and the embed page. Data
+// and feeds exist once, for all languages. It returns the events it needed.
+func (b *builder) languagePages(pl *places.File, feeds *feedIndex, opts settings.SiteOptions) ([]staticEvent, error) {
 	if err := b.ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
 	if err := os.MkdirAll(b.dir(), 0o755); err != nil {
-		return err
+		return nil, err
 	}
 	var events []staticEvent
 	if opts.StaticPages || opts.Embed {
 		var err error
 		if events, err = b.loadStaticEvents(); err != nil {
-			return err
+			return nil, err
 		}
 		if err := assignPlaces(b.out, pl, events, logging.OrDiscard(nil)); err != nil {
-			return fmt.Errorf("places: %w", err)
+			return nil, fmt.Errorf("places: %w", err)
 		}
 		withPlaces(events, pl)
 	}
-	var start *startDay
-	if opts.StaticPages {
-		start = newStartDay(events, b.clk)
+	if b.lang.Code != b.langs[0].Code {
+		if err := b.errorPage(); err != nil {
+			return nil, err
+		}
 	}
-	if err := b.index(start, opts); err != nil {
-		return fmt.Errorf("render index.html: %w", err)
-	}
-	if err := b.errorPage(opts); err != nil {
-		return err
+	if err := b.appPages(events, pl, opts); err != nil {
+		return nil, fmt.Errorf("render index.html: %w", err)
 	}
 	if opts.StaticPages {
 		if err := b.allStaticPages(events, pl); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if opts.Embed {
 		if err := b.embed(events, feeds); err != nil {
-			return fmt.Errorf("embed: %w", err)
+			return nil, fmt.Errorf("embed: %w", err)
 		}
 	}
-	// The manifest is below the prefix, the icons are not.
-	m := manifest(b.inst.Config, b.out)
-	m["scope"] = "../"
-	if icons, ok := m["icons"].([]manifestIcon); ok {
-		for i := range icons {
-			icons[i].Src = "../" + icons[i].Src
-		}
+	if err := writeJSON(filepath.Join(b.dir(), manifestFile), b.manifest()); err != nil {
+		return nil, fmt.Errorf("write manifest: %w", err)
 	}
-	return writeJSON(filepath.Join(b.dir(), "manifest.webmanifest"), m)
+	return events, nil
 }
 
-// redirects writes the redirect pages and keeps the scripts for the languages
-// out of a site that has no use for them.
+// redirects writes the redirect pages and keeps the scripts for several
+// languages out of a site with one.
 func (b *builder) redirects() error {
-	rewrites := rewritesOf(b.langs)
-	unused := []string{}
 	if len(b.langs) == 1 {
-		unused = append(unused, languageScript, errorScript)
-	}
-	if len(rewrites) == 0 {
-		unused = append(unused, redirectScript)
-	}
-	for _, name := range unused {
-		if err := os.Remove(filepath.Join(b.out, filepath.FromSlash(name))); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
+		for _, script := range []string{languageScript, errorScript} {
+			if err := os.Remove(filepath.Join(b.out, filepath.FromSlash(script))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
 		}
 	}
-	return b.writeRedirects(rewrites)
+	return b.writeRedirects(rewritesOf(b.langs, b.inst.SiteDir()))
 }
 
 // prepareOut empties out, but only if it's safe: never the instance or web
@@ -484,31 +451,65 @@ func readLogo(webDir string, inst instance.Instance) (template.HTML, error) {
 	return template.HTML(logo), nil //nolint:gosec // trusted instance content
 }
 
-// index renders the start page.
-func (b *builder) index(start *startDay, opts settings.SiteOptions) error {
+// viewTitles are the catalogue keys for the names of the views in the title of
+// their pages. The events have that of the site.
+var viewTitles = map[string]string{
+	"weekend":  "period.weekend",
+	"period":   "period.label",
+	"places":   "place.heading",
+	"saved":    "list.savedHeading",
+	"about":    "about.label",
+	"settings": "settings.label",
+}
+
+// hasView reports whether the site has a view: the places need places.json.
+func (b *builder) hasView(view string) bool {
+	return view != placesDir || fileExists(b.inst.Path(places.FileName))
+}
+
+// appPages renders the app, one page per view: the same page with another
+// title, so that every view has an address that static hosting can answer.
+func (b *builder) appPages(events []staticEvent, pl *places.File, opts settings.SiteOptions) error {
 	tmpl, err := b.parse(filepath.Join(b.webDir, "index.html"))
 	if err != nil {
 		return err
 	}
-	f, err := os.Create(filepath.Join(b.dir(), "index.html"))
-	if err != nil {
-		return err
+	c := b.inst.Config
+	r := b.renderer()
+	for _, view := range views {
+		path := view + "/"
+		if !b.hasView(view) {
+			continue
+		}
+		p := page{Config: c, Logo: b.logo, StaticPages: opts.StaticPages,
+			pageLinks: b.links(path),
+			PageTitle: cmp.Or(c.Title, c.Name), MetaDesc: c.Description, Canonical: b.abs(path),
+			NoIndex:      view == "saved" || view == "settings",
+			TouchIcon:    fileExists(filepath.Join(b.out, "icon-192.png")),
+			CustomScript: fileExists(filepath.Join(b.out, CustomScriptFile)),
+			Feeds:        fileExists(filepath.Join(b.out, "data", "events.json")),
+			Places:       b.hasView(placesDir),
+			Commands:     b.commands}
+		if key := viewTitles[view]; key != "" {
+			p.PageTitle = b.texts.T(key) + " – " + c.Name
+		}
+		switch {
+		case view == eventsDir && opts.StaticPages:
+			p.Start, p.Months = newStartDay(events, b.clk), b.staticMonths(events)
+		case view == placesDir:
+			p.MetaDesc = b.texts.T("backend.places.description") + " – " + c.Name
+			if opts.StaticPages {
+				p.PlaceGroups = b.placeGroups(pl, events)
+			}
+		}
+		if err := os.MkdirAll(filepath.Join(b.dir(), path), 0o755); err != nil {
+			return err
+		}
+		if err := r.render(tmpl, "index.html", &p, filepath.Join(b.dir(), path, "index.html")); err != nil {
+			return err
+		}
 	}
-	siteURL := b.siteURL()
-	if siteURL != "" && b.lang.Prefix != "" {
-		siteURL = strings.TrimSuffix(b.abs(""), "/")
-	}
-	links := b.links(func(Dirs) string { return "" })
-	if err := tmpl.Execute(f, page{Config: b.inst.Config, pageLinks: links, Logo: b.logo, SiteURL: siteURL, StaticDir: b.lang.Dirs.Events, StaticPages: opts.StaticPages, Start: start,
-		TouchIcon:    fileExists(filepath.Join(b.out, "icon-192.png")),
-		CustomScript: fileExists(filepath.Join(b.out, CustomScriptFile)),
-		Feeds:        fileExists(filepath.Join(b.out, "data", "events.json")),
-		Places:       fileExists(filepath.Join(b.inst.Dir, places.FileName)),
-		Commands:     b.commands}); err != nil {
-		_ = f.Close() // the template error is the one to report
-		return err
-	}
-	return f.Close()
+	return nil
 }
 
 // siteJSON is data/site.json: instance.json plus, only with showVersion,
@@ -547,16 +548,21 @@ type manifestIcon struct {
 	Purpose string `json:"purpose,omitempty"`
 }
 
-// manifest builds the PWA web app manifest from instance.json. Icons:
+// manifestFile is the PWA web app manifest, one per interface language.
+const manifestFile = "manifest.webmanifest"
+
+// manifest builds the manifest of the language of b from instance.json. Icons:
 // favicon.svg always (scalable, see makeFavicon), plus icon-192.png / icon-512.png if the
 // instance ships them in site/ (recommended - some platforms ignore SVG
 // icons when installing).
-func manifest(c instance.Config, out string) map[string]any {
-	icons := []manifestIcon{{Src: FaviconFile, Sizes: "any", Type: "image/svg+xml"}}
+func (b *builder) manifest() map[string]any {
+	c := b.inst.Config
+	root := strings.Repeat("../", strings.Count(b.lang.Prefix, "/")) // from the directory of the language
+	icons := []manifestIcon{{Src: root + FaviconFile, Sizes: "any", Type: "image/svg+xml"}}
 	for _, size := range []string{"192", "512"} {
 		name := "icon-" + size + ".png"
-		if _, err := os.Stat(filepath.Join(out, name)); err == nil {
-			icons = append(icons, manifestIcon{Src: name, Sizes: size + "x" + size, Type: "image/png", Purpose: "any maskable"})
+		if fileExists(filepath.Join(b.out, name)) {
+			icons = append(icons, manifestIcon{Src: root + name, Sizes: size + "x" + size, Type: "image/png", Purpose: "any maskable"})
 		}
 	}
 	m := map[string]any{
@@ -564,10 +570,16 @@ func manifest(c instance.Config, out string) map[string]any {
 		"short_name":  c.ShortName,
 		"description": c.Description,
 		"lang":        c.Language,
-		"start_url":   ".",
-		"scope":       ".",
+		"start_url":   eventsDir + "/",
+		"scope":       cmp.Or(root, "./"),
 		"display":     "standalone",
 		"icons":       icons,
+	}
+	// The identity of an installed app is its first start_url, unless the
+	// manifest names it: the one from before every view had a page of its own, so
+	// that the apps installed then follow.
+	if b.siteURL() != "" {
+		m["id"] = b.rootPath() + b.lang.Prefix
 	}
 	if c.ThemeColor != "" {
 		m["theme_color"] = c.ThemeColor
@@ -592,7 +604,7 @@ const (
 // a hash over the files the worker precaches (see web/sw.js): sw.js stays
 // byte-identical while the app shell is unchanged, and any change to it gives
 // visitors a new cache. It has to run after every shell file is written.
-func stampServiceWorker(out string, extras []string, bundles *bundled, assets map[string]string) error {
+func stampServiceWorker(out string, langs []siteLanguage, bundles *bundled, assets map[string]string) error {
 	path := filepath.Join(out, "sw.js")
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -601,11 +613,15 @@ func stampServiceWorker(out string, extras []string, bundles *bundled, assets ma
 	if err != nil {
 		return err
 	}
+	extras := shellExtras(langs)
 	if bundles != nil {
 		data = withoutShell(data, bundles.modules)
 		extras = slices.Concat(bundles.shell, extras)
 	}
 	data = renameShell(withShell(data, extras), assets)
+	if data, err = withAppPages(data, out, langs); err != nil {
+		return err
+	}
 	id, err := shellID(out, data)
 	if err != nil {
 		return err
@@ -613,24 +629,54 @@ func stampServiceWorker(out string, extras []string, bundles *bundled, assets ma
 	return os.WriteFile(path, bytes.ReplaceAll(data, []byte("__BUILD_ID__"), []byte(id)), 0o644) //nolint:gosec // path is sw.js inside the build directory created by Build
 }
 
-// The scripts that only some sites need.
+// The scripts of the pages that lead on.
 const (
+	startScript    = "js/start.js"
 	languageScript = "js/language.js"
 	redirectScript = "js/redirect.js"
 	errorScript    = "js/error-language.js"
 )
 
-// shellExtras are the files a site with several languages precaches besides
-// those in web/sw.js.
+// shellExtras are the files to precache besides those in web/sw.js: for each
+// language its start page, the app and the manifest, and with several languages
+// the script that chooses one. The app is there once, for all views
+// (withAppPages).
 func shellExtras(langs []siteLanguage) []string {
-	if len(langs) == 1 {
-		return nil
+	const perLanguage = 3
+	extras := make([]string, 0, perLanguage*len(langs)+1)
+	if len(langs) > 1 {
+		extras = append(extras, languageScript)
 	}
-	extras := []string{languageScript}
-	for _, l := range langs[1:] {
-		extras = append(extras, l.Prefix, l.Prefix+"manifest.webmanifest")
+	for _, l := range langs {
+		if l.Prefix != "" { // "./" is in web/sw.js
+			extras = append(extras, l.Prefix)
+		}
+		extras = append(extras, l.Prefix+eventsDir+"/", l.Prefix+manifestFile)
 	}
 	return extras
+}
+
+// swAppPages is the empty list in web/sw.js that withAppPages fills.
+const swAppPages = "const APP_PAGES = [];"
+
+// withAppPages tells sw.js the addresses of the app, a list per language that
+// begins with the precached one.
+func withAppPages(sw []byte, out string, langs []siteLanguage) ([]byte, error) {
+	pages := make([][]string, 0, len(langs))
+	for _, l := range langs {
+		var own []string
+		for _, view := range views {
+			if path := l.Prefix + view + "/"; fileExists(filepath.Join(out, filepath.FromSlash(path), "index.html")) {
+				own = append(own, path)
+			}
+		}
+		pages = append(pages, own)
+	}
+	list, err := json.Marshal(pages)
+	if err != nil {
+		return nil, err
+	}
+	return bytes.Replace(sw, []byte(swAppPages), []byte("const APP_PAGES = "+string(list)+";"), 1), nil
 }
 
 // withShell adds files to the end of the SHELL list of sw.js.

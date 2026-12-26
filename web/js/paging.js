@@ -1,5 +1,6 @@
 /* openLitfass – paging through periods and events
    By swiping, with the arrow keys, and with the buttons of the detail view. */
+import { eventAddress, replaceAddress } from "./address.js";
 import { canStepRange, stepRange } from "./filters.js";
 import { route } from "./router.js";
 import { el, state } from "./state.js";
@@ -21,7 +22,7 @@ function showNeighbour(dir) {
   const target = neighbour(dir);
   if (!target) { snapBack(el.viewDetail); return; }
   slide(el.viewDetail, dir, () => {
-    history.replaceState(null, "", `#${encodeURIComponent(target.id)}`);
+    replaceAddress(eventAddress(target.id));
     route();
   });
 }

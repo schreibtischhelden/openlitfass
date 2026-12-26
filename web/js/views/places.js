@@ -1,6 +1,7 @@
 /* openLitfass – list of places (data/places.json)
    Grouped by type; the chips and the search narrow it down. The search field
    in the header and the sorting by distance belong to filters.js. */
+import { placeAddress } from "../address.js";
 import { locale, t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { distanceKm, validCoords } from "../lib/distance.js";
@@ -48,7 +49,7 @@ function placeCard(place, { counts, now }) {
     [ICON.clock, hoursLine(place, now)],
     [ICON.calendar, count ? t("place.upcomingCount", { count }) : ""]
   ]).filter(([, text]) => text);
-  return html`<li><a class="event-card place-card" href="#ort/${encodeURIComponent(place.id)}">
+  return html`<li><a class="event-card place-card" href="${placeAddress(place.id)}">
     <div class="event-card__body"><h3 class="event-card__title"${contentLang()}>${place.name}</h3>${
       lines.map(([icon, text]) => html`<p class="place-card__line">${svg(icon)}<span>${text}</span></p>`)}</div></a></li>`;
 }

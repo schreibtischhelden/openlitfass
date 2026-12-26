@@ -1,4 +1,4 @@
-/* openLitfass – leads from a former or prefixed address to the page
+/* openLitfass – leads from another address to the one in use
    (build-site, redirects.go), keeping the query and the part after "#":
      <script src="../js/redirect.js" data-to="../events/x.html"> */
 (() => {

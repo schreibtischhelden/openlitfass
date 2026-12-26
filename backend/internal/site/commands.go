@@ -1,7 +1,6 @@
 package site
 
 import (
-	"fmt"
 	"maps"
 
 	"openlitfass/backend/internal/i18n"
@@ -9,9 +8,10 @@ import (
 
 // commandKeys are the catalogue keys of the words for the commands of the
 // search field ("/events category:sport"), by the names web/js/lib/commands.js
-// knows them by. Events and places are missing here: they have the words of
-// the addresses (Dirs).
+// knows them by.
 var commandKeys = map[string]string{
+	"events":   "backend.command.events",
+	"places":   "backend.command.places",
 	"saved":    "backend.command.saved",
 	"about":    "backend.command.about",
 	"settings": "backend.command.settings",
@@ -45,19 +45,15 @@ func commandsOf(webDir string, def siteLanguage) ([]commandWords, error) {
 	if err != nil {
 		return nil, err
 	}
-	dirs, err := dirsOf(texts)
-	if err != nil {
-		return nil, fmt.Errorf("commands: %w", err)
-	}
-	own, english := wordsOf(def.texts, def.Dirs), wordsOf(texts, dirs)
+	own, english := wordsOf(def.texts), wordsOf(texts)
 	if maps.Equal(own, english) {
 		return []commandWords{{Lang: i18n.Base, Words: english}}, nil
 	}
 	return []commandWords{{Lang: def.Tag, Words: own}, {Lang: i18n.Base, Words: english}}, nil
 }
 
-func wordsOf(texts *i18n.Catalogue, dirs Dirs) map[string]string {
-	words := map[string]string{"events": dirs.Events, "places": dirs.Places}
+func wordsOf(texts *i18n.Catalogue) map[string]string {
+	words := make(map[string]string, len(commandKeys))
 	for name, key := range commandKeys {
 		// A web directory from before the commands has no words for them.
 		if word := texts.T(key); word != key {
