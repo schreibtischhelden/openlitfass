@@ -131,6 +131,11 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err := copyTree(ctx, inst.SiteDir(), out, nil); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("copy instance site: %w", err)
 	}
+	// A missing or unusable outline leaves the maps as they are without one.
+	if err := checkBorder(out, inst.Config.MapBorder); err != nil {
+		l.Warn("mapBorder: the maps show no border; run the workflow Render map", "error", err)
+		inst.Config.MapBorder = 0
+	}
 	if err := migrateTheme(inst, out); err != nil {
 		return err
 	}

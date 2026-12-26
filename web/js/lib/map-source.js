@@ -7,6 +7,7 @@
  * @property {import("./map-tiles.js").Area | null} area The maps end at its edge.
  * @property {number} minZoom
  * @property {number} maxZoom
+ * @property {string} border Address of the outline of a place, "" without one.
  * @property {boolean} isOwn The tiles come from this site: no other server sees the visitor.
  * @property {string} host Server of the tiles.
  */
@@ -18,9 +19,9 @@
  */
 export function parseSource(text, page) {
   try {
-    const { tiles, area = null, minZoom, maxZoom } = JSON.parse(text);
+    const { tiles, area = null, minZoom, maxZoom, border = "" } = JSON.parse(text);
     const { origin, host } = new URL(tiles, page);
-    return { tiles, area, minZoom, maxZoom, isOwn: origin === new URL(page).origin, host };
+    return { tiles, area, minZoom, maxZoom, border, isOwn: origin === new URL(page).origin, host };
   } catch {
     return null;
   }

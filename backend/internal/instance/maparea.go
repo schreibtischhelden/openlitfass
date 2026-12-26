@@ -17,6 +17,10 @@ type MapArea struct {
 // maxMapLat is where the projection of the map tiles (Web Mercator) ends.
 const maxMapLat = 85.0511
 
+// MaxMapBorder is the highest number mapBorder takes, far above those of
+// OpenStreetMap relations.
+const MaxMapBorder = 1<<31 - 1
+
 // MaxMapZoom is the highest zoom level the maps can have.
 const MaxMapZoom = 20
 
@@ -69,6 +73,9 @@ func (c Config) checkMap() error {
 		if err := c.MapArea.validate(); err != nil {
 			return fmt.Errorf(`"mapArea": %w`, err)
 		}
+	}
+	if c.MapBorder < 0 || c.MapBorder > MaxMapBorder {
+		return fmt.Errorf(`"mapBorder": %d is no number of an OpenStreetMap relation`, c.MapBorder)
 	}
 	for _, z := range []struct {
 		key   string

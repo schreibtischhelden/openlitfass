@@ -345,3 +345,28 @@ test('own tiles fill the overview map on a wide screen, closer up they end with 
   expect(Math.min(...columns)).toBe(column(AREA.west));
   expect(Math.max(...columns)).toBe(column(AREA.east));
 });
+
+test('the border of a place is drawn dashed, below the marks', async ({ page }) => {
+  const rings = [[[10.45, 51.14], [10.49, 51.14], [10.49, 51.18], [10.45, 51.18], [10.45, 51.14]]];
+  await page.route('**/tiles/border.json', (route) => route.fulfill({ json: { relation: 1, rings } }));
+  await useOwnTiles(page, { ...OWN, border: 'tiles/border.json' });
+  await page.goto(at('places'));
+
+  const line = map(page).locator('.map-snippet__border-line');
+  await expect(line).toHaveAttribute('d', /^M.+Z$/);
+  await expect(line).toHaveCSS('stroke', 'rgb(91, 33, 182)');
+  await expect(line).toHaveCSS('stroke-dasharray', '8px, 5px');
+  // A mark stays clickable.
+  const point = map(page).locator('.places-map__point').first();
+  const name = await point.getAttribute('title');
+  await point.click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+});
+
+test('a broken outline leaves the map as it is', async ({ page }) => {
+  await page.route('**/tiles/border.json', (route) => route.fulfill({ body: '{', contentType: 'application/json' }));
+  const paths = await useOwnTiles(page, { ...OWN, border: 'tiles/border.json' });
+  await page.goto(at('places'));
+  await expect.poll(() => paths.length).toBeGreaterThan(0);
+  await expect(map(page).locator('.map-snippet__border-line')).not.toHaveAttribute('d', /./);
+});

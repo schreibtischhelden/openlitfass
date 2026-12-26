@@ -9,7 +9,7 @@ const source = (tiles, more = {}) => parseSource(JSON.stringify({ tiles, minZoom
 test("parseSource: tiles below the site are its own", () => {
   const area = { south: 1, west: 2, north: 3, east: 4 };
   assert.deepEqual(source("../tiles/{z}/{x}/{y}.webp", { area }), {
-    tiles: "../tiles/{z}/{x}/{y}.webp", area, minZoom: 12, maxZoom: 17, isOwn: true, host: "calendar.example"
+    tiles: "../tiles/{z}/{x}/{y}.webp", area, minZoom: 12, maxZoom: 17, border: "", isOwn: true, host: "calendar.example"
   });
 });
 

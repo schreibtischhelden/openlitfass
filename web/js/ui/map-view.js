@@ -6,6 +6,7 @@
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { appendHtml, html } from "../lib/html.js";
+import { borderPath, parseBorder } from "../lib/map-border.js";
 import { tileUrl } from "../lib/map-source.js";
 import { edgeIn, isOverview, keepInside, movedBy, offsetIn, tilesOf, zoomedTo } from "../lib/map-tiles.js";
 
@@ -27,6 +28,20 @@ const ZOOM_KEYS = { "+": 1, "=": 1, "-": -1 };
 
 let hints = 0;
 
+/** @type {Map<string, Promise<import("../lib/map-border.js").Rings | null>>} */
+const borders = new Map();
+
+// Once per page. Without the file or with a broken one there is no line.
+/** @param {string} url */
+function borderOf(url) {
+  let border = borders.get(url);
+  if (!border) {
+    border = fetch(url).then((res) => res.ok ? res.json() : null).then(parseBorder).catch(() => null);
+    borders.set(url, border);
+  }
+  return border;
+}
+
 /**
  * Markup of a map; MapView brings it to life.
  *
@@ -42,6 +57,7 @@ export function mapHtml(label, marks) {
   return html`<div class="map-snippet__frame">
     <div class="map-snippet__map" role="application" tabindex="0" aria-label="${label}" aria-describedby="${hint}">
       <div class="map-snippet__tiles"></div><div class="map-snippet__edge" hidden></div>
+      <svg class="map-snippet__border" aria-hidden="true"><path class="map-snippet__border-halo"/><path class="map-snippet__border-line"/></svg>
       <div class="map-snippet__marks" aria-hidden="true">${marks}</div></div>
     <div class="map-snippet__zoom">${button(1, t("map.zoomIn"), ICON.plus)}${button(-1, t("map.zoomOut"), ICON.minus)}</div>
     <p class="map-snippet__hint" aria-hidden="true">${t("map.twoFingers")}</p>
@@ -53,6 +69,9 @@ export class MapView {
   #map;
   #layer;
   #edge;
+  #borderPaths;
+  /** @type {import("../lib/map-border.js").Rings | null} */
+  #border = null;
   #marks;
   #buttons;
   #hint;
@@ -86,6 +105,7 @@ export class MapView {
     this.#map = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__map"));
     this.#layer = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__tiles"));
     this.#edge = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__edge"));
+    this.#borderPaths = [...box.querySelectorAll(".map-snippet__border path")];
     this.#marks = /** @type {HTMLElement[]} */ ([.../** @type {Element} */ (box.querySelector(".map-snippet__marks")).children]);
     this.#buttons = /** @type {HTMLElement[]} */ ([...box.querySelectorAll("[data-zoom]")]);
     this.#hint = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__hint"));
@@ -96,6 +116,10 @@ export class MapView {
     this.#bind();
     // Runs at once and whenever the size of the map changes.
     new ResizeObserver(() => this.#draw()).observe(this.#map);
+    if (source.border) void borderOf(source.border).then((border) => {
+      this.#border = border;
+      this.#draw();
+    });
   }
 
   get #size() { return { width: this.#map.clientWidth, height: this.#map.clientHeight }; }
@@ -110,6 +134,10 @@ export class MapView {
     this.#section = section;
     this.#drawTiles(tilesOf(section, width, height, this.#area, this.#source.minZoom));
     if (edgeArea) this.#drawEdge(section, edgeArea);
+    if (this.#border) {
+      const path = borderPath(section, this.#size, this.#border);
+      for (const line of this.#borderPaths) line.setAttribute("d", path);
+    }
     for (const [i, mark] of this.#marks.entries()) place(mark, offsetIn(section, this.#points[i]));
     for (const button of this.#buttons) {
       button.setAttribute("aria-disabled", String(!this.#canZoom(Number(button.dataset.zoom))));

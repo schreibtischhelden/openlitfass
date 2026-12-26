@@ -86,6 +86,9 @@ type Config struct {
 	// world) to MaxMapZoom; see MapZoom for the defaults.
 	MapMinZoom *int `json:"mapMinZoom,omitempty"`
 	MapMaxZoom *int `json:"mapMaxZoom,omitempty"`
+	// MapBorder is the OpenStreetMap relation of the place whose border the
+	// maps show, 0 for none. render-map.yml fetches its outline.
+	MapBorder int `json:"mapBorder,omitempty"`
 
 	// The settings below can also be set as OL_ environment variables,
 	// which win over instance.json (resolved by settings.Resolve).

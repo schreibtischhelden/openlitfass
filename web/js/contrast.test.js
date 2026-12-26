@@ -45,6 +45,7 @@ const PAIRS = [
   ["--focus-ring", [PAGE, ...CARDS], COMPONENT],
   ["--color-map-pin-outline", ["var(--accent-primary)", "var(--color-accent)"], COMPONENT],
   ["--color-danger-500", [PAGE], COMPONENT], // line around the area of a map
+  ["--color-map-border", ["var(--color-map-border-halo)"], COMPONENT], // border of a place
   // Controls that cannot be used are exempt; they stay visible all the same.
   ["--color-disabled", [PAGE, SURFACE], COMPONENT],
 ];
