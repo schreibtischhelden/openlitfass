@@ -218,6 +218,7 @@
   "map.zoomIn": "Karte vergrößern",
   "map.zoomOut": "Karte verkleinern",
   "map.keys": "Die Pfeiltasten verschieben die Karte, Plus und Minus ändern die Zoomstufe.",
+  "map.twoFingers": "Karte mit zwei Fingern verschieben",
   "map.credit": "© {link}-Mitwirkende",
 
   "image.load": "Bild von {host} laden",

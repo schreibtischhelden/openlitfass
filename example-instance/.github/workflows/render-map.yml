@@ -59,7 +59,9 @@ jobs:
           persist-credentials: false
 
       # tiles.txt lists the tiles as "zoom first-column last-column first-row
-      # last-row". The defaults of the zoom levels are those of the core.
+      # last-row". The defaults of the zoom levels are those of the core, and so
+      # is the frame in px that the tiles of the lowest levels fill beyond the
+      # area: the overview map at the full width of the page (web/js/lib/map-tiles.js).
       - name: Read the area from instance.json
         run: |
           mkdir -p "$RUNNER_TEMP/map" "$RUNNER_TEMP/branch"
@@ -70,12 +72,20 @@ jobs:
           fi
           jq -r '.mapArea | [.west, .south, .east, .north] | map(tostring) | join(",")' "$GITHUB_WORKSPACE/instance.json" > bbox.txt
           jq -r '
-            def column($zoom): (. + 180) / 360 * pow(2; $zoom) | floor;
+            def column($zoom): (. + 180) / 360 * pow(2; $zoom);
             def row($zoom): (. * 3.141592653589793 / 180) as $lat
-              | (1 - ((($lat | sin) + 1) / ($lat | cos) | log) / 3.141592653589793) / 2 * pow(2; $zoom) | floor;
-            .mapArea as $area | (.mapMaxZoom // 17) as $max
-            | range([.mapMinZoom // 12, $max] | min; $max + 1) as $zoom
-            | [$zoom, ($area.west | column($zoom)), ($area.east | column($zoom)), ($area.north | row($zoom)), ($area.south | row($zoom))]
+              | (1 - ((($lat | sin) + 1) / ($lat | cos) | log) / 3.141592653589793) / 2 * pow(2; $zoom);
+            # The first and the last of the tiles from $from to $to, or those that
+            # fill $size px around the middle.
+            def tiles($from; $to; $size; $zoom): (($from + $to) / 2) as $middle | ($size / 2 / 256) as $half
+              | ([$from, ([0, $middle - $half] | max)] | min | floor),
+                ([$to, ([pow(2; $zoom), $middle + $half] | min)] | max | ceil - 1);
+            { levels: 2, width: 1152, height: 448 } as $overview |
+            .mapArea as $area | (.mapMaxZoom // 17) as $max | ([.mapMinZoom // 12, $max] | min) as $min
+            | range($min; $max + 1) as $zoom
+            | (if $zoom < $min + $overview.levels then $overview else { width: 0, height: 0 } end) as $frame
+            | [$zoom, tiles($area.west | column($zoom); $area.east | column($zoom); $frame.width; $zoom),
+                tiles($area.north | row($zoom); $area.south | row($zoom); $frame.height; $zoom)]
             | map(tostring) | join(" ")' "$GITHUB_WORKSPACE/instance.json" > tiles.txt
           count=$(awk '{ n += ($3 - $2 + 1) * ($5 - $4 + 1) } END { print n }' tiles.txt)
           echo "$count tiles for the area $(cat bbox.txt)" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -111,12 +121,13 @@ jobs:
 
       # Vector tiles go up to level 14, the renderer enlarges them beyond. They
       # are 512 px wide, so a map tile of 256 px takes the data of one level less.
+      # The border holds the data for the overview levels, wider than the area.
       - name: Get the map data of the area
         run: |
           cd "$RUNNER_TEMP/map"
           lowest=$(awk 'NR == 1 { print ($1 > 14 ? 14 : $1 > 0 ? $1 - 1 : 0) }' tiles.txt)
           docker run --rm -v "$PWD:/data" "$VERSATILES_IMAGE" convert \
-            --bbox "$(cat bbox.txt)" --bbox-border 1 --min-zoom "$lowest" \
+            --bbox "$(cat bbox.txt)" --bbox-border 3 --min-zoom "$lowest" \
             https://download.versatiles.org/osm-vector/osm-vector.versatiles /data/area.mbtiles
 
       - name: Render the tiles

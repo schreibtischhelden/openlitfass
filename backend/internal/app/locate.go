@@ -1,7 +1,10 @@
 package app
 
 import (
+	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 
 	"openlitfass/backend/internal/addresses"
 	"openlitfass/backend/internal/logging"
@@ -16,6 +19,8 @@ type locator struct {
 	places *places.File     // nil: no places
 	// found are the coordinates looked up for places without any.
 	found map[string]places.Coordinates
+	// several are the addresses that lead to different places.
+	several map[string]bool
 }
 
 // newLocator loads what the run needs to find coordinates. Neither file is
@@ -42,8 +47,14 @@ func (f *fetchRun) newLocator() *locator {
 }
 
 func (loc *locator) find(address string) (lat, lon float64, ok bool) {
-	p, ok := loc.index.Find(address)
-	return p[0], p[1], ok
+	p, err := loc.index.Find(address)
+	if errors.Is(err, addresses.ErrSeveral) {
+		if loc.several == nil {
+			loc.several = map[string]bool{}
+		}
+		loc.several[address] = true
+	}
+	return p[0], p[1], err == nil
 }
 
 // coordinates returns those of e. looked says they come from the index, for
@@ -79,6 +90,9 @@ func (loc *locator) locateEvents(events []model.Event, l *slog.Logger) {
 		}
 	}
 	l.Info("addresses looked up", slog.Int("events", located), slog.Int("places", len(loc.found)), slog.Int("events_without_match", unknown))
+	if len(loc.several) > 0 {
+		l.Info("addresses match several places, they get no coordinates; a postcode or a house number may help", slog.Any("addresses", slices.Sorted(maps.Keys(loc.several))))
+	}
 }
 
 // writePlaces stores the coordinates found for places, for build-site.

@@ -87,6 +87,30 @@ func TestFetchLooksAddressesUp(t *testing.T) {
 	}
 }
 
+func TestFetchLooksUpAddressesWithoutPostcode(t *testing.T) {
+	t.Parallel()
+	const twoTowns = `{"streets":[{"name":"Musterstraße","numbers":{"99999":{"4":[52.5,13.4],"6":[52.6,13.5]},"00000":{"6":[52.7,13.6]}}}]}`
+	inst := locateInstance(t, twoTowns)
+	for name, number := range map[string]string{"einmal": "4", "zweimal": "6"} {
+		body := `{"title":"` + name + `","date":"2099-01-04","startTime":"18:00","location":{"name":"` + name + `","address":"Musterstraße ` + number + `, Musterstadt"}}`
+		if err := os.WriteFile(inst.Path("inbox", name+".json"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	events, log := fetchLocated(t, inst)
+
+	if loc := events["einmal"].Location; loc.Lat == nil || *loc.Lat != 52.5 {
+		t.Errorf("one match: %+v", loc)
+	}
+	if loc := events["zweimal"].Location; loc.Lat != nil {
+		t.Errorf("two matches: %v, want no coordinates", *loc.Lat)
+	}
+	if !strings.Contains(log, "match several places") || !strings.Contains(log, "Musterstraße 6, Musterstadt") || strings.Contains(log, "[Musterstraße 4, Musterstadt") {
+		t.Errorf("log must name the address with two matches only:\n%s", log)
+	}
+}
+
 func TestFetchWithoutUsableAddressIndex(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct{ name, index, log string }{

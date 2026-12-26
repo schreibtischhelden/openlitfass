@@ -218,6 +218,7 @@
   "map.zoomIn": "Zoom in",
   "map.zoomOut": "Zoom out",
   "map.keys": "The arrow keys move the map, plus and minus change the zoom level.",
+  "map.twoFingers": "Use two fingers to move the map",
   "map.credit": "© {link} contributors",
 
   "image.load": "Load image from {host}",

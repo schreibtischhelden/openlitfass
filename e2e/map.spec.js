@@ -33,34 +33,42 @@ async function useOwnTiles(page, view = OWN) {
   return serveTiles(page, /\/tiles\/\d/);
 }
 
-const markOffset = async (page) => {
-  const frame = await map(page).boundingBox();
-  const mark = await page.locator('#viewDetail .map-snippet__marks > *').boundingBox();
-  return { x: mark.x + mark.width / 2 - frame.x - frame.width / 2, y: mark.y + mark.height / 2 - frame.y - frame.height / 2 };
-};
+const alwaysLoad = (page) =>
+  page.addInitScript(() => localStorage.setItem('openlitfass:settings', '{"v":"0.6.0","rev":0,"maps":"auto"}'));
 
-test('own tiles load without a click and without another server', async ({ page }) => {
+// Both in one step: the page may still be scrolling.
+const markOffset = (page) => map(page).evaluate((element) => {
+  const frame = element.getBoundingClientRect();
+  const mark = element.querySelector('.map-snippet__marks > *').getBoundingClientRect();
+  return { x: Math.round(mark.x + mark.width / 2 - frame.x - frame.width / 2), y: Math.round(mark.y + mark.height / 2 - frame.y - frame.height / 2) };
+});
+
+test('own tiles load after a click, without another server', async ({ page }) => {
   const others = await serveTiles(page, OSM);
   const own = await useOwnTiles(page);
 
   await page.goto(EVENTS_PATH);
   await card(page, EVENTS.market).click();
+  const load = page.getByRole('button', { name: t('map.load') });
+  await expect(load).toBeVisible();
+  await expect(page.locator('.map-snippet__note')).toHaveCount(0);
+  expect(own).toEqual([]);
 
-  await expect(map(page)).toBeVisible();
-  await expect(page.getByRole('button', { name: t('map.load') })).toHaveCount(0);
+  await load.click();
+  await expect(map(page)).toBeFocused();
   await expect.poll(() => own.length).toBeGreaterThan(0);
   expect(own.every((path) => path.startsWith('16/'))).toBe(true);
   expect(others).toEqual([]);
 });
 
-test('own tiles wait for a click when the visitor has chosen that', async ({ page }) => {
+test('own tiles load at once when the visitor has chosen that', async ({ page }) => {
   const own = await useOwnTiles(page);
-  await page.addInitScript(() => localStorage.setItem('openlitfass:settings', '{"v":"0.6.0","rev":0,"maps":"click"}'));
+  await alwaysLoad(page);
 
   await page.goto(EVENTS_PATH);
   await card(page, EVENTS.market).click();
-  await expect(page.getByRole('button', { name: t('map.load') })).toBeVisible();
-  expect(own).toEqual([]);
+  await expect(map(page)).toBeVisible();
+  await expect.poll(() => own.length).toBeGreaterThan(0);
 });
 
 test('beyond the area of own tiles there is the route only', async ({ page }) => {
@@ -83,6 +91,7 @@ test('a static page has the same map', async ({ page }) => {
   }, EVENTS.market);
 
   await page.goto(`${EVENTS_PATH}${id}.html`);
+  await page.getByRole('button', { name: t('map.load') }).click();
 
   await expect(map(page)).toBeVisible();
   await expect.poll(() => own.length).toBeGreaterThan(0);
@@ -93,6 +102,7 @@ test.describe('moving the map', () => {
 
   test.beforeEach(async ({ page }) => {
     paths = await useOwnTiles(page);
+    await alwaysLoad(page);
     await page.goto(EVENTS_PATH);
     await card(page, EVENTS.market).click();
     await expect.poll(() => paths.length).toBeGreaterThan(0);
@@ -163,8 +173,75 @@ test.describe('moving the map', () => {
   });
 });
 
+// Real touch input: the browser decides itself what scrolls the page.
+test.describe('with fingers', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 700 } });
+  test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium takes touch input with several fingers');
+
+  // Moves every finger from its first to its last position, then lifts them.
+  async function touch(page, fingers) {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const at = (part) => fingers.map(([from, to], id) => ({ id, x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part }));
+    await send('touchStart', at(0));
+    for (let step = 1; step <= 10; step++) await send('touchMove', at(step / 10));
+    await send('touchEnd', []);
+  }
+
+  async function openMap(page) {
+    const paths = await useOwnTiles(page);
+    await alwaysLoad(page);
+    await page.goto(EVENTS_PATH);
+    await card(page, EVENTS.market).click();
+    await expect.poll(() => paths.length).toBeGreaterThan(0);
+    await map(page).evaluate((element) => {
+      // Room to scroll, whatever the event has below its map.
+      document.body.style.paddingBottom = '100vh';
+      element.scrollIntoView({ block: 'center' });
+    });
+    const box = await map(page).boundingBox();
+    return { paths, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  }
+
+  const hint = (page) => page.getByText(t('map.twoFingers'));
+
+  test('one finger scrolls the page and shows a hint', async ({ page }) => {
+    const { x, y } = await openMap(page);
+    const before = { mark: await markOffset(page), scroll: await page.evaluate(() => window.scrollY) };
+    await expect(hint(page)).toBeHidden();
+
+    await touch(page, [[{ x, y: y + 60 }, { x, y: y - 90 }]]);
+
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before.scroll + 50);
+    await expect(hint(page)).toBeVisible();
+    expect(await markOffset(page)).toEqual(before.mark);
+    await expect(hint(page)).toBeHidden();
+  });
+
+  test('two fingers move the map, the page stays', async ({ page }) => {
+    const { x, y } = await openMap(page);
+    const before = { mark: await markOffset(page), scroll: await page.evaluate(() => window.scrollY) };
+
+    await touch(page, [[{ x: x - 40, y }, { x: x - 20, y: y - 50 }], [{ x: x + 40, y }, { x: x + 60, y: y - 50 }]]);
+
+    const { x: left, y: top } = await markOffset(page);
+    expect(Math.abs(left - before.mark.x - 20)).toBeLessThanOrEqual(8);
+    expect(Math.abs(top - before.mark.y + 50)).toBeLessThanOrEqual(8);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before.scroll);
+    await expect(hint(page)).toBeHidden();
+  });
+
+  test('two fingers closer together zoom out', async ({ page }) => {
+    const { paths, x, y } = await openMap(page);
+    await touch(page, [[{ x: x - 100, y }, { x: x - 45, y }], [{ x: x + 100, y }, { x: x + 45, y }]]);
+    await expect.poll(() => paths.some((path) => path.startsWith('15/'))).toBe(true);
+    expect(await page.evaluate(() => window.visualViewport.scale)).toBe(1);
+  });
+});
+
 test('a point of the overview map leads to its place, a drag across it does not', async ({ page }) => {
   await useOwnTiles(page);
+  await alwaysLoad(page);
   await page.goto(at('places'));
   const point = map(page).locator('.places-map__point').first();
   const name = await point.getAttribute('title');
@@ -180,4 +257,35 @@ test('a point of the overview map leads to its place, a drag across it does not'
 
   await point.click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+});
+
+test('own tiles fill the overview map on a wide screen, closer up they end with the area', async ({ page }) => {
+  const paths = await useOwnTiles(page, { ...OWN, minZoom: 12 });
+  await alwaysLoad(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(at('places'));
+  await expect(map(page)).toBeVisible();
+  for (let i = 0; i < 6; i++) await zoomOut(page).click({ force: true });
+  await expect(zoomOut(page)).toHaveAttribute('aria-disabled', 'true');
+
+  for (const zoom of [12, 13]) {
+    if (zoom === 13) await zoomIn(page).click();
+    await expect.poll(() => paths.some((path) => path.startsWith(`${zoom}/`))).toBe(true);
+    const frame = await map(page).boundingBox();
+    const tiles = await map(page).locator('.map-snippet__tiles img').evaluateAll((images) => images.map((tile) => {
+      const { left, right, top, bottom } = tile.getBoundingClientRect();
+      return { left, right, top, bottom };
+    }));
+    expect(Math.min(...tiles.map((tile) => tile.left))).toBeLessThanOrEqual(frame.x);
+    expect(Math.max(...tiles.map((tile) => tile.right))).toBeGreaterThanOrEqual(frame.x + frame.width);
+    expect(Math.min(...tiles.map((tile) => tile.top))).toBeLessThanOrEqual(frame.y);
+    expect(Math.max(...tiles.map((tile) => tile.bottom))).toBeGreaterThanOrEqual(frame.y + frame.height);
+  }
+
+  await zoomIn(page).click();
+  await expect.poll(() => paths.some((path) => path.startsWith('14/'))).toBe(true);
+  const column = (/** @type {number} */ lon) => Math.floor((lon + 180) / 360 * 2 ** 14);
+  const columns = paths.filter((path) => path.startsWith('14/')).map((path) => Number(path.split('/')[1]));
+  expect(Math.min(...columns)).toBe(column(AREA.west));
+  expect(Math.max(...columns)).toBe(column(AREA.east));
 });

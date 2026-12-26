@@ -1,8 +1,8 @@
 /* openLitfass – a map that can be moved
    Plain images on the tile grid (lib/map-tiles.js), no library: drag with the
-   mouse or a finger, pinch, double-click, Ctrl + wheel, arrow keys, + and -,
+   mouse or two fingers, pinch, double-click, Ctrl + wheel, arrow keys, + and -,
    and two buttons, so that nothing needs a dragging movement. The wheel alone
-   scrolls the page. */
+   and one finger scroll the page. */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { appendHtml, html } from "../lib/html.js";
@@ -17,6 +17,7 @@ const KEY_STEP = 80;       // px per press of an arrow key
 const DRAG_START = 5;      // px until a press becomes a drag
 const PINCH_STEP = 1.4;    // change of the finger distance per zoom level
 const WHEEL_STEP = 40;     // px of the wheel per zoom level
+const HINT_TIME = 2000;    // ms
 
 /** @type {Record<string, [number, number]>} */
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -41,6 +42,7 @@ export function mapHtml(label, marks) {
     <div class="map-snippet__map" role="application" tabindex="0" aria-label="${label}" aria-describedby="${hint}">
       <div class="map-snippet__tiles"></div><div class="map-snippet__marks" aria-hidden="true">${marks}</div></div>
     <div class="map-snippet__zoom">${button(1, t("map.zoomIn"), ICON.plus)}${button(-1, t("map.zoomOut"), ICON.minus)}</div>
+    <p class="map-snippet__hint" aria-hidden="true">${t("map.twoFingers")}</p>
     <p class="sr-only" id="${hint}">${t("map.keys")}</p></div>`;
 }
 
@@ -50,6 +52,7 @@ export class MapView {
   #layer;
   #marks;
   #buttons;
+  #hint;
   #source;
   #area;
   #points;
@@ -62,6 +65,8 @@ export class MapView {
   /** @type {Map<number, { x: number, y: number }>} */
   #pointers = new Map();
   #isDragging = false;
+  #hadTwoFingers = false;
+  #hintTimer = 0;
   #pinch = 0;
   #wheel = 0;
 
@@ -79,6 +84,7 @@ export class MapView {
     this.#layer = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__tiles"));
     this.#marks = /** @type {HTMLElement[]} */ ([.../** @type {Element} */ (box.querySelector(".map-snippet__marks")).children]);
     this.#buttons = /** @type {HTMLElement[]} */ ([...box.querySelectorAll("[data-zoom]")]);
+    this.#hint = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__hint"));
     this.#source = source;
     this.#area = area;
     this.#points = points;
@@ -96,7 +102,7 @@ export class MapView {
     const wanted = this.#wasMoved && this.#section ? this.#section : this.#start(this.#size);
     const section = keepInside(wanted, this.#size, this.#area);
     this.#section = section;
-    this.#drawTiles(tilesOf(section, width, height, this.#area));
+    this.#drawTiles(tilesOf(section, width, height, this.#area, this.#source.minZoom));
     for (const [i, mark] of this.#marks.entries()) place(mark, offsetIn(section, this.#points[i]));
     for (const button of this.#buttons) {
       button.setAttribute("aria-disabled", String(!this.#canZoom(Number(button.dataset.zoom))));
@@ -179,6 +185,10 @@ export class MapView {
     map.addEventListener("dragstart", (e) => e.preventDefault());
     // The views page by swiping (swipe.js).
     map.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    // One finger scrolls the page (touch-action), two must not.
+    for (const type of /** @type {const} */ (["touchstart", "touchmove"])) {
+      map.addEventListener(type, (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+    }
     for (const button of this.#buttons) button.addEventListener("click", () => this.#zoomBy(Number(button.dataset.zoom)));
   }
 
@@ -208,8 +218,9 @@ export class MapView {
   /** @param {PointerEvent} e */
   #onDown(e) {
     if (e.button !== 0) return;
-    if (!this.#pointers.size) this.#isDragging = false;
+    if (!this.#pointers.size) this.#isDragging = this.#hadTwoFingers = false;
     this.#pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.#pointers.size > 1) this.#hadTwoFingers = true;
     this.#pinch = this.#spread();
   }
 
@@ -230,11 +241,16 @@ export class MapView {
     const now = { x: e.clientX, y: e.clientY };
     if (!this.#isDragging) {
       if (Math.hypot(now.x - last.x, now.y - last.y) < DRAG_START) return;
+      if (this.#isOneFinger(e)) {
+        this.#showHint();
+        return;
+      }
       this.#isDragging = true;
       // Only now: a captured pointer would not click on a mark.
       for (const id of this.#pointers.keys()) this.#map.setPointerCapture(id);
     }
     this.#pointers.set(e.pointerId, now);
+    if (this.#isOneFinger(e)) return; // the other one was lifted
     // Each of two fingers moves the point between them by half.
     this.#moveBy((last.x - now.x) / this.#pointers.size, (last.y - now.y) / this.#pointers.size);
     this.#pinchZoom();
@@ -251,7 +267,19 @@ export class MapView {
   }
 
   /** @param {PointerEvent} e */
+  #isOneFinger(e) { return e.pointerType !== "mouse" && this.#pointers.size === 1; }
+
+  #showHint() {
+    if (this.#hadTwoFingers) return;
+    this.#hint.classList.add("is-shown");
+    clearTimeout(this.#hintTimer);
+    this.#hintTimer = window.setTimeout(() => this.#hint.classList.remove("is-shown"), HINT_TIME);
+  }
+
+  /** @param {PointerEvent} e */
   #onUp(e) {
+    // The browser cancels a finger when it starts to scroll the page with it.
+    if (e.type === "pointercancel" && this.#pointers.has(e.pointerId) && this.#isOneFinger(e)) this.#showHint();
     this.#pointers.delete(e.pointerId);
     this.#pinch = 0;
   }
