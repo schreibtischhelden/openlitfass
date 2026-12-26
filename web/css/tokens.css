@@ -122,6 +122,9 @@
   --color-shadow: rgb(0 0 0 / 0.18);
   --color-shadow-strong: rgb(0 0 0 / 0.4);
   --color-map-pin-outline: #ffffff;
+  /* On the map images, which are light in both modes. */
+  --color-map-border: #5b21b6;
+  --color-map-border-halo: #ffffff;
 }
 
 /* A mouse hits smaller targets than a finger. */

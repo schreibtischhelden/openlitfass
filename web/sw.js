@@ -54,6 +54,7 @@ const SHELL = [
   "js/lib/format.js",
   "js/lib/hours.js",
   "js/lib/html.js",
+  "js/lib/map-border.js",
   "js/lib/map-source.js",
   "js/lib/map-tiles.js",
   "js/lib/places.js",

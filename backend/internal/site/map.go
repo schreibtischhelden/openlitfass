@@ -18,6 +18,8 @@ type mapView struct {
 	Area    *instance.MapArea `json:"area,omitempty"`
 	MinZoom int               `json:"minZoom"`
 	MaxZoom int               `json:"maxZoom"`
+	// Border is the outline file of mapBorder, relative to the page.
+	Border string `json:"border,omitempty"`
 }
 
 // mapViewOf returns the maps of a page. assets is the relative path from the
@@ -25,6 +27,9 @@ type mapView struct {
 func mapViewOf(c instance.Config, assets string) mapView {
 	v := mapView{Tiles: c.MapTiles, Area: c.MapArea}
 	v.MinZoom, v.MaxZoom = c.MapZoom()
+	if c.MapBorder != 0 {
+		v.Border = assets + borderFile
+	}
 	switch {
 	case v.Tiles == "":
 		v.Tiles = osmTiles

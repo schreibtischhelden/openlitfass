@@ -5,7 +5,9 @@ name: Render map
 # branch "tiles". update-events.yml takes them from there into the site, so
 # that visitors get the map without asking a third party. With EXTRACT_URL it
 # also makes the index of addresses in the area, with which fetch puts events
-# and places on the map that have an address but no coordinates.
+# and places on the map that have an address but no coordinates. With
+# mapBorder, the number of an OpenStreetMap relation, the maps show the border
+# of that place: one request to nominatim.openstreetmap.org per run.
 # https://docs.openlitfass.org/?page=maps
 #
 # Run it by hand (Actions → Render map → Run workflow): once at the start,
@@ -94,6 +96,30 @@ jobs:
             exit 1
           fi
           echo "TILE_COUNT=$count" >> "$GITHUB_ENV"
+
+      # The border of the place in instance.json mapBorder, simplified by the
+      # server to about 10 m. Asked once, as its usage policy wants; without
+      # an answer the run stops and the branch stays as it is.
+      - name: Get the border of the place
+        run: |
+          relation=$(jq -r '.mapBorder // 0' "$GITHUB_WORKSPACE/instance.json")
+          if [ "$relation" = 0 ]; then exit 0; fi
+          case "$relation" in
+            *[!0-9]*) echo '::error file=instance.json::"mapBorder" must be the number of an OpenStreetMap relation.'; exit 1 ;;
+          esac
+          cd "$RUNNER_TEMP/map"
+          curl -fsS -A 'openLitfass render-map (+https://openlitfass.org)' -o outline.json \
+            "https://nominatim.openstreetmap.org/lookup?osm_ids=R$relation&format=jsonv2&polygon_geojson=1&polygon_threshold=0.0001"
+          mkdir -p "$RUNNER_TEMP/branch/tiles"
+          if ! jq -ce --argjson relation "$relation" '
+              .[0] | select(.osm_type == "relation" and .osm_id == $relation) | .geojson
+              | if .type == "Polygon" then .coordinates elif .type == "MultiPolygon" then [.coordinates[][]] else empty end
+              | { relation: $relation, rings: map(map(map(. * 100000 | round / 100000))) }' \
+              outline.json > "$RUNNER_TEMP/branch/tiles/border.json"; then
+            echo "::error file=instance.json::OpenStreetMap has no area for the relation $relation (mapBorder)."
+            exit 1
+          fi
+          echo "border of relation $relation, $(wc -c < "$RUNNER_TEMP/branch/tiles/border.json") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Get the style, its symbols and fonts
         run: |
