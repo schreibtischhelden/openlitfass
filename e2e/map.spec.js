@@ -36,11 +36,12 @@ async function useOwnTiles(page, view = OWN) {
 const alwaysLoad = (page) =>
   page.addInitScript(() => localStorage.setItem('openlitfass:settings', '{"v":"0.6.0","rev":0,"maps":"auto"}'));
 
-const markOffset = async (page) => {
-  const frame = await map(page).boundingBox();
-  const mark = await page.locator('#viewDetail .map-snippet__marks > *').boundingBox();
-  return { x: mark.x + mark.width / 2 - frame.x - frame.width / 2, y: mark.y + mark.height / 2 - frame.y - frame.height / 2 };
-};
+// Both in one step: the page may still be scrolling.
+const markOffset = (page) => map(page).evaluate((element) => {
+  const frame = element.getBoundingClientRect();
+  const mark = element.querySelector('.map-snippet__marks > *').getBoundingClientRect();
+  return { x: Math.round(mark.x + mark.width / 2 - frame.x - frame.width / 2), y: Math.round(mark.y + mark.height / 2 - frame.y - frame.height / 2) };
+});
 
 test('own tiles load after a click, without another server', async ({ page }) => {
   const others = await serveTiles(page, OSM);
@@ -169,6 +170,72 @@ test.describe('moving the map', () => {
     await page.mouse.wheel(0, 100);
     await page.keyboard.up('Control');
     await expect(zoomIn(page)).toHaveAttribute('aria-disabled', 'false');
+  });
+});
+
+// Real touch input: the browser decides itself what scrolls the page.
+test.describe('with fingers', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 700 } });
+  test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium takes touch input with several fingers');
+
+  // Moves every finger from its first to its last position, then lifts them.
+  async function touch(page, fingers) {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const at = (part) => fingers.map(([from, to], id) => ({ id, x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part }));
+    await send('touchStart', at(0));
+    for (let step = 1; step <= 10; step++) await send('touchMove', at(step / 10));
+    await send('touchEnd', []);
+  }
+
+  async function openMap(page) {
+    const paths = await useOwnTiles(page);
+    await alwaysLoad(page);
+    await page.goto('/');
+    await card(page, EVENTS.market).click();
+    await expect.poll(() => paths.length).toBeGreaterThan(0);
+    await map(page).evaluate((element) => {
+      // Room to scroll, whatever the event has below its map.
+      document.body.style.paddingBottom = '100vh';
+      element.scrollIntoView({ block: 'center' });
+    });
+    const box = await map(page).boundingBox();
+    return { paths, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  }
+
+  const hint = (page) => page.getByText(t('map.twoFingers'));
+
+  test('one finger scrolls the page and shows a hint', async ({ page }) => {
+    const { x, y } = await openMap(page);
+    const before = { mark: await markOffset(page), scroll: await page.evaluate(() => window.scrollY) };
+    await expect(hint(page)).toBeHidden();
+
+    await touch(page, [[{ x, y: y + 60 }, { x, y: y - 90 }]]);
+
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before.scroll + 50);
+    await expect(hint(page)).toBeVisible();
+    expect(await markOffset(page)).toEqual(before.mark);
+    await expect(hint(page)).toBeHidden();
+  });
+
+  test('two fingers move the map, the page stays', async ({ page }) => {
+    const { x, y } = await openMap(page);
+    const before = { mark: await markOffset(page), scroll: await page.evaluate(() => window.scrollY) };
+
+    await touch(page, [[{ x: x - 40, y }, { x: x - 20, y: y - 50 }], [{ x: x + 40, y }, { x: x + 60, y: y - 50 }]]);
+
+    const { x: left, y: top } = await markOffset(page);
+    expect(Math.abs(left - before.mark.x - 20)).toBeLessThanOrEqual(8);
+    expect(Math.abs(top - before.mark.y + 50)).toBeLessThanOrEqual(8);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before.scroll);
+    await expect(hint(page)).toBeHidden();
+  });
+
+  test('two fingers closer together zoom out', async ({ page }) => {
+    const { paths, x, y } = await openMap(page);
+    await touch(page, [[{ x: x - 100, y }, { x: x - 45, y }], [{ x: x + 100, y }, { x: x + 45, y }]]);
+    await expect.poll(() => paths.some((path) => path.startsWith('15/'))).toBe(true);
+    expect(await page.evaluate(() => window.visualViewport.scale)).toBe(1);
   });
 });
 
