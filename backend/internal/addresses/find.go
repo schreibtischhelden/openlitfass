@@ -1,6 +1,7 @@
 package addresses
 
 import (
+	"errors"
 	"regexp"
 	"strings"
 	"unicode"
@@ -8,22 +9,32 @@ import (
 	"openlitfass/backend/internal/places"
 )
 
+var (
+	// ErrNotFound means that no address of the index matches.
+	ErrNotFound = errors.New("address not found")
+	// ErrSeveral means that addresses in different places match.
+	ErrSeveral = errors.New("address matches several places")
+)
+
 // Find returns the point of an address such as
 // "Community centre, room 2, Musterstraße 4, 12345 Musterstadt".
 //
-// The address must name a postcode of the index: streets of the same name
-// are common, and nothing else tells reliably that the one in the area is
-// meant. One part of it must start with the name of a street. With a house
-// number the number must be known, without one the point is the middle of
-// the street. Parts that lead to different places lead nowhere.
-func (x *Index) Find(address string) (Point, bool) {
+// A postcode in the address must be one of the index. An address without any
+// is looked up under all of them, as if it were in the area. One part of the
+// address must start with the name of a street. With a house number the
+// number must be known, without one the point is the middle of the street.
+// An address that leads to different places leads nowhere: ErrSeveral.
+func (x *Index) Find(address string) (Point, error) {
 	if x == nil {
-		return Point{}, false
+		return Point{}, ErrNotFound
 	}
 	text := places.Fold(address)
 	postcodes := x.postcodesIn(text)
 	if len(postcodes) == 0 {
-		return Point{}, false
+		if otherPostcode.MatchString(text) {
+			return Point{}, ErrNotFound
+		}
+		postcodes = x.postcodes
 	}
 	var numbered, middles []Point
 	for _, part := range strings.FieldsFunc(text, isPartEnd) {
@@ -33,9 +44,9 @@ func (x *Index) Find(address string) (Point, bool) {
 		}
 		numbers := houseNumbers(rest, postcodes)
 		if len(numbers) > 0 {
-			p, ok := x.house(name, numbers, postcodes)
-			if !ok {
-				return Point{}, false
+			p, err := x.house(name, numbers, postcodes)
+			if err != nil {
+				return Point{}, err
 			}
 			numbered = append(numbered, p)
 		} else if withoutPostcodes(rest, postcodes) {
@@ -47,6 +58,10 @@ func (x *Index) Find(address string) (Point, bool) {
 	}
 	return common(middles)
 }
+
+// otherPostcode matches what is too long for a house number: most likely a
+// postcode that is not in the index, so the address is in another town.
+var otherPostcode = regexp.MustCompile(`\d{4}`)
 
 // isPartEnd reports whether r separates the parts of an address.
 func isPartEnd(r rune) bool { return strings.ContainsRune(",;|()\n\r\t·•", r) }
@@ -76,7 +91,7 @@ func (x *Index) splitStreet(part string) (streets []int, rest string, ok bool) {
 }
 
 // house returns the point of the first of numbers that is known.
-func (x *Index) house(streets []int, numbers []string, postcodes map[string]bool) (Point, bool) {
+func (x *Index) house(streets []int, numbers []string, postcodes map[string]bool) (Point, error) {
 	for _, number := range numbers {
 		var points []Point
 		for _, i := range streets {
@@ -90,7 +105,7 @@ func (x *Index) house(streets []int, numbers []string, postcodes map[string]bool
 			return common(points)
 		}
 	}
-	return Point{}, false
+	return Point{}, ErrNotFound
 }
 
 // middles returns the middles of the streets that have one of postcodes, or

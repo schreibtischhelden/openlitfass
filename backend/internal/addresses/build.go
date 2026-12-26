@@ -110,8 +110,8 @@ func (s *streetData) houses() map[string]map[string]Point {
 	houses := map[string]map[string]Point{}
 	for postcode, numbers := range s.numbers {
 		for number, points := range numbers {
-			p, ok := common(points)
-			if !ok {
+			p, err := common(points)
+			if err != nil {
 				continue
 			}
 			if houses[postcode] == nil {

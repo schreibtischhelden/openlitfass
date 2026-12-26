@@ -2,6 +2,7 @@ package addresses
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -65,8 +66,13 @@ func TestFind(t *testing.T) {
 		{"middle of the street", "Musterstraße, 99999 Musterstadt", Point{52.5, 13.402}},
 		{"square", "Beispielpl., 99999 Musterstadt", Point{52.5, 13.41}},
 
+		{"no postcode", "Musterstraße 6a, Musterstadt", Point{52.5, 13.401}},
+		{"no postcode and no town", "Haus der Beispiele, Musterstr. 6a", Point{52.5, 13.401}},
+		{"no postcode, a square", "Beispielplatz, Musterstadt", Point{52.5, 13.41}},
+
 		{"empty", "", Point{}},
-		{"no postcode", "Musterstraße 4, Musterstadt", Point{}},
+		{"no postcode, unknown number", "Musterstraße 99, Musterstadt", Point{}},
+		{"no postcode, long street", "Lange Allee, Musterstadt", Point{}},
 		{"postcode of another town", "Musterstraße 4, 00001 Anderswo", Point{}},
 		{"unknown street", "Unbekannter Weg 4, 99999 Musterstadt", Point{}},
 		{"unknown number", "Musterstraße 99, 99999 Musterstadt", Point{}},
@@ -81,9 +87,9 @@ func TestFind(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, ok := x.Find(tt.address)
-			if want := tt.want != (Point{}); ok != want {
-				t.Fatalf("Find(%q) = %v, %v, want found %v", tt.address, got, ok, want)
+			got, err := x.Find(tt.address)
+			if want := tt.want != (Point{}); (err == nil) != want {
+				t.Fatalf("Find(%q) = %v, %v, want found %v", tt.address, got, err, want)
 			}
 			if math.Abs(got[0]-tt.want[0]) > 2e-5 || math.Abs(got[1]-tt.want[1]) > 2e-5 {
 				t.Errorf("Find(%q) = %v, want %v", tt.address, got, tt.want)
@@ -92,10 +98,26 @@ func TestFind(t *testing.T) {
 	}
 }
 
+func TestFindSeveral(t *testing.T) {
+	t.Parallel()
+	x := build(t)
+	for address, want := range map[string]error{
+		"Musterstraße 4, Musterstadt":                    ErrSeveral, // in both postcodes
+		"Musterstraße, Beispielplatz, 99999 Musterstadt": ErrSeveral,
+		"Musterstraße 4, 00001 Anderswo":                 ErrNotFound,
+		"Unbekannter Weg 4, Musterstadt":                 ErrNotFound,
+		"Musterstraße 4, 99999 oder 00000 Musterstadt":   ErrSeveral,
+	} {
+		if got, err := x.Find(address); !errors.Is(err, want) {
+			t.Errorf("Find(%q) = %v, %v, want %v", address, got, err, want)
+		}
+	}
+}
+
 func TestFindWithoutIndex(t *testing.T) {
 	t.Parallel()
 	var x *Index
-	if _, ok := x.Find("Musterstraße 4, 99999 Musterstadt"); ok {
+	if _, err := x.Find("Musterstraße 4, 99999 Musterstadt"); !errors.Is(err, ErrNotFound) {
 		t.Error("a missing index finds nothing")
 	}
 }
@@ -120,7 +142,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := x.Find("Musterstraße 4, 99999 Musterstadt"); !ok || x.License != License {
+	if _, err := x.Find("Musterstraße 4, 99999 Musterstadt"); err != nil || x.License != License {
 		t.Errorf("a written index must find the same after loading, with its licence (%q)", x.License)
 	}
 	if x, err := Load(filepath.Join(dir, "missing.json")); x != nil || err != nil {
@@ -160,9 +182,10 @@ func FuzzFind(f *testing.F) {
 		f.Fatal(err)
 	}
 	f.Add("Musterstraße 4, 99999 Musterstadt")
+	f.Add("Musterstraße 4, Musterstadt")
 	f.Add("Straße 246 12 99999 str. pl.")
 	f.Fuzz(func(t *testing.T, address string) {
-		if p, ok := x.Find(address); ok && !p.valid() {
+		if p, err := x.Find(address); err == nil && !p.valid() {
 			t.Errorf("Find(%q) = %v", address, p)
 		}
 	})
