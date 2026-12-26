@@ -33,9 +33,6 @@ async function useOwnTiles(page, view = OWN) {
   return serveTiles(page, /\/tiles\/\d/);
 }
 
-const alwaysLoad = (page) =>
-  page.addInitScript(() => localStorage.setItem('openlitfass:settings', '{"v":"0.6.0","rev":0,"maps":"auto"}'));
-
 // Both in one step: the page may still be scrolling.
 const markOffset = (page) => map(page).evaluate((element) => {
   const frame = element.getBoundingClientRect();
@@ -43,9 +40,23 @@ const markOffset = (page) => map(page).evaluate((element) => {
   return { x: Math.round(mark.x + mark.width / 2 - frame.x - frame.width / 2), y: Math.round(mark.y + mark.height / 2 - frame.y - frame.height / 2) };
 });
 
-test('own tiles load after a click, without another server', async ({ page }) => {
+test('own tiles load without a click and without another server', async ({ page }) => {
   const others = await serveTiles(page, OSM);
   const own = await useOwnTiles(page);
+
+  await page.goto(EVENTS_PATH);
+  await card(page, EVENTS.market).click();
+
+  await expect(map(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: t('map.load') })).toHaveCount(0);
+  await expect.poll(() => own.length).toBeGreaterThan(0);
+  expect(own.every((path) => path.startsWith('16/'))).toBe(true);
+  expect(others).toEqual([]);
+});
+
+test('own tiles wait for a click when the visitor has chosen that', async ({ page }) => {
+  const own = await useOwnTiles(page);
+  await page.addInitScript(() => localStorage.setItem('openlitfass:settings', '{"v":"0.6.0","rev":0,"maps":"click"}'));
 
   await page.goto(EVENTS_PATH);
   await card(page, EVENTS.market).click();
@@ -57,18 +68,17 @@ test('own tiles load after a click, without another server', async ({ page }) =>
   await load.click();
   await expect(map(page)).toBeFocused();
   await expect.poll(() => own.length).toBeGreaterThan(0);
-  expect(own.every((path) => path.startsWith('16/'))).toBe(true);
-  expect(others).toEqual([]);
 });
 
-test('own tiles load at once when the visitor has chosen that', async ({ page }) => {
-  const own = await useOwnTiles(page);
-  await alwaysLoad(page);
+test('the settings show the default for the source of the tiles', async ({ page }) => {
+  const chosen = page.locator('[data-setting="maps"] input:checked');
+  await page.goto(at('settings'));
+  await expect(chosen).toHaveValue('click');
 
-  await page.goto(EVENTS_PATH);
-  await card(page, EVENTS.market).click();
-  await expect(map(page)).toBeVisible();
-  await expect.poll(() => own.length).toBeGreaterThan(0);
+  await useOwnTiles(page);
+  await page.reload();
+  await expect(chosen).toHaveValue('auto');
+  expect(await page.evaluate(() => localStorage.getItem('openlitfass:settings'))).toBeNull();
 });
 
 test('beyond the area of own tiles there is the route only', async ({ page }) => {
@@ -91,7 +101,6 @@ test('a static page has the same map', async ({ page }) => {
   }, EVENTS.market);
 
   await page.goto(`${EVENTS_PATH}${id}.html`);
-  await page.getByRole('button', { name: t('map.load') }).click();
 
   await expect(map(page)).toBeVisible();
   await expect.poll(() => own.length).toBeGreaterThan(0);
@@ -102,7 +111,6 @@ test.describe('moving the map', () => {
 
   test.beforeEach(async ({ page }) => {
     paths = await useOwnTiles(page);
-    await alwaysLoad(page);
     await page.goto(EVENTS_PATH);
     await card(page, EVENTS.market).click();
     await expect.poll(() => paths.length).toBeGreaterThan(0);
@@ -190,7 +198,6 @@ test.describe('with fingers', () => {
 
   async function openMap(page) {
     const paths = await useOwnTiles(page);
-    await alwaysLoad(page);
     await page.goto(EVENTS_PATH);
     await card(page, EVENTS.market).click();
     await expect.poll(() => paths.length).toBeGreaterThan(0);
@@ -241,7 +248,6 @@ test.describe('with fingers', () => {
 
 test('a point of the overview map leads to its place, a drag across it does not', async ({ page }) => {
   await useOwnTiles(page);
-  await alwaysLoad(page);
   await page.goto(at('places'));
   const point = map(page).locator('.places-map__point').first();
   const name = await point.getAttribute('title');
@@ -261,7 +267,6 @@ test('a point of the overview map leads to its place, a drag across it does not'
 
 test('own tiles fill the overview map on a wide screen, closer up they end with the area', async ({ page }) => {
   const paths = await useOwnTiles(page, { ...OWN, minZoom: 12 });
-  await alwaysLoad(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(at('places'));
   await expect(map(page)).toBeVisible();
