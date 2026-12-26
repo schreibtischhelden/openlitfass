@@ -11,7 +11,6 @@ import { $, el, saved } from "../state.js";
 import { syncSavedCount } from "../ui/cards.js";
 import { createDialog, openDialog } from "../ui/dialog.js";
 import { languageVersions, switchLanguage, versionAddress } from "../ui/language-menu.js";
-import { mapsMode } from "../ui/map.js";
 import { syncThemeToggle } from "../ui/theme.js";
 import { toast } from "../ui/toast.js";
 
@@ -112,7 +111,7 @@ export function syncSettings() {
   for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (el.viewAbout.querySelectorAll("[data-setting] input"))) {
     const group = /** @type {HTMLElement} */ (input.closest("[data-setting]"));
     const name = /** @type {Setting} */ (group.dataset.setting);
-    const isChosen = input.value === (name === "maps" ? mapsMode() : settings.get(name));
+    const isChosen = input.value === settings.get(name);
     input.checked = isChosen;
     input.disabled = settings.readOnly;
     /** @type {Element} */ (input.closest(".chip")).classList.toggle("is-active", isChosen);

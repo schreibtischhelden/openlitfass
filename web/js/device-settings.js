@@ -169,12 +169,11 @@ export class DeviceSettings {
 
   /**
    * @param {Setting} name
-   * @param {string} [fallback] A default that depends on the site.
    * @returns {string} The stored value, or the default.
    */
-  get(name, fallback = FIELDS[name].fallback) {
+  get(name) {
     const v = this.#data[name];
-    return isValid(name, v) ? /** @type {string} */ (v) : fallback;
+    return isValid(name, v) ? /** @type {string} */ (v) : FIELDS[name].fallback;
   }
 
   /**
