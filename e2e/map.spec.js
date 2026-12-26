@@ -40,6 +40,21 @@ const markOffset = (page) => map(page).evaluate((element) => {
   return { x: Math.round(mark.x + mark.width / 2 - frame.x - frame.width / 2), y: Math.round(mark.y + mark.height / 2 - frame.y - frame.height / 2) };
 });
 
+// The line around the area, from the top left corner inside the map.
+const edgeOf = (page) => map(page).evaluate((element) => {
+  const frame = element.getBoundingClientRect();
+  const edge = element.querySelector('.map-snippet__edge');
+  const { left, top, right, bottom } = edge.getBoundingClientRect();
+  const x = frame.left + element.clientLeft;
+  const y = frame.top + element.clientTop;
+  return {
+    line: { left: left - x, top: top - y, right: right - x, bottom: bottom - y },
+    size: { width: element.clientWidth, height: element.clientHeight },
+    colour: getComputedStyle(edge).borderTopColor,
+    clip: element.querySelector('.map-snippet__tiles').style.clipPath
+  };
+});
+
 test('own tiles load without a click and without another server', async ({ page }) => {
   const others = await serveTiles(page, OSM);
   const own = await useOwnTiles(page);
@@ -91,6 +106,37 @@ test('beyond the area of own tiles there is the route only', async ({ page }) =>
   await expect(map(page)).toHaveCount(0);
   expect(own).toEqual([]);
 });
+
+test('tiles of another server have no line, even with an area', async ({ page }) => {
+  await serveTiles(page, OSM);
+  await useOwnTiles(page, { ...OWN, tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' });
+  await page.goto(EVENTS_PATH);
+  await card(page, EVENTS.market).click();
+  await page.getByRole('button', { name: t('map.load') }).click();
+  await expect(map(page)).toBeVisible();
+  await expect(map(page).locator('.map-snippet__tiles img').first()).toBeAttached();
+  await expect(map(page).locator('.map-snippet__edge')).toBeHidden();
+});
+
+for (const forcedColors of /** @type {const} */ (['none', 'active'])) {
+  test(`a red line frames the area on the overview, forced colours ${forcedColors}`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await useOwnTiles(page, { ...OWN, minZoom: 12 });
+    await page.goto(at('places'));
+    await expect(map(page)).toBeVisible();
+    for (let i = 0; i < 6; i++) await zoomOut(page).click({ force: true });
+    await expect(zoomOut(page)).toHaveAttribute('aria-disabled', 'true');
+
+    const { line, size, colour, clip } = await edgeOf(page);
+    expect(line.left).toBeGreaterThan(0);
+    expect(line.top).toBeGreaterThan(0);
+    expect(line.right).toBeLessThan(size.width);
+    expect(line.bottom).toBeLessThan(size.height);
+    expect(colour).toBe('rgb(193, 57, 43)');
+    expect(clip).toBe('');
+  });
+}
 
 test('a static page has the same map', async ({ page }) => {
   const own = await useOwnTiles(page, { ...OWN, tiles: '../tiles/{z}/{x}/{y}.webp' });
@@ -154,12 +200,17 @@ test.describe('moving the map', () => {
     expect([...zooms].sort()).toEqual([13, 14, 15, 16]);
   });
 
-  test('it ends at the edge of the area', async ({ page }) => {
+  test('it ends at the edge of the area, with a line there', async ({ page }) => {
     await map(page).focus();
     for (const key of ['ArrowLeft', 'ArrowUp']) {
       for (let i = 0; i < 60; i++) await page.keyboard.press(key);
     }
-    // The corner of the area is the corner of the map.
+    // The line around the area comes into view, with nothing of the map beyond it.
+    const { line, clip } = await edgeOf(page);
+    expect(Math.abs(line.left - 24)).toBeLessThanOrEqual(1);
+    expect(Math.abs(line.top - 24)).toBeLessThanOrEqual(1);
+    expect(clip).toContain('polygon');
+
     const n = 2 ** 16;
     const column = Math.floor((AREA.west + 180) / 360 * n);
     const rad = AREA.north * Math.PI / 180;

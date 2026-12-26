@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isInArea, keepInside, movedBy, offsetIn, OVERVIEW, sectionAround, TILE_SIZE, tilePoint, tilesOf, zoomedTo } from "./map-tiles.js";
+import { edgeIn, isInArea, isOverview, keepInside, movedBy, offsetIn, OVERVIEW, sectionAround, TILE_SIZE, tilePoint, tilesOf, zoomedTo } from "./map-tiles.js";
 
 const frame = { width: 600, height: 320, padding: 24, maxZoom: 17 };
 const berlin = { lat: 52.52, lng: 13.405 };
@@ -132,6 +132,35 @@ test("keepInside: a map moved beyond the edge stops there", () => {
   const kept = keepInside(far, size, district);
   const corner = offsetIn(kept, { lat: district.north, lng: district.west });
   assert.deepEqual(corner, { left: -150, top: -100 });
+});
+
+test("keepInside: with room the map goes on beyond the edge by that much", () => {
+  const size = { width: 300, height: 200 };
+  for (const [step, corner, expected] of /** @type {const} */ ([
+    [-100000, { lat: district.north, lng: district.west }, { left: -126, top: -76 }],
+    [100000, { lat: district.south, lng: district.east }, { left: 126, top: 76 }]
+  ])) {
+    const far = movedBy({ zoom: 16, ...tilePoint(52.55, 13.45, 16) }, step, step);
+    assert.deepEqual(offsetIn(keepInside(far, size, district, 24), corner), expected);
+  }
+});
+
+test("edgeIn: the corners of the area", () => {
+  const section = { zoom: 12, ...tilePoint(52.55, 13.45, 12) };
+  const northWest = offsetIn(section, { lat: district.north, lng: district.west });
+  const southEast = offsetIn(section, { lat: district.south, lng: district.east });
+  assert.deepEqual(edgeIn(section, wide, district), {
+    left: northWest.left, right: southEast.left, top: northWest.top, bottom: southEast.top
+  });
+});
+
+test("edgeIn: sides outside the map stay near it, however close up", () => {
+  const section = { zoom: 20, ...tilePoint(52.55, 13.45, 20) };
+  assert.deepEqual(edgeIn(section, { width: 300, height: 200 }, district), { left: -250, right: 250, top: -200, bottom: 200 });
+});
+
+test("isOverview: the two lowest zoom levels of the map", () => {
+  assert.deepEqual([12, 13, 14, 17].map((zoom) => isOverview(zoom, 12)), [true, true, false, false]);
 });
 
 test("keepInside: an area smaller than the frame is in the middle", () => {
