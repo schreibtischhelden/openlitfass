@@ -97,7 +97,7 @@ async function loadData() {
   // leads to a message.
   state.placesFailed = places.status === "rejected" && places.reason.cause !== 404;
   if (!state.placesFailed) setPlaces(places.status === "fulfilled" ? places.value : {}, translations);
-  if (site.status === "fulfilled") state.site = siteUnderRoot(site.value || {}, root());
+  if (site.status === "fulfilled") state.site = siteUnderRoot(site.value || {}, root(), document.documentElement.dataset.feeds);
   if (sources.status === "fulfilled") state.sources = new Map((sources.value.sources || []).map((/** @type {SourceInfo} */ s) => [s.name, s]));
   if (categories.status === "fulfilled") setCategories(categories.value.categories || []);
   else console.warn("categories.json is missing, the category menu stays empty", categories.reason);

@@ -59,6 +59,8 @@ type staticEvent struct {
 	// those of the matched place (withPlaces). Both nil = no map.
 	Lat, Lon *float64
 	Summary  string // short plain text for meta description / list
+	// feedsPrefix is that of the builder, for ICS.
+	feedsPrefix string
 }
 
 // Month is the slug of the event's month page: "2027-01".
@@ -67,7 +69,7 @@ func (e staticEvent) Month() string {
 }
 
 // ICS is the path of the event's calendar file from the site root (feeds.go).
-func (e staticEvent) ICS() string { return FeedsDir + "/event/" + e.ID + ".ics" }
+func (e staticEvent) ICS() string { return e.feedsPrefix + FeedsDir + "/event/" + e.ID + ".ics" }
 
 // OtherOrganiser is the organiser, "" when it is the place: many venues are
 // their own organiser, and the name is already there.
@@ -265,6 +267,7 @@ func (b *builder) loadStaticEvents() ([]staticEvent, error) {
 		langs := b.translateEvent(&e)
 		se := newStaticEvent(e, b.texts)
 		se.eventLanguages = langs
+		se.feedsPrefix = b.feedsPrefix
 		se.CategoryIcon = cats[e.Category].Icon
 		events = append(events, se)
 	}

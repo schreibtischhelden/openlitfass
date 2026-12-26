@@ -1,7 +1,8 @@
 /* openLitfass – paths of the site, seen from a page of the app
    Such a page (events/, de/events/) carries the way to the site root in
    <html data-root="../../">. Data, feeds and the instance's own pages exist once,
-   at the root. */
+   at the root; a language with feeds of its own has them in its directory
+   (<html data-feeds="en/">). */
 
 /**
  * @param {string | undefined} path From the configuration or the build.
@@ -16,23 +17,26 @@ export function underRoot(path, root) {
 /**
  * @param {SiteConfig} site data/site.json
  * @param {string} root
+ * @param {string} [feedsDir] "en/", "" for the feeds at the root.
  * @returns {SiteConfig} With every path of the site seen from the page.
  */
-export function siteUnderRoot(site, root) {
+export function siteUnderRoot(site, root, feedsDir = "") {
   if (!root) return site;
   const at = (/** @type {string | undefined} */ path) => underRoot(path, root);
   const { feeds } = site;
+  const feedsRoot = root + feedsDir;
+  const feed = (/** @type {string | undefined} */ path) => underRoot(path, feedsRoot);
   return {
     ...site,
     imprintUrl: at(site.imprintUrl),
     privacyUrl: at(site.privacyUrl),
     submitUrl: at(site.submitUrl),
     feeds: feeds && {
-      all: root + feeds.all,
-      events: at(feeds.events),
-      places: at(feeds.places),
+      all: feedsRoot + feeds.all,
+      events: feed(feeds.events),
+      places: feed(feeds.places),
       categories: feeds.categories && Object.fromEntries(
-        Object.entries(feeds.categories).map(([name, path]) => [name, root + path]))
+        Object.entries(feeds.categories).map(([name, path]) => [name, feedsRoot + path]))
     }
   };
 }

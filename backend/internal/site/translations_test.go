@@ -143,3 +143,21 @@ func TestBuildDropsTranslationsOfALanguageTheSiteDoesNotOffer(t *testing.T) {
 	// Assert
 	requireMissing(t, out, "data/translations.en.json")
 }
+
+func TestBuildWritesFeedsForALanguageWithTranslatedEvents(t *testing.T) {
+	// Act
+	out := buildTranslated(t, "en")
+
+	// Assert: the translated texts, the original ones for the rest.
+	requireContains(t, out, "en/feeds/all.ics", "SUMMARY:Reading", "DESCRIPTION:From the book.",
+		"URL:https://venue.example/en/1", "SUMMARY:Tanz", "SUMMARY:Silent film", "DESCRIPTION:Stumm.")
+	requireContains(t, out, "en/feeds/place/hof.ics", "SUMMARY:Reading")
+	requireContains(t, out, "feeds/all.ics", "SUMMARY:Lesung", "SUMMARY:Film")
+	requireContains(t, out, "en/events/index.html", `data-feeds="en/"`, `href="../../en/feeds/all.ics"`)
+	requireContains(t, out, "en/events/lesung-1.html", `href="../../en/feeds/event/lesung-1.ics"`)
+	requireContains(t, out, "en/embed.html", `href="../en/feeds/all.ics"`)
+	requireContains(t, out, "events/lesung-1.html", `href="../feeds/event/lesung-1.ics"`)
+	requireLacks(t, out, "events/index.html", "data-feeds")
+	requireContains(t, out, "data/site.json", `"all": "feeds/all.ics"`)
+	requireMissing(t, out, "en/kalender")
+}
