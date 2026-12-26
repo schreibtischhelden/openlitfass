@@ -575,10 +575,10 @@ func (b *builder) manifest() map[string]any {
 		// wherever the site is, and the start page leads on to the events. An
 		// "id" could not say the same without baseUrl: it is resolved against
 		// the origin, not against the directory of the manifest.
-		"start_url":   "./",
-		"scope":       cmp.Or(root, "./"),
-		"display":     "standalone",
-		"icons":       icons,
+		"start_url": "./",
+		"scope":     cmp.Or(root, "./"),
+		"display":   "standalone",
+		"icons":     icons,
 	}
 	if c.ThemeColor != "" {
 		m["theme_color"] = c.ThemeColor
