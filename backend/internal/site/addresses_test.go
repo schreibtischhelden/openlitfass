@@ -117,9 +117,39 @@ func TestBuildTellsTheServiceWorkerAndTheManifestsTheAddresses(t *testing.T) {
 	// Assert
 	requireContains(t, out, "sw.js", `"./"`, `"events/"`, `"manifest.webmanifest"`, `"en/"`, `"en/events/"`, `"en/manifest.webmanifest"`, `"js/start.js"`, `"js/language.js"`,
 		`[["events/","weekend/","period/","places/","saved/","about/","settings/"],["en/events/",`)
-	// The identity of the apps installed before every view had a page.
-	requireContains(t, out, "manifest.webmanifest", `"id": "/"`, `"start_url": "events/"`, `"scope": "./"`, `"src": "favicon.svg"`)
-	requireContains(t, out, "en/manifest.webmanifest", `"id": "/en/"`, `"start_url": "events/"`, `"scope": "../"`, `"src": "../favicon.svg"`, `"lang": "en"`)
+	requireContains(t, out, "manifest.webmanifest", `"start_url": "./"`, `"scope": "./"`, `"src": "favicon.svg"`)
+	requireContains(t, out, "en/manifest.webmanifest", `"start_url": "./"`, `"scope": "../"`, `"src": "../favicon.svg"`, `"lang": "en"`)
+}
+
+// An installed app is known by its start address. It has to stay the one of
+// 0.15, the directory of the site, also below a path and without a baseUrl.
+func TestBuildKeepsTheIdentityOfInstalledApps(t *testing.T) {
+	for name, baseURL := range map[string]string{
+		"without baseUrl": "",
+		"at the root":     "https://musterstadt.test",
+		"under a path":    "https://musterstadt.test/calendar",
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			instDir, out := t.TempDir(), filepath.Join(t.TempDir(), "out")
+			writeFile(t, filepath.Join(instDir, "instance.json"), `{"name":"Testkiez","baseUrl":"`+baseURL+`"}`)
+			writeFile(t, filepath.Join(instDir, "data", "events.json"), `{"events":[]}`)
+			inst, err := instance.Load(instDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// Act
+			err = Build(t.Context(), inst, coreWeb, out, settings.SiteOptions{}, time.Now, nil)
+
+			// Assert
+			if err != nil {
+				t.Fatal(err)
+			}
+			requireContains(t, out, manifestFile, `"start_url": "./"`)
+			requireLacks(t, out, manifestFile, `"id"`)
+		})
+	}
 }
 
 func TestBuildLeadsFromTheStartPagesToTheApp(t *testing.T) {

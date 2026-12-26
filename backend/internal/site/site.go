@@ -570,16 +570,15 @@ func (b *builder) manifest() map[string]any {
 		"short_name":  c.ShortName,
 		"description": c.Description,
 		"lang":        c.Language,
-		"start_url":   eventsDir + "/",
-		"scope":       cmp.Or(root, "./"),
-		"display":     "standalone",
-		"icons":       icons,
-	}
-	// The identity of an installed app is its first start_url, unless the
-	// manifest names it: the one from before every view had a page of its own, so
-	// that the apps installed then follow.
-	if b.siteURL() != "" {
-		m["id"] = b.rootPath() + b.lang.Prefix
+		// The identity of an installed app is its start address. This one is
+		// that of the apps installed before every view had a page of its own,
+		// wherever the site is, and the start page leads on to the events. An
+		// "id" could not say the same without baseUrl: it is resolved against
+		// the origin, not against the directory of the manifest.
+		"start_url": "./",
+		"scope":     cmp.Or(root, "./"),
+		"display":   "standalone",
+		"icons":     icons,
 	}
 	if c.ThemeColor != "" {
 		m["theme_color"] = c.ThemeColor
