@@ -1,15 +1,14 @@
 package site
 
-// Addresses of the pages per interface language. The default language has
-// no prefix; every further one has the directory
-// <language>/ in the output root. The words in the path come from the
-// catalogue of the language (backend.path.*), so this file is the one place
-// that knows the addresses: build-site, the templates, the sitemap and serve
-// take them from here, and the pages hand them to the scripts.
+// Addresses of the pages: a directory for each view of the app, with the same
+// English names in every interface language. The default language is in the
+// output root (weekend/), every further one in a directory of its own
+// (de/weekend/). build-site, the templates, the sitemap and serve take the
+// addresses from here.
 
 import (
 	"fmt"
-	"regexp"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -18,47 +17,23 @@ import (
 	"openlitfass/backend/internal/langtag"
 )
 
-// StaticDir and PlacesDir are the directories of the static event and place
-// pages before the path followed the language. Sites whose language uses other
-// words keep redirects from them, and a web directory without the words in its
-// catalogues falls back to them.
+// formerEventsDir and formerPlacesDir are the directories of the static pages
+// up to v0.16.0, in every language.
 const (
-	StaticDir = "termine"
-	PlacesDir = "orte"
+	formerEventsDir = "termine"
+	formerPlacesDir = "orte"
 )
 
-// Dirs are the directories of the static pages of one language.
-type Dirs struct{ Events, Places string }
+// eventsDir and placesDir are the views that share their directory with the
+// static pages.
+const (
+	eventsDir = "events"
+	placesDir = "places"
+)
 
-var pathWord = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-
-// reservedWords are directories of the site that a path word must not take.
-var reservedWords = []string{"css", "data", "js", "locales", FeedsDir, formerFeedsDir}
-
-func dirsOf(texts *i18n.Catalogue) (Dirs, error) {
-	word := func(key, fallback string) (string, error) {
-		v := texts.T(key)
-		if v == key {
-			return fallback, nil
-		}
-		if !pathWord.MatchString(v) || slices.Contains(reservedWords, v) || slices.Contains(instance.InterfaceLanguages(), v) {
-			return "", fmt.Errorf("%s: %q cannot be a directory of the site", key, v)
-		}
-		return v, nil
-	}
-	events, err := word("backend.path.events", StaticDir)
-	if err != nil {
-		return Dirs{}, err
-	}
-	places, err := word("backend.path.places", PlacesDir)
-	if err != nil {
-		return Dirs{}, err
-	}
-	if events == places {
-		return Dirs{}, fmt.Errorf("backend.path: events and places are both %q", events)
-	}
-	return Dirs{Events: events, Places: places}, nil
-}
+// views are the directories of the app in each language, as web/js/address.js
+// knows them.
+var views = []string{eventsDir, "weekend", "period", placesDir, "saved", "about", "settings"}
 
 // siteLanguage is one language the site is built in.
 type siteLanguage struct {
@@ -66,7 +41,6 @@ type siteLanguage struct {
 	Tag    string // the tag the pages are built with
 	Prefix string // "" for the default language, else "<code>/"
 	Name   string // its own name, for the list of versions
-	Dirs   Dirs
 	texts  *i18n.Catalogue
 }
 
@@ -78,11 +52,7 @@ func siteLanguages(webDir, language string, further []string) ([]siteLanguage, e
 		if err != nil {
 			return siteLanguage{}, err
 		}
-		dirs, err := dirsOf(texts)
-		if err != nil {
-			return siteLanguage{}, err
-		}
-		return siteLanguage{Code: code, Tag: tag, Prefix: prefix, Name: texts.T("backend.languageName"), Dirs: dirs, texts: texts}, nil
+		return siteLanguage{Code: code, Tag: tag, Prefix: prefix, Name: texts.T("backend.languageName"), texts: texts}, nil
 	}
 	code, _, _ := strings.Cut(strings.ToLower(language), "-")
 	def, err := load(code, language, "")
@@ -104,10 +74,11 @@ func siteLanguages(webDir, language string, further []string) ([]siteLanguage, e
 // directories relative to the site root, "" being the root.
 type Rewrite struct{ From, To string }
 
-// Rewrites are the addresses of a site that lead to another one: the prefixed
-// form of the default language to the unprefixed one, and the directories from
-// before the path followed the language to the present ones.
-func Rewrites(webDir, language string, further []string) ([]Rewrite, error) {
+// Rewrites are the addresses of a site that lead to another one: the former
+// directories of the static pages in every language, and the default language
+// with its code in front to the one without. What the instance itself has at
+// such an address (siteDir) stays.
+func Rewrites(webDir, siteDir, language string, further []string) ([]Rewrite, error) {
 	if language == "" {
 		language = instance.DefaultLanguage
 	}
@@ -115,20 +86,27 @@ func Rewrites(webDir, language string, further []string) ([]Rewrite, error) {
 	if err != nil {
 		return nil, err
 	}
-	return rewritesOf(langs), nil
+	return rewritesOf(langs, siteDir), nil
 }
 
-func rewritesOf(langs []siteLanguage) []Rewrite {
-	def := langs[0]
+func rewritesOf(langs []siteLanguage, siteDir string) []Rewrite {
 	var r []Rewrite
+	add := func(from, to string) {
+		if !fileExists(filepath.Join(siteDir, filepath.FromSlash(from))) {
+			r = append(r, Rewrite{From: from, To: to})
+		}
+	}
+	addFormer := func(prefix string, l siteLanguage) {
+		add(prefix+formerEventsDir+"/", l.Prefix+eventsDir+"/")
+		add(prefix+formerPlacesDir+"/", l.Prefix+placesDir+"/")
+	}
+	for _, l := range langs {
+		addFormer(l.Prefix, l)
+	}
 	if len(langs) > 1 {
-		r = append(r, Rewrite{From: def.Code + "/"})
-	}
-	if def.Dirs.Events != StaticDir {
-		r = append(r, Rewrite{From: StaticDir + "/", To: def.Dirs.Events + "/"})
-	}
-	if def.Dirs.Places != PlacesDir {
-		r = append(r, Rewrite{From: PlacesDir + "/", To: def.Dirs.Places + "/"})
+		// The more specific ones first: the first match counts.
+		addFormer(langs[0].Code+"/", langs[0])
+		add(langs[0].Code+"/", "")
 	}
 	return r
 }
@@ -139,6 +117,7 @@ type version struct{ Lang, Name, URL string }
 // pageLinks is what a page knows about its address and its other versions.
 type pageLinks struct {
 	Assets string // relative path from the page to the site root, with the shared files
+	Root   string // relative path from the page to the directory of its language
 	// Menu is every version, the page itself included, for the language menu
 	// of the header; nil on a site with one language.
 	Menu []menuEntry
@@ -153,14 +132,22 @@ type pageLinks struct {
 	// Translations is the language whose data/translations.<language>.json the
 	// app loads, "" without one.
 	Translations string
-	// Detect and DetectLanguage go to js/language.js, which only the pages
-	// of the default language load: "en=../en/events/ fr=../fr/…", "" else.
+	// Detect and DetectLanguage go to js/language.js, which only the pages of
+	// the default language load: "en=../en/events/ fr=../fr/…", "" else.
 	Detect         string
 	DetectLanguage string
 	// Map is what the maps of the page show and where their tiles are.
 	Map mapView
 	// Bundled: the page loads the bundles instead of the modules (bundle.go).
 	Bundled bool
+}
+
+// View is the address of a view of the app in the language of the page.
+func (l pageLinks) View(name string) (string, error) {
+	if !slices.Contains(views, name) {
+		return "", fmt.Errorf("unknown view %q", name)
+	}
+	return l.Root + name + "/", nil
 }
 
 // menuEntry is one language in the menu of the header.
@@ -178,12 +165,12 @@ const xDefault = "x-default"
 // alternatesOf returns every language version of a page, the page itself
 // included, in the order of langs, then x-default for the default language.
 // Addresses must be absolute, so nil without siteURL; also nil with only one
-// language. sub is as in linksOf.
-func alternatesOf(langs []siteLanguage, siteURL string, sub func(Dirs) string) []alternate {
+// language. path is that of the page within its language.
+func alternatesOf(langs []siteLanguage, siteURL, path string) []alternate {
 	if siteURL == "" || len(langs) < 2 {
 		return nil
 	}
-	url := func(l siteLanguage) string { return siteURL + "/" + l.Prefix + sub(l.Dirs) }
+	url := func(l siteLanguage) string { return siteURL + "/" + l.Prefix + path }
 	all := make([]alternate, 0, len(langs)+1)
 	for _, l := range langs {
 		all = append(all, alternate{Lang: l.Code, URL: url(l)})
@@ -191,10 +178,10 @@ func alternatesOf(langs []siteLanguage, siteURL string, sub func(Dirs) string) [
 	return append(all, alternate{Lang: xDefault, URL: url(langs[0])})
 }
 
-// links returns what the page of the language of b at sub knows about itself.
-func (b *builder) links(sub func(Dirs) string) pageLinks {
-	l := linksOf(b.langs, b.lang, sub)
-	l.Alternates = alternatesOf(b.langs, b.siteURL(), sub)
+// links returns what the page of the language of b at path knows about itself.
+func (b *builder) links(path string) pageLinks {
+	l := linksOf(b.langs, b.lang, path)
+	l.Alternates = alternatesOf(b.langs, b.siteURL(), path)
 	for _, other := range b.langs {
 		const key = "backend.ogLocale"
 		if v := other.texts.T(key); other.Code != b.lang.Code && v != key {
@@ -217,25 +204,25 @@ func (b *builder) contentLanguage() string {
 	return b.content
 }
 
-// linksOf returns the links of a page of cur. sub is the path of the page
-// within its language, for its words.
-func linksOf(langs []siteLanguage, cur siteLanguage, sub func(Dirs) string) pageLinks {
-	l := pageLinks{Assets: strings.Repeat("../", strings.Count(cur.Prefix+sub(cur.Dirs), "/"))}
+// linksOf returns the links of a page of cur. path is that of the page
+// within its language.
+func linksOf(langs []siteLanguage, cur siteLanguage, path string) pageLinks {
+	l := pageLinks{
+		Assets: strings.Repeat("../", strings.Count(cur.Prefix+path, "/")),
+		Root:   strings.Repeat("../", strings.Count(path, "/")),
+	}
+	if len(langs) == 1 {
+		return l
+	}
 	var detect []string
 	for _, other := range langs {
-		url := l.Assets + other.Prefix + sub(other.Dirs)
-		if url == "" {
-			url = "./"
-		}
-		current := other.Code == cur.Code
-		if len(langs) > 1 {
-			l.Menu = append(l.Menu, menuEntry{version: version{Lang: other.Code, Name: other.Name, URL: url}, Current: current})
-		}
-		if !current {
-			detect = append(detect, other.Code+"="+url)
+		v := version{Lang: other.Code, Name: other.Name, URL: l.Assets + other.Prefix + path}
+		l.Menu = append(l.Menu, menuEntry{version: v, Current: other.Code == cur.Code})
+		if other.Code != cur.Code {
+			detect = append(detect, other.Code+"="+v.URL)
 		}
 	}
-	if cur.Prefix == "" && len(detect) > 0 {
+	if cur.Prefix == "" {
 		l.Detect, l.DetectLanguage = strings.Join(detect, " "), cur.Code
 	}
 	return l

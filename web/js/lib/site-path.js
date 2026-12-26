@@ -1,11 +1,11 @@
-/* openLitfass – paths of a page below a language directory
-   Such a page (en/index.html) carries the way to the site root in
-   <html data-root="../">. Data, feeds and the instance's own pages exist once,
+/* openLitfass – paths of the site, seen from a page of the app
+   Such a page (events/, de/events/) carries the way to the site root in
+   <html data-root="../../">. Data, feeds and the instance's own pages exist once,
    at the root. */
 
 /**
  * @param {string | undefined} path From the configuration or the build.
- * @param {string} root "" or "../".
+ * @param {string} root "../../", "" at the root.
  * @returns {string | undefined} Relative paths below root, anything else as it is.
  */
 export function underRoot(path, root) {

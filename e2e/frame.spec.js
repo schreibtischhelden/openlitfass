@@ -1,6 +1,6 @@
 // The frame of the app at the widths where it changes: header, navigation,
 // date bar and what stays in sight while scrolling.
-import { expect, test, t } from './fixtures.js';
+import { at, EVENTS_PATH, expect, t, test } from './fixtures.js';
 
 // The service worker would answer before the route below.
 test.use({ serviceWorkers: 'block' });
@@ -32,7 +32,7 @@ const edges = (page, selector) => page.locator(selector).first().evaluate((eleme
   return [left + parseFloat(paddingLeft), right - parseFloat(paddingRight)].map(Math.round);
 });
 
-async function open(page, width, height, address = '/') {
+async function open(page, width, height, address = EVENTS_PATH) {
   await page.setViewportSize({ width, height });
   await page.goto(address);
   await expect(page.locator('.event-card').nth(20)).toBeAttached();
@@ -51,7 +51,7 @@ for (const width of [375, 768, 1024, 1280]) {
   });
 }
 
-for (const address of ['/', '/#orte', '/#gemerkt', '/#ueber']) {
+for (const address of [EVENTS_PATH, at('places'), at('saved'), at('about')]) {
   test(`${address} fits into 320px`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto(address);

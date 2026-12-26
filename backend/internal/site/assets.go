@@ -68,12 +68,9 @@ func (b *builder) hashAssets() error {
 	if err != nil {
 		return err
 	}
-	names = append(names, instance.ThemeFile, "js/theme-init.js")
+	names = append(names, instance.ThemeFile, "js/theme-init.js", startScript, redirectScript)
 	if len(b.langs) > 1 {
 		names = append(names, languageScript, errorScript)
-	}
-	if len(rewritesOf(b.langs)) > 0 {
-		names = append(names, redirectScript)
 	}
 	for _, name := range names {
 		if err := b.ctx.Err(); err != nil {

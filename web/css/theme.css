@@ -1,4 +1,4 @@
-/* Instanz-Theme-Platzhalter.
-   Leer im Kern: eine Instanz ersetzt diese Datei über
-   <instance>/site/css/theme.css und überschreibt dort beliebige Tokens
-   aus tokens.css (Farben, Dark Mode, Schriften). */
+/* Placeholder for the theme of an instance.
+   Empty in the core: an instance replaces this file with
+   <instance>/site/css/theme.css and overrides any tokens of tokens.css there
+   (colours, dark mode, fonts). */

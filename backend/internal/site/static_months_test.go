@@ -46,15 +46,14 @@ func requireLacks(t *testing.T, out, file string, unwanted ...string) {
 	}
 }
 
-func TestListPageHoldsTheNextSevenDays(t *testing.T) {
+func TestEventsPageLeadsToTheMonths(t *testing.T) {
 	// Act
 	out := buildEvents(t, "events.json", "en")
 
-	// Assert: today and the six days after it, then links to the months.
-	requireContains(t, out, "events/index.html", "Events in the next seven days</h1>", "Heute Abend", "Letzter Tag der Woche",
-		`<h2 class="day-heading" id="2030-06-20">Thursday, 20 June 2030</h2>`,
-		`href="../#woche/2030-06-14"`, `href="../events/2030-06/">June 2030</a>`, `href="../events/2030-09/">September 2030</a>`)
-	requireLacks(t, out, "events/index.html", "Achter Tag", "Herbstfest", `href="#2030`)
+	// Assert: what crawlers and visitors without JavaScript get.
+	requireContains(t, out, "events/index.html", "Heute Abend", `href="2030-06/">June 2030</a>`, `href="2030-09/">September 2030</a>`)
+	requireLacks(t, out, "events/index.html", "Herbstfest")
+	requireLacks(t, out, "weekend/index.html", "Heute Abend", "month-list")
 }
 
 func TestMonthPagesHoldTheEventsOfTheirMonth(t *testing.T) {
@@ -64,7 +63,7 @@ func TestMonthPagesHoldTheEventsOfTheirMonth(t *testing.T) {
 	// Assert
 	requireContains(t, out, "events/2030-06/index.html", "Events in June 2030</h1>", "Heute Abend", "Achter Tag",
 		`<a class="chip" href="#2030-06-21">Fri 21</a>`, `id="2030-06-21"`, `href="../../events/heute-1.html"`,
-		`href="../../css/style.css"`, `href="../../#zeitraum/2030-06-01/30"`,
+		`href="../../css/style.css"`, `href="../../period/#2030-06-01/30"`,
 		`<link rel="canonical" href="https://musterstadt.test/events/2030-06/">`,
 		`<a class="btn month-steps__next" href="../2030-07/" rel="next">`,
 		`<a class="chip is-active" href="../../events/2030-06/" aria-current="page">June 2030</a>`,
@@ -91,11 +90,10 @@ func TestMonthPagesFollowTheLanguage(t *testing.T) {
 	out := buildEvents(t, "events.json", "de", "en")
 
 	// Assert
-	requireContains(t, out, "termine/2030-06/index.html", "Termine im Juni 2030</h1>", ">Fr 21.</a>",
-		`href="../../en/events/2030-06/" hreflang="en" lang="en"`, `data-versions="en=../../en/events/2030-06/"`)
-	requireContains(t, out, "en/events/2030-06/index.html", `href="../../../css/style.css"`, `<a class="logo" href="../../">`,
-		`lang="de">Achter Tag</h3>`, `href="../../../termine/2030-06/" hreflang="de" lang="de"`)
-	requireContains(t, out, "de/termine/2030-06/index.html", `data-to="../../../termine/2030-06/"`)
+	requireContains(t, out, "events/2030-06/index.html", "Termine im Juni 2030</h1>", ">Fr 21.</a>",
+		`href="../../en/events/2030-06/" hreflang="en" lang="en"`)
+	requireContains(t, out, "en/events/2030-06/index.html", `href="../../../css/style.css"`, `<a class="logo" href="../../events/">`,
+		`lang="de">Achter Tag</h3>`, `href="../../../events/2030-06/" hreflang="de" lang="de"`)
 }
 
 func TestFormerAddressesLeadToTheMonthPages(t *testing.T) {
@@ -104,25 +102,12 @@ func TestFormerAddressesLeadToTheMonthPages(t *testing.T) {
 	requireContains(t, out, "termine/2030-06/index.html", `data-to="../../events/2030-06/"`, `src="../../js/redirect.js"`)
 }
 
-func TestListPageWithoutEvents(t *testing.T) {
-	for name, tt := range map[string]struct {
-		events string
-		want   []string
-		lacks  string
-	}{
-		"none at all": {"none.json", []string{"No events are listed at the moment"}, "monthsHeading"},
-		"none within seven days": {"later.json", []string{"No events in the next seven days",
-			`href="../events/2030-08/">Next events: August 2030</a>`}, "No events are listed"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			// Act
-			out := buildEvents(t, tt.events, "en")
+func TestEventsPageWithoutEvents(t *testing.T) {
+	// Act
+	out := buildEvents(t, "none.json", "en")
 
-			// Assert
-			requireContains(t, out, "events/index.html", tt.want...)
-			requireLacks(t, out, "events/index.html", tt.lacks)
-		})
-	}
+	// Assert
+	requireLacks(t, out, "events/index.html", "monthsHeading", "day-heading")
 }
 
 func TestMonthsFarAheadHaveNoEmptyPagesBetween(t *testing.T) {
@@ -152,8 +137,8 @@ func TestStaticPagesHaveOneTitleAndHeadingsInOrder(t *testing.T) {
 	out := buildEvents(t, "events.json", "en")
 
 	// Assert
-	for _, file := range []string{"events/index.html", "events/2030-06/index.html", "events/2030-07/index.html",
-		"events/heute-1.html", "places/index.html", "places/hof.html"} {
+	for _, file := range []string{"events/2030-06/index.html", "events/2030-07/index.html",
+		"events/heute-1.html", "places/hof.html"} {
 		var levels []string
 		for _, m := range heading.FindAllStringSubmatch(readFile(t, filepath.Join(out, filepath.FromSlash(file))), -1) {
 			levels = append(levels, m[1])
@@ -178,7 +163,7 @@ func TestEventPageHasTheFactsOfTheApp(t *testing.T) {
 		`<a class="detail__back" href="2030-06/#2030-06-14">`, `</svg> June 2030</a>`,
 		`<dl class="fact-list">`, `<a href="../places/hof.html">Hof</a><span class="fact-line">Weg 1, 99999 Musterstadt</span>`,
 		`<dd>Needed · Ticket needed</dd>`, `<dd>Family and children</dd>`, `<path d="M1 1"/>`, `data-lat="51.16"`,
-		`href="../feeds/event/heute-1.ics" download="heute-1.ics"`, `href="../#tag/2030-06-14"`,
+		`href="../feeds/event/heute-1.ics" download="heute-1.ics"`, `href="../events/#2030-06-14"`,
 		`Source: Kiezkalender · As of`)
 	// The organiser is the place, and the link of the event leads to this site.
 	requireLacks(t, out, "events/heute-1.html", "Organiser</dt>", "Visit event page")
@@ -194,9 +179,9 @@ func TestPlacesPageHasTheCardsOfTheApp(t *testing.T) {
 	out := buildEvents(t, "events.json", "en")
 
 	// Assert
-	requireContains(t, out, "places/index.html", "Places (3)</h1>", "<span>Weg 1, 99999 Musterstadt</span>", "1 upcoming event</span>",
-		`<a class="app-nav__item is-active" href="../places/" aria-current="page">`)
-	page := readFile(t, filepath.Join(out, "places", "index.html"))
+	requireContains(t, out, "places/index.html", `>Places</h1>`, "<span>Weg 1, 99999 Musterstadt</span>", "1 upcoming event</span>",
+		`href="hof.html"`)
+	page := readFile(t, filepath.Join(out, placesDir, "index.html"))
 	order := []int{strings.Index(page, ">Hof</h3>"), strings.Index(page, ">Ährenfeld</h3>"), strings.Index(page, ">Bude</h3>")}
 	if !slices.IsSorted(order) || order[0] < 0 {
 		t.Errorf("places at %v: want the one with events first, then by name", order)
@@ -210,8 +195,8 @@ func TestStaticPagesFindWhatTheyLinkTo(t *testing.T) {
 
 	// Assert: every relative link leads to a file of the site.
 	link := regexp.MustCompile(`(?:href|src|action)="(\.[^"#?:]*|[^"#?:/]+[^"#?:]*)[#?"]`)
-	for _, file := range []string{"termine/index.html", "termine/2030-06/index.html", "termine/2030-07/index.html", "termine/heute-1.html",
-		"orte/index.html", "orte/hof.html", "en/events/index.html", "en/events/2030-09/index.html", "en/events/heute-1.html", "en/places/hof.html"} {
+	for _, file := range []string{"events/index.html", "events/2030-06/index.html", "events/2030-07/index.html", "events/heute-1.html",
+		"places/index.html", "places/hof.html", "en/events/index.html", "en/events/2030-09/index.html", "en/events/heute-1.html", "en/places/hof.html"} {
 		dir := filepath.Dir(filepath.Join(out, filepath.FromSlash(file)))
 		links := link.FindAllStringSubmatch(readFile(t, filepath.Join(out, filepath.FromSlash(file))), -1)
 		if len(links) < 10 {

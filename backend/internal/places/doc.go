@@ -1,13 +1,13 @@
 // Package places loads an instance's curated places (<instance>/places.json):
 // sights, parks, venues, markets - things without a date that the frontend
-// shows in its own "Orte" view, each with the upcoming events held there.
+// shows in its own view, each with the upcoming events held there.
 //
 // Format:
 //
 //	{
 //	  "types": [ { "name": "Sehenswürdigkeit", "icon": ["M…"] }, … ],
 //	  "places": [ {
-//	    "id": "marktplatz",                   // stable, used in links: #ort/<id>
+//	    "id": "marktplatz",                   // stable, used in links: places/#<id>
 //	    "name": "Marktplatz",
 //	    "type": "Sehenswürdigkeit",            // one of types[].name
 //	    "description": "…", "address": "…",

@@ -55,7 +55,7 @@ func TestServiceWorkerIsIdenticalForUnchangedShell(t *testing.T) {
 	second := buildShell(t, swInstance, nil, swDay2)
 
 	// Assert
-	if readFile(t, filepath.Join(first, "index.html")) == readFile(t, filepath.Join(second, "index.html")) {
+	if readFile(t, filepath.Join(first, eventsDir, "index.html")) == readFile(t, filepath.Join(second, eventsDir, "index.html")) {
 		t.Fatal("start pages are equal; the test needs different start days")
 	}
 	a, b := readFile(t, filepath.Join(first, "sw.js")), readFile(t, filepath.Join(second, "sw.js"))

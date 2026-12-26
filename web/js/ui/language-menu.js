@@ -2,14 +2,14 @@
    build-site writes it as a disclosure with plain links, one per language of
    the site, and leaves it out with a single language. The links work without
    this module; with it the choice is stored on the device, where it wins over
-   the browser's languages (language.js), and query and hash are kept. */
+   the browser's languages (language.js, start.js), and query and hash are kept. */
 import { settings } from "../device-settings.js";
 
 /** @typedef {{ code: string, name: string, url: string, current: boolean }} LanguageVersion */
 
 /**
  * The address of the same page in another language. Query (embed and campaign
- * parameters) and hash (the view of the app) are not translated.
+ * parameters) and hash (what the view shows) are not translated.
  *
  * @param {string} url Address of that version, as the page names it.
  * @param {{ href: string, search: string, hash: string }} here The address of this page.
@@ -29,6 +29,16 @@ export function languageVersions() {
   return links().map((a) => ({
     code: a.hreflang, name: a.textContent ?? "", url: a.getAttribute("href") ?? "", current: a.hasAttribute("aria-current")
   }));
+}
+
+/**
+ * Leads the menu to another view, whose directory is the last part of every
+ * address of the app.
+ *
+ * @param {string} page
+ */
+export function setVersionsPage(page) {
+  for (const a of links()) a.href = new URL(`../${page}/`, a.href).href;
 }
 
 /**

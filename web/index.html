@@ -1,35 +1,37 @@
 <!DOCTYPE html>
 <html lang="{{.Language}}"{{with .Assets}} data-root="{{.}}"{{end}}{{with .ContentLang}} data-content-lang="{{.}}"{{end}}{{with .Translations}} data-translations="{{.}}"{{end}}>
 <head>
-<!-- Template: wird von build-site (backend/cmd/build-site) mit den Werten
-     aus <instance>/instance.json gerendert, nicht direkt ausliefern. -->
+<!-- Template: build-site (backend/cmd/build-site) renders it once per view and
+     language with the values from <instance>/instance.json (site.go). Not to
+     be served as it is. -->
 <meta charset="UTF-8">
-<!-- Content-Security-Policy (csp.go): auch für Hosting ohne eigene Header
-     wie GitHub Pages. Muss vor allen Skripten und Stylesheets stehen. -->
+<!-- Content-Security-Policy (csp.go): also for hosting without headers of its
+     own such as GitHub Pages. Has to come before all scripts and style sheets. -->
 <meta http-equiv="Content-Security-Policy" content="{{.CSP}}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>{{.Title}}</title>
-{{if .Description}}<meta name="description" content="{{.Description}}">{{end}}
+<title>{{.PageTitle}}</title>
+{{if .MetaDesc}}<meta name="description" content="{{.MetaDesc}}">{{end}}{{if .NoIndex}}
+<meta name="robots" content="noindex">{{end}}
 {{if .ThemeColor}}<meta name="theme-color" content="{{.ThemeColor}}">{{end}}
-{{if .SiteURL}}<link rel="canonical" href="{{.SiteURL}}/">
-<meta property="og:url" content="{{.SiteURL}}/">{{end}}{{range .Alternates}}
+{{with .Canonical}}<link rel="canonical" href="{{.}}">
+<meta property="og:url" content="{{.}}">{{end}}{{range .Alternates}}
 <link rel="alternate" hreflang="{{.Lang}}" href="{{.URL}}">{{end}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{{.Name}}">
-<meta property="og:title" content="{{.Title}}">
-{{if .Description}}<meta property="og:description" content="{{.Description}}">{{end}}
+<meta property="og:title" content="{{.PageTitle}}">
+{{if .MetaDesc}}<meta property="og:description" content="{{.MetaDesc}}">{{end}}
 <meta property="og:locale" content="{{t "backend.ogLocale"}}">{{range .OGLocales}}
 <meta property="og:locale:alternate" content="{{.}}">{{end}}
 <meta name="twitter:card" content="summary">{{if .Detect}}
 <!-- Sends a visitor who prefers another offered language there, before the first paint. -->
 <script src="{{.Assets}}{{asset "js/language.js"}}" data-language="{{.DetectLanguage}}" data-versions="{{.Detect}}"></script>{{end}}
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="../manifest.webmanifest">
 {{if .Feeds}}<link rel="alternate" type="text/calendar" title="{{.Name}} (iCalendar)" href="{{.Assets}}feeds/all.ics">{{end}}
 <link rel="icon" href="{{.Assets}}favicon.svg" type="image/svg+xml">
 {{if .TouchIcon}}<link rel="apple-touch-icon" href="{{.Assets}}icon-192.png">{{end}}
 <link rel="stylesheet" href="{{.Assets}}{{asset "css/tokens.css"}}">
-<!-- Instanz-Theme: überschreibt Tokens aus tokens.css. Der Kern liefert
-     eine leere Datei, die Instanz ersetzt sie über site/css/theme.css. -->
+<!-- Theme of the instance: overrides the tokens of tokens.css. The core has an
+     empty file, which the instance replaces with site/css/theme.css. -->
 <link rel="stylesheet" href="{{.Assets}}{{asset "css/theme.css"}}">
 <link rel="stylesheet" href="{{.Assets}}{{asset "css/style.css"}}">
 <link rel="stylesheet" href="{{.Assets}}{{asset "css/toolbar.css"}}">
@@ -42,7 +44,7 @@
      stylesheets, because it stops the parser and would hold up their
      requests; the page waits for them anyway. -->
 <script src="{{.Assets}}{{asset "js/theme-init.js"}}"></script>
-<!-- Instanz-Skript (z. B. Statistik): nur wenn site/custom-script.js existiert. -->
+<!-- Script of the instance (such as statistics): only with site/custom-script.js. -->
 {{if .CustomScript}}<script src="{{.Assets}}custom-script.js" defer></script>{{end}}
 </head>
 <body>
@@ -52,9 +54,9 @@
 
   <header class="app-header">
     <div class="app-header__inner">
-      <a class="logo" href="#">
-        <!-- Logo: <instance>/site/logo.svg, sonst web/logo.svg (inline
-             eingefügt, damit currentColor und Theme-Klassen greifen). -->
+      <a class="logo" href="{{.View "events"}}">
+        <!-- Logo: <instance>/site/logo.svg, else web/logo.svg (inline, so that
+             currentColor and the classes of the theme work). -->
         {{.Logo}}
         <span{{contentLang}}>{{.Name}}</span>
       </a>
@@ -76,19 +78,19 @@
     </div>
     <!-- Before the content on every device; on phones only the CSS puts it at the bottom. -->
     <nav class="app-nav" id="appNav" aria-label="{{t "backend.nav.label"}}">
-      <a class="app-nav__item" href="#" data-view="list">
+      <a class="app-nav__item" href="{{.View "events"}}" data-view="list">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg>
         <span>{{t "list.heading"}}</span>
       </a>
-      <a class="app-nav__item" href="#orte" data-view="places" id="navPlaces"{{if not .Places}} hidden{{end}}>
+      <a class="app-nav__item" href="{{.View "places"}}" data-view="places" id="navPlaces"{{if not .Places}} hidden{{end}}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg>
         <span>{{t "place.heading"}}</span>
       </a>
-      <a class="app-nav__item" href="#gemerkt" data-view="saved">
+      <a class="app-nav__item" href="{{.View "saved"}}" data-view="saved">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"/></svg>
         <span>{{t "list.savedHeading"}} <span class="badge" id="savedCount" hidden></span></span>
       </a>
-      <a class="app-nav__item" href="#ueber" data-view="about">
+      <a class="app-nav__item" href="{{.View "about"}}" data-view="about">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></svg>
         <span>{{t "about.label"}}</span>
       </a>
@@ -122,35 +124,57 @@
     </aside>
 
     <main class="content" id="main" tabindex="-1">
-      <!-- Ohne JavaScript (und für Suchmaschinen): die statische Terminliste. -->
-      <noscript><p class="noscript">{{t "backend.noscript.text"}}{{if .StaticPages}}
-      <a href="{{.StaticDir}}/">{{t "backend.noscript.list"}}</a>{{end}}</p></noscript>
+      <!-- Without JavaScript only the prerendered events and places are there. -->
+      <noscript><p class="noscript">{{t "backend.noscript.text"}}{{if and .StaticPages (not .Months)}}
+      <a href="{{.View "events"}}">{{t "backend.noscript.list"}}</a>{{end}}</p></noscript>
       <!-- Filled only when the events are an older copy (js/main.js). -->
       <div class="copy-notice" id="copyNotice" role="status"></div>
-      <section id="viewList" class="view" aria-labelledby="listHeading">
+      <section id="viewList" class="view" aria-labelledby="listHeading"{{if .PlaceGroups}} hidden{{end}}>
         <h1 class="page-heading sr-only" id="listHeading">{{t "list.heading"}}</h1>
         <div class="active-filters" id="activeFilters" role="group" aria-label="{{t "filter.active"}}"></div>
         <p class="result-count" id="resultCount" role="status"></p>
-        <!-- Vorgerendert von build-site: die Termine von heute (sonst des
-             nächsten Tages mit Terminen), für Suchmaschinen und ohne
-             JavaScript. Die App ersetzt den Inhalt, sobald die Daten da sind.
-             Karte: templates/parts.html. -->
+        <!-- Prerendered by build-site: the events of today (else of the next day
+             with some) and the months, for search engines and without
+             JavaScript. The app replaces them once it has the data.
+             Card: templates/parts.html. -->
         <div id="eventGroups">{{with .Start}}
           <h2 class="day-heading">{{if .IsToday}}{{t "date.today"}} · {{end}}{{.Heading}}</h2>
           <ul class="event-list">
-            {{range .Events}}<li><a class="event-card{{if .Cancelled}} event-card--cancelled{{end}}" href="{{$.StaticDir}}/{{.Page}}">
+            {{range .Events}}<li><a class="event-card{{if .Cancelled}} event-card--cancelled{{end}}" href="{{.Page}}">
               {{template "eventCard" .}}
             </a></li>{{end}}
           </ul>
-          {{if .More}}<p class="static-more"><a href="{{$.StaticDir}}/">{{n "backend.start.more" .More}}</a></p>{{end}}
+          {{if .More}}<p class="static-more">{{n "backend.start.more" .More}}</p>{{end}}
+        {{end}}{{if .Months}}
+          <nav class="month-list" aria-labelledby="monthsHeading">
+            <h2 id="monthsHeading">{{t "backend.list.months"}}</h2>
+            <ul class="chip-links">{{range .Months}}
+              <li><a class="chip" href="{{.Slug}}/">{{.Name}}</a></li>{{end}}
+            </ul>
+          </nav>
         {{end}}</div>
         <div class="empty-state" id="emptyState" hidden></div>
       </section>
 
       <article id="viewDetail" class="view detail" hidden></article>
 
-      <!-- Orte (nur wenn die Instanz places.json hat): Liste und Ortsseite. -->
-      <section id="viewPlaces" class="view places" aria-labelledby="placesHeading" hidden></section>
+      <!-- The places (only with places.json), prerendered as the events are, and the
+           page of one. -->
+      <section id="viewPlaces" class="view places" aria-labelledby="placesHeading"{{if not .PlaceGroups}} hidden{{end}}>{{if .PlaceGroups}}
+        <h1 class="page-heading" id="placesHeading">{{t "place.heading"}}</h1>
+        {{range .PlaceGroups}}<section class="place-group">
+          <h2 class="day-heading"{{contentLang}}>{{.Type}}</h2>
+          <ul class="place-list">
+            {{range .Places}}<li><a class="event-card place-card" href="{{.Page}}">
+              <div class="event-card__body">
+                <h3 class="event-card__title"{{contentLang}}>{{.Name}}</h3>
+                {{with .AddressLine}}<p class="place-card__line">{{template "icon-pin"}}<span>{{inContent .}}</span></p>{{end}}
+                {{with .EventCount}}<p class="place-card__line">{{template "icon-calendar"}}<span>{{n "place.upcomingCount" .}}</span></p>{{end}}
+              </div>
+            </a></li>{{end}}
+          </ul>
+        </section>{{end}}
+      {{end}}</section>
       <article id="viewPlace" class="view detail" hidden></article>
 
     <!-- With the settings on the device as a section (js/views/settings.js). -->
@@ -177,6 +201,7 @@
 {{if .Bundled}}<script type="module" src="{{.Assets}}{{asset "js/app.bundle.js"}}"></script>
 {{else}}<!-- The import chain of main.js, so the browser fetches it in one go
      (modules.test.js keeps the list complete). -->
+<link rel="modulepreload" href="{{.Assets}}js/address.js">
 <link rel="modulepreload" href="{{.Assets}}js/device-settings.js">
 <link rel="modulepreload" href="{{.Assets}}js/filters.js">
 <link rel="modulepreload" href="{{.Assets}}js/i18n.js">

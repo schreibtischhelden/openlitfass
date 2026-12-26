@@ -58,12 +58,12 @@ type Config struct {
 	ImprintURL string `json:"imprintUrl,omitempty"`
 	PrivacyURL string `json:"privacyUrl,omitempty"`
 	// SubmitURL is where people can report an event that's missing (a
-	// form, a mailto: link, ...). Shown on the "Über" page. Optional.
+	// form, a mailto: link, ...). Shown on the page about the site. Optional.
 	SubmitURL string `json:"submitUrl,omitempty"`
 	// IssuesURL is the instance's issue tracker for errors and wishes about
 	// this site (events, sources, places), e.g.
-	// "https://git.musterstadt.example/termine/issues". Shown on the "Über"
-	// page next to the openLitfass tracker. For a GitHub tracker the page
+	// "https://git.musterstadt.example/termine/issues". Shown on the
+	// page about the site next to the openLitfass tracker. For a GitHub tracker the page
 	// links straight to the bug.yml / feature.yml issue forms. Optional.
 	IssuesURL string `json:"issuesUrl,omitempty"`
 	// FuzzyMerge also merges events from different sources whose titles
@@ -84,13 +84,13 @@ type Config struct {
 	// The settings below can also be set as OL_ environment variables,
 	// which win over instance.json (resolved by settings.Resolve).
 
-	// StaticPages renders a page per event (termine/) and pre-renders the
-	// start page. Off by default; OL_STATIC_PAGES overrides it.
+	// StaticPages renders a page per event, month and place and pre-renders
+	// the lists of the app. Off by default; OL_STATIC_PAGES overrides it.
 	StaticPages *bool `json:"staticPages,omitempty"`
 	// Sitemap writes sitemap.xml and robots.txt; needs BaseURL. Off by
 	// default; OL_SITEMAP_GENERATOR overrides it.
 	Sitemap *bool `json:"sitemap,omitempty"`
-	// Embed writes embed.html, a slim event list that other websites can
+	// Embed writes embed.html per language, a slim event list that other websites can
 	// show in an iframe (filters as URL parameters). Off by default;
 	// OL_EMBED overrides it.
 	Embed *bool `json:"embed,omitempty"`

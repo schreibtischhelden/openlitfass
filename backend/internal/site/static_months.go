@@ -9,8 +9,6 @@ import (
 )
 
 const (
-	// listDays is how many days the list page shows; the months have the rest.
-	listDays = 7
 	// emptyMonths is how far ahead a month without events gets a page, so that
 	// the months follow each other. Beyond that only months with events have
 	// one: a single event years ahead must not make dozens of empty pages.
@@ -67,40 +65,19 @@ func nextWithEvents(months []staticMonth) *staticMonth {
 	return nil
 }
 
-// listPages writes the list of the next days and a page per month. page
-// returns a page at a path below the directory of the events.
-func (b *builder) listPages(r *pageRenderer, dir string, events []staticEvent, page func(string) *staticPage) error {
+// monthPages writes a page per month. page returns a page at a path below the directory of the events.
+func (b *builder) monthPages(r *pageRenderer, dir string, events []staticEvent, page func(string) *staticPage) error {
 	tmpl, err := b.template("list.html", "layout.html")
 	if err != nil || tmpl == nil {
 		return err
 	}
 	months := b.staticMonths(events)
-
-	until := b.clk.LocalNow().AddDate(0, 0, listDays).Format("2006-01-02")
-	n := 0
-	for n < len(events) && events[n].Date < until {
-		n++
-	}
-	lp := page("")
-	lp.Heading = b.texts.T("backend.list.week")
-	lp.EmptyText = b.texts.T("backend.list.weekEmpty")
-	if len(events) == 0 {
-		lp.EmptyText = b.texts.T("backend.list.empty")
-	}
-	lp.AppHash = template.URL("woche/" + b.clk.Today()) //nolint:gosec // a date
-	lp.MetaDesc = lp.Description
-	lp.setEvents(events[:n])
-	lp.Months, lp.NextWithEvents = months, nextWithEvents(months)
-	if err := r.render(tmpl, "list.html", lp, filepath.Join(dir, "index.html")); err != nil {
-		return fmt.Errorf("index.html: %w", err)
-	}
-
 	for i := range months {
 		m := &months[i]
 		p := page(m.Slug + "/")
 		p.Heading = b.texts.T("backend.list.month", "month", m.Name)
 		p.EmptyText = b.texts.T("backend.list.monthEmpty")
-		p.AppHash = template.URL(fmt.Sprintf("zeitraum/%s/%d", m.start.Format("2006-01-02"), m.start.AddDate(0, 1, -1).Day())) //nolint:gosec // dates and a number
+		p.AppHash = template.URL(fmt.Sprintf("%s/%d", m.start.Format("2006-01-02"), m.start.AddDate(0, 1, -1).Day())) //nolint:gosec // dates and a number
 		p.MetaDesc = p.Heading + ": " + b.texts.N("backend.eventCount", len(m.Events)) + " – " + p.Name
 		p.setEvents(m.Events)
 		p.Month, p.Months, p.NextWithEvents = m.Slug, months, nextWithEvents(months[i+1:])
@@ -121,7 +98,7 @@ func (b *builder) listPages(r *pageRenderer, dir string, events []staticEvent, p
 	return nil
 }
 
-// setEvents fills the days of a list page and its title.
+// setEvents fills the days of a month and its title.
 func (p *staticPage) setEvents(events []staticEvent) {
 	p.PageTitle = p.Heading + " – " + p.Name
 	p.Days = groupDays(events)

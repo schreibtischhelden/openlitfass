@@ -67,12 +67,12 @@ func TestBuildUsesInstanceTimezoneAroundMidnight(t *testing.T) {
 			if got := strings.Contains(feed, "UID:spaet-1@"); got != tt.lateKept {
 				t.Errorf("all.ics has the event of 21 December = %v, want %v", got, tt.lateKept)
 			}
-			if got := strings.Contains(readFile(t, filepath.Join(out, StaticDir, "index.html")), "Spätfilm"); got != tt.lateKept {
-				t.Errorf("events/ lists the event of 21 December = %v, want %v", got, tt.lateKept)
+			if got := fileExists(filepath.Join(out, "events", "spaet-1.html")); got != tt.lateKept {
+				t.Errorf("the event of 21 December has a page = %v, want %v", got, tt.lateKept)
 			}
-			index := readFile(t, filepath.Join(out, "index.html"))
+			index := readFile(t, filepath.Join(out, "events", "index.html"))
 			if !strings.Contains(index, "Heute · ") || !strings.Contains(index, tt.startHeading) {
-				t.Errorf("start page should show today with %q", tt.startHeading)
+				t.Errorf("the page of the events should show today with %q", tt.startHeading)
 			}
 			if sitemap := readFile(t, filepath.Join(out, "sitemap.xml")); !strings.Contains(sitemap, "<lastmod>"+tt.today+"</lastmod>") {
 				t.Errorf("sitemap.xml lastmod is not %s:\n%s", tt.today, sitemap)

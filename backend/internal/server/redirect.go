@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"net/http"
 	"net/url"
 	"strings"
@@ -21,11 +22,7 @@ func redirectTarget(rewrites []site.Rewrite, p string) (string, bool) {
 			continue
 		}
 		up := strings.Repeat("../", strings.Count(strings.TrimPrefix(p, "/"), "/"))
-		to := up + rw.To + rest
-		if to == "" {
-			to = "./"
-		}
-		return to, true
+		return cmp.Or(up+rw.To+rest, "./"), true
 	}
 	return "", false
 }

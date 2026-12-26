@@ -1,11 +1,11 @@
-/* openLitfass – einbettbare Terminliste (embed.html, js/embed.js)
-   Ergänzt style.css: ohne App-Rahmen, Kopf und Navigation, die Tages-
-   überschriften kleben nicht, die Seite füllt das iframe. */
+/* openLitfass – list of events for other websites (embed.html, js/embed.js)
+   Adds to style.css: no frame of the app, no header and navigation, the
+   headings of the days do not stick, the page fills the iframe. */
 .embed-page { margin: 0; background: var(--color-bg); color: var(--color-text); }
 .embed { padding: var(--space-3) var(--space-3) 0; }
 .embed .day-heading { position: static; margin: var(--space-3) 0 var(--space-2); padding: 0; background: none; }
 .embed .day-group:first-of-type .day-heading { margin-top: 0; }
-/* Kategorie-Icons als Verweis auf die Symbole am Seitenanfang. */
+/* The icons of the categories refer to the symbols at the top of the page. */
 .embed .icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .embed-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-4); padding: var(--space-3); font-size: var(--text-sm); text-align: center; }
 .embed-footer a { color: var(--color-primary-text); }

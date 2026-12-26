@@ -1,12 +1,12 @@
 {{template "top" .}}
     <section class="view static-list">
       <h1 class="page-heading">{{.Heading}}</h1>
-      <p class="result-count">{{n "backend.eventCount" .Count}} · {{t "backend.updated" "time" .Generated}}<span class="needs-script"> · <a href="{{.Root}}#{{.AppHash}}">{{t "backend.list.interactive"}}</a></span></p>
+      <p class="result-count">{{n "backend.eventCount" .Count}} · {{t "backend.updated" "time" .Generated}}<span class="needs-script"> · <a href="{{.View "period"}}#{{.AppHash}}">{{t "backend.list.interactive"}}</a></span></p>
       {{if or .Previous .Next}}<nav class="month-steps" aria-label="{{t "backend.list.steps"}}">
         {{with .Previous}}<a class="btn" href="../{{.Slug}}/" rel="prev">{{template "icon-back"}}<span><span class="sr-only">{{t "backend.list.previousMonth"}}: </span>{{.Name}}</span></a>{{end}}
         {{with .Next}}<a class="btn month-steps__next" href="../{{.Slug}}/" rel="next"><span><span class="sr-only">{{t "backend.list.nextMonth"}}: </span>{{.Name}}</span>{{template "icon-forward"}}</a>{{end}}
       </nav>{{end}}
-      {{if and .Month .Days}}<nav aria-label="{{t "backend.list.days"}}">
+      {{if .Days}}<nav aria-label="{{t "backend.list.days"}}">
         <ul class="chip-links chip-links--days">{{range .Days}}
           <li><a class="chip" href="#{{.Date}}">{{.Short}}</a></li>{{end}}
         </ul>
@@ -15,7 +15,7 @@
       <section class="day-group">
         <h2 class="day-heading" id="{{.Date}}">{{.Heading}}</h2>
         <ul class="event-list">
-          {{range .Events}}<li><a class="event-card{{if .Cancelled}} event-card--cancelled{{end}}" href="{{$.Root}}{{$.Dirs.Events}}/{{.Page}}">
+          {{range .Events}}<li><a class="event-card{{if .Cancelled}} event-card--cancelled{{end}}" href="{{$.View "events"}}{{.Page}}">
             {{template "eventCard" .}}
           </a></li>{{end}}
         </ul>
@@ -23,16 +23,16 @@
       {{else}}
       <div class="empty-state">
         <p class="empty-state__title">{{.EmptyText}}</p>
-        {{with .NextWithEvents}}<a class="btn" href="{{$.Root}}{{$.Dirs.Events}}/{{.Slug}}/">{{t "backend.list.nextEvents" "month" .Name}}</a>
+        {{with .NextWithEvents}}<a class="btn" href="{{$.View "events"}}{{.Slug}}/">{{t "backend.list.nextEvents" "month" .Name}}</a>
         {{else}}<p class="empty-state__hint">{{t "list.emptyNoDataHint"}}</p>
-        <a class="btn" href="{{$.Root}}">{{t "list.checkAgain"}}</a>{{end}}
+        <a class="btn" href="{{$.View "events"}}">{{t "list.checkAgain"}}</a>{{end}}
       </div>
       {{end}}
       {{if .Months}}<nav class="month-list" aria-labelledby="monthsHeading">
         <h2 id="monthsHeading">{{t "backend.list.months"}}</h2>
         <ul class="chip-links">
-          <li><a class="chip{{if not .Month}} is-active{{end}}" href="{{.Root}}{{.Dirs.Events}}/"{{if not .Month}} aria-current="page"{{end}}>{{t "backend.list.weekShort"}}</a></li>{{range .Months}}
-          <li><a class="chip{{if eq .Slug $.Month}} is-active{{end}}" href="{{$.Root}}{{$.Dirs.Events}}/{{.Slug}}/"{{if eq .Slug $.Month}} aria-current="page"{{end}}>{{.Name}}</a></li>{{end}}
+          {{range .Months}}
+          <li><a class="chip{{if eq .Slug $.Month}} is-active{{end}}" href="{{$.View "events"}}{{.Slug}}/"{{if eq .Slug $.Month}} aria-current="page"{{end}}>{{.Name}}</a></li>{{end}}
         </ul>
       </nav>{{end}}
     </section>

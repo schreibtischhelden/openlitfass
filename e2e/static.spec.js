@@ -1,6 +1,6 @@
 // The static pages (OL_STATIC_PAGES) work without JavaScript and have the
 // frame and the blocks of the app.
-import { cardHeading, EVENTS, EVENTS_PATH, expect, language, pageDirs, test, t } from './fixtures.js';
+import { cardHeading, EVENTS, EVENTS_PATH, expect, language, pathOf, t, test } from './fixtures.js';
 
 const day = process.env.E2E_DATE;
 // 100 days ahead, see prepare-instance.js: the months between are empty.
@@ -24,7 +24,6 @@ test.describe('without JavaScript', () => {
 
   test('a static event page renders and its links work', async ({ page, request }) => {
     await page.goto(EVENTS_PATH);
-    await expect(title(page, t('backend.list.week'))).toBeVisible();
     await page.getByRole('link', { name: EVENTS.market }).click();
 
     await expect(page).toHaveURL(new RegExp(`${EVENTS_PATH}[^/]+\\.html$`));
@@ -56,7 +55,7 @@ test.describe('without JavaScript', () => {
     await expect(page.locator('.needs-script').first()).toBeAttached();
     for (const element of await page.locator('.needs-script').all()) await expect(element).toBeHidden();
     await navigation(page).getByRole('link', { name: t('place.heading') }).click();
-    await expect(page).toHaveURL(new RegExp(`/${pageDirs(language).places}/$`));
+    await expect(page).toHaveURL(pathOf('places'));
     await expect(title(page, t('place.heading'))).toBeVisible();
     await page.getByRole('link', { name: 'Marktplatz' }).click();
     await expect(title(page, 'Marktplatz')).toBeVisible();
@@ -67,7 +66,7 @@ test.describe('the way into the app', () => {
   test('leads to the same event with the same facts', async ({ page }) => {
     const facts = () => page.locator('.fact-list > div').allInnerTexts();
     const icons = () => page.locator('.fact-list path').evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
-    await page.goto(EVENTS_PATH);
+    await page.goto(monthPath(day));
     await page.getByRole('link', { name: EVENTS.market }).click();
     await expect(title(page, EVENTS.market)).toBeVisible();
     const [staticFacts, staticIcons] = [await facts(), await icons()];
@@ -84,7 +83,7 @@ test.describe('the way into the app', () => {
   });
 
   test('"all events on this day" opens the app on that day', async ({ page }) => {
-    await page.goto(EVENTS_PATH);
+    await page.goto(monthPath(new Date(Date.parse(day) + 24 * 60 * 60 * 1000).toISOString()));
     await page.getByRole('link', { name: EVENTS.tomorrow }).click();
     await page.getByRole('link', { name: t('backend.event.sameDay') }).click();
 
@@ -110,12 +109,12 @@ test.describe('the search field', () => {
     await expect(cardHeading(page, EVENTS.festival)).toBeVisible();
     await expect(page.getByRole('combobox', { name: t('backend.search.label') })).toHaveValue('Sommerfest');
     // A reload does not search again.
-    await expect(page).not.toHaveURL(/suche=/);
+    await expect(page).not.toHaveURL(/search=/);
   });
 
   test('opens with the lens in a narrow window and stays open in the app', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    await page.goto(EVENTS_PATH);
+    await page.goto(monthPath(day));
     await expect(search(page)).toBeHidden();
     await page.getByRole('link', { name: t('backend.search.open') }).click();
     await expect(search(page)).toBeFocused();
@@ -128,19 +127,19 @@ test.describe('the search field', () => {
 
   test('runs a command', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 800 });
-    await page.goto(EVENTS_PATH);
+    await page.goto(monthPath(day));
     await search(page).fill(`/${t('place.heading').toLowerCase()}`);
     await search(page).press('Enter');
 
     await expect(title(page, t('place.heading'))).toBeVisible();
-    await expect(page).toHaveURL(/\/#orte/);
+    await expect(page).toHaveURL(pathOf('places'));
   });
 });
 
 test.describe('the frame', () => {
   test('changes the colour scheme and keeps it', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto(EVENTS_PATH);
+    await page.goto(monthPath(day));
     await page.getByRole('button', { name: t('theme.toDark') }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
@@ -165,7 +164,7 @@ test.describe('the frame', () => {
     });
   }
 
-  for (const path of [EVENTS_PATH, monthPath(day), `/${pageDirs(language).places}/`, `/${pageDirs(language).places}/marktplatz.html`]) {
+  for (const path of [EVENTS_PATH, monthPath(day), pathOf('places'), `${pathOf('places')}marktplatz.html`]) {
     test(`${path.replace(/\d{4}-\d{2}/, 'month')} fits into 320px`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(path);

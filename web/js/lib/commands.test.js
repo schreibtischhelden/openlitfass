@@ -6,12 +6,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { complete, completions, FILTER_KEYS, isCommand, parseCommand, SECTIONS } from "./commands.js";
 
-const PATHS = ["events", "places"];
 const NAMES = [...SECTIONS, ...FILTER_KEYS, "free", "family", "ticket", "registration", "today", "weekend", "week"];
 const locales = path.join(import.meta.dirname, "..", "..", "locales");
 const vocabulary = (lang) => {
   const texts = JSON.parse(fs.readFileSync(path.join(locales, `${lang}.json`), "utf8"));
-  return { lang, words: Object.fromEntries(NAMES.map((name) => [name, texts[`backend.${PATHS.includes(name) ? "path" : "command"}.${name}`]])) };
+  return { lang, words: Object.fromEntries(NAMES.map((name) => [name, texts[`backend.command.${name}`]])) };
 };
 
 const grammar = {

@@ -1,6 +1,6 @@
 // Keyboard focus, page title and status messages (WCAG 2.4.1, 2.4.2, 2.4.3,
 // 2.5.2, 4.1.3).
-import { card, cardHeading, EVENTS, expect, test, t, EVENTS_PATH } from './fixtures.js';
+import { at, card, cardHeading, EVENTS, EVENTS_PATH, expect, t, test } from './fixtures.js';
 
 const SITE = 'Musterstadt-Termine';
 const navigation = (page) => page.getByRole('navigation', { name: t('backend.nav.label') });
@@ -13,7 +13,7 @@ async function setTime(page, time) {
 }
 
 test('each view has its title, and the focus moves to its heading', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   const start = await page.title();
   await expect(page.locator('body')).toBeFocused();
@@ -35,7 +35,7 @@ test('each view has its title, and the focus moves to its heading', async ({ pag
 });
 
 test('"Zurück" returns the focus to the event it came from', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await card(page, EVENTS.sport).press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: EVENTS.sport })).toBeFocused();
   await expect(page).toHaveTitle(new RegExp(`^${EVENTS.sport} – .+ – ${SITE}$`));
@@ -45,7 +45,7 @@ test('"Zurück" returns the focus to the event it came from', async ({ page }) =
 });
 
 test('typing in the search of another view leads to the list and keeps the focus', async ({ page }) => {
-  await page.goto('/#ueber');
+  await page.goto(at('about'));
   await expect(page.getByRole('heading', { level: 1, name: SITE })).toBeVisible();
   const search = page.getByRole('combobox', { name: t('backend.search.label') });
   await search.pressSequentially('flohmarkt');
@@ -56,7 +56,7 @@ test('typing in the search of another view leads to the list and keeps the focus
 });
 
 test('the skip link leads to the content and keeps the view', async ({ page }) => {
-  await page.goto('/#ueber');
+  await page.goto(at('about'));
   await expect(page.getByRole('heading', { level: 1, name: SITE })).toBeVisible();
   const skip = page.getByRole('link', { name: t('backend.skipLink') });
   await expect(skip).not.toBeInViewport();
@@ -65,16 +65,16 @@ test('the skip link leads to the content and keeps the view', async ({ page }) =
   await skip.press('Enter');
 
   await expect(page.getByRole('main')).toBeFocused();
-  await expect(page).toHaveURL(/#ueber$/);
+  await expect(page).toHaveURL(at('about'));
   await expect(page.getByRole('heading', { level: 1, name: SITE })).toBeVisible();
 });
 
 test('the second skip link leads to the navigation, which comes before the content', async ({ page }) => {
-  await page.goto('/#ueber');
+  await page.goto(at('about'));
   await expect(page.getByRole('heading', { level: 1, name: SITE })).toBeVisible();
   await page.getByRole('link', { name: t('backend.skipLinkNavigation') }).press('Enter');
   await expect(navigation(page).getByRole('link', { name: t('list.heading') })).toBeFocused();
-  await expect(page).toHaveURL(/#ueber$/);
+  await expect(page).toHaveURL(at('about'));
   expect(await page.evaluate(() => Boolean(document.querySelector('nav').compareDocumentPosition(document.querySelector('main')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
 });
 
@@ -85,7 +85,7 @@ test('the skip link works on a static page', async ({ page }) => {
 });
 
 test('a star keeps the focus in the event view', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await card(page, EVENTS.market).click();
   await page.getByRole('button', { name: t('event.save'), exact: true }).press('Enter');
 
@@ -95,7 +95,7 @@ test('a star keeps the focus in the event view', async ({ page }) => {
 });
 
 test('a type chip and a star keep the focus in the places', async ({ page }) => {
-  await page.goto('/#orte');
+  await page.goto(at('places'));
   const chips = page.getByRole('group', { name: t('place.heading') }).getByRole('button');
   await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
   await chips.nth(1).press('Enter');
@@ -118,7 +118,7 @@ test('a type chip and a star keep the focus in the places', async ({ page }) => 
 });
 
 test('the time status changes without drawing the list again', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const focused = card(page, EVENTS.market);
   await focused.focus();
   await expect(focused).not.toContainText(t('event.running'));
@@ -138,7 +138,7 @@ test('the time status changes without drawing the list again', async ({ page }) 
 });
 
 test('a new day keeps the focus on an event that is still listed', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await page.getByRole('radio', { name: t('period.label') }).check();
   await card(page, EVENTS.tomorrow).focus();
 
@@ -148,7 +148,7 @@ test('a new day keeps the focus on an event that is still listed', async ({ page
 });
 
 test('a suggestion is picked when the pointer is released on it', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const search = page.getByRole('combobox', { name: t('backend.search.label') });
   await search.fill('flohm');
   const option = page.getByRole('option', { name: `${EVENTS.market} ${t('list.eventCount', { count: 1 })}` });
@@ -171,7 +171,7 @@ test('without a clipboard the link stays in a field until it is closed', async (
     Object.defineProperty(navigator, 'clipboard', { value: undefined });
     Object.defineProperty(navigator, 'share', { value: undefined });
   });
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await card(page, EVENTS.market).click();
   const share = page.getByRole('button', { name: t('event.share') });
   await share.press('Enter');
@@ -190,7 +190,7 @@ test('copying in the subscribe dialog is announced inside the dialog', async ({ 
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } });
   });
-  await page.goto('/#ort/marktplatz');
+  await page.goto(at('places', 'marktplatz'));
   await page.getByRole('button', { name: t('subscribe.button') }).click();
   const dialog = page.getByRole('dialog', { name: t('subscribe.title') });
   await dialog.getByRole('button', { name: t('subscribe.copy') }).first().click();

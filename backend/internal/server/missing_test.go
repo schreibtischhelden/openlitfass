@@ -45,7 +45,7 @@ func TestServeAnswersUnknownAddressesWithTheErrorPage(t *testing.T) {
 		header map[string]string
 		want   string // "" = no page
 	}{
-		"an event that is gone":        {"/termine/weg.html", visitor, `lang="de"`},
+		"an event that is gone":        {"/events/weg.html", visitor, `lang="de"`},
 		"deep below the site":          {"/a/b/c/", visitor, `lang="de"`},
 		"below another language":       {"/en/events/gone.html", visitor, `lang="en"`},
 		"a language without a site":    {"/enx/a", visitor, `lang="de"`},

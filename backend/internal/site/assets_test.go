@@ -55,8 +55,8 @@ func TestPagesAndWorkerNameOnlyHashedAssets(t *testing.T) {
 	out := buildBundles(t, settings.SiteOptions{}, nil)
 
 	// The modules that stay plain are only loaded unbundled.
-	plain := regexp.MustCompile(`(src|href)="(\.\./)*(css/[a-z]+|js/(theme-init|data|app\.bundle|static\.bundle|embed\.bundle))\.(js|css)"`)
-	for _, page := range []string{"index.html", "404.html", "embed.html", "events/index.html", "events/a-1.html"} {
+	plain := regexp.MustCompile(`(src|href)="(\.\./)*(css/[a-z]+|js/(theme-init|start|redirect|data|app\.bundle|static\.bundle|embed\.bundle))\.(js|css)"`)
+	for _, page := range []string{"index.html", "404.html", "embed.html", "embed.html", "events/index.html", "events/a-1.html"} {
 		body := readFile(t, filepath.Join(out, filepath.FromSlash(page)))
 		if found := plain.FindString(body); found != "" {
 			t.Errorf("%s names %s", page, found)
@@ -85,7 +85,7 @@ func TestHashedFilesNameEachOther(t *testing.T) {
 	if app := readFile(t, hashedFile(t, out, appBundle)); !strings.Contains(app, `from"./`+data+`"`) {
 		t.Errorf("app.bundle.js does not import %s", data)
 	}
-	if page := readFile(t, filepath.Join(out, "index.html")); !strings.Contains(page, `src="js/`+data+`"`) {
+	if page := readFile(t, filepath.Join(out, eventsDir, "index.html")); !strings.Contains(page, `src="../js/`+data+`"`) {
 		t.Errorf("index.html does not load %s", data)
 	}
 }
@@ -93,10 +93,10 @@ func TestHashedFilesNameEachOther(t *testing.T) {
 func TestUnbundledHashesStylesButNoModules(t *testing.T) {
 	out := buildBundles(t, settings.SiteOptions{Unbundled: true}, nil)
 
-	page := readFile(t, filepath.Join(out, "index.html"))
+	page := readFile(t, filepath.Join(out, eventsDir, "index.html"))
 
 	hashedFile(t, out, "css/style.css")
-	if !strings.Contains(page, `src="js/data.js"`) || !strings.Contains(page, `src="js/main.js"`) {
+	if !strings.Contains(page, `src="../js/data.js"`) || !strings.Contains(page, `src="../js/main.js"`) {
 		t.Error("index.html does not load the modules under their names")
 	}
 }

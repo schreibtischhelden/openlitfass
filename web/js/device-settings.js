@@ -27,7 +27,7 @@ const FIELDS = {
   maps: { values: ["click", "auto", "off"], fallback: "click" },
   images: { values: ["click", "auto", "off"], fallback: "click" },
   // The interface language the visitor chose; "" follows the browser
-  // (language.js reads it before any module).
+  // (start.js reads it before any module).
   language: { values: ["", "de", "en"], fallback: "" }
 };
 

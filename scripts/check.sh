@@ -41,7 +41,7 @@
 #                               Firefox and WebKit) against a site built
 #                               from example-instance/ and served by the
 #                               image, once per interface language with the
-#                               other one below its prefix
+#                               other one as a further language
 #                               (E2E_LANGUAGES, default "de en"); npm runs
 #                               in the container only.
 #                               Without E2E_ARGS, path.spec.js then runs

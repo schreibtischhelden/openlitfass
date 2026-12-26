@@ -289,9 +289,8 @@
   "storage.offlineEntry": "Offline copy of this site",
   "storage.cleared": "Everything deleted",
 
-  "backend.path.events": "events",
-  "backend.path.places": "places",
-
+  "backend.command.events": "events",
+  "backend.command.places": "places",
   "backend.command.saved": "saved",
   "backend.command.about": "about",
   "backend.command.settings": "settings",
@@ -338,9 +337,6 @@
 
   "backend.updated": "As of {time}",
 
-  "backend.list.week": "Events in the next seven days",
-  "backend.list.weekShort": "Next seven days",
-  "backend.list.weekEmpty": "No events in the next seven days",
   "backend.list.month": "Events in {month}",
   "backend.list.monthEmpty": "No events are listed for this month",
   "backend.list.nextEvents": "Next events: {month}",
@@ -350,7 +346,6 @@
   "backend.list.days": "Days with events",
   "backend.list.months": "Events by month",
   "backend.list.interactive": "Go to interactive calendar",
-  "backend.list.empty": "No events are listed at the moment",
 
   "backend.event.cancelledTitle": "Cancelled: {title}",
   "backend.event.postponedTitle": "Postponed: {title}",
@@ -359,7 +354,6 @@
   "backend.event.openInCalendar": "View in calendar",
   "backend.event.sameDay": "All events on this day",
 
-  "backend.places.interactive": "View in interactive calendar",
   "backend.places.description": "Sights, parks, venues and meeting places",
 
   "backend.place.summary": "{type} in {name}",

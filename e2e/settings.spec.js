@@ -1,4 +1,4 @@
-import { EVENTS, expect, language, test, t } from './fixtures.js';
+import { at, EVENTS, EVENTS_PATH, expect, language, other, pathOf, t, test } from './fixtures.js';
 
 const radio = (page, name) => page.getByRole('group', { name: t('settings.theme') }).getByRole('radio', { name });
 const heading = (page) => page.getByRole('heading', { level: 2, name: t('settings.label') });
@@ -6,7 +6,7 @@ const confirmation = (page) => page.getByRole('dialog', { name: t('storage.confi
 const stored = (page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('openlitfass:')));
 
 async function chooseDarkByKeyboard(page) {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await page.getByRole('link', { name: t('settings.label'), exact: true }).click();
   await expect(radio(page, t('settings.themeSystem'))).toBeChecked();
   // Space rather than the arrow keys: WebKit does not wrap around in a group.
@@ -16,10 +16,10 @@ async function chooseDarkByKeyboard(page) {
 
 test('the address of the settings leads to their section', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 500 });
-  await page.goto('/#einstellungen');
+  await page.goto(at('settings'));
   await expect(heading(page)).toBeInViewport();
 
-  await page.goto('/#gemerkt');
+  await page.goto(at('saved'));
   await page.locator('#siteFooter').getByRole('link', { name: t('settings.label') }).click();
   await expect(heading(page)).toBeFocused();
   await expect(heading(page)).toBeInViewport();
@@ -41,7 +41,7 @@ test('the focus stays on the chosen setting', async ({ page }) => {
 });
 
 test('the toggle in the header and the setting agree', async ({ page }) => {
-  await page.goto('/#einstellungen');
+  await page.goto(at('settings'));
   await page.getByRole('button', { name: t('theme.toDark') }).click();
   await expect(radio(page, t('settings.themeDark'))).toBeChecked();
 });
@@ -60,11 +60,11 @@ test('after deleting an entry the focus goes on to the next control', async ({ p
 });
 
 test('deleting all data names it and asks first', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.getByRole('button', { name: `${t('event.save')}: ${EVENTS.market}` }).click();
   await page.getByRole('button', { name: t('theme.toDark') }).click();
-  await page.goto('/#einstellungen');
+  await page.goto(at('settings'));
   const clear = page.getByRole('button', { name: t('storage.clear') });
 
   await clear.click();
@@ -91,23 +91,22 @@ test('deleting all data names it and asks first', async ({ page }) => {
 });
 
 test('the language leads to the same view in the other language and is remembered', async ({ page }) => {
-  const other = language === 'de' ? 'en' : 'de';
   const languages = page.getByRole('group', { name: t('settings.language') });
-  await page.goto('/?utm_source=flyer#einstellungen');
+  await page.goto(`${pathOf('settings')}?utm_source=flyer`);
   await expect(languages.getByRole('link')).toHaveText(language === 'de' ? ['Deutsch', 'English'] : ['English', 'Deutsch']);
   await expect(languages.locator('[aria-current]')).toHaveAttribute('hreflang', language);
 
   await languages.locator(`a[hreflang="${other}"]`).click();
-  await expect(page).toHaveURL(new RegExp(`/${other}/\\?utm_source=flyer#einstellungen$`));
+  await expect(page).toHaveURL(`${pathOf('settings', other)}?utm_source=flyer`);
   await expect(page.locator('html')).toHaveAttribute('lang', other);
 
   // The stored choice wins over the language of the browser.
   await page.goto('/');
-  await expect(page).toHaveURL(new RegExp(`/${other}/$`));
+  await expect(page).toHaveURL(pathOf('events', other));
 
   // Back to the language of the site: language.js must not send the visitor away again.
-  await page.goto(`/${other}/#einstellungen`);
+  await page.goto(pathOf('settings', other));
   await page.locator(`#settingsSection a[hreflang="${language}"]`).click();
-  await expect(page).toHaveURL(/:\d+\/#einstellungen$/);
+  await expect(page).toHaveURL(at('settings'));
   await expect(page.locator('html')).toHaveAttribute('lang', language);
 });

@@ -5,27 +5,29 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
-
-	"openlitfass/backend/internal/settings"
 )
 
-// ErrorFile is the page for unknown addresses, one per interface language.
+// ErrorFile is the page for unknown addresses, one per interface language: that
+// of the default one in the root, the others in their directory.
 // GitHub Pages sends the one in the root; serve sends that of the language of
 // the address, both with status 404.
 const ErrorFile = "404.html"
 
 // errorInfo is what only the error page has.
 type errorInfo struct {
-	StaticPages bool // the static list of events exists
-	// Languages are the prefixes that js/error-language.js looks for, "en fr";
+	// Languages are the directories that js/error-language.js looks for, "en fr";
 	// only on the page in the root, "" else.
 	Languages string
 }
 
 // errorPage writes the error page in the language of b. A file that the
 // instance brings itself (site/404.html) stays.
-func (b *builder) errorPage(opts settings.SiteOptions) error {
+func (b *builder) errorPage() error {
+	isDefault := b.lang.Code == b.langs[0].Code
 	dst := filepath.Join(b.dir(), ErrorFile)
+	if isDefault {
+		dst = filepath.Join(b.out, ErrorFile)
+	}
 	if fileExists(dst) {
 		return nil
 	}
@@ -33,7 +35,8 @@ func (b *builder) errorPage(opts settings.SiteOptions) error {
 	if err != nil || tmpl == nil {
 		return err
 	}
-	p := b.staticPage(func(Dirs) string { return ErrorFile })
+	// Its menu leads to the events in another language.
+	p := b.staticPage(eventsDir + "/")
 	// The page answers addresses at any depth, so nothing on it may be relative.
 	root := b.rootPath()
 	for i, m := range p.Menu {
@@ -46,8 +49,8 @@ func (b *builder) errorPage(opts settings.SiteOptions) error {
 	p.Canonical, p.Alternates, p.OGLocales, p.Detect = "", nil, nil, ""
 
 	p.PageTitle = b.texts.T("missing.page") + " – " + p.Name
-	p.Error = &errorInfo{StaticPages: opts.StaticPages}
-	if b.lang.Prefix == "" {
+	p.Error = &errorInfo{}
+	if isDefault {
 		var codes []string
 		for _, l := range b.langs[1:] {
 			codes = append(codes, l.Code)

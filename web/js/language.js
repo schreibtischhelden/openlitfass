@@ -1,7 +1,7 @@
 /* openLitfass – sends a visitor who prefers another language there
    Only the pages of the default language load it, and only on a site with
    several languages (build-site). The page names its language and the address
-   of each other version, so no path words are needed here:
+   of each other version:
      <script src="js/language.js" data-language="de" data-versions="en=en/">
    A classic script before the stylesheets, so that nothing is painted before a
    redirect. A choice stored on the device wins over the browser's languages;

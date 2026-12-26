@@ -28,11 +28,11 @@ import { canLocate } from "./near.js";
  */
 
 /**
- * The periods of a command as in the address, see lib/dates.js.
+ * The periods of a command, see lib/dates.js.
  *
  * @type {Record<import("../lib/commands.js").PeriodName, import("../lib/dates.js").Period>}
  */
-export const COMMAND_PERIODS = { today: "tag", weekend: "wochenende", week: "zeitraum" };
+export const COMMAND_PERIODS = { today: "day", weekend: "weekend", week: "period" };
 
 /** @type {import("../lib/commands.js").Vocabulary[] | undefined} */
 let vocabularies;

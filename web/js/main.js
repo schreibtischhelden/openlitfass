@@ -4,12 +4,13 @@
    Data, requested by data.js, written by fetch and build-site (https://docs.openlitfass.org/?page=data-formats):
      data/events.json      events
      data/categories.json  categories with their icons, in the order of the menu
-     data/sources.json     sources, for "Quelle: …" and the page "Über"
+     data/sources.json     sources, for "Source: …" and the page about the site
      data/site.json        instance.json of the instance (name, texts, links)
      data/places.json      places, optional
 
    lib/ holds logic without DOM, ui/ the controls, views/ the pages. filters.js
    changes what the list shows, router.js shows the view for the address. */
+import { addressOf, open } from "./address.js";
 import { data, olderCopies } from "./data.js";
 import { bindFilters, openSearchFromAddress, refreshSavedView, refreshShownList } from "./filters.js";
 import { t } from "./i18n.js";
@@ -17,7 +18,7 @@ import { relativeTime } from "./lib/format.js";
 import { siteUnderRoot } from "./lib/site-path.js";
 import { translate } from "./lib/translations.js";
 import { bindPaging } from "./paging.js";
-import { route } from "./router.js";
+import { bindRoute } from "./router.js";
 import { bindElements, el, saved, state, todayISO } from "./state.js";
 import { syncSavedCount, syncStars, toggleStar } from "./ui/cards.js";
 import { buildFilterPanel, syncFilters } from "./ui/filter-panel.js";
@@ -41,7 +42,7 @@ const RESIZE_DELAY_MS = 120;
 // Shorter waits show nothing, or the message would only flash.
 const LOADING_DELAY_MS = 300;
 
-// "" or "../" on a page below a language directory, see lib/site-path.js.
+// The way from this page to the root of the site, see lib/site-path.js.
 const root = () => document.documentElement.dataset.root || "";
 
 /**
@@ -111,21 +112,18 @@ function bindList() {
     if (star) toggleStar(star);
     else if (target.closest(".event-card")) state.cameFromList = true;
   });
-  // "Termine" in the navigation starts over with today and the current
+  // "Events" in the navigation starts over with today and the current
   // time, also when the list is already open.
   /** @type {HTMLElement} */ (document.querySelector('.app-nav__item[data-view="list"]')).addEventListener("click", (e) => {
     e.preventDefault();
-    state.period = "tag";
-    state.anchor = "";
     state.openedId = "";
-    if (location.hash) history.pushState(null, "", location.pathname + location.search);
-    route();
+    open(addressOf("events"));
     scrollToNow();
   });
 }
 
 // "#main" and "#appNav" are no addresses of a view, so the skip links must not
-// change the hash.
+// change it.
 function bindSkipLinks() {
   const [toContent, toNavigation] = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".skip-link"));
   toContent.addEventListener("click", (e) => {
@@ -161,7 +159,6 @@ function bindWindow() {
       measureSticky();
     }, RESIZE_DELAY_MS);
   });
-  window.addEventListener("hashchange", route);
   window.addEventListener("storage", onStorage);
 }
 
@@ -218,7 +215,7 @@ async function start() {
   bindWindow();
   bindSkipLinks();
   bindNavigation();
-  route();
+  bindRoute();
   showAge();
   openSearchFromAddress();
   keepCurrent();

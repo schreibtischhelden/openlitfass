@@ -1,7 +1,7 @@
-import { expect, test, t } from './fixtures.js';
+import { EVENTS_PATH, expect, t, test } from './fixtures.js';
 
 test('the focused date box has a visible outline', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const label = page.locator('.date-box');
   await expect(label).toHaveCSS('outline-style', 'none');
 
@@ -10,7 +10,7 @@ test('the focused date box has a visible outline', async ({ page }) => {
 });
 
 test('a search without matches is announced', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const status = page.locator('#resultCount');
   await expect(status).toHaveText(t('list.eventCount', { count: 2 }));
 

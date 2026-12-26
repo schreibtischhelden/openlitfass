@@ -57,95 +57,146 @@ func requireMissing(t *testing.T, out string, files ...string) {
 	}
 }
 
-func TestBuildInOneGermanLanguageHasNoPrefixesRedirectsOrDetection(t *testing.T) {
+func TestBuildInOneLanguageHasNoLanguageDirectory(t *testing.T) {
 	// Act
 	out := buildLanguages(t, "de")
 
 	// Assert
-	requireContains(t, out, "termine/lesung-1.html", `href="https://musterstadt.test/termine/lesung-1.html"`)
-	requireMissing(t, out, "en", "de", "events", "places", "js/language.js", "js/redirect.js")
-	for _, file := range []string{"index.html", "termine/lesung-1.html", "sw.js"} {
-		body := plainNames(readFile(t, filepath.Join(out, filepath.FromSlash(file))))
-		for _, unwanted := range []string{"language.js", "data-root", "data-versions", "en/manifest"} {
-			if strings.Contains(body, unwanted) {
-				t.Errorf("%s contains %q", file, unwanted)
-			}
-		}
-	}
+	requireContains(t, out, "index.html", `content="0; url=events/"`, `href="https://musterstadt.test/events/"`, "js/start.js")
+	requireContains(t, out, "events/index.html", `<html lang="de" data-root="../">`, `href="lesung-1.html"`)
+	requireContains(t, out, "events/lesung-1.html", `href="https://musterstadt.test/events/lesung-1.html"`)
+	requireContains(t, out, "404.html", `href="/events/"`)
+	requireLacks(t, out, "events/index.html", "js/language.js")
+	requireMissing(t, out, "de", "en", "js/error-language.js", "js/language.js")
 }
 
-func TestBuildWritesEveryFurtherLanguageBelowItsPrefix(t *testing.T) {
-	// Act
-	out := buildLanguages(t, "de", "en")
-
-	// Assert: the default language stays where it was and offers the other one.
-	requireContains(t, out, "index.html", `<html lang="de">`, `data-language="de" data-versions="en=en/"`,
-		`href="en/" hreflang="en" lang="en">English</a>`)
-	requireContains(t, out, "termine/lesung-1.html", `data-versions="en=../en/events/lesung-1.html"`)
-	requireContains(t, out, "orte/hof.html", `data-versions="en=../en/places/hof.html"`)
-	// The further one has its own words, shared files from the root, no detection.
-	requireContains(t, out, "en/index.html", `<html lang="en" data-root="../" data-content-lang="de">`, `href="../css/style.css"`,
-		`href="https://musterstadt.test/en/"`, `href="events/lesung-1.html"`, `href="../" hreflang="de" lang="de">Deutsch</a>`)
-	requireContains(t, out, "en/events/lesung-1.html", `href="https://musterstadt.test/en/events/lesung-1.html"`,
-		`href="../events/"`, `href="../../css/style.css"`, `href="../../impressum.html"`,
-		`href="../../termine/lesung-1.html" hreflang="de"`)
-	requireContains(t, out, "en/places/hof.html", "Mon", `href="../events/lesung-1.html"`)
-	requireContains(t, out, "en/embed.html", `href="../css/embed.css"`, `href="../feeds/all.ics"`)
-	requireContains(t, out, "en/manifest.webmanifest", `"lang": "en"`, `"scope": "../"`, `"src": "../favicon.svg"`)
-	requireContains(t, out, "en/events/lesung-0.html", "url=lesung-1.html")
-	requireContains(t, out, "data/places.json", `"hoursViews"`, "Mon")
-	requireContains(t, out, "sw.js", `"en/",`, `"en/manifest.webmanifest"`, `"js/language.js"`)
-	for _, file := range []string{"en/index.html", "en/events/lesung-1.html"} {
-		if body := plainNames(readFile(t, filepath.Join(out, filepath.FromSlash(file)))); strings.Contains(body, "language.js") {
-			t.Errorf("%s loads language.js", file)
-		}
-	}
-	requireMissing(t, out, "en/data", "en/kalender", "events")
-}
-
-func TestBuildRedirectsThePrefixedDefaultLanguage(t *testing.T) {
+func TestBuildWritesFurtherLanguagesBelowTheirDirectory(t *testing.T) {
 	// Act
 	out := buildLanguages(t, "de", "en")
 
 	// Assert
-	requireContains(t, out, "de/index.html", `data-to="../"`, `content="0; url=../"`, `href="https://musterstadt.test/"`)
-	requireContains(t, out, "de/embed.html", `data-to="../embed.html"`)
-	requireContains(t, out, "de/termine/index.html", `data-to="../../termine/"`)
-	requireContains(t, out, "de/termine/lesung-1.html", `data-to="../../termine/lesung-1.html"`,
-		`src="../../js/redirect.js"`, `href="https://musterstadt.test/termine/lesung-1.html"`)
-	requireContains(t, out, "de/orte/hof.html", `data-to="../../orte/hof.html"`)
+	requireContains(t, out, "events/index.html", `<html lang="de" data-root="../">`, `href="../css/style.css"`,
+		`href="https://musterstadt.test/events/"`, `href="lesung-1.html"`, `href="2030-06/"`,
+		`href="../en/events/" hreflang="en" lang="en">English</a>`)
+	requireContains(t, out, "en/events/index.html", `<html lang="en" data-root="../../" data-content-lang="de">`,
+		`href="https://musterstadt.test/en/events/"`, `href="../../events/" hreflang="de" lang="de">Deutsch</a>`)
+	requireContains(t, out, "en/events/lesung-1.html", `href="https://musterstadt.test/en/events/lesung-1.html"`,
+		`href="../events/"`, `href="../../css/style.css"`, `href="../../impressum.html"`,
+		`href="../../events/lesung-1.html" hreflang="de"`)
+	requireContains(t, out, "en/places/hof.html", "Mon", `href="../events/lesung-1.html"`)
+	requireContains(t, out, "en/embed.html", `href="../css/embed.css"`, `href="../feeds/all.ics"`)
+	requireContains(t, out, "en/events/lesung-0.html", "url=lesung-1.html")
+	requireContains(t, out, "data/places.json", `"hoursViews"`, "Mon")
+	requireMissing(t, out, "en/data", "en/feeds", "en/kalender")
 }
 
-// Before the paths followed the language, every site had termine/ and orte/.
+func TestBuildWritesAPageForEveryView(t *testing.T) {
+	// Act
+	out := buildLanguages(t, "de", "en")
+
+	// Assert
+	for dir, title := range map[string]string{
+		"events": "Testkiez", "weekend": "Wochenende – Testkiez", "period": "Zeitraum – Testkiez", "places": "Orte – Testkiez",
+		"saved": "Gemerkt", "about": "Über", "settings": "Einstellungen – Testkiez",
+		"en/events": "Testkiez", "en/weekend": "Weekend – Testkiez", "en/period": "Period – Testkiez", "en/places": "Places – Testkiez",
+		"en/saved": "Saved", "en/about": "About", "en/settings": "Settings – Testkiez",
+	} {
+		requireContains(t, out, dir+"/index.html", "<title>"+title, `<link rel="canonical" href="https://musterstadt.test/`+dir+`/">`)
+		hasNoIndex := strings.Contains(readFile(t, filepath.Join(out, filepath.FromSlash(dir), "index.html")), `content="noindex"`)
+		isOnDevice := slices.Contains([]string{"saved", "settings"}, strings.TrimPrefix(dir, "en/"))
+		if hasNoIndex != isOnDevice {
+			t.Errorf("%s: noindex = %v", dir, hasNoIndex)
+		}
+	}
+}
+
+func TestBuildTellsTheServiceWorkerAndTheManifestsTheAddresses(t *testing.T) {
+	// Act
+	out := buildLanguages(t, "de", "en")
+
+	// Assert
+	requireContains(t, out, "sw.js", `"./"`, `"events/"`, `"manifest.webmanifest"`, `"en/"`, `"en/events/"`, `"en/manifest.webmanifest"`, `"js/start.js"`, `"js/language.js"`,
+		`[["events/","weekend/","period/","places/","saved/","about/","settings/"],["en/events/",`)
+	// The identity of the apps installed before every view had a page.
+	requireContains(t, out, "manifest.webmanifest", `"id": "/"`, `"start_url": "events/"`, `"scope": "./"`, `"src": "favicon.svg"`)
+	requireContains(t, out, "en/manifest.webmanifest", `"id": "/en/"`, `"start_url": "events/"`, `"scope": "../"`, `"src": "../favicon.svg"`, `"lang": "en"`)
+}
+
+func TestBuildLeadsFromTheStartPagesToTheApp(t *testing.T) {
+	// Act
+	out := buildLanguages(t, "de", "en")
+
+	// Assert: "/" offers every language, "/en/" its own.
+	requireContains(t, out, "index.html", `data-versions="de= en=en/"`, `content="0; url=events/"`, `href="en/events/"`)
+	requireContains(t, out, "en/index.html", `data-versions="en=../en/"`, `content="0; url=../en/events/"`,
+		`<link rel="canonical" href="https://musterstadt.test/en/events/">`)
+}
+
+// Only a page of the default language sends a visitor to another one.
+func TestBuildDetectsTheLanguageOnPagesWithoutOne(t *testing.T) {
+	// Act
+	out := buildLanguages(t, "de", "en")
+
+	// Assert
+	requireContains(t, out, "events/index.html", `src="../js/language.js" data-language="de" data-versions="en=../en/events/"`)
+	requireContains(t, out, "places/hof.html", `data-language="de" data-versions="en=../en/places/hof.html"`)
+	for _, file := range []string{"en/events/index.html", "en/places/hof.html", "embed.html", "404.html"} {
+		requireLacks(t, out, file, "data-versions")
+	}
+}
+
+// Links from before v0.16.0, and the default language with its code.
+func TestBuildRedirectsOtherAddressesToThoseInUse(t *testing.T) {
+	// Act
+	out := buildLanguages(t, "de", "en")
+
+	// Assert
+	for from, to := range map[string]string{
+		"termine/index.html":           "../events/",
+		"termine/lesung-1.html":        "../events/lesung-1.html",
+		"termine/lesung-0.html":        "../events/lesung-0.html",
+		"termine/2030-06/index.html":   "../../events/2030-06/",
+		"orte/hof.html":                "../places/hof.html",
+		"en/termine/lesung-1.html":     "../../en/events/lesung-1.html",
+		"de/termine/lesung-1.html":     "../../events/lesung-1.html",
+		"de/orte/index.html":           "../../places/",
+		"de/weekend/index.html":        "../../weekend/",
+		"de/events/2030-06/index.html": "../../../events/2030-06/",
+		"de/embed.html":                "../embed.html",
+		"de/index.html":                "../",
+	} {
+		canonical := "https://musterstadt.test/" + strings.TrimLeft(to, "./")
+		requireContains(t, out, from, `data-to="`+to+`"`, `url=`+to+`"`, `<link rel="canonical" href="`+canonical+`">`)
+	}
+}
+
 func TestBuildKeepsTheFormerAddressesOfAnEnglishSite(t *testing.T) {
 	// Act
 	out := buildLanguages(t, "en")
 
 	// Assert
-	requireContains(t, out, "events/lesung-1.html", `href="https://musterstadt.test/events/lesung-1.html"`)
 	requireContains(t, out, "sitemap.xml", "https://musterstadt.test/events/lesung-1.html", "https://musterstadt.test/places/hof.html")
 	requireContains(t, out, "termine/index.html", `data-to="../events/"`)
-	requireContains(t, out, "termine/lesung-1.html", `data-to="../events/lesung-1.html"`)
-	requireContains(t, out, "termine/lesung-0.html", `data-to="../events/lesung-0.html"`)
 	requireContains(t, out, "orte/hof.html", `data-to="../places/hof.html"`)
-	requireMissing(t, out, "de", "en", "js/language.js")
+	requireMissing(t, out, "de", "en")
 }
 
 func TestRewritesLeadToTheAddressesInUse(t *testing.T) {
+	former := []Rewrite{{"termine/", "events/"}, {"orte/", "places/"}}
 	for name, tt := range map[string]struct {
 		language string
 		further  []string
 		want     []Rewrite
 	}{
-		"one German language":  {"de-AT", nil, nil},
-		"German and English":   {"de", []string{"en"}, []Rewrite{{From: "de/"}}},
-		"one English language": {"", nil, []Rewrite{{From: "termine/", To: "events/"}, {From: "orte/", To: "places/"}}},
-		"English and German": {"en", []string{"de"}, []Rewrite{
-			{From: "en/"}, {From: "termine/", To: "events/"}, {From: "orte/", To: "places/"}}},
+		"one German language":  {"de-AT", nil, former},
+		"one English language": {"", nil, former},
+		"German and English": {"de", []string{"en"}, slices.Concat(former, []Rewrite{
+			{"en/termine/", "en/events/"}, {"en/orte/", "en/places/"}, {"de/termine/", "events/"}, {"de/orte/", "places/"}, {"de/", ""},
+		})},
 	} {
 		t.Run(name, func(t *testing.T) {
 			// Act
-			got, err := Rewrites(coreWeb, tt.language, tt.further)
+			got, err := Rewrites(coreWeb, t.TempDir(), tt.language, tt.further)
 
 			// Assert
 			if err != nil {
@@ -158,20 +209,19 @@ func TestRewritesLeadToTheAddressesInUse(t *testing.T) {
 	}
 }
 
-func TestDirsOfRefusesAWordThatIsNoDirectory(t *testing.T) {
-	for _, word := range []string{"data", "en", "a/b", "..", "Events"} {
-		t.Run(word, func(t *testing.T) {
-			// Arrange
-			web := t.TempDir()
-			writeFile(t, filepath.Join(web, "locales", "en.json"), `{"backend.path.events":"`+word+`"}`)
+func TestRewritesLeaveWhatTheInstanceHas(t *testing.T) {
+	// Arrange
+	siteDir := t.TempDir()
+	writeFile(t, filepath.Join(siteDir, "orte", "index.html"), "our own page")
 
-			// Act
-			_, err := Rewrites(web, "en", nil)
+	// Act
+	got, err := Rewrites(coreWeb, siteDir, "en", nil)
 
-			// Assert
-			if err == nil {
-				t.Errorf("%q accepted as directory", word)
-			}
-		})
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, []Rewrite{{"termine/", "events/"}}) {
+		t.Errorf("Rewrites = %v, want termine/ only", got)
 	}
 }

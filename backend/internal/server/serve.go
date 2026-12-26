@@ -451,9 +451,9 @@ func (s *Server) rewrites() []site.Rewrite {
 	if s.Options.Language != "" {
 		language, further = s.Options.Language, s.Options.Languages
 	}
-	rewrites, err := site.Rewrites(s.WebDir, language, further)
+	rewrites, err := site.Rewrites(s.WebDir, s.Instance.SiteDir(), language, further)
 	if err != nil {
-		s.log().Warn("no redirects for the languages of the site", logging.Err(err))
+		s.log().Warn("no redirects to the addresses in use", logging.Err(err))
 	}
 	return rewrites
 }

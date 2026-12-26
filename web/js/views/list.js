@@ -1,11 +1,11 @@
-/* openLitfass – list of events, also used for "Gemerkt"
+/* openLitfass – list of events, also used for the saved ones
    The buttons in the result line and in the message without events are bound
    in filters.js. */
+import { periodAddress } from "../address.js";
 import { t } from "../i18n.js";
 import { iso } from "../lib/dates.js";
 import { dayHeading, longDate, rangeText } from "../lib/format.js";
 import { html, joinHtml, setHtml } from "../lib/html.js";
-import { periodHash } from "../lib/route.js";
 import { daysOf, excerpt, isWeek, MAX_COLUMNS } from "../lib/week.js";
 import { currentRange, el, instanceNow, shownEvents, state, todayISO } from "../state.js";
 import { cardHtml, updateCardStatus } from "../ui/cards.js";
@@ -59,7 +59,7 @@ function renderResultCount(events, noCoords, message) {
 }
 
 // The days that stand next to each other, also those without events; none for
-// a list: in a narrow window, for a long period, in "Gemerkt" and in a search.
+// a list: in a narrow window, for a long period, for the saved events and in a search.
 /** @returns {string[]} */
 function columnDays() {
   if (!hasColumns() || state.view !== "list" || state.search) return [];
@@ -75,7 +75,7 @@ function columnDays() {
  */
 function moreHtml(day, count) {
   if (!count) return "";
-  return html`<a class="day-more" href="#${periodHash("tag", day, 1)}">${t("list.moreOfDay", { count })}<span class="sr-only"> – ${longDate(day)}</span></a>`;
+  return html`<a class="day-more" href="${periodAddress("day", day, 1)}">${t("list.moreOfDay", { count })}<span class="sr-only"> – ${longDate(day)}</span></a>`;
 }
 
 /**
@@ -91,6 +91,12 @@ function dayHtml(day, events, now, hidden = 0) {
   return html`<section class="day-group"${day === today ? " data-today" : ""} aria-label="${longDate(day)}">
     <h2 class="day-heading" data-day="${day}">${dayHeading(day, now)}</h2>
     ${list}${moreHtml(day, hidden)}</section>`;
+}
+
+/** @returns {string} Name of the list for the title of the page, "" for a day: that is the start page. */
+export function periodLabel() {
+  if (state.period === "weekend") return t("period.weekend");
+  return state.period === "period" ? t("period.label") : "";
 }
 
 /** @param {Message | null} message */
@@ -123,7 +129,7 @@ function searchHeading(count) {
   return html`${before}${inContent(search)}${after}`;
 }
 
-// "Gemerkt" and a search show their heading. The list has its period in the
+// The saved events and a search show their heading. The list has its period in the
 // date bar: there the heading, which names it, is for screen readers and the
 // outline only.
 /** @param {number} count */
@@ -132,7 +138,7 @@ function renderHeading(count) {
   else if (isSavedView()) el.listHeading.textContent = t("list.savedHeading");
   else el.listHeading.textContent = t("list.headingPeriod", { period: rangeText(state.period, currentRange()) });
   el.listHeading.classList.toggle("sr-only", !isSavedView() && !isSearching());
-  // "Gemerkt" shows all saved events, whatever the filters.
+  // Of the saved events all are shown, whatever the filters.
   el.activeFilters.hidden = isSavedView();
 }
 

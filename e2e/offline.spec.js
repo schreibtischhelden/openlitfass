@@ -1,7 +1,7 @@
-import { cardHeading, EVENTS, expect, t, test } from './fixtures.js';
+import { at, cardHeading, EVENTS, EVENTS_PATH, expect, t, test } from './fixtures.js';
 
 async function visitOnline(page) {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   // Active means installed, and installing stores the app and the data.
   await page.evaluate(async () => {
@@ -34,7 +34,7 @@ test('names an older copy in every view, until the page is loaded again', async 
   await page.reload();
   const notice = page.locator('#copyNotice');
   await expect(notice).toContainText(t('list.olderCopy').split('{when}')[0].trim());
-  await page.goto('/#gemerkt');
+  await page.goto(at('saved'));
   await expect(notice).toBeVisible();
 
   await context.setOffline(false);
@@ -61,6 +61,19 @@ test('starts offline from a link with a query', async ({ page, context }) => {
   await page.goto('/?utm_source=flyer');
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   await expect(page).toHaveURL(/\?utm_source=flyer$/);
+});
+
+test('every view and every way in starts offline', async ({ page, context }) => {
+  await visitOnline(page);
+  await goOffline(page, context);
+
+  await page.goto(at('places'));
+  await expect(page.getByRole('heading', { level: 1, name: t('place.heading') })).toBeVisible();
+  await page.goto(at('places', 'marktplatz'));
+  await expect(page.getByRole('heading', { level: 1, name: 'Marktplatz' })).toBeVisible();
+  await page.goto('/');
+  await expect(page).toHaveURL(EVENTS_PATH);
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
 });
 
 test('shows the older data when the connection hangs', async ({ page, context, browserName }) => {

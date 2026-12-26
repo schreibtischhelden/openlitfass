@@ -18,18 +18,18 @@ func TestBuildMapSource(t *testing.T) {
 		want           map[string]string // page -> JSON in the element #map
 	}{
 		"OpenStreetMap": {"", "", map[string]string{
-			"index.html":             `{"tiles":"https://tile.openstreetmap.org/{z}/{x}/{y}.png","minZoom":0,"maxZoom":17}`,
-			enPlaces + "/hof.html":   `{"tiles":"https://tile.openstreetmap.org/{z}/{x}/{y}.png","minZoom":0,"maxZoom":17}`,
-			"de/index.html":          `{"tiles":"https://tile.openstreetmap.org/{z}/{x}/{y}.png","minZoom":0,"maxZoom":17}`,
-			enPlaces + "/index.html": "",
+			eventsDir + "/index.html": `{"tiles":"https://tile.openstreetmap.org/{z}/{x}/{y}.png","minZoom":0,"maxZoom":17}`,
+			placesDir + "/hof.html":   `{"tiles":"https://tile.openstreetmap.org/{z}/{x}/{y}.png","minZoom":0,"maxZoom":17}`,
+			"places/index.html":       `{"tiles":"https://tile.openstreetmap.org/{z}/{x}/{y}.png","minZoom":0,"maxZoom":17}`,
+			"404.html":                "",
 		}},
 		"own tiles": {`,"mapTiles":"tiles/{z}/{x}/{y}.webp","mapMaxZoom":16,"mapArea":{"south":52.5,"west":13.4,"north":52.6,"east":13.5}`, "", map[string]string{
-			"index.html":           `{"tiles":"tiles/{z}/{x}/{y}.webp",` + area + `,"minZoom":12,"maxZoom":16}`,
-			enPlaces + "/hof.html": `{"tiles":"../tiles/{z}/{x}/{y}.webp",` + area + `,"minZoom":12,"maxZoom":16}`,
-			"de/index.html":        `{"tiles":"../tiles/{z}/{x}/{y}.webp",` + area + `,"minZoom":12,"maxZoom":16}`,
+			eventsDir + "/index.html": `{"tiles":"../tiles/{z}/{x}/{y}.webp",` + area + `,"minZoom":12,"maxZoom":16}`,
+			placesDir + "/hof.html":   `{"tiles":"../tiles/{z}/{x}/{y}.webp",` + area + `,"minZoom":12,"maxZoom":16}`,
+			"places/index.html":       `{"tiles":"../tiles/{z}/{x}/{y}.webp",` + area + `,"minZoom":12,"maxZoom":16}`,
 		}},
 		"the option wins": {`,"mapTiles":"tiles/{z}/{x}/{y}.webp"`, "https://tiles.example/{z}/{x}/{y}", map[string]string{
-			"index.html": `{"tiles":"https://tiles.example/{z}/{x}/{y}","minZoom":12,"maxZoom":17}`,
+			eventsDir + "/index.html": `{"tiles":"https://tiles.example/{z}/{x}/{y}","minZoom":12,"maxZoom":17}`,
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {

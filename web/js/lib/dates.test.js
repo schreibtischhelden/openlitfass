@@ -56,11 +56,11 @@ for (const [name, ev, time, want] of [
 }
 
 test("periodStart: a weekend starts on its Saturday, other periods on the day", () => {
-  assert.equal(D.periodStart("wochenende", "2026-12-23"), "2026-12-26");
-  assert.equal(D.periodStart("wochenende", "2026-12-26"), "2026-12-26");
-  assert.equal(D.periodStart("wochenende", "2026-12-27"), "2026-12-26");
-  assert.equal(D.periodStart("tag", "2026-12-27"), "2026-12-27");
-  assert.equal(D.periodStart("zeitraum", "2026-12-27"), "2026-12-27");
+  assert.equal(D.periodStart("weekend", "2026-12-23"), "2026-12-26");
+  assert.equal(D.periodStart("weekend", "2026-12-26"), "2026-12-26");
+  assert.equal(D.periodStart("weekend", "2026-12-27"), "2026-12-26");
+  assert.equal(D.periodStart("day", "2026-12-27"), "2026-12-27");
+  assert.equal(D.periodStart("period", "2026-12-27"), "2026-12-27");
 });
 
 test("isDay takes only days that exist", () => {
@@ -69,26 +69,26 @@ test("isDay takes only days that exist", () => {
 });
 
 for (const [name, period, anchor, today, want, days] of [
-  ["today by default", "tag", "", day, { start: day, from: day, to: day }],
-  ["an old anchor counts as today", "tag", "2026-01-01", day, { start: day, from: day, to: day }],
-  ["seven days from the anchor", "zeitraum", "2026-12-30", day, { start: "2026-12-30", from: "2026-12-30", to: "2027-01-05" }],
-  ["a free length", "zeitraum", "2027-06-11", day, { start: "2027-06-11", from: "2027-06-11", to: "2027-06-13" }, 3],
-  ["a free period that has begun keeps its end", "zeitraum", "2026-12-22", day, { start: "2026-12-22", from: day, to: "2026-12-24" }, 3],
-  ["a free period that is over counts as today", "zeitraum", "2026-12-20", day, { start: day, from: day, to: "2026-12-25" }, 3],
-  ["a weekend that is over counts as the next one", "wochenende", "2026-12-19", day, { start: "2026-12-26", from: "2026-12-26", to: "2026-12-27" }],
-  ["on a Sunday the weekend shows from today", "wochenende", "", "2026-12-27", { start: "2026-12-26", from: "2026-12-27", to: "2026-12-27" }]
+  ["today by default", "day", "", day, { start: day, from: day, to: day }],
+  ["an old anchor counts as today", "day", "2026-01-01", day, { start: day, from: day, to: day }],
+  ["seven days from the anchor", "period", "2026-12-30", day, { start: "2026-12-30", from: "2026-12-30", to: "2027-01-05" }],
+  ["a free length", "period", "2027-06-11", day, { start: "2027-06-11", from: "2027-06-11", to: "2027-06-13" }, 3],
+  ["a free period that has begun keeps its end", "period", "2026-12-22", day, { start: "2026-12-22", from: day, to: "2026-12-24" }, 3],
+  ["a free period that is over counts as today", "period", "2026-12-20", day, { start: day, from: day, to: "2026-12-25" }, 3],
+  ["a weekend that is over counts as the next one", "weekend", "2026-12-19", day, { start: "2026-12-26", from: "2026-12-26", to: "2026-12-27" }],
+  ["on a Sunday the weekend shows from today", "weekend", "", "2026-12-27", { start: "2026-12-26", from: "2026-12-27", to: "2026-12-27" }]
 ]) {
   test(`periodRange: ${name}`, () => assert.deepEqual(D.periodRange(period, anchor, today, days), want));
 }
 
 test("stepDay moves by the length of the period", () => {
   const range = { start: "2026-12-26", from: "2026-12-27" };
-  assert.equal(D.stepDay("tag", { start: day, from: day }, 1), "2026-12-24");
-  assert.equal(D.stepDay("wochenende", range, 1), "2027-01-02");
-  assert.equal(D.stepDay("wochenende", range, -1), "2026-12-20");
-  assert.equal(D.stepDay("zeitraum", { start: day, from: day }, 1), "2026-12-30");
-  assert.equal(D.stepDay("zeitraum", { start: day, from: day }, 1, 10), "2027-01-02");
-  assert.equal(D.stepDay("zeitraum", { start: day, from: day }, -1, 3), "2026-12-20");
+  assert.equal(D.stepDay("day", { start: day, from: day }, 1), "2026-12-24");
+  assert.equal(D.stepDay("weekend", range, 1), "2027-01-02");
+  assert.equal(D.stepDay("weekend", range, -1), "2026-12-20");
+  assert.equal(D.stepDay("period", { start: day, from: day }, 1), "2026-12-30");
+  assert.equal(D.stepDay("period", { start: day, from: day }, 1, 10), "2027-01-02");
+  assert.equal(D.stepDay("period", { start: day, from: day }, -1, 3), "2026-12-20");
 });
 
 test("dayCount counts both ends, also across the change of the clock", () => {
@@ -111,11 +111,11 @@ for (const [name, field, value, want] of [
 }
 
 for (const [name, period, value, today, want] of [
-  ["a day is the new date", "tag", "2027-01-05", day, { from: "2027-01-05", to: "2027-01-05" }],
-  ["a day before today is today", "tag", "2026-01-01", day, { from: day, to: day }],
-  ["a weekday gives the weekend that follows", "wochenende", "2027-01-06", day, { from: "2027-01-09", to: "2027-01-10" }],
-  ["a Sunday gives its weekend", "wochenende", "2027-01-10", day, { from: "2027-01-09", to: "2027-01-10" }],
-  ["on a Sunday the weekend shows from today", "wochenende", "2026-01-01", "2026-12-27", { from: "2026-12-27", to: "2026-12-27" }]
+  ["a day is the new date", "day", "2027-01-05", day, { from: "2027-01-05", to: "2027-01-05" }],
+  ["a day before today is today", "day", "2026-01-01", day, { from: day, to: day }],
+  ["a weekday gives the weekend that follows", "weekend", "2027-01-06", day, { from: "2027-01-09", to: "2027-01-10" }],
+  ["a Sunday gives its weekend", "weekend", "2027-01-10", day, { from: "2027-01-09", to: "2027-01-10" }],
+  ["on a Sunday the weekend shows from today", "weekend", "2026-01-01", "2026-12-27", { from: "2026-12-27", to: "2026-12-27" }]
 ]) {
   test(`editPeriod: ${name}`, () => assert.deepEqual(D.editPeriod(period, "to", value, shown, today), want));
 }

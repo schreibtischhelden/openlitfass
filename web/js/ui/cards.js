@@ -1,4 +1,5 @@
 /* openLitfass – event cards and their star */
+import { eventAddress } from "../address.js";
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { minutes, timeState } from "../lib/dates.js";
@@ -106,7 +107,7 @@ export function cardHtml(ev, now, today) {
   const start = ev.date === today ? html` data-start="${minutes(ev.startTime) ?? -1}"` : ""; // for scrollToNow
   const isSaved = saved.has(ev.id);
   const action = isSaved ? t("event.unsave") : t("event.save");
-  return html`<li class="event-item"><a class="${cardClass(ev, status)}"${start} href="#${encodeURIComponent(ev.id)}">
+  return html`<li class="event-item"><a class="${cardClass(ev, status)}"${start} href="${eventAddress(ev.id)}">
     <div class="event-card__time">${timeHtml(ev)}</div>
     <div class="event-card__body"><span data-badges>${badgesHtml(ev, status)}</span>${categoryLabel(ev.category)}
       <h3 class="event-card__title"${contentLang(languageOf(ev, "title"))}>${ev.title}</h3>
@@ -141,7 +142,7 @@ export function syncSavedCount() {
 
 /**
  * Switches a star without drawing the view again: the button would lose the
- * keyboard focus, and in "Gemerkt" the card would vanish under the finger. It
+ * keyboard focus, and among the saved events the card would vanish under the finger. It
  * goes with the next redraw.
  *
  * @param {HTMLElement} star Button with data-star, on a card or in the detail view.

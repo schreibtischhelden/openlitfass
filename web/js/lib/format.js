@@ -61,7 +61,7 @@ export function dateText(day) { return numericDate.format(parseDate(day)); }
  */
 export function rangeText(period, { start, from, to }) {
   const text = (/** @type {string} */ day) => dayAndMonth.format(parseDate(day));
-  if (period === "tag") return t("date.weekdayAndDay", { weekday: weekdayShort.format(parseDate(start)), date: text(start) });
+  if (period === "day") return t("date.weekdayAndDay", { weekday: weekdayShort.format(parseDate(start)), date: text(start) });
   return from === to ? text(to) : `${text(from)}–${text(to)}`;
 }
 

@@ -4,12 +4,12 @@
       {{if .Cancelled}}<div class="cancelled-notice"><strong>{{if .Postponed}}{{t "event.postponed"}}{{else}}{{t "event.cancelled"}}{{end}}</strong> {{if .Postponed}}{{t "event.postponedNotice"}}{{else}}{{t "event.cancelledNotice"}}{{end}}</div>{{else if .SoldOut}}<p class="soldout-notice"><span class="soldout-badge">{{t "event.soldOut"}}</span> {{t "event.soldOutNotice"}}</p>{{end}}
       {{template "eventCategory" .}}
       <h1 class="detail__title{{if .Cancelled}} is-cancelled{{end}}"{{contentLang .TitleLang}}>{{.Title}}</h1>
-      {{/* Bild von der Quelle: nur mit JavaScript und je nach Einstellung
-           (js/ui/image.js); ohne JavaScript wird nichts nachgeladen. */}}
+      {{/* The image comes from the source: only with JavaScript and depending on
+           the setting (js/ui/image.js); without JavaScript nothing is loaded. */}}
       {{if .Image}}<figure class="event-image" data-src="{{.Image}}" data-alt="{{t "image.alt" "title" .Title}}" hidden></figure>{{end}}
       <dl class="fact-list">
         <div><dt>{{template "icon-clock"}}{{t "fact.when"}}</dt><dd><time datetime="{{.Date}}">{{.DateLong}}</time><span class="fact-line">{{.TimeText}}</span></dd></div>
-        {{if or .PlaceName .Address}}<div><dt>{{template "icon-pin"}}{{t "fact.place"}}</dt><dd>{{if .PlacePage}}<a href="{{$.Root}}{{$.Dirs.Places}}/{{.PlacePage}}"{{contentLang $.Event.TextLang}}>{{.PlaceName}}</a>{{else}}{{inContent .PlaceName .TextLang}}{{end}}{{with .Address}}<span class="fact-line"{{contentLang $.Event.TextLang}}>{{.}}</span>{{end}}{{/*
+        {{if or .PlaceName .Address}}<div><dt>{{template "icon-pin"}}{{t "fact.place"}}</dt><dd>{{if .PlacePage}}<a href="{{$.View "places"}}{{.PlacePage}}"{{contentLang $.Event.TextLang}}>{{.PlaceName}}</a>{{else}}{{inContent .PlaceName .TextLang}}{{end}}{{with .Address}}<span class="fact-line"{{contentLang $.Event.TextLang}}>{{.}}</span>{{end}}{{/*
           The map below needs JavaScript. */}}{{with .MapURL}}<noscript><span class="fact-line"><a href="{{.}}" target="_blank" rel="noopener">{{t "place.openMap"}}{{template "ext"}}</a></span></noscript>{{end}}</dd></div>{{end}}
         {{with .PriceText}}<div><dt>{{template "icon-coin"}}{{t "fact.price"}}</dt><dd>{{.}}</dd></div>{{end}}
         <div><dt>{{template "icon-ticket"}}{{t "fact.registration"}}</dt><dd>{{if .TicketRequired}}{{if .RegistrationRequired}}{{t "fact.registrationNeeded"}} · {{end}}{{t "attribute.ticket"}}{{else if .RegistrationRequired}}{{t "fact.registrationNeeded"}}{{else}}{{t "fact.registrationNotNeeded"}}{{end}}</dd></div>
@@ -24,8 +24,8 @@
       </div>
       {{if $.EventLink}}<div class="btn-row"><a class="btn btn--primary" href="{{$.EventLink}}" target="_blank" rel="noopener">{{t "event.toOrganiser"}}{{template "ext"}}</a></div>{{end}}
       <div class="btn-row needs-script">
-        <a class="btn" href="{{$.Root}}#{{.ID}}">{{t "backend.event.openInCalendar"}}</a>
-        <a class="btn" href="{{$.Root}}#tag/{{.Date}}">{{t "backend.event.sameDay"}}</a>
+        <a class="btn" href="{{$.View "events"}}#{{.ID}}">{{t "backend.event.openInCalendar"}}</a>
+        <a class="btn" href="{{$.View "events"}}#{{.Date}}">{{t "backend.event.sameDay"}}</a>
       </div>
       <p class="detail__source">{{with $.EventSources}}{{if gt (len .) 1}}{{t "event.sources"}}{{else}}{{t "event.source"}}{{end}}: {{range $i, $s := .}}{{if $i}}, {{end}}{{if $s.IsInbox}}{{t "event.enteredByHand"}}{{else}}{{inContent $s.Label}}{{end}}{{end}} · {{end}}{{t "backend.updated" "time" $.Generated}}</p>
     </article>

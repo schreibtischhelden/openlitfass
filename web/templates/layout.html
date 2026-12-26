@@ -1,10 +1,10 @@
-{{/* Gemeinsamer Rahmen der statischen Seiten (build-site, static.go):
-     ohne JavaScript lesbar, für Suchmaschinen und Link-Vorschauen. */}}
+{{/* The frame of the static pages (build-site, static.go): readable without
+     JavaScript, for search engines and link previews. */}}
 {{define "top"}}<!DOCTYPE html>
 <html lang="{{.Language}}">
 <head>
 <meta charset="UTF-8">
-{{/* Content-Security-Policy wie in index.html (csp.go). */}}
+{{/* Content-Security-Policy as in index.html (csp.go). */}}
 <meta http-equiv="Content-Security-Policy" content="{{.CSP}}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>{{.PageTitle}}</title>
@@ -21,8 +21,8 @@
 {{if .MetaDesc}}<meta property="og:description" content="{{.MetaDesc}}">{{end}}
 <meta property="og:locale" content="{{t "backend.ogLocale"}}">{{range .OGLocales}}
 <meta property="og:locale:alternate" content="{{.}}">{{end}}
-{{/* Das Bild bleibt bei der Quelle: nur die URL wird genannt, der
-     Messenger lädt es dort (#66). */}}
+{{/* The image stays at its source: only the URL is named, and the messenger
+     loads it there (#66). */}}
 {{if and .Event .Event.Image}}<meta property="og:image" content="{{.Event.Image}}">
 <meta name="twitter:image" content="{{.Event.Image}}">
 <meta name="twitter:card" content="summary_large_image">
@@ -72,20 +72,20 @@
 <div class="app static-page">
   <header class="app-header">
     <div class="app-header__inner">
-      <a class="logo" href="{{.Root}}">{{.Logo}}<span{{contentLang}}>{{.Name}}</span></a>
+      <a class="logo" href="{{.View "events"}}">{{.Logo}}<span{{contentLang}}>{{.Name}}</span></a>
       <a class="icon-btn needs-script" id="searchToggle" href="#searchBar" aria-label="{{t "backend.search.open"}}">{{template "icon-search"}}</a>
       {{/* Opens the app with the term, see openSearchFromAddress in js/filters.js. */}}
-      <form class="search-bar needs-script" id="searchBar" role="search" action="{{.Root}}">
-        <input type="search" name="suche" placeholder="{{t "backend.search.placeholder"}}" aria-label="{{t "backend.search.label"}}" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      <form class="search-bar needs-script" id="searchBar" role="search" action="{{.View "events"}}">
+        <input type="search" name="search" placeholder="{{t "backend.search.placeholder"}}" aria-label="{{t "backend.search.label"}}" autocomplete="off" autocapitalize="none" spellcheck="false" required>
       </form>
       {{template "languageMenu" .}}
       {{template "themeToggle"}}
     </div>
     <nav class="app-nav" id="appNav" aria-label="{{t "backend.nav.label"}}">
-      <a class="app-nav__item{{if eq .Section "events"}} is-active{{end}}" href="{{.SectionURL "events"}}"{{with .CurrentIn "events"}} aria-current="{{.}}"{{end}}>{{template "icon-calendar"}}<span>{{t "list.heading"}}</span></a>
-      {{if .HasPlaces}}<a class="app-nav__item{{if eq .Section "places"}} is-active{{end}}" href="{{.SectionURL "places"}}"{{with .CurrentIn "places"}} aria-current="{{.}}"{{end}}>{{template "icon-pin"}}<span>{{t "place.heading"}}</span></a>{{end}}
-      <a class="app-nav__item needs-script" href="{{.Root}}#gemerkt">{{template "icon-star"}}<span>{{t "list.savedHeading"}}</span></a>
-      <a class="app-nav__item needs-script" href="{{.Root}}#ueber">{{template "icon-about"}}<span>{{t "about.label"}}</span></a>
+      <a class="app-nav__item{{if eq .Section "events"}} is-active{{end}}" href="{{.View "events"}}"{{with .CurrentIn "events"}} aria-current="{{.}}"{{end}}>{{template "icon-calendar"}}<span>{{t "list.heading"}}</span></a>
+      {{if .HasPlaces}}<a class="app-nav__item{{if eq .Section "places"}} is-active{{end}}" href="{{.View "places"}}"{{with .CurrentIn "places"}} aria-current="{{.}}"{{end}}>{{template "icon-pin"}}<span>{{t "place.heading"}}</span></a>{{end}}
+      <a class="app-nav__item needs-script" href="{{.View "saved"}}">{{template "icon-star"}}<span>{{t "list.savedHeading"}}</span></a>
+      <a class="app-nav__item needs-script" href="{{.View "about"}}">{{template "icon-about"}}<span>{{t "about.label"}}</span></a>
     </nav>
   </header>
   <div class="frame">
@@ -96,8 +96,8 @@
     <footer class="site-footer">
       {{if .Imprint}}<a href="{{.Imprint}}">{{t "about.imprint"}}</a>{{end}}
       {{if .Privacy}}<a href="{{.Privacy}}">{{t "about.privacy"}}</a>{{end}}
-      <a class="needs-script" href="{{.Root}}#ueber">{{t "about.label"}}</a>
-      <a class="needs-script" href="{{.Root}}#einstellungen">{{t "settings.label"}}</a>
+      <a class="needs-script" href="{{.View "about"}}">{{t "about.label"}}</a>
+      <a class="needs-script" href="{{.View "settings"}}">{{t "settings.label"}}</a>
       {{if .Version}}<span class="site-footer__version">openLitfass {{.Version}}</span>{{end}}
     </footer>
   </main>

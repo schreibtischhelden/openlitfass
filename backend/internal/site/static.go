@@ -28,14 +28,13 @@ import (
 // for search engines, link previews (Open Graph) and visitors without
 // JavaScript:
 //
-//	termine/index.html       the events of the next days (static_months.go)
-//	termine/<month>/         one page per month, such as termine/2027-01/
-//	termine/<id>.html        one page per event (with schema.org JSON-LD)
+//	events/<month>/          one page per month, such as events/2027-01/
+//	events/<id>.html         one page per event (with schema.org JSON-LD)
 //	sitemap.xml, robots.txt  only with baseUrl (sitemaps need absolute URLs)
 //
-// The directory is named after the language (addresses.go): termine/ in
-// German, events/ in English. The app links a shared event to it. The
-// templates live in <webDir>/templates/ and are not copied to the output
+// Those of a further language are below its directory (addresses.go). Their
+// start page is the app itself (appPages).
+// The templates live in <webDir>/templates/ and are not copied to the output
 // themselves.
 
 const templatesDir = "templates"
@@ -90,10 +89,8 @@ type staticDay struct {
 type staticPage struct {
 	instance.Config
 	pageLinks
-	Dirs         Dirs
 	Logo         template.HTML
 	SiteURL      string // BaseURL without trailing slash, "" if unset
-	Root         string // relative path from the page to the start page of its language
 	CustomScript bool   // site/custom-script.js exists
 	Canonical    string // absolute URL of this page, "" without BaseURL
 	PageTitle    string
@@ -112,45 +109,26 @@ type staticPage struct {
 	Heading, EmptyText string
 	Days               []staticDay
 	Count              int          // events, or places on their list
-	AppHash            template.URL // address of the same days in the app
-	Month              string       // slug of the month, "" on the list of the next days
+	AppHash            template.URL // the same days in the app, after "#" of its view "period"
+	Month              string       // slug of the month
 	Months             []staticMonth
 	Previous, Next     *staticMonth
 	NextWithEvents     *staticMonth
 
-	Place       *staticPlace       // place page
-	PlaceGroups []staticPlaceGroup // places list page
-	Imprint     string             // ImprintURL / PrivacyURL relative to this page
-	Privacy     string
-	Generated   string
-	Version     string // openLitfass version for the footer, "" unless showVersion
+	Place     *staticPlace // place page
+	Imprint   string       // ImprintURL / PrivacyURL relative to this page
+	Privacy   string
+	Generated string
+	Version   string // openLitfass version for the footer, "" unless showVersion
 }
 
-// CurrentIn is the aria-current of an entry of the navigation: "page" on the
-// page it leads to, "true" on those below it.
+// CurrentIn is the aria-current of an entry of the navigation: "true", as the
+// static pages are all below the pages it leads to.
 func (p *staticPage) CurrentIn(section string) string {
-	switch {
-	case p.Section != section:
+	if p.Section != section {
 		return ""
-	case p.Event != nil || p.Place != nil || p.Month != "":
-		return "true"
 	}
-	return "page"
-}
-
-// SectionURL is the address of an entry of the navigation: its static pages,
-// on the error page of a site without them the view of the app.
-func (p *staticPage) SectionURL(section string) string {
-	hasPages := p.Error == nil || p.Error.StaticPages
-	switch {
-	case section == "places" && hasPages:
-		return p.Root + p.Dirs.Places + "/"
-	case section == "places":
-		return p.Root + "#orte"
-	case hasPages:
-		return p.Root + p.Dirs.Events + "/"
-	}
-	return p.Root
+	return "true"
 }
 
 // eventSource is a source of an event as the page names it.
@@ -166,9 +144,8 @@ func (b *builder) staticPages(events []staticEvent) error {
 	if err != nil || tmpl == nil {
 		return err
 	}
-	eventsDir := b.lang.Dirs.Events
 	at := func(page string) *staticPage {
-		p := b.staticPage(func(d Dirs) string { return d.Events + "/" + page })
+		p := b.staticPage(eventsDir + "/" + page)
 		p.Section = "events"
 		return p
 	}
@@ -184,7 +161,7 @@ func (b *builder) staticPages(events []staticEvent) error {
 
 	r := b.renderer()
 
-	if err := b.listPages(&r, dir, events, at); err != nil {
+	if err := b.monthPages(&r, dir, events, at); err != nil {
 		return fmt.Errorf("%s: %w", eventsDir, err)
 	}
 

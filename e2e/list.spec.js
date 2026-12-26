@@ -1,7 +1,7 @@
-import { card, cardHeading, EVENTS, expect, test, t } from './fixtures.js';
+import { card, cardHeading, EVENTS, EVENTS_PATH, expect, t, test } from './fixtures.js';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
 });
 
 test('shows today with its events', async ({ page }) => {
@@ -49,7 +49,7 @@ test('the search finds events on later days', async ({ page }) => {
 });
 
 test('emptying the search brings the toolbar back to today', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(EVENTS_PATH);
   const later = page.getByRole('button', { name: t('period.later') });
   await page.getByRole('combobox', { name: t('backend.search.label') }).fill('pflanzentausch');
   // Only now has the delayed redraw run.

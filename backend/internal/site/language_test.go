@@ -11,17 +11,20 @@ import (
 func TestBuildUsesTheResolvedLanguage(t *testing.T) {
 	for name, tt := range map[string]struct {
 		opts settings.SiteOptions
+		dir  string
 		page string
 		data string
 	}{
 		"default": {
 			settings.SiteOptions{},
-			`<html lang="en">`,
+			"events",
+			`<html lang="en"`,
 			`"language": "en"`,
 		},
 		"resolved": {
 			settings.SiteOptions{Language: "de-AT", Languages: []string{"en"}},
-			`<html lang="de-AT">`,
+			"events",
+			`<html lang="de-AT"`,
 			`"languages": [`,
 		},
 	} {
@@ -37,7 +40,7 @@ func TestBuildUsesTheResolvedLanguage(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := readFile(t, filepath.Join(out, "index.html")); !strings.Contains(got, tt.page) {
+			if got := readFile(t, filepath.Join(out, tt.dir, "index.html")); !strings.Contains(got, tt.page) {
 				t.Errorf("index.html does not contain %s", tt.page)
 			}
 			if got := readFile(t, filepath.Join(out, "data", "site.json")); !strings.Contains(got, tt.data) {
@@ -56,7 +59,7 @@ func TestBuildOffersALanguageMenuOnlyWithSeveralLanguages(t *testing.T) {
 		"two languages": {[]string{"en"}, []string{
 			`<details class="lang-menu" id="languageMenu">`,
 			`hreflang="de" lang="de" aria-current="true">Deutsch</a>`,
-			`href="en/" hreflang="en" lang="en">English</a>`,
+			`href="../en/events/" hreflang="en" lang="en">English</a>`,
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -70,14 +73,14 @@ func TestBuildOffersALanguageMenuOnlyWithSeveralLanguages(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			start := readFile(t, filepath.Join(out, "index.html"))
+			start := readFile(t, filepath.Join(out, "events", "index.html"))
 			for _, want := range tt.want {
 				if !strings.Contains(start, want) {
 					t.Errorf("index.html does not contain %s", want)
 				}
 			}
-			list := readFile(t, filepath.Join(out, "termine", "index.html"))
-			if has := strings.Contains(list, `id="languageMenu"`); has != (tt.want != nil) {
+			event := readFile(t, filepath.Join(out, "events", "film-1.html"))
+			if has := strings.Contains(event, `id="languageMenu"`); has != (tt.want != nil) {
 				t.Errorf("language menu on a static page: %v", has)
 			}
 			if tt.want == nil && strings.Contains(start, "lang-menu") {

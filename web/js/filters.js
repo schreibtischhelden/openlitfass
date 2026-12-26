@@ -1,12 +1,12 @@
 /* openLitfass – changing the filters, the search and the period
    Everything that changes what the list shows, and the controls for it. */
+import { addressOf, listAddress, open, periodAddress, placeAddress, replaceAddress, takeParameter } from "./address.js";
 import { t } from "./i18n.js";
 import { isCommand } from "./lib/commands.js";
 import { DEFAULT_DAYS, dayCount, editPeriod, isDay, periodRange, periodStart, stepDay } from "./lib/dates.js";
 import { toggleCategory } from "./lib/filter.js";
-import { periodHash } from "./lib/route.js";
 import { debounce } from "./lib/search.js";
-import { $, currentRange, el, nextEventAfterRange, state, todayISO } from "./state.js";
+import { $, currentRange, el, nextEventAfterRange, pageTitle, state, todayISO } from "./state.js";
 import { chosenCategories, COMMAND_PERIODS, commandSuggestions, runCommand } from "./ui/command-suggestions.js";
 import { eventSuggestions } from "./ui/event-suggestions.js";
 import { syncFilters, unfold } from "./ui/filter-panel.js";
@@ -16,7 +16,7 @@ import { scrollToNow } from "./ui/layout.js";
 import { Near } from "./ui/near.js";
 import { Suggest } from "./ui/suggest.js";
 import { syncToolbar } from "./ui/toolbar.js";
-import { listStart, redrawList, refreshList, renderList } from "./views/list.js";
+import { listStart, periodLabel, redrawList, refreshList, renderList } from "./views/list.js";
 import { choosePlaceType, drawPlaces, refreshPlaces } from "./views/places.js";
 
 /** @typedef {import("./lib/filter.js").Attribute} Attribute */
@@ -48,7 +48,7 @@ export function refreshShownList() {
   if (isListView() && !searchRedraw.pending()) moveLostFocus(refreshList, listStart);
 }
 
-/** Draws "Gemerkt" again after the saved list changed elsewhere, if it is the current view. */
+/** Draws the saved events again after the saved list changed elsewhere, if it is the current view. */
 export function refreshSavedView() {
   if (state.view === "saved") moveLostFocus(redrawList, listStart);
 }
@@ -72,9 +72,9 @@ function successorOf(control) {
       return el.filterToggle.getClientRects().length > 0 ? el.filterToggle : listStart();
     };
   }
-  // "Früher" and "zurück zu heute" end at today, where only "Später" goes on.
+  // "Earlier" and "back to today" end at today, where only "later" goes on.
   if (el.dateNav.contains(control)) return () => el.dateNav.querySelector('[data-step="1"]');
-  // "Zurücksetzen" of the panel: its first choice.
+  // "Reset" of the panel: its first choice.
   if (control.closest(".filter-sheet, .filter-sidebar")) return () => el.filterPanel.querySelector(".chip");
   return el.viewList.contains(control) ? listStart : () => null;
 }
@@ -110,13 +110,14 @@ export function setRange(period, day, days = state.days) {
   const first = periodStart(period, today);
   const wanted = periodStart(period, day);
   const start = wanted < first ? first : wanted;
-  const isDefault = period === "tag" && start === today;
+  const isDefault = period === "day" && start === today;
   state.period = period;
   state.days = days;
-  if (period === "zeitraum") state.freeFrom = start;
+  if (period === "period") state.freeFrom = start;
   // Today is kept as "", or yesterday would still count as today after midnight.
   state.anchor = isDefault ? "" : start;
-  history.replaceState(null, "", isDefault ? location.pathname + location.search : `#${periodHash(period, start, days)}`);
+  replaceAddress(periodAddress(period, state.anchor, days));
+  document.title = pageTitle(periodLabel());
   redraw(() => {
     syncToolbar();
     showList();
@@ -211,7 +212,7 @@ function toggleSearch() {
 // Typing in another view leads to the list; a suggestion can also be picked
 // there from the text of an earlier search.
 function openList() {
-  if (state.view !== "list") location.hash = "";
+  if (state.view !== "list") open(listAddress());
 }
 
 /** @type {import("./ui/event-suggestions.js").Targets} */
@@ -220,7 +221,7 @@ const suggestionTargets = {
     setSearch("");
     showList();
     syncToolbar();
-    location.hash = `ort/${encodeURIComponent(id)}`;
+    open(placeAddress(id));
   },
   // A filter instead of a search text. One that is on stays on.
   filterCategory: (name) => {
@@ -236,17 +237,6 @@ const suggestionTargets = {
     showList();
   }
 };
-
-/** @type {Record<Exclude<import("./lib/commands.js").Section, "events">, string>} */
-const SECTION_HASHES = { places: "#orte", saved: "#gemerkt", about: "#ueber", settings: "#einstellungen" };
-
-/** @param {string} hash */
-function openSection(hash) {
-  clearSearches();
-  // Again the same address, e.g. to get back up to the settings.
-  if (location.hash === hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
-  else location.hash = hash;
-}
 
 // A command names all filters: those from before are gone. The period stays
 // unless it names one, as with a suggested category.
@@ -273,12 +263,8 @@ let submitSearch = () => {};
 
 /** Searches for the text in the address, as if it had been typed and submitted. */
 export function openSearchFromAddress() {
-  const address = new URL(location.href);
-  const text = address.searchParams.get("suche")?.trim();
-  if (text === undefined) return;
   // Only once: the address of a view does not name the search.
-  address.searchParams.delete("suche");
-  history.replaceState(null, "", address);
+  const text = takeParameter("search")?.trim();
   if (!text) return;
   el.searchBar.classList.add("is-open");
   el.searchToggle.setAttribute("aria-expanded", "true");
@@ -296,7 +282,10 @@ function bindSearch() {
     },
     run: (section, filters) => {
       if (section === "events") openEvents(filters);
-      else openSection(SECTION_HASHES[section]);
+      else {
+        clearSearches();
+        open(addressOf(section));
+      }
     }
   };
   const suggestions = new Suggest(el.searchInput, $("searchSuggest"), {
@@ -325,7 +314,7 @@ function bindSearch() {
     if (wasSearched || !hasCommand) searchRedraw.schedule();
     if (el.searchClear.hidden || hasCommand) searchRedraw.flush(); // no search text any more
     else if (searched === "places") {
-      if (state.view === "place") location.hash = "orte";
+      if (state.view === "place") open(addressOf("places"));
     } else openList();
     suggestions.update();
   });
@@ -366,7 +355,7 @@ function onActiveFilterClick(e) {
 function onPeriodChange() {
   const chosen = /** @type {HTMLInputElement} */ (el.periodSwitch.querySelector('[name="period"]:checked'));
   const period = /** @type {import("./lib/dates.js").Period} */ (chosen.value);
-  if (period !== "zeitraum") {
+  if (period !== "period") {
     setRange(period, currentRange().from);
     return;
   }
@@ -389,7 +378,7 @@ function onDateField(input, isDone) {
     const next = editPeriod(state.period, field, value, range, todayISO());
     const isWanted = isDone || next[field] === value;
     if (isWanted && (next.from !== range.from || next.to !== range.to)) {
-      setRange(state.period, next.from, state.period === "zeitraum" ? dayCount(next.from, next.to) : state.days);
+      setRange(state.period, next.from, state.period === "period" ? dayCount(next.from, next.to) : state.days);
       return;
     }
   }
@@ -456,7 +445,7 @@ function onPanelClick(e) {
 function searchPlaces() {
   typed.places = el.searchInput.value;
   state.placeType = "";
-  location.hash = "orte";
+  open(addressOf("places"));
 }
 
 // Buttons in the result line (views/list.js) and in the message without

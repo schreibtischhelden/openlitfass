@@ -1,9 +1,10 @@
 /* openLitfass – shows the view for the address, see lib/route.js */
+import { bindAddress, currentHash, currentRoute, eventAddress, replaceAddress } from "./address.js";
 import { showList, syncSearchTarget } from "./filters.js";
 import { t } from "./i18n.js";
 import { DEFAULT_DAYS, periodStart } from "./lib/dates.js";
 import { longDate } from "./lib/format.js";
-import { decodeHash, parseRoute } from "./lib/route.js";
+import { decodeHash } from "./lib/route.js";
 import { $, el, pageTitle, state } from "./state.js";
 import { closeFilterSheet } from "./ui/filter-sheet.js";
 import { focusShown, focusText, moveLostFocus } from "./ui/focus.js";
@@ -12,7 +13,7 @@ import { settleNavigation } from "./ui/navigation.js";
 import { syncToolbar } from "./ui/toolbar.js";
 import { renderAbout } from "./views/about.js";
 import { renderDetail } from "./views/detail.js";
-import { listStart } from "./views/list.js";
+import { listStart, periodLabel } from "./views/list.js";
 import { missingLabel, renderMissing } from "./views/missing.js";
 import { renderPlace } from "./views/place.js";
 import { renderPlaces } from "./views/places.js";
@@ -28,7 +29,7 @@ const shownPlace = () => /** @type {Place} */ (state.placeById.get(state.placeId
 // its name in the title of the page.
 /** @type {Record<View, { element: ViewElement, nav: string, render: () => void, label: () => string }>} */
 const VIEWS = {
-  list: { element: "viewList", nav: "list", render: showList, label: () => "" },
+  list: { element: "viewList", nav: "list", render: showList, label: periodLabel },
   saved: { element: "viewList", nav: "saved", render: showList, label: () => t("list.savedHeading") },
   detail: {
     element: "viewDetail", nav: "list", render: () => renderDetail(shownEvent()),
@@ -42,20 +43,23 @@ const VIEWS = {
 };
 
 // False for links to events and places that are gone.
-/** @param {ReturnType<typeof parseRoute>} target */
+/** @param {ReturnType<typeof currentRoute>} target */
 function exists({ view, id = "" }) {
   if (view === "detail") return state.byId.has(id);
   if (view === "place") return state.placeById.has(id);
   return view !== "places" || state.places.length > 0;
 }
 
-// Links with a former id of an event stay valid.
-function currentHash() {
-  const hash = decodeHash(location.hash);
-  const id = state.aliasOf.get(hash);
-  if (id === undefined) return hash;
-  history.replaceState(null, "", `#${encodeURIComponent(id)}`);
-  return id;
+// Links with a former id of an event stay valid. An event from the inbox can
+// have a date as its id; it goes before the day.
+/** @returns {ReturnType<typeof currentRoute>} */
+function currentTarget() {
+  const target = currentRoute();
+  if (target.period === "day" && state.byId.has(currentHash())) return { view: "detail", id: currentHash() };
+  const id = target.view === "detail" ? state.aliasOf.get(currentHash()) : undefined;
+  if (id === undefined) return target;
+  replaceAddress(eventAddress(id));
+  return { ...target, id };
 }
 
 /**
@@ -95,7 +99,7 @@ function markNavigation(view, nav) {
 function openerLink(view, from) {
   let hash = "";
   if (from === "detail" && (view === "list" || view === "saved")) hash = state.openedId;
-  if (from === "place" && view === "places") hash = `ort/${state.placeId}`;
+  if (from === "place" && view === "places") hash = state.placeId;
   if (!hash) return undefined;
   const cards = /** @type {NodeListOf<HTMLAnchorElement>} */ (el[VIEWS[view].element].querySelectorAll(".event-card"));
   return [...cards].find((card) => decodeHash(card.hash) === hash);
@@ -121,16 +125,21 @@ function moveFocus(view, from) {
 
 let shown = ""; // view with its event or place, "" before the first one
 
+/** Shows the view for the address, now and whenever it changes. */
+export function bindRoute() {
+  bindAddress(route);
+  route();
+}
+
 /** Shows the view for the current address. */
 export function route() {
-  const target = parseRoute(currentHash());
+  const target = currentTarget();
   const from = state.view;
   const view = exists(target) ? target.view : "missing";
-  // Without a period in the address the last one stays.
   if (target.period) {
     state.period = target.period;
-    state.anchor = periodStart(target.period, /** @type {string} */ (target.day));
-    if (target.period === "zeitraum") {
+    state.anchor = target.day ? periodStart(target.period, target.day) : "";
+    if (target.period === "period") {
       state.days = target.days ?? DEFAULT_DAYS;
       state.freeFrom = state.anchor;
     }

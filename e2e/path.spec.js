@@ -1,9 +1,10 @@
 // The site under a path of a domain (baseUrl "…/calendar/"), behind a proxy
 // that keeps the path: scripts/check.sh e2e serves such an instance and sets
 // E2E_BASE_PATH.
-import { cardHeading, EVENTS, expect, pageDirs, language, t, test } from './fixtures.js';
+import { cardHeading, EVENTS, EVENTS_PATH, expect, pathOf, t, test } from './fixtures.js';
 
 const BASE = process.env.E2E_BASE_PATH;
+const APP = `${BASE}${EVENTS_PATH.slice(1)}`;
 
 test.skip(!BASE, 'only against the instance under a path');
 
@@ -26,9 +27,14 @@ test('the app and its static pages stay below the path', async ({ page }) => {
   await expect(cardHeading(page, EVENTS.market)).toBeVisible();
   await page.waitForLoadState('networkidle');
 
-  await page.goto(`${BASE}${pageDirs(language).events}/`);
+  await page.goto(`${BASE}${pathOf('places').slice(1)}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.waitForLoadState('networkidle');
+
+  // Former addresses, too.
+  await page.goto(`${BASE}#ort/marktplatz`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Marktplatz' })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(`${BASE}${pathOf('places').slice(1)}`);
 });
 
 test('the service worker covers the path and starts offline', async ({ page, context, browserName }) => {
@@ -51,13 +57,13 @@ test('the error page of an unknown address loads its files from the path', async
   const response = await page.goto(`${BASE}no/such/page`);
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1, name: t('missing.page') })).toBeVisible();
-  await expect(page.getByRole('link', { name: t('list.showEvents') })).toHaveAttribute('href', BASE);
+  await expect(page.getByRole('link', { name: t('list.showEvents') })).toHaveAttribute('href', APP);
   await page.waitForLoadState('networkidle');
 });
 
 test('the path without a slash leads to the start page', async ({ page }) => {
   await page.goto(BASE.slice(0, -1));
-  await expect(page).toHaveURL((url) => url.pathname === BASE);
+  await expect(page).toHaveURL((url) => url.pathname === APP);
 });
 
 test('the embed and the source map work below the path', async ({ page, request }) => {
@@ -65,6 +71,6 @@ test('the embed and the source map work below the path', async ({ page, request 
   await expect(page.getByRole('link', { name: t('backend.embed.subscribeAll') })).toHaveAttribute('href', /^webcal:/);
   await page.goto(BASE);
   const script = await page.locator('script[src*="app.bundle"]').getAttribute('src');
-  const map = await request.get(`${BASE}${script}.map`);
+  const map = await request.get(`${new URL(script, page.url())}.map`);
   expect(map.ok()).toBe(true);
 });

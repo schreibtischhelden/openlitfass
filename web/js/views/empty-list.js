@@ -1,5 +1,6 @@
 /* openLitfass – what the list says when it has no events
    The cause decides about the way out. The buttons are bound in filters.js. */
+import { listAddress } from "../address.js";
 import { t } from "../i18n.js";
 import { dayHeading } from "../lib/format.js";
 import { fillHtml, joinHtml } from "../lib/html.js";
@@ -10,7 +11,7 @@ import { inContent } from "../ui/markup.js";
 
 /** @typedef {import("../ui/message.js").Message} Message */
 
-const showEvents = () => ({ label: t("list.showEvents"), href: "#" });
+const showEvents = () => ({ label: t("list.showEvents"), href: listAddress() });
 const resetFilters = () => ({ label: t("filter.reset"), id: "emptyReset" });
 
 // The filters that can leave events out, by name; sorting cannot.

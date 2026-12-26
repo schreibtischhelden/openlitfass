@@ -5,9 +5,9 @@
 // Chromium only (playwright.config.js): axe judges the DOM and the computed
 // styles, which hardly differ between the engines. One interface language
 // only: the markup is the same in both, except for the lang attributes of
-// content in another language, which the pages below the /en/ prefix cover.
+// content in another language, which the pages below /en/ cover.
 import AxeBuilder from '@axe-core/playwright';
-import { cardHeading, EVENTS, EVENTS_PATH, expect, language, pageDirs, test, t } from './fixtures.js';
+import { at, card, cardHeading, EMBED_PATH, EVENTS, EVENTS_PATH, expect, language, pathOf, t, test } from './fixtures.js';
 
 test.skip(language !== 'de', 'the markup does not depend on the interface language');
 // Without it the service worker answers, and the pages under test are older copies.
@@ -46,7 +46,7 @@ async function expectAccessible(page) {
   expect(all).toEqual([]);
 }
 
-async function start(page, address = '/', viewport = WIDE) {
+async function start(page, address = EVENTS_PATH, viewport = WIDE) {
   await page.setViewportSize(viewport);
   await page.goto(address);
 }
@@ -63,7 +63,7 @@ test('list of a day with the sidebar', async ({ page }) => {
 });
 
 test('list on a phone, and the filters as a sheet', async ({ page }) => {
-  await start(page, '/', PHONE);
+  await start(page, EVENTS_PATH, PHONE);
   await visible(page);
   await expectAccessible(page);
   await page.getByRole('button', { name: t('filter.label'), exact: true }).click();
@@ -72,7 +72,7 @@ test('list on a phone, and the filters as a sheet', async ({ page }) => {
 });
 
 test('week in columns', async ({ page }) => {
-  await start(page, `/#woche/${day}`);
+  await start(page, at('period', day));
   await visible(page);
   await expectAccessible(page);
 });
@@ -98,34 +98,34 @@ test('search with suggestions, commands and without matches', async ({ page }) =
 test('detail of an event, and it among the saved ones', async ({ page }) => {
   await start(page);
   await visible(page);
-  await page.getByRole('link', { name: EVENTS.market }).and(page.locator('[href^="#"]')).click();
+  await card(page, EVENTS.market).click();
   await heading(page, EVENTS.market);
   await expectAccessible(page);
 
   await page.getByRole('button', { name: t('event.save') }).click();
-  await start(page, '/#gemerkt');
+  await start(page, at('saved'));
   await visible(page);
   await expectAccessible(page);
 });
 
 test('places and one place', async ({ page }) => {
-  await start(page, '/#orte');
+  await start(page, at('places'));
   await expect(page.locator('.place-card')).toHaveCount(3);
   await expectAccessible(page);
 
-  await start(page, '/#ort/marktplatz');
+  await start(page, at('places', 'marktplatz'));
   await heading(page, 'Marktplatz');
   await expectAccessible(page);
 });
 
 test('about with the settings', async ({ page }) => {
-  await start(page, '/#ueber');
+  await start(page, at('about'));
   await expect(page.locator('#viewAbout')).toBeVisible();
   await expectAccessible(page);
 });
 
 test('the embed', async ({ page }) => {
-  await start(page, '/embed.html');
+  await start(page, EMBED_PATH);
   await visible(page);
   await expectAccessible(page);
 });
@@ -146,11 +146,11 @@ test('static pages: an event, a month, the error page', async ({ page }) => {
 });
 
 test('content in another language than the page', async ({ page }) => {
-  await start(page, '/en/');
+  await start(page, pathOf('events', 'en'));
   await visible(page);
   await expectAccessible(page);
 
-  await start(page, `/en/${pageDirs('en').events}/`);
+  await start(page, `${pathOf('events', 'en')}${process.env.E2E_DATE.slice(0, 7)}/`);
   await page.getByRole('link', { name: EVENTS.market }).click();
   await heading(page, EVENTS.market);
   await expectAccessible(page);

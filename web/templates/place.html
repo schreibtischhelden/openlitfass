@@ -15,13 +15,13 @@
       {{if .Description}}<p class="detail__desc"{{if not (.Translated "description")}}{{contentLang}}{{end}}>{{.Description}}</p>{{end}}
       <div class="btn-row">
         <button type="button" class="btn" id="staticShare" hidden>{{template "icon-share"}} {{t "event.share"}}</button>
-        <a class="btn needs-script" href="{{$.Root}}#ort/{{.ID}}">{{t "backend.event.openInCalendar"}}</a>
+        <a class="btn needs-script" href="{{$.View "places"}}#{{.ID}}">{{t "backend.event.openInCalendar"}}</a>
         {{if .URL}}<a class="btn btn--primary" href="{{.URL}}" target="_blank" rel="noopener">{{t "place.website"}}{{template "ext"}}</a>{{end}}
       </div>
       {{if or (.OriginOf "description") (.OriginOf "url")}}<p class="place-origins">{{with .OriginOf "description"}}<small class="place-origin">{{t "place.description"}} – {{template "origin" .}}</small>{{end}}{{with .OriginOf "url"}}<small class="place-origin">{{t "place.website"}} – {{template "origin" .}}</small>{{end}}</p>{{end}}
       <h2 class="place-events-heading">{{t "place.upcoming"}}{{with .EventCount}} ({{.}}){{end}}</h2>
       {{if .Events}}<ul class="event-list">
-        {{range .Events}}<li><a class="event-card{{if .Cancelled}} event-card--cancelled{{end}}" href="{{$.Root}}{{$.Dirs.Events}}/{{.Page}}">
+        {{range .Events}}<li><a class="event-card{{if .Cancelled}} event-card--cancelled{{end}}" href="{{$.View "events"}}{{.Page}}">
           <div class="event-card__time">{{.DateShort}}<small>{{if .StartTime}}{{t "time.at" "start" .StartTime}}{{else}}{{t "time.allDay"}}{{end}}</small></div>
           {{template "eventCardBody" .}}
         </a></li>{{end}}

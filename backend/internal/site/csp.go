@@ -71,7 +71,7 @@ func pagePolicy(customScript bool, logo template.HTML) string {
 }
 
 // CSP is the policy for the meta tag in web/index.html.
-func (p page) CSP() string { return pagePolicy(p.CustomScript, p.Logo) }
+func (p *page) CSP() string { return pagePolicy(p.CustomScript, p.Logo) }
 
 // CSP is the policy for the meta tag in web/templates/layout.html.
 func (p *staticPage) CSP() string { return pagePolicy(p.CustomScript, p.Logo) }

@@ -40,7 +40,7 @@ test("the name of the place links to its page and appears once", (t) => {
 
   const markup = facts({ placeId: "haus", organizer: "Musterhaus", location: { name: "Musterhaus", address: "Musterhaus, Musterstraße 1, 99999 Musterstadt" } });
 
-  assert.equal(valueFor(markup, "Ort"), '<a href="#ort/haus">Musterhaus</a><span class="fact-line">Musterstraße 1, 99999 Musterstadt</span>');
+  assert.equal(valueFor(markup, "Ort"), '<a href="../places/#haus">Musterhaus</a><span class="fact-line">Musterstraße 1, 99999 Musterstadt</span>');
   assert.equal(markup.match(/Musterhaus/g).length, 1);
 });
 
