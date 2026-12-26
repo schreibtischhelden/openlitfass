@@ -113,6 +113,14 @@ function edgeOf({ south, west, north, east }, zoom) {
 }
 
 /**
+ * Do the tiles go on beyond the area at this zoom level, see OVERVIEW?
+ *
+ * @param {number} zoom
+ * @param {number} minZoom
+ */
+export function isOverview(zoom, minZoom) { return zoom < minZoom + OVERVIEW.levels; }
+
+/**
  * The edge of the tiles that there are.
  *
  * @param {Area} area
@@ -121,7 +129,7 @@ function edgeOf({ south, west, north, east }, zoom) {
  */
 function tileEdge(area, zoom, minZoom) {
   const edge = edgeOf(area, zoom);
-  if (zoom >= minZoom + OVERVIEW.levels) return edge;
+  if (!isOverview(zoom, minZoom)) return edge;
   const n = 2 ** zoom;
   const x = (edge.left + edge.right) / 2;
   const y = (edge.top + edge.bottom) / 2;
@@ -133,6 +141,27 @@ function tileEdge(area, zoom, minZoom) {
     top: Math.min(edge.top, Math.max(0, y - halfY)),
     bottom: Math.max(edge.bottom, Math.min(n, y + halfY))
   };
+}
+
+// Of a side that lies outside the frame only that matters: a browser cannot
+// draw a box as large as a wide area is close up.
+const OUTSIDE = 100; // px
+
+/**
+ * The edge of the area on a map.
+ *
+ * @param {Section} section
+ * @param {Size} size
+ * @param {Area} area
+ * @returns {{ left: number, right: number, top: number, bottom: number }} From the centre of
+ *   the section in px; a side outside the map lies just outside it.
+ */
+export function edgeIn(section, { width, height }, { south, west, north, east }) {
+  const { left, top } = offsetIn(section, { lat: north, lng: west });
+  const { left: right, top: bottom } = offsetIn(section, { lat: south, lng: east });
+  const within = (/** @type {number} */ offset, /** @type {number} */ extent) =>
+    Math.max(-extent / 2 - OUTSIDE, Math.min(extent / 2 + OUTSIDE, offset));
+  return { left: within(left, width), right: within(right, width), top: within(top, height), bottom: within(bottom, height) };
 }
 
 /**
@@ -163,14 +192,16 @@ function clampCentre(centre, extent, from, to) {
  * @param {Section} section
  * @param {Size} size
  * @param {Area | null} area
+ * @param {number} [room] What the map may show beyond the edge of the area, in px.
  * @returns {Section}
  */
-export function keepInside({ zoom, x, y }, { width, height }, area) {
+export function keepInside({ zoom, x, y }, { width, height }, area, room = 0) {
   const w = width / TILE_SIZE;
   const h = height / TILE_SIZE;
   if (!area) return { zoom, x, y: clampCentre(y, h, 0, 2 ** zoom) };
   const { left, right, top, bottom } = edgeOf(area, zoom);
-  return { zoom, x: clampCentre(x, w, left, right), y: clampCentre(y, h, top, bottom) };
+  const r = room / TILE_SIZE;
+  return { zoom, x: clampCentre(x, w, left - r, right + r), y: clampCentre(y, h, top - r, bottom + r) };
 }
 
 /**

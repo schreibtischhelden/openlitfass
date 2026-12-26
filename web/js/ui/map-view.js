@@ -7,7 +7,7 @@ import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { appendHtml, html } from "../lib/html.js";
 import { tileUrl } from "../lib/map-source.js";
-import { keepInside, movedBy, offsetIn, tilesOf, zoomedTo } from "../lib/map-tiles.js";
+import { edgeIn, isOverview, keepInside, movedBy, offsetIn, tilesOf, zoomedTo } from "../lib/map-tiles.js";
 
 /** @typedef {import("../lib/map-tiles.js").Section} Section */
 /** @typedef {import("../lib/map-source.js").MapSource} MapSource */
@@ -18,6 +18,7 @@ const DRAG_START = 5;      // px until a press becomes a drag
 const PINCH_STEP = 1.4;    // change of the finger distance per zoom level
 const WHEEL_STEP = 40;     // px of the wheel per zoom level
 const HINT_TIME = 2000;    // ms
+const EDGE_ROOM = 24;      // px beyond the edge of the area, so that its line shows
 
 /** @type {Record<string, [number, number]>} */
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -40,7 +41,8 @@ export function mapHtml(label, marks) {
     html`<button type="button" class="btn" data-zoom="${step}" aria-label="${text}" title="${text}">${svg(icon)}</button>`;
   return html`<div class="map-snippet__frame">
     <div class="map-snippet__map" role="application" tabindex="0" aria-label="${label}" aria-describedby="${hint}">
-      <div class="map-snippet__tiles"></div><div class="map-snippet__marks" aria-hidden="true">${marks}</div></div>
+      <div class="map-snippet__tiles"></div><div class="map-snippet__edge" hidden></div>
+      <div class="map-snippet__marks" aria-hidden="true">${marks}</div></div>
     <div class="map-snippet__zoom">${button(1, t("map.zoomIn"), ICON.plus)}${button(-1, t("map.zoomOut"), ICON.minus)}</div>
     <p class="map-snippet__hint" aria-hidden="true">${t("map.twoFingers")}</p>
     <p class="sr-only" id="${hint}">${t("map.keys")}</p></div>`;
@@ -50,6 +52,7 @@ export function mapHtml(label, marks) {
 export class MapView {
   #map;
   #layer;
+  #edge;
   #marks;
   #buttons;
   #hint;
@@ -82,6 +85,7 @@ export class MapView {
   constructor(box, { source, area, points, start }) {
     this.#map = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__map"));
     this.#layer = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__tiles"));
+    this.#edge = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__edge"));
     this.#marks = /** @type {HTMLElement[]} */ ([.../** @type {Element} */ (box.querySelector(".map-snippet__marks")).children]);
     this.#buttons = /** @type {HTMLElement[]} */ ([...box.querySelectorAll("[data-zoom]")]);
     this.#hint = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__hint"));
@@ -100,13 +104,31 @@ export class MapView {
     const { width, height } = this.#size;
     if (!width || !height) return; // the view is hidden
     const wanted = this.#wasMoved && this.#section ? this.#section : this.#start(this.#size);
-    const section = keepInside(wanted, this.#size, this.#area);
+    // Only the tiles of the site itself end with the area.
+    const edgeArea = this.#source.isOwn ? this.#area : null;
+    const section = keepInside(wanted, this.#size, this.#area, edgeArea ? EDGE_ROOM : 0);
     this.#section = section;
     this.#drawTiles(tilesOf(section, width, height, this.#area, this.#source.minZoom));
+    if (edgeArea) this.#drawEdge(section, edgeArea);
     for (const [i, mark] of this.#marks.entries()) place(mark, offsetIn(section, this.#points[i]));
     for (const button of this.#buttons) {
       button.setAttribute("aria-disabled", String(!this.#canZoom(Number(button.dataset.zoom))));
     }
+  }
+
+  // On the overview the line is a frame in the map, closer up the map ends at it.
+  /**
+   * @param {Section} section
+   * @param {import("../lib/map-tiles.js").Area} area
+   */
+  #drawEdge(section, area) {
+    const { left, right, top, bottom } = edgeIn(section, this.#size, area);
+    this.#edge.style.translate = `${left}px ${top}px`;
+    this.#edge.style.width = `${right - left}px`;
+    this.#edge.style.height = `${bottom - top}px`;
+    this.#edge.hidden = false;
+    this.#layer.style.clipPath = isOverview(section.zoom, this.#source.minZoom) ? "" :
+      `polygon(${left}px ${top}px, ${right}px ${top}px, ${right}px ${bottom}px, ${left}px ${bottom}px)`;
   }
 
   // A tile that stays is only moved, so that the browser does not load it again.
