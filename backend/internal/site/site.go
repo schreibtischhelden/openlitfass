@@ -190,6 +190,10 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err != nil {
 		return fmt.Errorf("calendar feeds: %w", err)
 	}
+	furtherFeeds, err := b.languageFeeds(pl)
+	if err != nil {
+		return fmt.Errorf("calendar feeds: %w", err)
+	}
 	if err := b.errorPage(); err != nil {
 		return err
 	}
@@ -199,7 +203,11 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 		if i > 0 {
 			lb.l = logging.OrDiscard(nil) // the same as for the default language
 		}
-		found, err := lb.languagePages(pl, feeds, opts)
+		own := feeds
+		if idx, ok := furtherFeeds[lang.Code]; ok {
+			own, lb.feedsPrefix = idx, lang.Prefix
+		}
+		found, err := lb.languagePages(pl, own, opts)
 		if err != nil {
 			return fmt.Errorf("language %s: %w", lang.Code, err)
 		}
@@ -267,7 +275,7 @@ func (b *builder) allStaticPages(events []staticEvent, pl *places.File) error {
 
 // languagePages writes the pages of the language of b: the app, its manifest
 // and, as far as opts ask for them, the static pages and the embed page. Data
-// and feeds exist once, for all languages. It returns the events it needed.
+// exists once, for all languages; feeds are those the pages link. It returns the events it needed.
 func (b *builder) languagePages(pl *places.File, feeds *feedIndex, opts settings.SiteOptions) ([]staticEvent, error) {
 	if err := b.ctx.Err(); err != nil {
 		return nil, err

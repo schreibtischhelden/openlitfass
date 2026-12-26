@@ -27,6 +27,10 @@ import (
 //	feeds/place/<place-id>.ics  one per place in places.json
 //	feeds/event/<id>.ics        a single event
 //
+// A further language has the same files below its directory (en/feeds/...),
+// with its own texts, when events have texts in it (languageFeeds). Without
+// them its pages link the feeds above.
+//
 // Every category and place gets a feed, an empty one too, so a subscribed
 // feed does not turn into an error while nothing is on. data/site.json
 // lists the feeds for the app (feedIndex).
@@ -54,8 +58,45 @@ type feedIndex struct {
 	Events     string            `json:"events"`               // directory, + <event-id>.ics
 }
 
-// feeds writes the calendar files into out. It reads the events from
-// out/data/events.json, after assignPlaces has set their places. No
+// languageFeeds writes the feeds of every further language that has translated
+// events and returns them by language.
+func (b *builder) languageFeeds(pl *places.File) (map[string]*feedIndex, error) {
+	all := map[string]*feedIndex{}
+	for _, lang := range b.langs[1:] {
+		lb := b.in(lang)
+		translated, err := lb.hasTranslatedEvents()
+		if err != nil {
+			return nil, err
+		}
+		if !translated {
+			continue
+		}
+		idx, err := lb.feeds(pl)
+		if err != nil {
+			return nil, fmt.Errorf("language %s: %w", lang.Code, err)
+		}
+		if idx != nil {
+			all[lang.Code] = idx
+		}
+	}
+	return all, nil
+}
+
+// hasTranslatedEvents reports whether an event has a text in the language of b.
+func (b *builder) hasTranslatedEvents() (bool, error) {
+	events, err := writer.LoadPrevious(b.inst.EventsOutput())
+	if err != nil {
+		return false, fmt.Errorf("load events: %w", err)
+	}
+	texts, err := writer.ReadTranslations(b.inst.DataDir(), b.lang.Code)
+	if err != nil {
+		return false, err
+	}
+	return len(b.otherTexts(events, b.lang.Code, texts.Events)) > 0, nil
+}
+
+// feeds writes the calendar files of the language of b into out. It reads the
+// events from out/data/events.json, after assignPlaces has set their places. No
 // events.json (an instance that has never fetched) means no feeds.
 //
 //nolint:funlen,gocognit // accepted: over the size or complexity limit, split when next changed
@@ -78,6 +119,16 @@ func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
 			events = append(events, e)
 		}
 	}
+	// The feeds of the default language keep the texts as the sources have them.
+	further := b.lang.Prefix != ""
+	if further {
+		if err := writer.LoadTranslations(b.inst.DataDir(), events, []string{b.lang.Code}); err != nil {
+			return nil, fmt.Errorf("load translations: %w", err)
+		}
+		for i := range events {
+			b.translateEvent(&events[i])
+		}
+	}
 	stamp := o.GeneratedAt
 	if stamp.IsZero() {
 		stamp = b.clk.Now()
@@ -98,7 +149,11 @@ func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
 			return err
 		}
 		content := ics.Render(cal)
-		for _, name := range []string{rel, formerFeeds.Replace(rel)} {
+		names := []string{rel}
+		if !further { // nobody subscribed to a former address of a language
+			names = append(names, formerFeeds.Replace(rel))
+		}
+		for _, name := range names {
 			path := filepath.Join(b.out, filepath.FromSlash(name))
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				return err
@@ -115,7 +170,8 @@ func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
 		return cal
 	}
 
-	idx := &feedIndex{All: FeedsDir + "/all.ics", Events: FeedsDir + "/event/"}
+	dir := b.lang.Prefix + FeedsDir
+	idx := &feedIndex{All: dir + "/all.ics", Events: dir + "/event/"}
 	if err := write(idx.All, feed(c.Name, events)); err != nil {
 		return nil, err
 	}
@@ -136,7 +192,7 @@ func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
 				evs = append(evs, e)
 			}
 		}
-		rel := FeedsDir + "/category/" + slug + ".ics"
+		rel := dir + "/category/" + slug + ".ics"
 		if err := write(rel, feed(c.Name+" – "+cat.Name, evs)); err != nil {
 			return nil, err
 		}
@@ -147,7 +203,7 @@ func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
 	}
 
 	if pl != nil && len(pl.Places) > 0 {
-		idx.Places = FeedsDir + "/place/"
+		idx.Places = dir + "/place/"
 		for _, p := range pl.Places {
 			if !model.UsableID(p.ID) {
 				continue

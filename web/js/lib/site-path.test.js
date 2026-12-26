@@ -34,3 +34,16 @@ test("at the root the configuration stays as it is", () => {
 
   assert.equal(siteUnderRoot(site, ""), site);
 });
+
+test("a language with feeds of its own has them in its directory", () => {
+  // Arrange
+  const site = { imprintUrl: "impressum.html", feeds: { all: "feeds/all.ics", events: "feeds/event/" } };
+
+  // Act
+  const seen = siteUnderRoot(site, "../../", "en/");
+
+  // Assert
+  assert.equal(seen.imprintUrl, "../../impressum.html");
+  assert.equal(seen.feeds?.all, "../../en/feeds/all.ics");
+  assert.equal(seen.feeds?.events, "../../en/feeds/event/");
+});

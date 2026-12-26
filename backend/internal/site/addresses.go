@@ -132,6 +132,9 @@ type pageLinks struct {
 	// Translations is the language whose data/translations.<language>.json the
 	// app loads, "" without one.
 	Translations string
+	// FeedsPrefix is "<code>/" when the language has calendar feeds of its own,
+	// "" else.
+	FeedsPrefix string
 	// Detect and DetectLanguage go to js/language.js, which only the pages of
 	// the default language load: "en=../en/events/ fr=../fr/…", "" else.
 	Detect         string
@@ -191,6 +194,7 @@ func (b *builder) links(path string) pageLinks {
 	l.ContentLang = b.contentLanguage()
 	l.Map = mapViewOf(b.inst.Config, l.Assets)
 	l.Translations = b.translationsFor()
+	l.FeedsPrefix = b.feedsPrefix
 	l.Bundled = b.bundled
 	return l
 }
