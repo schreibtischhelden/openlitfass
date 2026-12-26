@@ -96,7 +96,7 @@ export class MapView {
     const wanted = this.#wasMoved && this.#section ? this.#section : this.#start(this.#size);
     const section = keepInside(wanted, this.#size, this.#area);
     this.#section = section;
-    this.#drawTiles(tilesOf(section, width, height, this.#area));
+    this.#drawTiles(tilesOf(section, width, height, this.#area, this.#source.minZoom));
     for (const [i, mark] of this.#marks.entries()) place(mark, offsetIn(section, this.#points[i]));
     for (const button of this.#buttons) {
       button.setAttribute("aria-disabled", String(!this.#canZoom(Number(button.dataset.zoom))));

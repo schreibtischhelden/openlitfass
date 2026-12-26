@@ -10,6 +10,12 @@
 /** Width and height of a tile in px. */
 export const TILE_SIZE = 256;
 
+/** The lowest zoom levels, on which the tiles go on beyond the area until they
+    fill a frame of this size in px: the overview map at the full width of the
+    page (--container in css/tokens.css). An instance renders the same tiles
+    (example-instance, render-map.yml). */
+export const OVERVIEW = { levels: 2, width: 1152, height: 448 };
+
 // The projection ends here: the poles would lie at infinity.
 const MAX_LAT = 85.0511;
 
@@ -70,15 +76,16 @@ export function offsetIn(section, { lat, lng }) {
  * @param {number} width
  * @param {number} height
  * @param {Area | null} [area] Leaves out the tiles beyond its edge.
+ * @param {number} [minZoom] Lowest zoom level of the map, see OVERVIEW.
  * @returns {{ key: string, path: string, left: number, top: number }[]} path "zoom/column/row",
  *   offsets from the centre of the section; key also tells the copies of a
  *   tile around the world apart.
  */
-export function tilesOf({ zoom, x, y }, width, height, area = null) {
+export function tilesOf({ zoom, x, y }, width, height, area = null, minZoom = 0) {
   const n = 2 ** zoom;
   const halfX = width / 2 / TILE_SIZE;
   const halfY = height / 2 / TILE_SIZE;
-  const edge = area && edgeOf(area, zoom);
+  const edge = area && tileEdge(area, zoom, minZoom);
   const tiles = [];
   for (let row = Math.max(0, Math.floor(y - halfY)); row < Math.min(n, y + halfY); row++) {
     for (let column = Math.floor(x - halfX); column < x + halfX; column++) {
@@ -103,6 +110,29 @@ function edgeOf({ south, west, north, east }, zoom) {
   const { x: left, y: top } = tilePoint(north, west, zoom);
   const { x: right, y: bottom } = tilePoint(south, east, zoom);
   return { left, right, top, bottom };
+}
+
+/**
+ * The edge of the tiles that there are.
+ *
+ * @param {Area} area
+ * @param {number} zoom
+ * @param {number} minZoom
+ */
+function tileEdge(area, zoom, minZoom) {
+  const edge = edgeOf(area, zoom);
+  if (zoom >= minZoom + OVERVIEW.levels) return edge;
+  const n = 2 ** zoom;
+  const x = (edge.left + edge.right) / 2;
+  const y = (edge.top + edge.bottom) / 2;
+  const halfX = OVERVIEW.width / 2 / TILE_SIZE;
+  const halfY = OVERVIEW.height / 2 / TILE_SIZE;
+  return {
+    left: Math.min(edge.left, Math.max(0, x - halfX)),
+    right: Math.max(edge.right, Math.min(n, x + halfX)),
+    top: Math.min(edge.top, Math.max(0, y - halfY)),
+    bottom: Math.max(edge.bottom, Math.min(n, y + halfY))
+  };
 }
 
 /**
