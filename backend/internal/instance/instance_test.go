@@ -73,7 +73,7 @@ func TestLoadRefusesUnknownField(t *testing.T) {
 
 func TestConfigInTakesTheTextsOfTheLanguage(t *testing.T) {
 	// Arrange
-	c := Config{Title: "Kiez", Description: "Events", Translations: map[string]Translation{"de": {Description: "Termine"}}}
+	c := Config{Title: "Kiez", Description: "Events", Texts: map[string]Translation{"de": {Description: "Termine"}}}
 
 	// Act
 	german := c.In("de-AT")
@@ -86,7 +86,7 @@ func TestConfigInTakesTheTextsOfTheLanguage(t *testing.T) {
 
 func TestCheckTranslationsWantsPrimarySubtags(t *testing.T) {
 	// Arrange
-	c := Config{Translations: map[string]Translation{"en-GB": {Title: "Kiez"}}}
+	c := Config{Texts: map[string]Translation{"en-GB": {Title: "Kiez"}}}
 
 	// Act
 	err := c.checkTranslations()

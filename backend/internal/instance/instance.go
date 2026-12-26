@@ -27,10 +27,10 @@ type Config struct {
 	Title string `json:"title,omitempty"`
 	// Description is the HTML meta description.
 	Description string `json:"description,omitempty"`
-	// Translations are Title and Description in further languages, by
+	// Texts are Title and Description in further languages, by
 	// language ("en"). A language without an entry, or a field without a
 	// text, has the plain one above (see In).
-	Translations map[string]Translation `json:"translations,omitempty"`
+	Texts map[string]Translation `json:"translations,omitempty"`
 	// BaseURL is the public URL of the site, e.g. "https://termine.musterstadt.example".
 	// Used as fallback link for events without their own URL. Optional.
 	BaseURL string `json:"baseUrl,omitempty"`
@@ -223,7 +223,7 @@ type Translation struct {
 
 // In returns c with Title and Description of the language of tag.
 func (c Config) In(tag string) Config {
-	t := c.Translations[langtag.Base(tag)]
+	t := c.Texts[langtag.Base(tag)]
 	c.Title = cmp.Or(t.Title, c.Title)
 	c.Description = cmp.Or(t.Description, c.Description)
 	return c
@@ -232,7 +232,7 @@ func (c Config) In(tag string) Config {
 // checkTranslations checks that the languages of "translations" are primary
 // subtags, as In looks them up.
 func (c Config) checkTranslations() error {
-	for lang := range c.Translations {
+	for lang := range c.Texts {
 		if _, err := langtag.Parse(lang); err != nil || lang != langtag.Base(lang) {
 			return fmt.Errorf(`translations: want a language such as "en", got %q`, lang)
 		}
