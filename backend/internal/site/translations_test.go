@@ -144,7 +144,7 @@ func TestBuildDropsTranslationsOfALanguageTheSiteDoesNotOffer(t *testing.T) {
 	requireMissing(t, out, "data/translations.en.json")
 }
 
-func TestBuildWritesFeedsForALanguageWithTranslatedEvents(t *testing.T) {
+func TestBuildWritesTheFeedsOfALanguageWithItsTexts(t *testing.T) {
 	// Act
 	out := buildTranslated(t, "en")
 

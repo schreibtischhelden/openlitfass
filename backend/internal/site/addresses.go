@@ -132,8 +132,8 @@ type pageLinks struct {
 	// Translations is the language whose data/translations.<language>.json the
 	// app loads, "" without one.
 	Translations string
-	// FeedsPrefix is "<code>/" when the language has calendar feeds of its own,
-	// "" else.
+	// FeedsPrefix is "<code>/" on the pages of a further language, which has
+	// calendar feeds of its own, "" else and without feeds.
 	FeedsPrefix string
 	// Detect and DetectLanguage go to js/language.js, which only the pages of
 	// the default language load: "en=../en/events/ fr=../fr/…", "" else.
