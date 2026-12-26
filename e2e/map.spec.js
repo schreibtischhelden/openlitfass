@@ -181,3 +181,33 @@ test('a point of the overview map leads to its place, a drag across it does not'
   await point.click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 });
+
+test('own tiles fill the overview map on a wide screen, closer up they end with the area', async ({ page }) => {
+  const paths = await useOwnTiles(page, { ...OWN, minZoom: 12 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/#orte');
+  await expect(map(page)).toBeVisible();
+  for (let i = 0; i < 6; i++) await zoomOut(page).click({ force: true });
+  await expect(zoomOut(page)).toHaveAttribute('aria-disabled', 'true');
+
+  for (const zoom of [12, 13]) {
+    if (zoom === 13) await zoomIn(page).click();
+    await expect.poll(() => paths.some((path) => path.startsWith(`${zoom}/`))).toBe(true);
+    const frame = await map(page).boundingBox();
+    const tiles = await map(page).locator('.map-snippet__tiles img').evaluateAll((images) => images.map((tile) => {
+      const { left, right, top, bottom } = tile.getBoundingClientRect();
+      return { left, right, top, bottom };
+    }));
+    expect(Math.min(...tiles.map((tile) => tile.left))).toBeLessThanOrEqual(frame.x);
+    expect(Math.max(...tiles.map((tile) => tile.right))).toBeGreaterThanOrEqual(frame.x + frame.width);
+    expect(Math.min(...tiles.map((tile) => tile.top))).toBeLessThanOrEqual(frame.y);
+    expect(Math.max(...tiles.map((tile) => tile.bottom))).toBeGreaterThanOrEqual(frame.y + frame.height);
+  }
+
+  await zoomIn(page).click();
+  await expect.poll(() => paths.some((path) => path.startsWith('14/'))).toBe(true);
+  const column = (/** @type {number} */ lon) => Math.floor((lon + 180) / 360 * 2 ** 14);
+  const columns = paths.filter((path) => path.startsWith('14/')).map((path) => Number(path.split('/')[1]));
+  expect(Math.min(...columns)).toBe(column(AREA.west));
+  expect(Math.max(...columns)).toBe(column(AREA.east));
+});

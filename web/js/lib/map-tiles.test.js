@@ -1,7 +1,8 @@
 // Unit tests for lib/map-tiles.js. Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isInArea, keepInside, movedBy, offsetIn, sectionAround, TILE_SIZE, tilePoint, tilesOf, zoomedTo } from "./map-tiles.js";
+import { readFileSync } from "node:fs";
+import { isInArea, keepInside, movedBy, offsetIn, OVERVIEW, sectionAround, TILE_SIZE, tilePoint, tilesOf, zoomedTo } from "./map-tiles.js";
 
 const frame = { width: 600, height: 320, padding: 24, maxZoom: 17 };
 const berlin = { lat: 52.52, lng: 13.405 };
@@ -76,6 +77,41 @@ test("tilesOf: leaves out what lies beyond the edge of the area", () => {
   const tiles = tilesOf(corner, 1024, 768, district);
   assert.ok(tiles.length > 0);
   assert.ok(!tiles.some(isBeyond));
+});
+
+const wide = { width: 1120, height: 448 };
+const spanOf = (/** @type {{ left: number, top: number }[]} */ tiles) => ({
+  left: Math.min(...tiles.map((tile) => tile.left)),
+  right: Math.max(...tiles.map((tile) => tile.left)) + TILE_SIZE,
+  top: Math.min(...tiles.map((tile) => tile.top)),
+  bottom: Math.max(...tiles.map((tile) => tile.top)) + TILE_SIZE
+});
+
+for (const zoom of [12, 13]) {
+  test(`tilesOf: at zoom ${zoom} of 12 to 17 the tiles fill the frame of a wide screen`, () => {
+    const section = keepInside({ zoom, ...tilePoint(52.55, 13.45, zoom) }, wide, district);
+    const { left, right, top, bottom } = spanOf(tilesOf(section, wide.width, wide.height, district, 12));
+    assert.ok(left <= -wide.width / 2 && right >= wide.width / 2);
+    assert.ok(top <= -wide.height / 2 && bottom >= wide.height / 2);
+  });
+}
+
+test("tilesOf: above the overview levels the tiles end with the area", () => {
+  const section = { zoom: 14, ...tilePoint(52.55, 13.45, 14) };
+  assert.deepEqual(tilesOf(section, 5000, 5000, district, 12), tilesOf(section, 5000, 5000, district, 0));
+});
+
+test("tilesOf: a frame beyond the overview size asks for no tile that is not rendered", () => {
+  const { x, y } = tilePoint(52.555, 13.465, 12);
+  const columns = tilesOf({ zoom: 12, x, y }, 6000, 3000, district, 12).map((tile) => Number(tile.path.split("/")[1]));
+  // The columns that render-map.yml renders for this area.
+  assert.deepEqual([Math.min(...columns), Math.max(...columns)], [2198, 2203]);
+});
+
+test("the workflow renders the overview levels for the same frame", () => {
+  const workflow = readFileSync(new URL("../../../example-instance/.github/workflows/render-map.yml", import.meta.url), "utf8");
+  const { levels, width, height } = OVERVIEW;
+  assert.ok(workflow.includes(`{ levels: ${levels}, width: ${width}, height: ${height} } as $overview`));
 });
 
 test("tilesOf: the copies of a tile around the world have different keys", () => {
