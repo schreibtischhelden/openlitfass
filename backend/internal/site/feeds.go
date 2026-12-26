@@ -19,18 +19,31 @@ import (
 
 // FeedsDir is the directory of the calendar feeds: build-site writes
 // iCalendar files that calendar apps can subscribe to (webcal://), and one
-// file per event for the app's "In Kalender" button:
+// file per event for the button "Add to calendar" of the app:
 //
-//	kalender/alle.ics               every upcoming event
-//	kalender/kategorie/<slug>.ics   one per category in categories.json
-//	                                (a group includes its members)
-//	kalender/ort/<place-id>.ics     one per place in places.json
-//	kalender/termin/<id>.ics        a single event
+//	feeds/all.ics               every upcoming event
+//	feeds/category/<slug>.ics   one per category in categories.json
+//	                            (a group includes its members)
+//	feeds/place/<place-id>.ics  one per place in places.json
+//	feeds/event/<id>.ics        a single event
 //
 // Every category and place gets a feed, an empty one too, so a subscribed
 // feed does not turn into an error while nothing is on. data/site.json
 // lists the feeds for the app (feedIndex).
-const FeedsDir = "kalender"
+const FeedsDir = "feeds"
+
+// formerFeedsDir is where the same files were up to v0.16.0-rc.4. They are
+// written there as well: a calendar that subscribed to one asks for it for
+// years, and does not follow a redirect page.
+const formerFeedsDir = "kalender"
+
+// formerFeeds has the former name of each part of FeedsDir.
+var formerFeeds = strings.NewReplacer(
+	FeedsDir+"/all.ics", formerFeedsDir+"/alle.ics",
+	FeedsDir+"/category/", formerFeedsDir+"/kategorie/",
+	FeedsDir+"/place/", formerFeedsDir+"/ort/",
+	FeedsDir+"/event/", formerFeedsDir+"/termin/",
+)
 
 // feedIndex is "feeds" in data/site.json. Paths are relative to the site
 // root.
@@ -84,11 +97,17 @@ func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
 		if err := b.ctx.Err(); err != nil {
 			return err
 		}
-		path := filepath.Join(b.out, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return err
+		content := ics.Render(cal)
+		for _, name := range []string{rel, formerFeeds.Replace(rel)} {
+			path := filepath.Join(b.out, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(path, content, 0o644); err != nil {
+				return err
+			}
 		}
-		return os.WriteFile(path, ics.Render(cal), 0o644)
+		return nil
 	}
 	feed := func(name string, evs []model.Event) ics.Calendar {
 		cal := base
@@ -96,7 +115,7 @@ func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
 		return cal
 	}
 
-	idx := &feedIndex{All: FeedsDir + "/alle.ics", Events: FeedsDir + "/termin/"}
+	idx := &feedIndex{All: FeedsDir + "/all.ics", Events: FeedsDir + "/event/"}
 	if err := write(idx.All, feed(c.Name, events)); err != nil {
 		return nil, err
 	}
@@ -117,7 +136,7 @@ func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
 				evs = append(evs, e)
 			}
 		}
-		rel := FeedsDir + "/kategorie/" + slug + ".ics"
+		rel := FeedsDir + "/category/" + slug + ".ics"
 		if err := write(rel, feed(c.Name+" – "+cat.Name, evs)); err != nil {
 			return nil, err
 		}
@@ -128,7 +147,7 @@ func (b *builder) feeds(pl *places.File) (*feedIndex, error) {
 	}
 
 	if pl != nil && len(pl.Places) > 0 {
-		idx.Places = FeedsDir + "/ort/"
+		idx.Places = FeedsDir + "/place/"
 		for _, p := range pl.Places {
 			if !model.UsableID(p.ID) {
 				continue

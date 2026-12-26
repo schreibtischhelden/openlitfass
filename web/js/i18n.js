@@ -1,7 +1,7 @@
 /* openLitfass – texts of the front end
    Every text a visitor can see comes from here: t("list.savedHeading"). The
    key is always written out, so that i18n.test.js finds missing and unused
-   ones. Addresses (#gemerkt, ?kategorie=) are not texts.
+   ones. Addresses (#gemerkt, ?category=) are not texts.
 
    The texts are in ../locales/, one JSON file per language: flat keys by area,
    {name} placeholders, plurals as key.one and key.other, plain text without

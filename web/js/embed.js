@@ -1,41 +1,39 @@
 /* openLitfass – embeddable event list (embed.html)
    Filters and appearance come from the URL parameters of the embedding page:
-     kategorie=Musik   (repeatable; a group includes its members)
-     ort=<id>          (place from places.json, or part of the place name)
-     beginn=2027-06-11 (first day, otherwise today)
-     tage=14           (only n days from the first one)
-     anzahl=10         (at most n events)
-     design=hell|dunkel|auto
-     akzent=%23B4532A  (accent colour, #rgb or #rrggbb)
+     category=Musik    (repeatable; a group includes its members)
+     place=<id>        (place from places.json, or part of the place name)
+     start=2027-06-11  (first day, otherwise today)
+     days=14           (only n days from the first one)
+     limit=10          (at most n events)
+     theme=light|dark|auto
+     accent=%23B4532A  (accent colour, #rgb or #rrggbb)
+   The former German names keep working, see lib/embed.js.
    The page reports its height to the embedding page with postMessage
    ({type: "openlitfass:height", height}), so that page can fit the iframe.
    With calendar feeds the footer shows a subscribe link: to the feed of the
    one filtered category or place, otherwise to all events.
    "Today" is the day in the time zone of the instance (data-timezone, written
    by build-site), not on the device. Nothing is stored. The page holds the
-   days that come next; only when beginn and tage go beyond them, the later
+   days that come next; only when start and days go beyond them, the later
    ones are loaded from embed-later.html. */
 
-import { dayRange, inRange, matches, needsLater, parseOptions } from "./lib/embed.js";
+import { dayRange, inRange, matches, needsLater, parseLook, parseOptions } from "./lib/embed.js";
 import { loadPage } from "./lib/html.js";
 
 const params = new URLSearchParams(location.search);
 
-function applyDesign() {
+function applyLook() {
   const root = document.documentElement;
-  const design = params.get("design");
-  if (design === "hell") root.setAttribute("data-theme", "light");
-  else if (design === "dunkel") root.setAttribute("data-theme", "dark");
-
-  const accent = (params.get("akzent") || "").trim().replace(/^#?/, "#");
-  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(accent)) root.style.setProperty("--color-accent-500", accent);
+  const { theme, accent } = parseLook(params);
+  if (theme) root.setAttribute("data-theme", theme);
+  if (accent) root.style.setProperty("--color-accent-500", accent);
 }
 
 const options = parseOptions(params);
 const { categories: cats, place } = options;
 
-// build-site sets data-timezone and data-later on the list and data-kategorie,
-// data-ort and data-ortname on every entry (templates/embed.html).
+// build-site sets data-timezone and data-later on the list and data-category,
+// data-place and data-place-name on every entry (templates/embed.html).
 const list = /** @type {HTMLElement} */ (document.querySelector("main"));
 const emptyMessage = /** @type {HTMLElement} */ (document.getElementById("embedEmpty"));
 const errorMessage = document.getElementById("embedError"); // only with later days
@@ -93,14 +91,14 @@ function bindRetry() {
 function feedPath(link) {
   if (cats.length === 1 && !place) {
     let byName = /** @type {Record<string, string>} */ ({});
-    try { byName = JSON.parse(link.dataset.kategorien || "{}"); } catch { /* no feeds per category */ }
+    try { byName = JSON.parse(link.dataset.categories || "{}"); } catch { /* no feeds per category */ }
     return Object.hasOwn(byName, cats[0]) ? byName[cats[0]] : "";
   }
-  if (place && !cats.length && link.dataset.orte) {
+  if (place && !cats.length && link.dataset.places) {
     // Only a place id has a feed, a part of the name does not.
-    const items = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("li[data-ort]"))];
-    const id = items.find((item) => item.dataset.ort?.toLowerCase() === place)?.dataset.ort;
-    if (id && /^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$/.test(id)) return `${link.dataset.orte}${id}.ics`;
+    const items = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("li[data-place]"))];
+    const id = items.find((item) => item.dataset.place?.toLowerCase() === place)?.dataset.place;
+    if (id && /^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$/.test(id)) return `${link.dataset.places}${id}.ics`;
   }
   return "";
 }
@@ -126,7 +124,7 @@ function reportHeight() {
   window.parent.postMessage({ type: "openlitfass:height", height }, "*");
 }
 
-applyDesign();
+applyLook();
 bindRetry();
 const eventsShown = showEvents();
 subscribeLink();

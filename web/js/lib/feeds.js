@@ -1,5 +1,5 @@
 /* openLitfass – paths of the calendar files (.ics)
-   build-site writes the files (kalender/, backend/internal/site/feeds.go) and
+   build-site writes the files (feeds/, backend/internal/site/feeds.go) and
    lists them in data/site.json under "feeds". Without events there are none. */
 
 /** @typedef {{ all: string, events?: string, places?: string, categories?: Record<string, string> }} Feeds */

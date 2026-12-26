@@ -90,7 +90,7 @@ func TestBuildWritesEveryFurtherLanguageBelowItsPrefix(t *testing.T) {
 		`href="../events/"`, `href="../../css/style.css"`, `href="../../impressum.html"`,
 		`href="../../termine/lesung-1.html" hreflang="de"`)
 	requireContains(t, out, "en/places/hof.html", "Mon", `href="../events/lesung-1.html"`)
-	requireContains(t, out, "en/embed.html", `href="../css/embed.css"`, `href="../kalender/alle.ics"`)
+	requireContains(t, out, "en/embed.html", `href="../css/embed.css"`, `href="../feeds/all.ics"`)
 	requireContains(t, out, "en/manifest.webmanifest", `"lang": "en"`, `"scope": "../"`, `"src": "../favicon.svg"`)
 	requireContains(t, out, "en/events/lesung-0.html", "url=lesung-1.html")
 	requireContains(t, out, "data/places.json", `"hoursViews"`, "Mon")

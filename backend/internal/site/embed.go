@@ -18,23 +18,23 @@ import (
 // Embedding: with SiteOptions.Embed, build-site renders embed.html, a slim
 // list of the upcoming events that other websites show in an iframe:
 //
-//	<iframe src="https://termine.musterstadt.example/embed.html?kategorie=Musik&tage=14"></iframe>
+//	<iframe src="https://termine.musterstadt.example/embed.html?category=Musik&days=14"></iframe>
 //
 // The list is pre-rendered (no events.json download, readable without
-// JavaScript); js/embed.js applies the filters from the URL (kategorie,
-// ort, beginn, tage, anzahl) and the look (design, akzent) on the visitor's side,
+// JavaScript); js/embed.js applies the filters from the URL (category,
+// place, start, days, limit) and the look (theme, accent) on the visitor's side,
 // so it works on static hosting such as GitHub Pages. Unlike the app, the
 // page loads no instance script (custom-script.js), stores nothing and
 // registers no service worker: on a third-party site it must not track.
 //
 // The page holds the next embedDays days. The days after them are in
 // embed-later.html, made from the same template: embed.js adds them only when
-// beginn and tage ask for them, such as for a festival next summer.
+// start and days ask for them, such as for a festival next summer.
 //
 // With calendar feeds (feeds.go) the footer offers a subscribe link: to the
 // feed of the one category or place the embed is filtered by, else to
-// kalender/alle.ics. embed.js picks the feed and turns the link into
-// webcal://; without JavaScript it points to alle.ics over https.
+// feeds/all.ics. embed.js picks the feed and turns the link into
+// webcal://; without JavaScript it points to all.ics over https.
 
 // EmbedFile is the embeddable page in the output root.
 const EmbedFile = "embed.html"
@@ -54,7 +54,7 @@ const (
 
 type embedEvent struct {
 	staticEvent
-	// Filter is what the kategorie parameter matches: the main category
+	// Filter is what the parameter category matches: the main category
 	// and its group, separated by "|" (as the app's category filter).
 	Filter string
 	IconID string // symbol of the main category's icon, "" = none
@@ -82,7 +82,7 @@ type embedPage struct {
 	AppURL string // the full calendar; event links append #<id>
 	// TimeZone is the instance's zone, in which embed.js computes "today".
 	TimeZone string
-	// Feed is the subscribe link's fallback (kalender/alle.ics), "" = no
+	// Feed is the subscribe link's fallback (feeds/all.ics), "" = no
 	// feeds. FeedCategories maps lower-cased category names to their feed
 	// (JSON, read by embed.js), FeedPlaces is the directory of the place
 	// feeds.

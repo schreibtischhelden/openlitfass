@@ -3,11 +3,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { eventIcsPath, placeFeedPath, subscribeOptions } from "./feeds.js";
 
-const feeds = { all: "kalender/alle.ics", events: "kalender/termine/", places: "kalender/orte/", categories: { Musik: "kalender/musik.ics" } };
+const feeds = { all: "feeds/all.ics", events: "feeds/event/", places: "feeds/place/", categories: { Musik: "feeds/category/musik.ics" } };
 
 test("paths are built from the directory and the id", () => {
-  assert.equal(eventIcsPath(feeds, "jazz-1a2b"), "kalender/termine/jazz-1a2b.ics");
-  assert.equal(placeFeedPath(feeds, "hof"), "kalender/orte/hof.ics");
+  assert.equal(eventIcsPath(feeds, "jazz-1a2b"), "feeds/event/jazz-1a2b.ics");
+  assert.equal(placeFeedPath(feeds, "hof"), "feeds/place/hof.ics");
 });
 
 test("no path without feeds, without a directory or for an unsafe id", () => {
@@ -18,7 +18,7 @@ test("no path without feeds, without a directory or for an unsafe id", () => {
 
 test("subscribeOptions offers the feed of the one chosen category first", () => {
   const all = { label: "Alle", path: feeds.all };
-  assert.deepEqual(subscribeOptions(feeds, new Set(["Musik"]), "Alle"), [{ label: "Musik", path: "kalender/musik.ics" }, all]);
+  assert.deepEqual(subscribeOptions(feeds, new Set(["Musik"]), "Alle"), [{ label: "Musik", path: "feeds/category/musik.ics" }, all]);
   for (const chosen of [[], ["Musik", "Kunst"], ["Kunst"], ["constructor"]]) {
     assert.deepEqual(subscribeOptions(feeds, new Set(chosen), "Alle"), [all]);
   }

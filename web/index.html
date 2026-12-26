@@ -24,7 +24,7 @@
 <!-- Sends a visitor who prefers another offered language there, before the first paint. -->
 <script src="{{.Assets}}{{asset "js/language.js"}}" data-language="{{.DetectLanguage}}" data-versions="{{.Detect}}"></script>{{end}}
 <link rel="manifest" href="manifest.webmanifest">
-{{if .Feeds}}<link rel="alternate" type="text/calendar" title="{{.Name}} (iCalendar)" href="{{.Assets}}kalender/alle.ics">{{end}}
+{{if .Feeds}}<link rel="alternate" type="text/calendar" title="{{.Name}} (iCalendar)" href="{{.Assets}}feeds/all.ics">{{end}}
 <link rel="icon" href="{{.Assets}}favicon.svg" type="image/svg+xml">
 {{if .TouchIcon}}<link rel="apple-touch-icon" href="{{.Assets}}icon-192.png">{{end}}
 <link rel="stylesheet" href="{{.Assets}}{{asset "css/tokens.css"}}">

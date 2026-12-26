@@ -33,7 +33,7 @@ type Dirs struct{ Events, Places string }
 var pathWord = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // reservedWords are directories of the site that a path word must not take.
-var reservedWords = []string{"css", "data", "js", "locales", FeedsDir}
+var reservedWords = []string{"css", "data", "js", "locales", FeedsDir, formerFeedsDir}
 
 func dirsOf(texts *i18n.Catalogue) (Dirs, error) {
 	word := func(key, fallback string) (string, error) {

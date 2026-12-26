@@ -178,13 +178,13 @@ func TestEventPageHasTheFactsOfTheApp(t *testing.T) {
 		`<a class="detail__back" href="2030-06/#2030-06-14">`, `</svg> June 2030</a>`,
 		`<dl class="fact-list">`, `<a href="../places/hof.html">Hof</a><span class="fact-line">Weg 1, 99999 Musterstadt</span>`,
 		`<dd>Needed · Ticket needed</dd>`, `<dd>Family and children</dd>`, `<path d="M1 1"/>`, `data-lat="51.16"`,
-		`href="../kalender/termin/heute-1.ics" download="heute-1.ics"`, `href="../#tag/2030-06-14"`,
+		`href="../feeds/event/heute-1.ics" download="heute-1.ics"`, `href="../#tag/2030-06-14"`,
 		`Source: Kiezkalender · As of`)
 	// The organiser is the place, and the link of the event leads to this site.
 	requireLacks(t, out, "events/heute-1.html", "Organiser</dt>", "Visit event page")
 	requireContains(t, out, "events/achter-1.html", "Verein e. V.", "Visit event page", "Sources: Entered by hand, Kiezkalender",
 		"<dd>Not needed</dd>")
-	if _, err := os.Stat(filepath.Join(out, "kalender", "termin", "heute-1.ics")); err != nil {
+	if _, err := os.Stat(filepath.Join(out, "feeds", "event", "heute-1.ics")); err != nil {
 		t.Error(err)
 	}
 }
