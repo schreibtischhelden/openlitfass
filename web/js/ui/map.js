@@ -1,10 +1,10 @@
 /* openLitfass – map snippet
    A placeholder .map-snippet[data-lat][data-lon] shows a map around its point,
-   with a link to the route. Tiles from another server load only after a click
-   on its button; before that no request goes to a third party. Tiles of this
-   site (instance.json mapTiles) load at once. The visitor's setting "maps"
-   (device-settings.js) wins over both. The tiles are plain images (no iframe,
-   no library); crossorigin="anonymous" leaves out cookies in both directions.
+   with a link to the route. The tiles load only after a click on its button,
+   also those of this site (instance.json mapTiles), unless the visitor has
+   chosen otherwise (device-settings.js, "maps"). They are plain images (no
+   iframe, no library); crossorigin="anonymous" leaves out cookies in both
+   directions.
    Used by the app and the static pages. */
 import { settings } from "../device-settings.js";
 import { t } from "../i18n.js";
@@ -30,9 +30,6 @@ const PIN = html`<svg class="map-snippet__pin" viewBox="0 0 24 24">
 export function creditHtml() {
   return html`<p class="map-snippet__credit">${fillHtml(t("map.credit"), { link: COPYRIGHT })}</p>`;
 }
-
-/** @returns {string} The setting "maps", with a default that suits the source of the tiles. */
-export function mapsMode() { return settings.get("maps", mapSource()?.isOwn ? "auto" : "click"); }
 
 /**
  * The area that limits a map of a point. A point beyond it still has a map
@@ -66,7 +63,7 @@ function routeLink({ lat, lng }) {
 export function mountMap(box, load, { label = t("map.load"), isOpen = false } = {}) {
   if (box.getAttribute("data-mounted")) return;
   const source = mapSource();
-  const mode = mapsMode();
+  const mode = settings.get("maps");
   if (!source || mode === "off") return;
   box.setAttribute("data-mounted", "1");
   box.hidden = false;
@@ -76,7 +73,7 @@ export function mountMap(box, load, { label = t("map.load"), isOpen = false } = 
   }
   setHtml(box, html`
     <button type="button" class="btn map-snippet__load">${svg(ICON.map)} ${label}</button>
-    <p class="map-snippet__note">${source.isOwn ? "" : t("map.note", { host: source.host })}</p>`);
+    ${source.isOwn ? "" : html`<p class="map-snippet__note">${t("map.note", { host: source.host })}</p>`}`);
   // The map takes the place of the button, also for the keyboard focus.
   /** @type {HTMLButtonElement} */ (box.querySelector("button")).addEventListener("click", () => {
     moveLostFocus(() => load(source), () => box.querySelector(".map-snippet__map"));
@@ -90,7 +87,7 @@ function mountSnippet(box) {
   if (!point || !source) return;
   const { hasMap, area } = areaFor(source, point);
   if (!hasMap) {
-    box.hidden = mapsMode() === "off";
+    box.hidden = settings.get("maps") === "off";
     setHtml(box, routeLink(point));
     return;
   }
