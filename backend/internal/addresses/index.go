@@ -128,9 +128,9 @@ const samePlace = 100
 // common returns the mean of points if all lie close together. Several shops
 // in one house carry the address of the house; two houses of the same
 // address in different corners of a town do not make a point.
-func common(points []Point) (Point, bool) {
+func common(points []Point) (Point, error) {
 	if len(points) == 0 {
-		return Point{}, false
+		return Point{}, ErrNotFound
 	}
 	var mean Point
 	for _, p := range points {
@@ -138,7 +138,7 @@ func common(points []Point) (Point, bool) {
 		mean[1] += p[1] / float64(len(points))
 	}
 	if slices.ContainsFunc(points, func(p Point) bool { return p.metresTo(mean) > samePlace }) {
-		return Point{}, false
+		return Point{}, ErrSeveral
 	}
-	return mean, true
+	return mean, nil
 }

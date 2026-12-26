@@ -24,7 +24,7 @@ func TestAddressIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := x.Find("Musterstraße 4, 99999 Musterstadt"); !ok {
+	if _, err := x.Find("Musterstraße 4, 99999 Musterstadt"); err != nil {
 		t.Error("the written index does not find the house")
 	}
 	if code := AddressIndex([]string{"-out", path}, strings.NewReader(""), &stdout, &stderr); code != 1 || stderr.Len() == 0 {
