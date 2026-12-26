@@ -12,42 +12,79 @@ import { addDays, isDay, iso, parseDate, zonedNow } from "./dates.js";
  * @property {number} limit At most n events; Infinity = all.
  */
 
+// The names up to v0.16.0-rc.4. Pages that embed the list keep them.
+const FORMER_NAMES = {
+  category: "kategorie", place: "ort", start: "beginn", days: "tage", limit: "anzahl", theme: "design", accent: "akzent"
+};
+const THEMES = new Map([["light", "light"], ["dark", "dark"], ["hell", "light"], ["dunkel", "dark"]]);
+
+/** @typedef {keyof typeof FORMER_NAMES} Name */
+
 /**
  * @param {URLSearchParams} params
- * @param {string} name
+ * @param {Name} name
+ */
+function values(params, name) {
+  return params.getAll(params.has(name) ? name : FORMER_NAMES[name]).map((value) => value.trim());
+}
+
+/**
+ * @param {URLSearchParams} params
+ * @param {Name} name
+ */
+const value = (params, name) => values(params, name)[0] ?? "";
+
+/**
+ * @param {URLSearchParams} params
+ * @param {Name} name
  */
 function positive(params, name) {
-  const n = parseInt(params.get(name) ?? "", 10);
+  const n = parseInt(value(params, name), 10);
   return n > 0 ? n : 0;
 }
 
 /**
- * Filters from the URL parameters kategorie, ort, beginn, tage and anzahl.
+ * Filters from the URL parameters category, place, start, days and limit.
  *
  * @param {URLSearchParams} params
  * @returns {EmbedOptions}
  */
 export function parseOptions(params) {
-  const start = (params.get("beginn") ?? "").trim();
+  const start = value(params, "start");
   return {
-    categories: params.getAll("kategorie").map((c) => c.trim().toLowerCase()).filter(Boolean),
-    place: (params.get("ort") || "").trim().toLowerCase(),
+    categories: values(params, "category").map((c) => c.toLowerCase()).filter(Boolean),
+    place: value(params, "place").toLowerCase(),
     start: isDay(start) ? start : "",
-    days: positive(params, "tage"),
-    limit: positive(params, "anzahl") || Infinity,
+    days: positive(params, "days"),
+    limit: positive(params, "limit") || Infinity,
+  };
+}
+
+/**
+ * The look from the URL parameters theme and accent.
+ *
+ * @param {URLSearchParams} params
+ * @returns {{ theme: string, accent: string }} theme is "light" or "dark", accent
+ *   a colour; "" = as on the site.
+ */
+export function parseLook(params) {
+  const accent = value(params, "accent").replace(/^#?/, "#");
+  return {
+    theme: THEMES.get(value(params, "theme")) ?? "",
+    accent: /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(accent) ? accent : ""
   };
 }
 
 /**
  * @param {EmbedOptions} options
- * @param {{ kategorie?: string, ort?: string, ortname?: string }} entry The
- *   data attributes of an entry; kategorie holds the category and its group,
+ * @param {{ category?: string, place?: string, placeName?: string }} entry The
+ *   data attributes of an entry; category holds the category and its group,
  *   separated by "|".
  * @returns {boolean} Whether category and place match.
  */
-export function matches({ categories, place }, { kategorie = "", ort = "", ortname = "" }) {
-  return (!categories.length || kategorie.toLowerCase().split("|").some((c) => categories.includes(c))) &&
-    (!place || ort.toLowerCase() === place || ortname.toLowerCase().includes(place));
+export function matches({ categories, place: wanted }, { category = "", place = "", placeName = "" }) {
+  return (!categories.length || category.toLowerCase().split("|").some((c) => categories.includes(c))) &&
+    (!wanted || place.toLowerCase() === wanted || placeName.toLowerCase().includes(wanted));
 }
 
 /**

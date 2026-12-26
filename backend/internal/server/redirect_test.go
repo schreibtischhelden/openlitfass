@@ -23,7 +23,7 @@ func TestRedirectTargetIsRelativeToTheRequest(t *testing.T) {
 		"/":                     "",
 		"/den":                  "",
 		"/en/termine/a.html":    "",
-		"/kalender/alle.ics":    "",
+		"/feeds/all.ics":        "",
 		"/events/a.html":        "",
 		"/data/termine/a.txt":   "",
 	} {
@@ -51,10 +51,10 @@ func TestServeAnswersTheLanguagesOfTheSite(t *testing.T) {
 
 	t.Run("the prefixed default language is moved, query kept", func(t *testing.T) {
 		// Act
-		r := get(t, h, "/de/embed.html?kategorie=Musik")
+		r := get(t, h, "/de/embed.html?category=Musik")
 
 		// Assert
-		if r.StatusCode != http.StatusMovedPermanently || r.Header.Get("Location") != "../embed.html?kategorie=Musik" {
+		if r.StatusCode != http.StatusMovedPermanently || r.Header.Get("Location") != "../embed.html?category=Musik" {
 			t.Errorf("status %d, Location %q", r.StatusCode, r.Header.Get("Location"))
 		}
 	})

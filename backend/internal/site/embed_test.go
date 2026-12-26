@@ -65,8 +65,8 @@ func TestBuildEmbed(t *testing.T) {
 		`<script type="module" src="js/embed.bundle.js"></script>`,
 		`<main class="embed" data-timezone="Europe/Berlin" data-later="` + testNow.AddDate(0, 0, 90).Format("2006-01-02") + `"`,
 		`Film &lt;am&gt; Hof`,
-		`data-kategorie="Kino|Kultur" data-ort="hof" data-ortname="KINO Hof"`,
-		`data-kategorie="Markt" data-ort="" data-ortname="Platz"`,
+		`data-category="Kino|Kultur" data-place="hof" data-place-name="KINO Hof"`,
+		`data-category="Markt" data-place="" data-place-name="Platz"`,
 		`href="./#film-1" rel="noopener"`,
 		`<symbol id="i0" viewBox="0 0 24 24"><path d="M2 2"/></symbol>`,
 		`<use href="#i0"/>`,
@@ -145,10 +145,10 @@ func TestBuildEmbedCapsEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	page, later := readFile(t, filepath.Join(out, EmbedFile)), readFile(t, filepath.Join(out, embedLaterFile))
-	if n := strings.Count(page, `<li data-kategorie=`); n != maxEmbedEvents+3 {
+	if n := strings.Count(page, `<li data-category=`); n != maxEmbedEvents+3 {
 		t.Errorf("embed.html lists %d events, want the whole day with %d", n, maxEmbedEvents+3)
 	}
-	if n := strings.Count(later, `<li data-kategorie=`); n != 1 || !strings.Contains(later, "#next-day") {
+	if n := strings.Count(later, `<li data-category=`); n != 1 || !strings.Contains(later, "#next-day") {
 		t.Errorf("%s lists %d events, want the one of the next day", embedLaterFile, n)
 	}
 }
@@ -187,19 +187,19 @@ func TestBuildEmbedSubscribeLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := plainNames(readFile(t, filepath.Join(out, EmbedFile)))
-	m := regexp.MustCompile(`<a class="embed-subscribe" id="embedSubscribe" href="([^"]*)" data-kategorien="([^"]*)" data-orte="([^"]*)" data-filtered-label="Diese Termine abonnieren">Alle Termine abonnieren</a>`).FindStringSubmatch(page)
+	m := regexp.MustCompile(`<a class="embed-subscribe" id="embedSubscribe" href="([^"]*)" data-categories="([^"]*)" data-places="([^"]*)" data-filtered-label="Diese Termine abonnieren">Alle Termine abonnieren</a>`).FindStringSubmatch(page)
 	if m == nil {
 		t.Fatalf("embed.html lacks the subscribe link")
 	}
-	if m[1] != FeedsDir+"/alle.ics" || m[3] != FeedsDir+"/ort/" {
-		t.Errorf("subscribe link: href %q, data-orte %q", m[1], m[3])
+	if m[1] != FeedsDir+"/all.ics" || m[3] != FeedsDir+"/place/" {
+		t.Errorf("subscribe link: href %q, data-places %q", m[1], m[3])
 	}
 	var cats map[string]string
 	if err := json.Unmarshal([]byte(html.UnescapeString(m[2])), &cats); err != nil {
-		t.Fatalf("data-kategorien %q: %v", m[2], err)
+		t.Fatalf("data-categories %q: %v", m[2], err)
 	}
-	if cats["kino"] != FeedsDir+"/kategorie/kino.ics" || cats["kultur"] != FeedsDir+"/kategorie/kultur.ics" {
-		t.Errorf("data-kategorien = %v", cats)
+	if cats["kino"] != FeedsDir+"/category/kino.ics" || cats["kultur"] != FeedsDir+"/category/kultur.ics" {
+		t.Errorf("data-categories = %v", cats)
 	}
 	for _, rel := range []string{m[1], cats["kino"], m[3] + "hof.ics"} {
 		if _, err := os.Stat(filepath.Join(out, filepath.FromSlash(rel))); err != nil {

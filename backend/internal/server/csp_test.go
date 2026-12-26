@@ -61,7 +61,7 @@ func TestServeSendsSecurityHeaders(t *testing.T) {
 	}
 	h := s.Handler()
 
-	for _, path := range []string{"/", "/kalender/alle.ics", "/favicon.svg"} {
+	for _, path := range []string{"/", "/feeds/all.ics", "/favicon.svg"} {
 		t.Run(path, func(t *testing.T) {
 			// Act
 			r := get(t, h, path)
@@ -84,7 +84,7 @@ func TestServeSendsSecurityHeaders(t *testing.T) {
 			if got := r.Header.Get("Permissions-Policy"); got != "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" {
 				t.Errorf("Permissions-Policy = %q, want geolocation for the site only", got)
 			}
-			if path == "/kalender/alle.ics" && r.Header.Get("Content-Type") != "text/calendar; charset=utf-8" {
+			if path == "/feeds/all.ics" && r.Header.Get("Content-Type") != "text/calendar; charset=utf-8" {
 				t.Errorf("Content-Type = %q", r.Header.Get("Content-Type"))
 			}
 		})

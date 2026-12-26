@@ -68,7 +68,7 @@ func (e staticEvent) Month() string {
 }
 
 // ICS is the path of the event's calendar file from the site root (feeds.go).
-func (e staticEvent) ICS() string { return FeedsDir + "/termin/" + e.ID + ".ics" }
+func (e staticEvent) ICS() string { return FeedsDir + "/event/" + e.ID + ".ics" }
 
 // OtherOrganiser is the organiser, "" when it is the place: many venues are
 // their own organiser, and the name is already there.

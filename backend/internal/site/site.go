@@ -78,7 +78,7 @@ func skipWebFile(rel string) bool {
 //     without JavaScript (termine/, pre-rendered start page), sitemap.xml
 //     and robots.txt (see static.go), embed.html for iframes on other
 //     websites (see embed.go)
-//  6. calendar feeds and per-event .ics files (kalender/, see feeds.go)
+//  6. calendar feeds and per-event .ics files (feeds/, see feeds.go)
 //  7. the error page (404.html, see errorpage.go)
 //  8. the pages of every further interface language below <language>/ and the
 //     redirects to the addresses in use (see addresses.go)

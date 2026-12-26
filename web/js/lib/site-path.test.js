@@ -14,7 +14,7 @@ test("every path of the site is below the root, others keep theirs", () => {
   // Arrange
   const site = {
     name: "Kiez", privacyUrl: "datenschutz.html", submitUrl: "mailto:a@musterstadt.test",
-    feeds: { all: "kalender/alle.ics", events: "kalender/termin/", categories: { Musik: "kalender/kategorie/musik.ics" } },
+    feeds: { all: "feeds/all.ics", events: "feeds/event/", categories: { Musik: "feeds/category/musik.ics" } },
   };
 
   // Act
@@ -24,8 +24,8 @@ test("every path of the site is below the root, others keep theirs", () => {
   assert.equal(seen.privacyUrl, "../datenschutz.html");
   assert.equal(seen.submitUrl, "mailto:a@musterstadt.test");
   assert.deepEqual(seen.feeds, {
-    all: "../kalender/alle.ics", events: "../kalender/termin/", places: undefined,
-    categories: { Musik: "../kalender/kategorie/musik.ics" },
+    all: "../feeds/all.ics", events: "../feeds/event/", places: undefined,
+    categories: { Musik: "../feeds/category/musik.ics" },
   });
 });
 

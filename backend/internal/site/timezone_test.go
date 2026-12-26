@@ -54,18 +54,18 @@ func TestBuildUsesInstanceTimezoneAroundMidnight(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			feed := readFile(t, filepath.Join(out, "kalender", "alle.ics"))
+			feed := readFile(t, filepath.Join(out, "feeds", "all.ics"))
 			for _, want := range []string{"X-WR-TIMEZONE:America/New_York", "BEGIN:VTIMEZONE", "TZID:America/New_York",
 				"DTSTART;TZID=America/New_York:20261222T090000"} {
 				if !strings.Contains(feed, want) {
-					t.Errorf("alle.ics lacks %q:\n%s", want, feed)
+					t.Errorf("all.ics lacks %q:\n%s", want, feed)
 				}
 			}
 			if strings.Contains(feed, "Europe/Berlin") {
-				t.Errorf("alle.ics uses Berlin:\n%s", feed)
+				t.Errorf("all.ics uses Berlin:\n%s", feed)
 			}
 			if got := strings.Contains(feed, "UID:spaet-1@"); got != tt.lateKept {
-				t.Errorf("alle.ics has the event of 21 December = %v, want %v", got, tt.lateKept)
+				t.Errorf("all.ics has the event of 21 December = %v, want %v", got, tt.lateKept)
 			}
 			if got := strings.Contains(readFile(t, filepath.Join(out, StaticDir, "index.html")), "Spätfilm"); got != tt.lateKept {
 				t.Errorf("events/ lists the event of 21 December = %v, want %v", got, tt.lateKept)
