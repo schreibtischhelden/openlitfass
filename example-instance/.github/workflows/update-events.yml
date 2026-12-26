@@ -100,8 +100,10 @@ jobs:
           fi
 
       # The tmpfs mount hides .git: the container gets the instance files only.
+      # No update check here: Dependabot proposes new images, and the anonymous
+      # GitHub API limit is often used up on shared runners.
       - name: Fetch events
-        run: docker run --rm -v "$PWD:/instance" --mount type=tmpfs,dst=/instance/.git -w /instance --user "$(id -u):$(id -g)" openlitfass fetch .
+        run: docker run --rm -v "$PWD:/instance" --mount type=tmpfs,dst=/instance/.git -w /instance --user "$(id -u):$(id -g)" -e OL_UPDATE_CHECK=false openlitfass fetch .
 
       - name: Build site
         run: docker run --rm -v "$PWD:/instance" --mount type=tmpfs,dst=/instance/.git -w /instance --user "$(id -u):$(id -g)" openlitfass build-site -out public .
