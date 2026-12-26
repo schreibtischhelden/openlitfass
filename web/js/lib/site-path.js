@@ -5,6 +5,17 @@
    (<html data-feeds="en/">). */
 
 /**
+ * @param {SiteConfig} site data/site.json
+ * @param {string} tag The language of the page.
+ * @returns {SiteConfig} With the title and description of that language.
+ */
+export function siteInLanguage(site, tag) {
+  const texts = site.translations?.[tag.split("-")[0].toLowerCase()];
+  if (!texts) return site;
+  return { ...site, title: texts.title || site.title, description: texts.description || site.description };
+}
+
+/**
  * @param {string | undefined} path From the configuration or the build.
  * @param {string} root "../../", "" at the root.
  * @returns {string | undefined} Relative paths below root, anything else as it is.

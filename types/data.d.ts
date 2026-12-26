@@ -172,6 +172,7 @@ interface SiteConfig {
   name?: string;
   title?: string;
   description?: string;
+  translations?: Record<string, { title?: string, description?: string }>;
   about?: string;
   baseUrl?: string;
   timezone?: string;

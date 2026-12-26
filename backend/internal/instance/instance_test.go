@@ -70,3 +70,29 @@ func TestLoadRefusesUnknownField(t *testing.T) {
 		t.Errorf("err = %v, want an unknown field error naming the file and the field", err)
 	}
 }
+
+func TestConfigInTakesTheTextsOfTheLanguage(t *testing.T) {
+	// Arrange
+	c := Config{Title: "Kiez", Description: "Events", Texts: map[string]Translation{"de": {Description: "Termine"}}}
+
+	// Act
+	german := c.In("de-AT")
+
+	// Assert
+	if german.Title != "Kiez" || german.Description != "Termine" || c.In("en").Description != "Events" {
+		t.Errorf("de-AT: %q, %q", german.Title, german.Description)
+	}
+}
+
+func TestCheckTranslationsWantsPrimarySubtags(t *testing.T) {
+	// Arrange
+	c := Config{Texts: map[string]Translation{"en-GB": {Title: "Kiez"}}}
+
+	// Act
+	err := c.checkTranslations()
+
+	// Assert
+	if err == nil {
+		t.Error("en-GB accepted")
+	}
+}

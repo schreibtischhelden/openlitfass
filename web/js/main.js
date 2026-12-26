@@ -15,7 +15,7 @@ import { data, olderCopies } from "./data.js";
 import { bindFilters, openSearchFromAddress, refreshSavedView, refreshShownList } from "./filters.js";
 import { t } from "./i18n.js";
 import { relativeTime } from "./lib/format.js";
-import { siteUnderRoot } from "./lib/site-path.js";
+import { siteInLanguage, siteUnderRoot } from "./lib/site-path.js";
 import { translate } from "./lib/translations.js";
 import { bindPaging } from "./paging.js";
 import { bindRoute } from "./router.js";
@@ -97,7 +97,7 @@ async function loadData() {
   // leads to a message.
   state.placesFailed = places.status === "rejected" && places.reason.cause !== 404;
   if (!state.placesFailed) setPlaces(places.status === "fulfilled" ? places.value : {}, translations);
-  if (site.status === "fulfilled") state.site = siteUnderRoot(site.value || {}, root(), document.documentElement.dataset.feeds);
+  if (site.status === "fulfilled") state.site = siteUnderRoot(siteInLanguage(site.value || {}, document.documentElement.lang), root(), document.documentElement.dataset.feeds);
   if (sources.status === "fulfilled") state.sources = new Map((sources.value.sources || []).map((/** @type {SourceInfo} */ s) => [s.name, s]));
   if (categories.status === "fulfilled") setCategories(categories.value.categories || []);
   else console.warn("categories.json is missing, the category menu stays empty", categories.reason);
