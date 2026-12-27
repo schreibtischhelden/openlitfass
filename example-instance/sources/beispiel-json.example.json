@@ -4,7 +4,6 @@
   "type": "json",
   "url": "https://api.musterstadt.example/api/events",
   "itemsPath": "data.items",
-  "daysAhead": 60,
   "mapping": {
     "sourceId": { "path": "id" },
     "title": { "path": "name" },

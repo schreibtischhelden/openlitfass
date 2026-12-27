@@ -35,6 +35,7 @@ const (
 	EnvUserAgentContact        = "OL_USER_AGENT_CONTACT"         // fetch: contact in the User-Agent; instance.json userAgentContact
 	EnvAllowPrivate            = "OL_ALLOW_PRIVATE_ADDRESSES"    // fetch: sources may reach loopback/private addresses; instance.json allowPrivateAddresses
 	EnvMaxEvents               = "OL_MAX_EVENTS_PER_SOURCE"      // fetch: events one source may contribute to a run; instance.json maxEventsPerSource
+	EnvDaysAhead               = "OL_DAYS_AHEAD"                 // fetch: days ahead for sources without "daysAhead"; instance.json daysAhead
 	EnvMaxConnections          = "OL_MAX_CONNECTIONS"            // serve: open connections of the site's listener; instance.json maxConnections
 	EnvMaxConnectionsPerClient = "OL_MAX_CONNECTIONS_PER_CLIENT" // serve: connections of one public address while crowded, 0 = no limit; instance.json maxConnectionsPerClient
 	EnvUpdateCheck             = "OL_UPDATE_CHECK"               // serve, fetch: daily update check (log only), default true
@@ -87,17 +88,20 @@ type Setting[T comparable] struct {
 // default. The environment wins over instance.json so one Compose file can
 // align several instances.
 type Settings struct {
-	StaticPages             Setting[bool]
-	Sitemap                 Setting[bool]
-	Embed                   Setting[bool]
-	Bundle                  Setting[bool]
-	FetchInterval           Setting[time.Duration]
-	FetchTimeout            Setting[time.Duration]
-	HTTPCache               Setting[bool]
-	HTTPCacheMaxMB          Setting[int]
-	UserAgentContact        Setting[string]
-	AllowPrivate            Setting[bool]
-	MaxEvents               Setting[int]
+	StaticPages      Setting[bool]
+	Sitemap          Setting[bool]
+	Embed            Setting[bool]
+	Bundle           Setting[bool]
+	FetchInterval    Setting[time.Duration]
+	FetchTimeout     Setting[time.Duration]
+	HTTPCache        Setting[bool]
+	HTTPCacheMaxMB   Setting[int]
+	UserAgentContact Setting[string]
+	AllowPrivate     Setting[bool]
+	MaxEvents        Setting[int]
+	// DaysAhead is the window of the sources without one of their own, 0
+	// for no limit.
+	DaysAhead               Setting[int]
 	MaxConnections          Setting[int]
 	MaxConnectionsPerClient Setting[int]
 	PublicHealthz           Setting[bool]
@@ -157,6 +161,8 @@ type Flags struct {
 	ContentLanguage *string
 	// MapTiles is -map-tiles.
 	MapTiles *string
+	// DaysAhead is -days-ahead.
+	DaysAhead *int
 	// Addresses are the listen addresses of serve; unlike the fields above
 	// they are passed in with their defaults and variables applied.
 	Addresses []Address
@@ -176,6 +182,9 @@ type Fetch struct {
 	// MaxEventsPerSource is the number of events one source may contribute
 	// (sources.Run.MaxEvents); 0 selects the default.
 	MaxEventsPerSource int
+	// DaysAhead is the window of the sources without one of their own
+	// (sources.Run.DaysAhead); 0 is no limit.
+	DaysAhead int
 	// Languages are the interface languages of the site, whose translations
 	// are fetched (sources.Run.Languages).
 	Languages []string
@@ -190,7 +199,7 @@ func (s Settings) SiteOptions() SiteOptions {
 
 // Fetch returns the settings of a fetch run.
 func (s Settings) Fetch() Fetch {
-	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value, Languages: s.siteLanguages(), ContentLanguage: s.ContentLanguage.Value}
+	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value, DaysAhead: s.DaysAhead.Value, Languages: s.siteLanguages(), ContentLanguage: s.ContentLanguage.Value}
 }
 
 // Disabled are the monitoring endpoints that are switched off.
@@ -201,7 +210,7 @@ func (s Settings) Disabled() Endpoints {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), bundle %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), content language %s (%s), map tiles %q (%s), %s",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), bundle %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), days ahead %d (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), content language %s (%s), map tiles %q (%s), %s",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.Embed.Value, s.Embed.Source,
@@ -213,6 +222,7 @@ func (s Settings) String() string {
 		s.UserAgentContact.Value, s.UserAgentContact.Source,
 		s.AllowPrivate.Value, s.AllowPrivate.Source,
 		s.MaxEvents.Value, s.MaxEvents.Source,
+		s.DaysAhead.Value, s.DaysAhead.Source,
 		s.MaxConnections.Value, s.MaxConnections.Source,
 		s.MaxConnectionsPerClient.Value, s.MaxConnectionsPerClient.Source,
 		s.PublicHealthz.Value, s.PublicHealthz.Source,
@@ -236,13 +246,16 @@ func Resolve(c instance.Config, f Flags) (Settings, error) {
 	if f.FetchInterval != nil {
 		r.checkFlag("-interval", *f.FetchInterval, 0, maxDurationSetting)
 	}
+	if f.DaysAhead != nil && (*f.DaysAhead < 1 || *f.DaysAhead > maxDaysAhead) {
+		r.fail("-days-ahead", *f.DaysAhead, errors.New(wantInt(1, maxDaysAhead)))
+	}
 	checkAddresses(&r, f.Addresses)
 	file := readFileValues(&r, c)
 	var s Settings
 	resolveSite(&r, c, f, file, &s)
 	resolveLanguages(&r, c, f, &s)
 	resolveMapTiles(&r, c, f, &s)
-	resolveFetch(&r, c, file, &s)
+	resolveFetch(&r, c, f, file, &s)
 	resolveMonitoring(&r, c, file, &s)
 	s.serveSettings = resolveServe(&r, c, f)
 	s.LogFormat, s.LogLevel = resolveLog(&r, c, f)
@@ -266,6 +279,7 @@ type fileValues struct {
 	timeout        *time.Duration
 	contact        *string
 	maxEvents      *int
+	daysAhead      *int
 	httpCacheMaxMB *int
 	maxConnections *int
 	maxPerClient   *int
@@ -283,6 +297,7 @@ func readFileValues(r *resolver, c instance.Config) fileValues {
 		v.contact = &s
 	}
 	v.maxEvents = optionalIntFile(r, c.MaxEventsPerSource, "maxEventsPerSource", 1, maxEventsPerSourceCap)
+	v.daysAhead = optionalIntFile(r, c.DaysAhead, "daysAhead", 1, maxDaysAhead)
 	v.httpCacheMaxMB = optionalIntFile(r, c.HTTPCacheMaxMB, "httpCacheMaxMB", 1, maxHTTPCacheMaxMB)
 	v.maxConnections = optionalIntFile(r, c.MaxConnections, "maxConnections", 1, maxConnectionsCap)
 	v.maxPerClient = intFile(r, c.MaxConnectionsPerClient, "maxConnectionsPerClient", 0, maxConnectionsCap)
@@ -326,7 +341,13 @@ func resolveSite(r *resolver, c instance.Config, f Flags, file fileValues, s *Se
 }
 
 // resolveFetch resolves the settings of a fetch run into s.
-func resolveFetch(r *resolver, c instance.Config, file fileValues, s *Settings) {
+func resolveFetch(r *resolver, c instance.Config, f Flags, file fileValues, s *Settings) {
+	s.DaysAhead = resolve(r, layers[int]{
+		flagName: "days-ahead", flag: f.DaysAhead,
+		env: EnvDaysAhead, parse: intParser(1, maxDaysAhead),
+		key: "daysAhead", file: file.daysAhead,
+		def: Setting[int]{Source: "default"},
+	})
 	s.FetchTimeout = resolve(r, layers[time.Duration]{
 		env: EnvFetchTimeout, parse: durationParser(time.Second, maxDurationSetting),
 		key: "fetchTimeoutMinutes", file: file.timeout,

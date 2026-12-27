@@ -117,7 +117,8 @@ type Source struct {
 	// settings; that part isn't configurable.
 
 	// DaysAhead, if set, drops events further out than today+N days
-	// (instance timezone). Unset/0 = no window filter (rss/json keep whatever
+	// (instance timezone). Unset/0 takes the instance's "daysAhead" (see
+	// sources.Run.DaysAhead); without one = no window filter (rss/json keep whatever
 	// the feed/API returns). "wcs" sources additionally use this to build
 	// an efficient request window (defaulting to 30 there if unset) rather
 	// than fetching everything and filtering client-side.

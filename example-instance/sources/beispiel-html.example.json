@@ -29,6 +29,5 @@
   "categoryRules": [
     { "field": "title", "regex": "(?i)(floh|wochen|bauern)markt\\b", "category": "Markt" },
     { "field": "title", "regex": "(?i)\\b(lauf|yoga|turnier)\\b", "category": "Sport" }
-  ],
-  "daysAhead": 60
+  ]
 }

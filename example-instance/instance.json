@@ -23,5 +23,6 @@
   "sitemap": false,
   "embed": false,
   "showVersion": false,
-  "fuzzyMerge": false
+  "fuzzyMerge": false,
+  "daysAhead": 180
 }

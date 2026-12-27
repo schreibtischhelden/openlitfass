@@ -144,6 +144,11 @@ type Config struct {
 	// Defaults to DefaultMaxEventsPerSource;
 	// OL_MAX_EVENTS_PER_SOURCE overrides it.
 	MaxEventsPerSource int `json:"maxEventsPerSource,omitempty"`
+	// DaysAhead is how many days ahead of today events are kept, for every
+	// source that sets no "daysAhead" of its own. Unset means no limit
+	// (wcs and the recurring events of iCal keep their own fallbacks);
+	// -days-ahead and OL_DAYS_AHEAD override it.
+	DaysAhead int `json:"daysAhead,omitempty"`
 	// MaxConnections is the number of connections serve holds open at a
 	// time on the site's port. Further visitors wait until one is free;
 	// idle connections are closed to make room. Defaults to 256, which

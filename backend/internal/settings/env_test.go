@@ -23,7 +23,7 @@ func conflictLog(s Settings) string {
 // into a test.
 func clearSettingsEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvHTTPCacheMaxMB, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvMaxConnections, EnvMaxConnectionsPerClient, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus, EnvUpdateCheck, EnvHeaderTimeout, EnvBodyTimeout, EnvIdleTimeout, EnvStallTimeout, EnvCrowdedStallTimeout, EnvMinRateGrace, EnvMinRate, EnvMaxHeaderBytes, EnvLogClientIP, EnvShutdownDelay, EnvLogFormat, EnvLogLevel, EnvLanguage, EnvLanguages, EnvContentLanguage} {
+	for _, key := range []string{EnvStaticPages, EnvSitemap, EnvEmbed, EnvFetchInterval, EnvFetchTimeout, EnvHTTPCache, EnvHTTPCacheMaxMB, EnvUserAgentContact, EnvAllowPrivate, EnvMaxEvents, EnvDaysAhead, EnvMaxConnections, EnvMaxConnectionsPerClient, EnvPublicHealthz, EnvMetrics, EnvDetailedStatus, EnvUpdateCheck, EnvHeaderTimeout, EnvBodyTimeout, EnvIdleTimeout, EnvStallTimeout, EnvCrowdedStallTimeout, EnvMinRateGrace, EnvMinRate, EnvMaxHeaderBytes, EnvLogClientIP, EnvShutdownDelay, EnvLogFormat, EnvLogLevel, EnvLanguage, EnvLanguages, EnvContentLanguage} {
 		t.Setenv(key, "")
 	}
 }
@@ -334,6 +334,40 @@ func TestResolveMaxEventsPerSource(t *testing.T) {
 			// Assert
 			if got != tt.want {
 				t.Errorf("MaxEventsPerSource = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestResolveDaysAhead(t *testing.T) {
+	tests := []struct {
+		name       string
+		flag       *int
+		env        string
+		file       int
+		want       int
+		wantSource string
+	}{
+		{"default is no limit", nil, "", 0, 0, "default"},
+		{"instance.json", nil, "", 180, 180, "instance.json daysAhead"},
+		{"environment overrides instance.json", nil, "90", 180, 90, EnvDaysAhead},
+		{"flag overrides the environment", ptr(30), "90", 180, 30, "-days-ahead"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			clearSettingsEnv(t)
+			t.Setenv(EnvDaysAhead, tt.env)
+
+			// Act
+			got := mustResolve(t, instance.Config{DaysAhead: tt.file}, Flags{DaysAhead: tt.flag})
+
+			// Assert
+			if got.DaysAhead != (Setting[int]{Value: tt.want, Source: tt.wantSource}) || got.Fetch().DaysAhead != tt.want {
+				t.Errorf("DaysAhead = %+v, want %d from %s", got.DaysAhead, tt.want, tt.wantSource)
+			}
+			if differs := tt.env != "" && tt.file != 0; differs != (len(got.Conflicts) == 1) {
+				t.Errorf("conflicts = %v, want one: %t", got.Conflicts, differs)
 			}
 		})
 	}

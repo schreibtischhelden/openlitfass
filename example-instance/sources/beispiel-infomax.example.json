@@ -6,7 +6,6 @@
     "permalink": "stadt-musterstadt-de",
     "widgetToken": "ABCdef123gh."
   },
-  "daysAhead": 14,
   "categoryFilter": {
     "deny": ["Ausstellung"],
     "allow": ["Führungen & Touren"],
