@@ -107,14 +107,18 @@ async function loadData() {
 }
 
 function bindList() {
+  // An event opened from here: "back" may use the history.
+  const noteOpened = (/** @type {Element} */ target) => {
+    if (!target.closest(".event-card, .long-strip__item")) return;
+    state.cameFromList = true;
+    state.openedFromStrip = Boolean(target.closest(".long-strip__item"));
+  };
+  el.longStrip.addEventListener("click", (e) => noteOpened(/** @type {Element} */ (e.target)));
   el.groups.addEventListener("click", (e) => {
     const target = /** @type {Element} */ (e.target);
     const star = /** @type {HTMLElement | null} */ (target.closest("[data-star]"));
     if (star) toggleStar(star);
-    else if (target.closest(".event-card, .long-strip__item")) {
-      state.cameFromList = true;
-      state.openedFromStrip = Boolean(target.closest(".long-strip__item"));
-    }
+    else noteOpened(target);
   });
   // "Events" in the navigation starts over with today and the current
   // time, also when the list is already open.

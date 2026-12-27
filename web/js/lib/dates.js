@@ -125,29 +125,24 @@ export function timeState(ev, now) {
 }
 
 /**
- * The strip of running events: the list of today opens at the first event that
- * starts from now on, and what began before and ends later than the next one to
- * start (#42) would be above the screen although it still runs. Cancelled
- * events do not run.
+ * Long events (#42): running now and ending later than the next event that
+ * starts after them. The list opens at what starts next, so they would be
+ * above the screen although they still run; the strip under the date bar holds
+ * them. Cancelled events do not run.
  *
- * @param {CalendarEvent[]} events Events of today, in the order of the list.
+ * @param {CalendarEvent[]} events Events of today.
  * @param {Date} now
- * @returns {{ at: number, events: CalendarEvent[] }} at is the place of the
- *   strip: the index of the event it stands above, events.length when none
- *   starts any more. events are those above it, empty when there is no strip.
+ * @returns {CalendarEvent[]}
  */
-export function runningStrip(events, now) {
+export function longRunning(events, now) {
   const startOf = (/** @type {CalendarEvent} */ ev) => minutes(ev.startTime) ?? -1;
-  const current = minutesOfDay(now);
-  const next = events.findIndex((ev) => startOf(ev) >= current);
-  const at = next < 0 ? events.length : next;
   const held = events.filter((ev) => !ev.cancelled);
-  const outlastsNext = (/** @type {CalendarEvent} */ ev) => {
-    const later = held.filter((n) => startOf(n) > startOf(ev))
+  return held.filter((ev) => {
+    if (timeState(ev, now) !== "running") return false;
+    const next = held.filter((n) => startOf(n) > startOf(ev))
       .reduce((a, n) => (!a || startOf(n) < startOf(a) ? n : a), /** @type {CalendarEvent | null} */ (null));
-    return later !== null && endMinutes(ev) > endMinutes(later);
-  };
-  return { at, events: events.slice(0, at).filter((ev) => !ev.cancelled && timeState(ev, now) === "running" && outlastsNext(ev)) };
+    return next !== null && endMinutes(ev) > endMinutes(next);
+  });
 }
 
 /**

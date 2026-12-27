@@ -2,7 +2,7 @@
    The buttons in the result line and in the message without events are bound
    in filters.js. */
 import { t } from "../i18n.js";
-import { iso, runningStrip } from "../lib/dates.js";
+import { iso, longRunning } from "../lib/dates.js";
 import { dayHeading, longDate, rangeText } from "../lib/format.js";
 import { html, joinHtml, setHtml } from "../lib/html.js";
 import { daysOf, isWeek, MAX_COLUMNS } from "../lib/week.js";
@@ -10,7 +10,7 @@ import { currentRange, el, instanceNow, shownEvents, state, todayISO } from "../
 import { cardHtml, stripHtml, updateCardStatus } from "../ui/cards.js";
 import { foldSidebar, showCount } from "../ui/filter-sheet.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
-import { coveredHeight, hasColumns, updateColumns } from "../ui/layout.js";
+import { coveredHeight, hasColumns, measureSticky, updateColumns } from "../ui/layout.js";
 import { inContent } from "../ui/markup.js";
 import { messageHtml } from "../ui/message.js";
 import { emptyListMessage } from "./empty-list.js";
@@ -67,22 +67,23 @@ function columnDays() {
   return daysOf(from, to);
 }
 
-/**
- * @param {CalendarEvent[]} events Events of today.
- * @param {Date} now
- * @returns {{ at: number, html: import("../lib/html.js").Html | null }} html
- *   is null without a strip: sorted by distance the list is not in the order of
- *   time, and it opens at the top, as a week does, with every card in sight.
- */
-function stripOf(events, now) {
+// The strip of running events, between the date bar and the list. Sorted by
+// distance the list is not in the order of time and opens at the top, as a week
+// does, with every card in sight: neither has one.
+/** @param {Date} now */
+function drawStrip(now) {
   const opensAtTop = (state.near.sort && state.near.origin) || isWeek(drawn.columns);
-  const { at, events: running } = runningStrip(events, now);
-  return { at, html: running.length && !opensAtTop ? stripHtml(running) : null };
+  const running = opensAtTop ? [] : longRunning(drawn.events, now);
+  const markup = running.length ? String(stripHtml(running)) : "";
+  if (markup === drawn.strip) return;
+  drawn.strip = markup;
+  const key = focusKey(el.longStrip);
+  if (running.length) setHtml(el.longStrip, stripHtml(running));
+  else el.longStrip.textContent = "";
+  el.longStrip.hidden = !running.length;
+  measureSticky();
+  if (key) restoreFocus(el.longStrip, key);
 }
-
-// The list compares it to see whether the strip has changed.
-/** @param {{ at: number, html: unknown }} strip */
-const stripKey = (strip) => (strip.html ? `${strip.at} ${strip.html}` : "");
 
 /**
  * @param {string} day
@@ -91,10 +92,7 @@ const stripKey = (strip) => (strip.html ? `${strip.at} ${strip.html}` : "");
  */
 function dayHtml(day, events, now) {
   const today = iso(now);
-  const cards = events.map((ev) => cardHtml(ev, now, today));
-  const strip = day === today ? stripOf(events, now) : null;
-  if (strip?.html) cards.splice(strip.at, 0, html`<li class="long-strip-item">${strip.html}</li>`);
-  const list = events.length ? html`<ul class="event-list">${cards}</ul>`
+  const list = events.length ? html`<ul class="event-list">${events.map((ev) => cardHtml(ev, now, today))}</ul>`
     : html`<p class="day-empty">${t("list.emptyDay")}</p>`;
   return html`<section class="day-group"${day === today ? " data-today" : ""} aria-label="${longDate(day)}">
     <h2 class="day-heading" data-day="${day}">${dayHeading(day, now)}</h2>
@@ -175,7 +173,6 @@ export function renderList() {
   drawn.today = iso(now);
   drawn.events = ofDay(drawn.today);
   drawn.columns = columns.length;
-  drawn.strip = stripKey(stripOf(drawn.events, now));
   const message = events.length ? null : emptyListMessage();
   renderHeading(events.length);
   renderResultCount(events, noCoords, message);
@@ -183,6 +180,7 @@ export function renderList() {
   foldSidebar(isWeek(columns.length));
   setHtml(el.groups, html`${days.map((day) => dayHtml(day, ofDay(day), now))}`);
   updateColumns(columns.length);
+  drawStrip(now);
   renderMessage(message);
 }
 
@@ -219,29 +217,7 @@ export function refreshList() {
   const group = el.groups.querySelector("[data-today]");
   if (!group) return;
   /** @type {NodeListOf<HTMLElement>} */ (group.querySelectorAll(".event-card")).forEach((card, i) => { updateCardStatus(card, drawn.events[i], now); });
-  updateStrip(group, now);
-}
-
-// Takes the strip to where the list would open now, with what runs now.
-/**
- * @param {Element} group Day of today.
- * @param {Date} now
- */
-function updateStrip(group, now) {
-  const strip = stripOf(drawn.events, now);
-  const key = stripKey(strip);
-  if (key === drawn.strip) return;
-  drawn.strip = key;
-  const list = group.querySelector(".event-list");
-  if (!list) return;
-  keepFocus(() => {
-    list.querySelector(".long-strip-item")?.remove();
-    if (!strip.html) return;
-    const item = document.createElement("li");
-    item.className = "long-strip-item";
-    setHtml(item, strip.html);
-    list.insertBefore(item, list.querySelectorAll(".event-item")[strip.at] ?? null);
-  });
+  drawStrip(now);
 }
 
 /** Draws the list again after a change from outside; the focused control keeps the focus. */

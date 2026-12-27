@@ -50,9 +50,9 @@ export function measureSticky() {
 /**
  * Scrolls to the first event that starts now or later. What has started today
  * (running and all-day events, too) is above it; when nothing starts any more
- * today, it is the first event of a later day. The strip of running events
- * stands at that place (runningStrip), so it is in view. A week starts at the
- * top: its days begin next to each other.
+ * today, it is the first event of a later day. The strip of running events is
+ * part of the toolbar, so the target stands below it. A week starts at the top:
+ * its days begin next to each other.
  */
 export function scrollToNow() {
   if (isWeek(shownDays)) { scrollToTop(); return; }
@@ -61,12 +61,10 @@ export function scrollToNow() {
   const target = cards.find((card) => !("start" in card.dataset) || Number(card.dataset.start) >= current);
   // Sorted by distance the cards are not in the order of time.
   const isByDistance = state.near.sort && state.near.origin;
-  // Without a later event the strip may still stand at the end of today.
-  const strip = /** @type {HTMLElement | null} */ (el.groups.querySelector(".long-strip-item"));
-  if (isByDistance || (!strip && (!target || target === cards[0]))) { scrollToTop(); return; }
+  if (isByDistance || !target || target === cards[0]) { scrollToTop(); return; }
   measureSticky();
-  const item = strip ?? /** @type {HTMLElement} */ (target?.closest("li"));
-  const group = /** @type {HTMLElement} */ (item.closest(".day-group"));
+  const item = /** @type {HTMLElement} */ (target.closest("li"));
+  const group = /** @type {HTMLElement} */ (target.closest(".day-group"));
   const isFirst = group.querySelector("li") === item;
   const heading = isFirst ? 0 : stuckHeight(/** @type {HTMLElement} */ (group.querySelector(".day-heading")));
   const top = (isFirst ? group : item).getBoundingClientRect().top + window.scrollY - coveredHeight() - heading - 8;

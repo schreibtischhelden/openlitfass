@@ -154,25 +154,50 @@ test('the list opens at the current time, running events above it are marked', a
   await expect(navigation(page)).toBeInViewport();
 });
 
-test('the events still running stand where the list opens and scroll away with it', async ({ page }) => {
-  await serveLongDay(page, (events) => { events[0].endTime = '20:00'; });
-  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`)); // 13:10 or 14:10 in Berlin
-  await open(page, 375, 700);
-  const strip = page.getByRole('list', { name: t('list.longRunning') });
-  await expect(strip).toBeInViewport({ ratio: 1 });
-  await expect(strip.getByRole('link')).toHaveText(/Termin 0$/);
-  // Right below it the first event from now on.
-  const below = await page.locator('.long-strip-item + .event-item .event-card').getAttribute('data-start');
-  expect(Number(below)).toBeGreaterThanOrEqual(13 * 60 + 10);
-  expect(await position(page, '.long-strip-item')).not.toBe('sticky');
+const strip = (page) => page.getByRole('list', { name: t('list.longRunning') });
 
-  await strip.getByRole('link').click();
+// The first card below what stays at the top: what starts next.
+const firstBelow = (page) => page.locator('.event-card').evaluateAll((all) => {
+  const covered = document.querySelector('.day-heading').getBoundingClientRect().bottom;
+  return Number(all.find((card) => card.getBoundingClientRect().top >= covered).dataset.start);
+});
+
+for (const [name, long] of [['one', 1], ['six', 6]]) {
+  test(`with ${name} still running the list opens below the strip under the date bar`, async ({ page }) => {
+    await serveLongDay(page, (events) => { events.slice(0, long).forEach((event, i) => { event.endTime = `${20 - i}:00`; }); });
+    await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`)); // 13:10 or 14:10 in Berlin
+    await open(page, 375, 700);
+    await expect(strip(page)).toBeInViewport();
+    await expect(strip(page).getByRole('link')).toHaveCount(long);
+    const next = await firstBelow(page);
+    expect(next).toBeGreaterThanOrEqual(13 * 60 + 10);
+    expect(next).toBeLessThan(15 * 60);
+    // Not an entry of the list, so no event stands twice in it.
+    await expect(page.locator('#eventGroups').getByRole('list', { name: t('list.longRunning') })).toHaveCount(0);
+    await expect(page.locator('.event-card')).toHaveCount(28);
+  });
+}
+
+test('the strip stays with the date bar, also when that is one line', async ({ page }) => {
+  await serveLongDay(page, (events) => { events[0].endTime = '20:00'; });
+  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
+  await open(page, 375, 700);
+  await page.evaluate(() => window.scrollBy(0, 600));
+  await expect(page.locator('.date-line')).toBeVisible();
+  await expect(strip(page)).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('.day-heading').getBoundingClientRect().top
+    - document.querySelector('.toolbar').getBoundingClientRect().bottom))).toBeGreaterThanOrEqual(0);
+
+  await strip(page).getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Termin 0' })).toBeVisible();
   await page.goBack();
-  await expect(strip.getByRole('link')).toBeFocused();
+  await expect(strip(page).getByRole('link')).toBeFocused();
+});
 
-  await page.evaluate(() => window.scrollBy(0, 800));
-  await expect(strip).not.toBeInViewport();
+test('a list without running events that outlast the next one has no strip', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
+  await open(page, 375, 700);
+  await expect(strip(page)).toHaveCount(0);
 });
 
 test('a focused card is not hidden below the date bar', async ({ page }) => {

@@ -61,6 +61,7 @@ interface AppElements {
   toolbar: HTMLElement;
   filterPanel: HTMLElement;
   filterSidebar: HTMLElement;
+  longStrip: HTMLElement;
   activeFilters: HTMLElement;
   categoryMenu: HTMLElement;
   quickFilters: HTMLElement;
