@@ -278,3 +278,19 @@ test('one day has no heading in sight: the date bar says which day it is', async
   await page.goto(at('weekend'));
   await expect(page.locator('#eventGroups .day-heading.sr-only')).toHaveCount(0);
 });
+
+test('stepping to another day keeps the date bar one line', async ({ page }) => {
+  await open(page, 375, 700);
+  await page.evaluate(() => window.scrollTo(0, 600));
+  const line = page.locator('.date-line');
+  await expect(line).toBeVisible();
+  await page.getByRole('button', { name: t('period.later') }).click();
+  await expect(line).toContainText(t('date.tomorrow'));
+  await expect(page.locator('.event-card')).toHaveCount(1);
+  await expect(line).toBeVisible();
+  // No gap between the bar and the list.
+  await expect.poll(() => page.evaluate(() => document.querySelector('.event-card').getBoundingClientRect().top
+    - document.querySelector('.toolbar').getBoundingClientRect().bottom)).toBeLessThan(80);
+  await page.getByRole('button', { name: t('period.earlier') }).click();
+  await expect(line).toContainText(t('date.today'));
+});

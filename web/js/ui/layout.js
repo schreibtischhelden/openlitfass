@@ -47,6 +47,13 @@ export function measureSticky() {
   root.setProperty("--tb", `${stuckHeight(el.toolbar)}px`);
 }
 
+// A date bar that is one line (ui/date-bar.js) stays so through a scroll of the
+// app, a step to another day among them: above this position it would be full.
+function lineTop() {
+  if (el.toolbar.hidden || !el.toolbar.classList.contains("is-collapsed")) return 0;
+  return el.header.offsetTop + el.header.offsetHeight + Number.parseFloat(el.toolbar.style.marginBottom);
+}
+
 /**
  * Scrolls to the first event that starts now or later. What has started today
  * (running and all-day events, too) is above it; when nothing starts any more
@@ -68,12 +75,12 @@ export function scrollToNow() {
   const isFirst = group.querySelector("li") === item;
   const heading = isFirst ? 0 : stuckHeight(/** @type {HTMLElement} */ (group.querySelector(".day-heading")));
   const top = (isFirst ? group : item).getBoundingClientRect().top + window.scrollY - coveredHeight() - heading - 8;
-  window.scrollTo({ top: Math.max(0, top) });
+  window.scrollTo({ top: Math.max(lineTop(), top) });
   settleNavigation();
 }
 
 /** Scrolls to the top of the page. */
 export function scrollToTop() {
-  window.scrollTo({ top: 0 });
+  window.scrollTo({ top: lineTop() });
   settleNavigation();
 }

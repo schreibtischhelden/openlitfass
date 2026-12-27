@@ -194,6 +194,8 @@
   line-height: var(--leading-tight);
   cursor: pointer;
 }
+/* Also a short list scrolls far enough for the bar to stay one line. */
+.toolbar.is-collapsed ~ .frame { min-height: 100dvh; }
 @container toolbar (width < 44rem) {
   .is-collapsed .date-nav { min-height: 0; }
   .is-collapsed .date-line { display: flex; }
