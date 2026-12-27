@@ -3,11 +3,11 @@
 import { addressOf, listAddress, open, periodAddress, placeAddress, replaceAddress, takeParameter } from "./address.js";
 import { t } from "./i18n.js";
 import { isCommand } from "./lib/commands.js";
-import { DEFAULT_DAYS, dayCount, editPeriod, isDay, periodRange, periodStart, stepDay } from "./lib/dates.js";
+import { DEFAULT_DAYS, dayCount, editPeriod, isDay, namedPeriod, periodRange, periodStart, stepDay } from "./lib/dates.js";
 import { toggleCategory } from "./lib/filter.js";
 import { debounce } from "./lib/search.js";
-import { $, currentRange, el, nextEventAfterRange, pageTitle, state, todayISO } from "./state.js";
-import { chosenCategories, COMMAND_PERIODS, commandSuggestions, runCommand } from "./ui/command-suggestions.js";
+import { $, clearSavedFilters, currentRange, el, nextEventAfterRange, pageTitle, state, todayISO } from "./state.js";
+import { chosenCategories, commandSuggestions, runCommand } from "./ui/command-suggestions.js";
 import { eventSuggestions } from "./ui/event-suggestions.js";
 import { syncFilters, unfold } from "./ui/filter-panel.js";
 import { closeFilterSheet, openFilterSheet } from "./ui/filter-sheet.js";
@@ -189,8 +189,13 @@ function redrawSearch() {
 function clearGroup(group) {
   if (group === "near" || group === "panel") near.clear();
   if (group === "panel") {
-    state.categoriesOn.clear();
-    state.attrsOn.clear();
+    // The message of the saved events offers the way back to all of them.
+    if (state.view === "saved") clearSavedFilters();
+    else {
+      state.categoriesOn.clear();
+      state.attrsOn.clear();
+      state.placeFilter = "";
+    }
   }
   if (group === "search") setSearch("");
   applyFilters();
@@ -241,19 +246,39 @@ const suggestionTargets = {
 // A command names all filters: those from before are gone. The period stays
 // unless it names one, as with a suggested category.
 /** @param {import("./lib/commands.js").Filters} filters */
-function openEvents({ radius, categories, attributes, period }) {
+function openEvents({ radius, categories, attributes, date, place }) {
   clearSearches();
   state.categoriesOn = chosenCategories(categories);
   state.attrsOn = new Set(attributes);
-  const { origin } = state.near;
-  near.clear();
+  state.placeFilter = place;
+  Object.assign(state.near, { radius: 0, sort: false, message: "" });
   openList();
-  if (period) setRange(COMMAND_PERIODS[period], todayISO(), period === "week" ? DEFAULT_DAYS : state.days);
+  if (date) {
+    const { period, day } = namedPeriod(date, todayISO());
+    setRange(period, day, date === "week" ? DEFAULT_DAYS : state.days);
+  }
   applyFilters();
-  if (!radius) return;
   // A position found earlier is still good, else the browser asks for it.
-  state.near.origin = origin;
-  near.toggle(String(radius));
+  if (radius) near.use(() => { state.near.radius = radius; });
+}
+
+/** @param {import("./lib/commands.js").Filters} filters */
+function openSaved({ radius, categories, attributes, date }) {
+  clearSearches();
+  state.savedBy = { categoriesOn: chosenCategories(categories), attrsOn: new Set(attributes), radius: 0, date };
+  open(addressOf("saved"));
+  applyFilters();
+  if (radius) near.use(() => { state.savedBy.radius = radius; });
+}
+
+/** @param {import("./lib/commands.js").Filters} filters */
+function openPlaces({ radius, categories }) {
+  clearSearches();
+  state.placeType = categories[0] ?? "";
+  state.near.placeRadius = 0;
+  open(addressOf("places"));
+  drawPlaces();
+  if (radius) near.use(() => { state.near.placeRadius = radius; });
 }
 
 // The search field of the static pages is a form that opens the app with its
@@ -282,6 +307,8 @@ function bindSearch() {
     },
     run: (section, filters) => {
       if (section === "events") openEvents(filters);
+      else if (section === "saved") openSaved(filters);
+      else if (section === "places") openPlaces(filters);
       else {
         clearSearches();
         open(addressOf(section));
@@ -342,11 +369,17 @@ function onToolbarClick(e) {
 function onActiveFilterClick(e) {
   const button = /** @type {Element} */ (e.target).closest("button");
   if (!button) return;
-  const { removeCategory, removeAttr, removeNear, removeNearSort } = button.dataset;
-  if (removeCategory !== undefined) state.categoriesOn.delete(removeCategory);
-  if (removeAttr !== undefined) state.attrsOn.delete(/** @type {Attribute} */ (removeAttr));
-  if (removeNear !== undefined) state.near.radius = 0;
+  const { removeCategory, removeAttr, removeNear, removeNearSort, removePlace, removeDate } = button.dataset;
+  const chosen = state.view === "saved" ? state.savedBy : state;
+  if (removeCategory !== undefined) chosen.categoriesOn.delete(removeCategory);
+  if (removeAttr !== undefined) chosen.attrsOn.delete(/** @type {Attribute} */ (removeAttr));
+  if (removeNear !== undefined) {
+    if (state.view === "saved") state.savedBy.radius = 0;
+    else state.near.radius = 0;
+  }
   if (removeNearSort !== undefined) state.near.sort = false;
+  if (removePlace !== undefined) state.placeFilter = "";
+  if (removeDate !== undefined) state.savedBy.date = "";
   applyFilters({ scroll: false });
 }
 
@@ -467,8 +500,15 @@ const LIST_BUTTONS = {
 function onPlacesClick(e) {
   const button = /** @type {Element} */ (e.target).closest("button");
   if (button?.dataset.near) near.toggle(button.dataset.near);
+  if (button?.dataset.removePlaceRadius !== undefined) {
+    moveLostFocus(() => {
+      state.near.placeRadius = 0;
+      drawPlaces();
+    }, () => el.viewPlaces.querySelector("[data-place-type]"));
+  }
   if (button?.id !== "placesReset") return;
   setSearch("");
+  state.near.placeRadius = 0;
   moveLostFocus(() => choosePlaceType(""), () => el.viewPlaces.querySelector("[data-place-type]"));
 }
 

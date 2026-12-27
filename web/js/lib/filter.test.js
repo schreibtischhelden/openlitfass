@@ -79,3 +79,8 @@ for (const [name, before, choice, members, want] of [
     assert.deepEqual([...chosen], want);
   });
 }
+
+test("a place leaves only its events", () => {
+  const events = [{ id: "a", date: "2026-12-30", placeId: "farm" }, { id: "b", date: "2026-12-30", placeId: "hall" }, { id: "c", date: "2026-12-30" }];
+  assert.deepEqual(filterEvents(events, { today: "2026-12-30", place: "farm" }).map((ev) => ev.id), ["a"]);
+});

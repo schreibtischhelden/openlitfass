@@ -61,7 +61,7 @@ test('a command replaces the filters and can name the period', async ({ page }) 
   await field(page).fill('/events category:sport');
   await field(page).press('Enter');
   await expect(chip(page, 'Sport')).toBeVisible();
-  await field(page).fill('/events period:week');
+  await field(page).fill('/events date:week');
   await field(page).press('Enter');
   await expect(chip(page, 'Sport')).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`${pathOf('period')}#`));
@@ -69,12 +69,48 @@ test('a command replaces the filters and can name the period', async ({ page }) 
 
   // From another view, with its own entry in the history.
   await page.goto(at('about'));
-  await field(page).fill('/events period:weekend');
+  await field(page).fill('/events date:weekend');
   await field(page).press('Enter');
   await expect(page).toHaveURL(new RegExp(`${pathOf('weekend')}#`));
   await expect(page.locator('#viewList')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(at('about'));
+});
+
+test('a place leaves its events, and the chip takes it away', async ({ page }) => {
+  await page.goto(EVENTS_PATH);
+  await field(page).fill(`/${own.events} ${word('place')}:marktplatz`);
+  await field(page).press('Enter');
+  await expect(chip(page, 'Marktplatz')).toBeVisible();
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
+  await expect(cardHeading(page, EVENTS.sport)).toBeHidden();
+  await chip(page, 'Marktplatz').click();
+  await expect(cardHeading(page, EVENTS.sport)).toBeVisible();
+});
+
+test('the saved events are filtered and say so', async ({ page }) => {
+  await page.goto(EVENTS_PATH);
+  for (const title of [EVENTS.market, EVENTS.sport]) await page.getByRole('button', { name: `${t('event.save')}: ${title}` }).click();
+  await field(page).fill('/saved category:sport');
+  await field(page).press('Enter');
+  await expect(page).toHaveURL(at('saved'));
+  await expect(page.locator('#resultCount')).toHaveText(t('list.savedFiltered', { count: 1, total: 2 }));
+  await expect(cardHeading(page, EVENTS.sport)).toBeVisible();
+  await expect(cardHeading(page, EVENTS.market)).toBeHidden();
+  await chip(page, 'Sport').click();
+  await expect(page.locator('#resultCount')).toHaveText(t('list.eventCount', { count: 2 }));
+  // The list has filters of its own.
+  await page.goto(EVENTS_PATH);
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
+});
+
+test('a category filters the places', async ({ page }) => {
+  await page.goto(EVENTS_PATH);
+  await field(page).fill(`/${own.places} ${word('category')}:garten`);
+  await field(page).press('Enter');
+  await expect(page).toHaveURL(at('places'));
+  await expect(cardHeading(page, 'Gemeinschaftsgarten')).toBeVisible();
+  await expect(cardHeading(page, 'Marktplatz')).toBeHidden();
 });
 
 test('what does not fit is named, and Enter keeps the command', async ({ page }) => {
@@ -111,6 +147,17 @@ test.describe('with a position', () => {
     await field(page).fill('/events location:3 km');
     await field(page).press('Enter');
     await expect(chip(page, t('near.radiusLong', { km: 3 }))).toBeVisible();
+  });
+
+  test('a distance filters the places', async ({ page }) => {
+    await page.goto(EVENTS_PATH);
+    await field(page).fill('/places location:3km');
+    await field(page).press('Enter');
+    await expect(cardHeading(page, 'Marktplatz')).toBeVisible();
+    await expect(cardHeading(page, 'Alte Linde')).toBeHidden();
+    await expect(page.locator('#viewPlaces')).toContainText(t('place.hiddenNoCoords', { count: 1 }));
+    await chip(page, t('near.radiusLong', { km: 3 })).click();
+    await expect(cardHeading(page, 'Alte Linde')).toBeVisible();
   });
 });
 

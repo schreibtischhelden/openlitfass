@@ -7,6 +7,8 @@ interface NearState {
   sort: boolean;
   /** the list of places by distance */
   places: boolean;
+  /** km around the position for the list of places, 0 = any distance */
+  placeRadius: number;
   origin: import("../web/js/lib/distance.js").Coords | null;
   locating: boolean;
   message: string;
@@ -39,6 +41,9 @@ interface AppState {
   anchor: string;
   freeFrom: string;
   near: NearState;
+  /** Id of the place whose events the list shows, "" = all. */
+  placeFilter: string;
+  savedBy: SavedFilters;
   placeType: string;
   placeSearch: string;
 
@@ -51,6 +56,14 @@ interface AppState {
   openedFromStrip: boolean;
   cameFromPlaces: boolean;
   missing: import("../web/js/lib/route.js").View;
+}
+
+/** What a command chose for the saved events; the list has its own filters. */
+interface SavedFilters {
+  categoriesOn: Set<string>;
+  attrsOn: Set<import("../web/js/lib/filter.js").Attribute>;
+  radius: number;
+  date: import("../web/js/lib/dates.js").DateName | "";
 }
 
 /** Elements of index.html that stay as long as the page. */

@@ -44,6 +44,7 @@
   "filter.show.other": "Show {count} events",
   "filter.more": "More",
   "filter.subcategories": "Sub-categories of {name}",
+  "filter.week": "Week",
 
   "attribute.free": "Free",
   "attribute.family": "Family and children",
@@ -103,6 +104,8 @@
   "command.repeated": "“{word}” can be used only once",
   "command.noValue": "“{word}” needs a value",
   "command.unknownValue": "“{word}” does not fit “{key}”",
+  "command.showSaved": "Show saved events",
+  "command.showPlaces": "Show places",
 
   "list.eventCount.one": "{count} event",
   "list.eventCount.other": "{count} events",
@@ -132,6 +135,10 @@
   "list.emptySavedHint": "Tap the star on an event to collect it here",
   "list.emptySavedPast": "None of your saved events is still to come",
   "list.emptySavedPastHint": "Tap the star on another event to collect it here",
+  "list.savedFiltered.one": "{count} of {total} saved events",
+  "list.savedFiltered.other": "{count} of {total} saved events",
+  "list.emptySavedFiltered": "No saved events match these filters",
+  "list.emptySavedFilteredHint": "Remove a filter to see more",
 
   "missing.event": "This event is not listed here",
   "missing.eventHint": "It is probably over and was removed. There may also be a mistake in the address.",
@@ -192,6 +199,10 @@
   "place.noneFoundOfType": "No places of the type “{type}” match “{term}”",
   "place.noneFoundHint": "Try another word, or part of a name",
   "place.showAll": "Show all places",
+  "place.hiddenNoCoords.one": "{count} place without a location is hidden",
+  "place.hiddenNoCoords.other": "{count} places without a location are hidden",
+  "place.noneWithin": "No places within {km} km",
+  "place.noneWithinHint": "Choose a larger distance or show all places",
 
   "hours.label": "Opening hours",
   "hours.open": "Open now",
@@ -297,7 +308,6 @@
   "backend.command.location": "location",
   "backend.command.category": "category",
   "backend.command.feature": "feature",
-  "backend.command.period": "period",
   "backend.command.free": "free",
   "backend.command.family": "family",
   "backend.command.ticket": "ticket",
@@ -305,6 +315,9 @@
   "backend.command.today": "today",
   "backend.command.weekend": "weekend",
   "backend.command.week": "week",
+  "backend.command.date": "date",
+  "backend.command.place": "place",
+  "backend.command.tomorrow": "tomorrow",
 
   "backend.languageName": "English",
   "backend.language.label": "Language",
