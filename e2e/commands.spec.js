@@ -1,4 +1,4 @@
-import { at, cardHeading, EVENTS, EVENTS_PATH, expect, language, pathOf, t, test } from './fixtures.js';
+import { at, card, cardHeading, EVENTS, EVENTS_PATH, expect, language, pathOf, t, test } from './fixtures.js';
 
 // The commands of the instance language and the English ones; the suite runs
 // with either as the language of the instance.
@@ -185,4 +185,26 @@ test('a command typed on the places leads to the events', async ({ page }) => {
   // The search of the places is over, too.
   await page.getByRole('link', { name: t('place.heading'), exact: true }).click();
   await expect(search).toHaveValue('');
+});
+
+test('a feature of a place filters the places and holds for its events', async ({ page }) => {
+  const family = t('attribute.family');
+  await page.goto(EVENTS_PATH);
+  await field(page).fill(`/${own.places} ${word('feature')}:${word('family')}`);
+  await field(page).press('Enter');
+  await expect(cardHeading(page, 'Gemeinschaftsgarten')).toBeVisible();
+  await expect(cardHeading(page, 'Marktplatz')).toBeHidden();
+  await chip(page, family).click();
+  await expect(cardHeading(page, 'Marktplatz')).toBeVisible();
+
+  // The event inherits it: the filter of the list finds it.
+  await page.goto(EVENTS_PATH);
+  // The command needs the places, so only the app that has loaded them.
+  await expect(card(page, EVENTS.market)).toBeVisible();
+  await field(page).fill(`/events date:tomorrow place:gemeinschaftsgarten feature:family`);
+  await field(page).press('Enter');
+  await expect(cardHeading(page, EVENTS.tomorrow)).toBeVisible();
+
+  await page.goto(at('places', 'gemeinschaftsgarten'));
+  await expect(page.locator('#viewPlace .place-features')).toHaveText(family);
 });

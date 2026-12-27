@@ -39,6 +39,9 @@ type Place struct {
 	OpeningHours string   `json:"openingHours,omitempty"`
 	Season       string   `json:"season,omitempty"`
 	Match        []string `json:"match,omitempty"`
+	// Features are what holds for the place as such; its events inherit
+	// them (see Inherit).
+	Features []string `json:"features,omitempty"`
 	// Refs are further identifiers of the place, e.g. its id in another
 	// directory ("vow:5809", "osm:way/20130679"). Sources refer to a place
 	// by its id or one of these (model.Event.Place, see Lookup).
@@ -142,6 +145,9 @@ func Load(path string, clk model.Clock) (*File, error) {
 			if !validLanguage.MatchString(lang) {
 				return nil, fmt.Errorf(`%s: place %q: translations: want a language such as "en", got %q`, path, p.ID, lang)
 			}
+		}
+		if err := checkFeatures(p.Features); err != nil {
+			return nil, fmt.Errorf("%s: place %q: %w", path, p.ID, err)
 		}
 		ids[p.ID] = true
 		pl := &f.Places[i]

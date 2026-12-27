@@ -8,8 +8,9 @@ import { distanceKm, filterByRadius, validCoords } from "../lib/distance.js";
 import { addressWithoutName, distanceText, hoursTodayText } from "../lib/format.js";
 import { hoursToday } from "../lib/hours.js";
 import { fillHtml, html, joinHtml, setHtml } from "../lib/html.js";
-import { findPlaces, sortPlaces } from "../lib/places.js";
+import { findPlaces, sortPlaces, withFeatures } from "../lib/places.js";
 import { $, el, instanceNow, state, todayISO, upcomingCounts } from "../state.js";
+import { ATTRS, placeFeatures } from "../ui/cards.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
 import { contentLang, filterChip, inContent, setPressed } from "../ui/markup.js";
 import { messageHtml } from "../ui/message.js";
@@ -51,12 +52,14 @@ function placeCard(place, { counts, now }) {
   ]).filter(([, text]) => text);
   return html`<li><a class="event-card place-card" href="${placeAddress(place.id)}">
     <div class="event-card__body"><h3 class="event-card__title"${contentLang()}>${place.name}</h3>${
-      lines.map(([icon, text]) => html`<p class="place-card__line">${svg(icon)}<span>${text}</span></p>`)}</div></a></li>`;
+      lines.map(([icon, text]) => html`<p class="place-card__line">${svg(icon)}<span>${text}</span></p>`)}${
+      placeFeatures(place.features)}</div></a></li>`;
 }
 
-/** Places that match the search, the chosen type and the distance. */
+/** Places that match the search, the chosen type, the features and the distance. */
 function matchingPlaces() {
-  const found = findPlaces(state.places, state.placeSearch).filter((place) => !state.placeType || place.type === state.placeType);
+  const found = withFeatures(findPlaces(state.places, state.placeSearch), state.placeFeatures)
+    .filter((place) => !state.placeType || place.type === state.placeType);
   const { placeRadius: radius, origin } = state.near;
   if (!radius || !origin) return { places: found, noCoords: 0, radius: 0 };
   const { kept, noCoords } = filterByRadius(found, origin, radius, ({ lat, lon }) => validCoords(lat, lon));
@@ -65,15 +68,24 @@ function matchingPlaces() {
 
 const shownPlaces = () => matchingPlaces().places;
 
-// The chip of the distance a command chose, with what it leaves out.
-/** @param {number} radius @param {number} noCoords */
-function radiusHtml(radius, noCoords) {
-  if (!radius) return "";
-  const label = t("near.radiusLong", { km: radius });
+/**
+ * @param {import("../lib/html.js").Html | string} attribute
+ * @param {string} label
+ * @param {string[]} icon
+ */
+function removeChip(attribute, label, icon) {
   const text = `${label} – ${t("common.remove")}`;
-  return html`<button type="button" class="chip chip--remove" data-remove-place-radius title="${text}" aria-label="${text}">${
-    svg(ICON.near)}<span>${label}</span>${svg(ICON.clear)}</button>${
-    noCoords ? html`<p class="fp-hint">${t("place.hiddenNoCoords", { count: noCoords })}</p>` : ""}`;
+  return html`<button type="button" class="chip chip--remove" ${attribute} title="${text}" aria-label="${text}">${
+    svg(icon)}<span>${label}</span>${svg(ICON.clear)}</button>`;
+}
+
+// The chips of what a command chose, and what the distance leaves out.
+/** @param {number} radius @param {number} noCoords */
+function filtersHtml(radius, noCoords) {
+  const chips = ATTRS.filter(({ key }) => state.placeFeatures.has(/** @type {import("../lib/filter.js").Attribute} */ (key)))
+    .map(({ key, label, icon }) => removeChip(html`data-remove-place-feature="${key}"`, label, icon));
+  if (radius) chips.push(removeChip("data-remove-place-radius", t("near.radiusLong", { km: radius }), ICON.near));
+  return html`${chips}${noCoords ? html`<p class="fp-hint">${t("place.hiddenNoCoords", { count: noCoords })}</p>` : ""}`;
 }
 
 const usedTypes = () => state.placeTypes.filter((type) => state.places.some((place) => place.type === type.name));
@@ -89,12 +101,12 @@ function groupsHtml(places) {
   })}`;
 }
 
-// Only a search or a distance finds nothing: every type on offer has places.
-/** @param {number} radius */
-function emptyMessage(radius) {
+// Only a search or a filter finds nothing: every type on offer has places.
+/** @param {boolean} isFiltered */
+function emptyMessage(isFiltered) {
   const { placeSearch: term, placeType } = state;
-  if (!term && radius) {
-    return { title: t("place.noneWithin", { km: radius }), hint: t("place.noneWithinHint"), action: { label: t("place.showAll"), id: "placesReset" } };
+  if (!term && isFiltered) {
+    return { title: t("place.noneFiltered"), hint: t("place.noneFilteredHint"), action: { label: t("place.showAll"), id: "placesReset" } };
   }
   return {
     title: placeType ? fillHtml(t("place.noneFoundOfType", { term }), { type: inContent(placeType) }) : t("place.noneFound", { term }),
@@ -115,8 +127,8 @@ function timeStatus() {
 export function drawPlaces() {
   const { places, noCoords, radius } = matchingPlaces();
   $("placesHeading").textContent = `${t("place.heading")} (${places.length})`;
-  setHtml($("placeFilters"), html`${radiusHtml(radius, noCoords)}`);
-  const message = places.length ? null : emptyMessage(radius);
+  setHtml($("placeFilters"), filtersHtml(radius, noCoords));
+  const message = places.length ? null : emptyMessage(radius > 0 || state.placeFeatures.size > 0);
   // Only what is new is announced.
   const status = message ? html`${message.title}` : html`${t("place.count", { count: places.length })}`;
   if (String(status) !== spoken) setHtml($("placeCount"), status);

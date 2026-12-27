@@ -172,6 +172,7 @@
                 <h3 class="event-card__title"{{contentLang}}>{{.Name}}</h3>
                 {{with .AddressLine}}<p class="place-card__line">{{template "icon-pin"}}<span>{{inContent .}}</span></p>{{end}}
                 {{with .EventCount}}<p class="place-card__line">{{template "icon-calendar"}}<span>{{n "place.upcomingCount" .}}</span></p>{{end}}
+                {{with .Features}}<p class="place-features">{{range .}}{{template "placeFeature" .}}{{end}}</p>{{end}}
               </div>
             </a></li>{{end}}
           </ul>

@@ -133,6 +133,8 @@ interface Place {
   openingHours?: string;
   season?: string;
   match?: string[];
+  /** places.Place.Features; its events have them already. */
+  features?: import("../web/js/lib/filter.js").Attribute[];
   refs?: string[];
   hours?: string;
   origin?: Record<string, Origin>;
