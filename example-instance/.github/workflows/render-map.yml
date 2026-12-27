@@ -3,7 +3,8 @@ name: Render map
 # Renders the map tiles of the area of this instance (instance.json mapArea,
 # mapMinZoom, mapMaxZoom) from OpenStreetMap data and stores them in the
 # branch "tiles". update-events.yml takes them from there into the site, so
-# that visitors get the map without asking a third party. With EXTRACT_URL it
+# that visitors get the map without asking a third party. There are two sets, a
+# light one and a dark one for dark mode (MAP_STYLE_DARK). With EXTRACT_URL it
 # also makes the index of addresses in the area, with which fetch puts events
 # and places on the map that have an address but no coordinates. With
 # mapBorder, the number of an OpenStreetMap relation, the maps show the border
@@ -44,12 +45,15 @@ env:
   FONTS_SHA256: 738b174c6fd15a5b894eb1482b252740cf637cea384c8d27703cdf917091c382
   # The look of the map: a style of versatiles-style, e.g. colorful or natural.
   MAP_STYLE: colorful
+  # Its look in dark mode, e.g. colorful-dark or natural-dark. Doubles the tiles.
+  # Empty: the map stays light in dark mode.
+  MAP_STYLE_DARK: colorful-dark
   # The OpenStreetMap extract for the index of addresses: the smallest region of
   # https://download.geofabrik.de that holds the area, e.g.
   # https://download.geofabrik.de/europe/germany/berlin-latest.osm.pbf
   # Empty: no index.
   EXTRACT_URL: ""
-  # A larger number is more likely a slip in the area than a wish.
+  # Of one set. A larger number is more likely a slip in the area than a wish.
   MAX_TILES: "20000"
 
 jobs:
@@ -121,7 +125,7 @@ jobs:
                 tiles($area.north | row($zoom); $area.south | row($zoom); $frame.height; $zoom)]
             | map(tostring) | join(" ")' "$GITHUB_WORKSPACE/instance.json" > tiles.txt
           count=$(awk '{ n += ($3 - $2 + 1) * ($5 - $4 + 1) } END { print n }' tiles.txt)
-          echo "$count tiles for the area $(cat bbox.txt)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$count tiles per set for the area $(cat bbox.txt)" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$count" -gt "$MAX_TILES" ]; then
             echo "::error file=instance.json::$count tiles are more than MAX_TILES ($MAX_TILES): check mapArea and mapMaxZoom."
             exit 1
@@ -163,16 +167,22 @@ jobs:
           tar -xzf styles.tar.gz -C styles
           tar -xzf sprites.tar.gz -C sprites
           tar -xzf fonts.tar.gz -C fonts
-          # The style names the servers of VersaTiles; here everything is local.
-          jq '.glyphs = "{fontstack}/{range}.pbf"
-            | .sprite = [{ id: "base", url: "base" }]
-            | .sources |= map_values({ type: "vector", url: "mbtiles://area" })' "styles/$MAP_STYLE/style.json" > styles/map.json
-          jq -n '{
+          # The styles name the servers of VersaTiles; here everything is local.
+          for set in light dark; do
+            style=$MAP_STYLE
+            if [ "$set" = dark ]; then style=$MAP_STYLE_DARK; fi
+            if [ -z "$style" ]; then continue; fi
+            jq '.glyphs = "{fontstack}/{range}.pbf"
+              | .sprite = [{ id: "base", url: "base" }]
+              | .sources |= map_values({ type: "vector", url: "mbtiles://area" })' "styles/$style/style.json" > "styles/$set.json"
+            echo "$set" >> sets.txt
+          done
+          jq -n --rawfile sets sets.txt '{
             options: {
               paths: { root: "/data", fonts: "fonts", sprites: "sprites", styles: "styles", mbtiles: "." },
               formatOptions: { webp: { quality: 80 } }
             },
-            styles: { map: { style: "map.json", serve_data: false } },
+            styles: ($sets | split("\n") | map(select(. != "") | { key: ., value: { style: "\(.).json", serve_data: false } }) | from_entries),
             data: { area: { mbtiles: "area.mbtiles" } }
           }' > config.json
 
@@ -193,17 +203,23 @@ jobs:
           docker run -d --name renderer -v "$PWD:/data:ro" -p 127.0.0.1:8080:8080 "$RENDERER_IMAGE" --config /data/config.json
           curl -fsS --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:8080/health 2>/dev/null ||
             { docker logs renderer; exit 1; }
+          # The dark set lies in tiles/dark/, where the core looks for it.
           # --retry: a tile that fails is asked for again.
-          while read -r zoom first_column last_column first_row last_row; do
-            curl -fsS --retry 3 --parallel --parallel-max 4 --create-dirs \
-              -o "$RUNNER_TEMP/branch/tiles/$zoom/#1/#2.webp" \
-              "http://127.0.0.1:8080/styles/map/256/$zoom/[$first_column-$last_column]/[$first_row-$last_row]@2x.webp"
-          done < tiles.txt
+          while read -r set; do
+            target="$RUNNER_TEMP/branch/tiles"
+            if [ "$set" = dark ]; then target="$target/dark"; fi
+            while read -r zoom first_column last_column first_row last_row; do
+              curl -fsS --retry 3 --parallel --parallel-max 4 --create-dirs \
+                -o "$target/$zoom/#1/#2.webp" \
+                "http://127.0.0.1:8080/styles/$set/256/$zoom/[$first_column-$last_column]/[$first_row-$last_row]@2x.webp"
+            done < tiles.txt
+          done < sets.txt
           docker rm -f renderer >/dev/null
+          expected=$((TILE_COUNT * $(wc -l < sets.txt)))
           rendered=$(find "$RUNNER_TEMP/branch/tiles" -name '*.webp' -size +0 | wc -l)
           echo "$rendered tiles, $(du -sh "$RUNNER_TEMP/branch/tiles" | cut -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$rendered" -ne "$TILE_COUNT" ]; then
-            echo "::error::Only $rendered of $TILE_COUNT tiles were rendered; the branch stays as it is."
+          if [ "$rendered" -ne "$expected" ]; then
+            echo "::error::Only $rendered of $expected tiles were rendered; the branch stays as it is."
             exit 1
           fi
 

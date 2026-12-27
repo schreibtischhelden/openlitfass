@@ -21,6 +21,9 @@ const CANCELLED = ".event-card--cancelled";
 const CARDS = [SURFACE, RUNNING, ENDED, CANCELLED];
 const SUGGESTION = ".sg-item:hover, .sg-item.is-active";
 const INCLUDED = ".chip.is-implied";
+// The map images that render-map.yml makes with the style colorful-dark, from
+// dark to light: water, built-up land, park, minor street, main street.
+const DARK_MAP = ["#0c1c2a", "#2b2826", "#383f1f", "#525252", "#695d2b"];
 
 /** @type {[string, string[], number][]} Foreground, the grounds it appears on, minimum. */
 const PAIRS = [
@@ -44,8 +47,11 @@ const PAIRS = [
   ["--color-text-muted", [SUGGESTION], COMPONENT],
   ["--focus-ring", [PAGE, ...CARDS], COMPONENT],
   ["--color-map-pin-outline", ["var(--accent-primary)", "var(--color-accent)"], COMPONENT],
-  ["--color-danger-500", [PAGE], COMPONENT], // line around the area of a map
+  ["--color-map-edge", [PAGE], COMPONENT], // line around the area of a map
+  ["--color-map-edge-on-dark", DARK_MAP, COMPONENT],
   ["--color-map-border", ["var(--color-map-border-halo)"], COMPONENT], // border of a place
+  ["--color-map-border-on-dark", ["var(--color-map-border-halo-on-dark)", ...DARK_MAP], COMPONENT],
+  ["--color-map-point-outline-on-dark", ["var(--color-accent)", ...DARK_MAP], COMPONENT],
   // Controls that cannot be used are exempt; they stay visible all the same.
   ["--color-disabled", [PAGE, SURFACE], COMPONENT],
 ];

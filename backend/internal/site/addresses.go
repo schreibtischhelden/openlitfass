@@ -192,7 +192,7 @@ func (b *builder) links(path string) pageLinks {
 		}
 	}
 	l.ContentLang = b.contentLanguage()
-	l.Map = mapViewOf(b.inst.Config, l.Assets)
+	l.Map = mapViewOf(b.inst.Config, b.darkTiles, l.Assets)
 	l.Translations = b.translationsFor()
 	l.FeedsPrefix = b.feedsPrefix
 	l.Bundled = b.bundled

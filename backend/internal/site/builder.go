@@ -39,6 +39,8 @@ type builder struct {
 	content string
 	// commands are the words of the search field, the same on every page.
 	commands []commandWords
+	// darkTiles is the address of the map tiles for dark mode (map.go).
+	darkTiles string
 	// bundled says that the pages load the bundles (bundle.go).
 	bundled bool
 	// assets are the hashed names of the files the pages load (assets.go).

@@ -138,6 +138,49 @@ for (const forcedColors of /** @type {const} */ (['none', 'active'])) {
   });
 }
 
+// Answers both sets of tiles and lists what the page asked for.
+async function serveBothSets(page, view) {
+  const sets = { light: [], dark: [] };
+  await useOwnTiles(page, view);
+  await page.route(/\/tiles\/(dark\/)?\d/, (route) => {
+    const url = route.request().url();
+    sets[url.includes('/dark/') ? 'dark' : 'light'].push(url);
+    return route.fulfill(image);
+  });
+  return sets;
+}
+
+test('in dark mode the dark tiles load, also when the visitor switches', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const rings = [[[10.45, 51.14], [10.49, 51.14], [10.49, 51.18], [10.45, 51.18], [10.45, 51.14]]];
+  await page.route('**/tiles/border.json', (route) => route.fulfill({ json: { relation: 1, rings } }));
+  const sets = await serveBothSets(page, { ...OWN, darkTiles: 'tiles/dark/{z}/{x}/{y}.webp', border: 'tiles/border.json' });
+  await page.goto(at('places'));
+  await expect.poll(() => sets.dark.length).toBeGreaterThan(0);
+  expect(sets.light).toEqual([]);
+  await expect(map(page).locator('.map-snippet__border-line')).toHaveCSS('stroke', 'rgb(196, 181, 253)');
+  await expect(map(page).locator('.map-snippet__tiles img').first()).toHaveCSS('filter', 'none');
+
+  // The button of the page, then the system.
+  await page.locator('#themeToggle').click();
+  await expect.poll(() => sets.light.length).toBeGreaterThan(0);
+  await expect(map(page).locator('.map-snippet__border-line')).toHaveCSS('stroke', 'rgb(91, 33, 182)');
+  await expect(map(page).locator('.map-snippet__tiles img[src*=dark]')).toHaveCount(0);
+  await page.locator('#themeToggle').click();
+  await expect(map(page).locator('.map-snippet__tiles img[src*=dark]').first()).toBeAttached();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(map(page).locator('.map-snippet__tiles img[src*=dark]')).toHaveCount(0);
+});
+
+test('a site without dark tiles shows the light ones in dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const sets = await serveBothSets(page, OWN);
+  await page.goto(at('places'));
+  await expect.poll(() => sets.light.length).toBeGreaterThan(0);
+  expect(sets.dark).toEqual([]);
+  await expect(map(page).locator('.map-snippet__tiles img').first()).not.toHaveCSS('filter', 'none');
+});
+
 test('a static page has the same map', async ({ page }) => {
   const own = await useOwnTiles(page, { ...OWN, tiles: '../tiles/{z}/{x}/{y}.webp' });
   await page.goto(EVENTS_PATH);

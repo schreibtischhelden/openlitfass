@@ -9,6 +9,7 @@ import { appendHtml, html } from "../lib/html.js";
 import { borderPath, parseBorder } from "../lib/map-border.js";
 import { tileUrl } from "../lib/map-source.js";
 import { edgeIn, isOverview, keepInside, movedBy, offsetIn, tilesOf, zoomedTo } from "../lib/map-tiles.js";
+import { isDark, onSchemeChange } from "./theme.js";
 
 /** @typedef {import("../lib/map-tiles.js").Section} Section */
 /** @typedef {import("../lib/map-source.js").MapSource} MapSource */
@@ -66,6 +67,10 @@ export function mapHtml(label, marks) {
 
 /** The map in a frame made by mapHtml. */
 export class MapView {
+  /** @type {WeakMap<Element, MapView>} */
+  static #views = new WeakMap();
+  static #isWatching = false;
+
   #map;
   #layer;
   #edge;
@@ -84,6 +89,7 @@ export class MapView {
   #wasMoved = false;
   /** @type {Map<string, HTMLElement>} */
   #tiles = new Map();
+  #hasDarkTiles = false;
   /** @type {Map<number, { x: number, y: number }>} */
   #pointers = new Map();
   #isDragging = false;
@@ -114,11 +120,25 @@ export class MapView {
     this.#points = points;
     this.#start = start;
     this.#bind();
+    MapView.#views.set(this.#map, this);
+    MapView.#watchScheme();
     // Runs at once and whenever the size of the map changes.
     new ResizeObserver(() => this.#draw()).observe(this.#map);
     if (source.border) void borderOf(source.border).then((border) => {
       this.#border = border;
       this.#draw();
+    });
+  }
+
+  // One listener for all maps, which keeps none of them alive.
+  static #watchScheme() {
+    if (MapView.#isWatching) return;
+    MapView.#isWatching = true;
+    onSchemeChange(() => {
+      for (const map of document.querySelectorAll(".map-snippet__map")) {
+        const view = MapView.#views.get(map);
+        if (view) view.#draw();
+      }
     });
   }
 
@@ -132,6 +152,7 @@ export class MapView {
     const edgeArea = this.#source.isOwn ? this.#area : null;
     const section = keepInside(wanted, this.#size, this.#area, edgeArea ? EDGE_ROOM : 0);
     this.#section = section;
+    this.#chooseTiles();
     this.#drawTiles(tilesOf(section, width, height, this.#area, this.#source.minZoom));
     if (edgeArea) this.#drawEdge(section, edgeArea);
     if (this.#border) {
@@ -159,6 +180,17 @@ export class MapView {
       `polygon(${left}px ${top}px, ${right}px ${top}px, ${right}px ${bottom}px, ${left}px ${bottom}px)`;
   }
 
+  // The dark tiles in dark mode, where the site has them. The lines and marks
+  // on them have other colours (css/detail.css).
+  #chooseTiles() {
+    const wantsDark = Boolean(this.#source.darkTiles) && isDark();
+    this.#map.dataset.tiles = wantsDark ? "dark" : "light";
+    if (wantsDark === this.#hasDarkTiles) return;
+    this.#hasDarkTiles = wantsDark;
+    this.#layer.replaceChildren();
+    this.#tiles.clear();
+  }
+
   // A tile that stays is only moved, so that the browser does not load it again.
   /** @param {ReturnType<typeof tilesOf>} tiles */
   #drawTiles(tiles) {
@@ -171,7 +203,7 @@ export class MapView {
     for (const { key, path, left, top } of tiles) {
       let tile = this.#tiles.get(key);
       if (!tile) {
-        appendHtml(this.#layer, html`<img src="${tileUrl(this.#source, path)}" alt="" width="256" height="256" draggable="false"
+        appendHtml(this.#layer, html`<img src="${tileUrl(this.#source, path, this.#hasDarkTiles)}" alt="" width="256" height="256" draggable="false"
           crossorigin="anonymous" referrerpolicy="strict-origin-when-cross-origin">`);
         tile = /** @type {HTMLElement} */ (this.#layer.lastElementChild);
         this.#tiles.set(key, tile);
