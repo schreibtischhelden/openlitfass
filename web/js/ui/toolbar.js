@@ -5,6 +5,7 @@
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { editRange } from "../lib/dates.js";
+import { rangeText } from "../lib/format.js";
 import { html, setHtml } from "../lib/html.js";
 import { $, currentRange, el, state, todayISO } from "../state.js";
 
@@ -49,6 +50,11 @@ function dateBox() {
   </div>`;
 }
 
+// The date as text, for the bar of one line on phones (ui/date-bar.js).
+function dateLine() {
+  return html`<button type="button" class="date-line" aria-expanded="false" aria-controls="dateNav"><span class="date-line__text"></span><span class="sr-only"> – ${t("period.pickDate")}</span></button>`;
+}
+
 /** Builds the toolbar. */
 export function buildToolbar() {
   setHtml(el.dateNav, html`<div class="date-nav__row">
@@ -56,6 +62,7 @@ export function buildToolbar() {
     ${iconButton("date-step", "data-today", t("period.backToToday"), svg(ICON.calendarToday))}
     ${dateBox()}
     ${iconButton("date-step", html`data-step="1"`, t("period.later"), svg(ICON.forward))}
+    ${dateLine()}
     ${iconButton("filter-toggle", html`id="filterToggle" aria-haspopup="dialog"`, t("filter.label"),
       html`${svg(ICON.filter)}<span class="badge" id="filterCount" hidden></span>`)}</div>
     ${periodSwitch()}`);
@@ -72,6 +79,8 @@ export function syncToolbar() {
   const isSearching = Boolean(state.search);
   el.dateText.textContent = isSearching ? t("period.allDates") : "";
   syncDates(range, today);
+  const line = /** @type {Element} */ (el.dateNav.querySelector(".date-line__text"));
+  line.textContent = isSearching ? t("period.allDates") : rangeText(state.period, range);
   el.dateNav.classList.toggle("is-searching", isSearching);
   const isFirst = isSearching || range.from <= today;
   const dateButton = (/** @type {string} */ selector) => /** @type {HTMLButtonElement} */ (el.dateNav.querySelector(selector));

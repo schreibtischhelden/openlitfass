@@ -182,3 +182,60 @@ test('a focused card is not hidden below the date bar', async ({ page }) => {
   const covered = await page.locator('.day-heading').evaluate((heading) => heading.getBoundingClientRect().bottom);
   expect(await page.locator('.event-card').nth(8).evaluate((card) => card.getBoundingClientRect().top)).toBeGreaterThanOrEqual(covered - 1);
 });
+
+const toolbar = (page) => page.locator('.toolbar');
+const height = (locator) => locator.evaluate((element) => element.offsetHeight);
+const placeInPage = (locator) => locator.evaluate((element) => Math.round(element.getBoundingClientRect().top + window.scrollY));
+
+test('on a phone the date bar is one line while scrolling down, and full again at the top', async ({ page }) => {
+  await open(page, 375, 700);
+  const line = page.locator('.date-line');
+  const full = await height(toolbar(page));
+  const card = page.locator('.event-card').nth(12);
+  const before = await placeInPage(card);
+  await expect(line).toBeHidden();
+
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await expect(line).toBeVisible();
+  expect(await height(toolbar(page))).toBeLessThan(full / 2);
+  // Nothing in the page moves, and the day stays right below the bar.
+  expect(await placeInPage(card)).toBe(before);
+  await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('.day-heading').getBoundingClientRect().top
+    - document.querySelector('.toolbar').getBoundingClientRect().bottom))).toBe(0);
+
+  await page.evaluate(() => window.scrollBy(0, -200));
+  await expect(line).toBeVisible();
+  await line.click();
+  await expect(line).toBeHidden();
+  expect(await height(toolbar(page))).toBe(full);
+
+  await page.evaluate(() => window.scrollBy(0, 200));
+  await expect(line).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(line).toBeHidden();
+});
+
+test('the keyboard gets the whole date bar back when it reaches a hidden field', async ({ page }) => {
+  await open(page, 375, 700);
+  const line = page.locator('.date-line');
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await expect(line).toBeVisible();
+  await line.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#periodFrom')).toBeFocused();
+  await expect(line).toBeHidden();
+
+  await page.locator('#periodFrom').blur();
+  await page.evaluate(() => window.scrollBy(0, 200));
+  await expect(line).toBeVisible();
+  await page.getByRole('radio', { name: t('period.day') }).focus();
+  await expect(line).toBeHidden();
+});
+
+test('a wide window keeps the date bar as it is', async ({ page }) => {
+  await open(page, 1024, 800);
+  const full = await height(toolbar(page));
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await expect(page.locator('.date-line')).toBeHidden();
+  expect(await height(toolbar(page))).toBe(full);
+});
