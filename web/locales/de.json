@@ -112,6 +112,7 @@
   "list.savedHeading": "Gemerkt",
   "list.moreOfDay.one": "+ {count} weiterer",
   "list.moreOfDay.other": "+ {count} weitere",
+  "list.longRunning": "Läuft noch",
   "list.emptyDay": "Keine Termine",
   "list.loading": "Termine werden geladen …",
   "list.olderCopy": "Die neuesten Termine konnten nicht geladen werden. Das hier ist eine gespeicherte Kopie (aktualisiert {when}).",

@@ -1,4 +1,4 @@
-/* openLitfass – event cards and their star */
+/* openLitfass – event cards, their star and the strip of running events */
 import { eventAddress } from "../address.js";
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
@@ -115,6 +115,24 @@ export function cardHtml(ev, now, today) {
     <button type="button" class="card-star${isSaved ? " is-active" : ""}" data-star="${ev.id}"
       aria-pressed="${isSaved}" aria-label="${action}: ${ev.title}"
       title="${action}">${svg(ICON.star)}</button></li>`;
+}
+
+/**
+ * Strip with the events that still run above the place where the list opens,
+ * see runningStrip. It goes into an item of the list of today (views/list.js)
+ * and scrolls with the list.
+ *
+ * @param {CalendarEvent[]} events
+ * @returns {import("../lib/html.js").Html}
+ */
+export function stripHtml(events) {
+  const items = events.map((ev) => {
+    const time = !ev.startTime ? t("time.allDay") : ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
+    return html`<li><a class="long-strip__item" href="${eventAddress(ev.id)}">
+      <span class="long-strip__time">${time}</span>
+      <span class="long-strip__title"${contentLang(languageOf(ev, "title"))}>${ev.title}</span></a></li>`;
+  });
+  return html`<ul class="long-strip" aria-label="${t("list.longRunning")}">${items}</ul>`;
 }
 
 /**

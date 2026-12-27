@@ -112,6 +112,7 @@
   "list.savedHeading": "Saved",
   "list.moreOfDay.one": "+ {count} more",
   "list.moreOfDay.other": "+ {count} more",
+  "list.longRunning": "Still running",
   "list.emptyDay": "No events",
   "list.loading": "Loading events …",
   "list.olderCopy": "The latest events could not be loaded. This is a saved copy (updated {when}).",

@@ -47,6 +47,7 @@ export const state = {
   detailFrom: "list",         // view the detail view was opened from
   openedId: "",               // event the detail view was opened with, before paging
   cameFromList: false,        // "back" may use the history
+  openedFromStrip: false,     // the detail view was opened in the strip of running events
   cameFromPlaces: false,
   missing: "list"             // view the address asks for when it leads to nothing
 };
