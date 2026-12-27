@@ -77,15 +77,22 @@ func (b *builder) monthPages(r *pageRenderer, dir string, events []staticEvent, 
 		p := page(m.Slug + "/")
 		p.Heading = b.texts.T("backend.list.month", "month", m.Name)
 		p.EmptyText = b.texts.T("backend.list.monthEmpty")
-		p.AppHash = template.URL(fmt.Sprintf("%s/%d", m.start.Format("2006-01-02"), m.start.AddDate(0, 1, -1).Day())) //nolint:gosec // dates and a number
+		p.AppView, p.AppHash = "period", template.URL(fmt.Sprintf("%s/%d", m.start.Format("2006-01-02"), m.start.AddDate(0, 1, -1).Day())) //nolint:gosec // dates and a number
 		p.MetaDesc = p.Heading + ": " + b.texts.N("backend.eventCount", len(m.Events)) + " – " + p.Name
 		p.setEvents(m.Events)
 		p.Month, p.Months, p.NextWithEvents = m.Slug, months, nextWithEvents(months[i+1:])
+		nav := stepNav{Label: b.texts.T("backend.list.steps")}
+		step := func(to staticMonth, key string) *stepLink {
+			return &stepLink{Href: "../" + to.Slug + "/", Name: to.Name, Hidden: b.texts.T(key)}
+		}
 		if i > 0 {
-			p.Previous = &months[i-1]
+			nav.Previous = step(months[i-1], "backend.list.previousMonth")
 		}
 		if i+1 < len(months) {
-			p.Next = &months[i+1]
+			nav.Next = step(months[i+1], "backend.list.nextMonth")
+		}
+		if nav.Previous != nil || nav.Next != nil {
+			p.Steps = &nav
 		}
 		monthDir := filepath.Join(dir, m.Slug)
 		if err := os.MkdirAll(monthDir, 0o755); err != nil {
@@ -98,7 +105,7 @@ func (b *builder) monthPages(r *pageRenderer, dir string, events []staticEvent, 
 	return nil
 }
 
-// setEvents fills the days of a month and its title.
+// setEvents fills the days of a list and its title.
 func (p *staticPage) setEvents(events []staticEvent) {
 	p.PageTitle = p.Heading + " – " + p.Name
 	p.Days = groupDays(events)

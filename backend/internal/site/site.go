@@ -59,9 +59,11 @@ type page struct {
 	// What follows is for crawlers and visitors without JavaScript; the app
 	// replaces it once it has loaded the data. Start is pre-rendered into the
 	// list of events (today's, else the next day with some), nil = none; Months
-	// are the static pages of the months, PlaceGroups those of the places.
+	// are the static pages of the months, Kinds those of the day, weekend and
+	// week of Start, PlaceGroups those of the places.
 	Start       *startDay
 	Months      []staticMonth
+	Kinds       []kindLink // the pages of the start day, its weekend and week
 	PlaceGroups []staticPlaceGroup
 }
 
@@ -81,7 +83,7 @@ func skipWebFile(rel string) bool {
 //     webDir/index.html rendered as a Go html/template with the values from
 //     instance.json and the instance logo inlined
 //  5. optional (SiteOptions): static pages for search engines and visitors
-//     without JavaScript (one per event, month and place, pre-rendered lists), sitemap.xml
+//     without JavaScript (one per event, day, week, weekend, month and place, pre-rendered lists), sitemap.xml
 //     and robots.txt (see static.go), embed.html for iframes on other
 //     websites (see embed.go)
 //  6. calendar feeds and per-event .ics files (feeds/, see feeds.go)
@@ -509,6 +511,9 @@ func (b *builder) appPages(events []staticEvent, pl *places.File, opts settings.
 		switch {
 		case view == eventsDir && opts.StaticPages:
 			p.Start, p.Months = newStartDay(events, b.clk), b.staticMonths(events)
+			if all := periodsOf(events); len(all.days) > 0 {
+				p.Kinds = b.kindLinks(all, &all.days[0], "", false)
+			}
 		case view == placesDir:
 			p.MetaDesc = b.texts.T("backend.places.description") + " – " + c.Name
 			if opts.StaticPages {

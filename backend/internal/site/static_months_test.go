@@ -137,7 +137,8 @@ func TestStaticPagesHaveOneTitleAndHeadingsInOrder(t *testing.T) {
 	out := buildEvents(t, "events.json", "en")
 
 	// Assert
-	for _, file := range []string{"events/2030-06/index.html", "events/2030-07/index.html",
+	for _, file := range []string{"events/2030-06/index.html", "events/2030-07/index.html", "events/2030-06-14/index.html",
+		"events/2030-W24/index.html",
 		"events/heute-1.html", "places/hof.html"} {
 		var levels []string
 		for _, m := range heading.FindAllStringSubmatch(readFile(t, filepath.Join(out, filepath.FromSlash(file))), -1) {
@@ -196,6 +197,7 @@ func TestStaticPagesFindWhatTheyLinkTo(t *testing.T) {
 	// Assert: every relative link leads to a file of the site.
 	link := regexp.MustCompile(`(?:href|src|action)="(\.[^"#?:]*|[^"#?:/]+[^"#?:]*)[#?"]`)
 	for _, file := range []string{"events/index.html", "events/2030-06/index.html", "events/2030-07/index.html", "events/heute-1.html",
+		"events/2030-06-14/index.html", "events/2030-W24/index.html", "en/events/2030-W36/weekend/index.html",
 		"places/index.html", "places/hof.html", "en/events/index.html", "en/events/2030-09/index.html", "en/events/heute-1.html", "en/places/hof.html"} {
 		dir := filepath.Dir(filepath.Join(out, filepath.FromSlash(file)))
 		links := link.FindAllStringSubmatch(readFile(t, filepath.Join(out, filepath.FromSlash(file))), -1)

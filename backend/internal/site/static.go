@@ -29,6 +29,7 @@ import (
 // JavaScript:
 //
 //	events/<month>/          one page per month, such as events/2027-01/
+//	events/<day>/ and more   one per day, week and weekend (static_periods.go)
 //	events/<id>.html         one page per event (with schema.org JSON-LD)
 //	sitemap.xml, robots.txt  only with baseUrl (sitemaps need absolute URLs)
 //
@@ -111,11 +112,14 @@ type staticPage struct {
 	Heading, EmptyText string
 	Days               []staticDay
 	Count              int          // events, or places on their list
-	AppHash            template.URL // the same days in the app, after "#" of its view "period"
+	AppView            string       // the view of the app with the same days
+	AppHash            template.URL // those days, after "#" there
 	Month              string       // slug of the month
 	Months             []staticMonth
-	Previous, Next     *staticMonth
+	Steps              *stepNav // previous and next page of its kind
 	NextWithEvents     *staticMonth
+	OneDay             bool       // the page of a day
+	Kinds              []kindLink // day, weekend and week (static_periods.go)
 
 	Place     *staticPlace // place page
 	Imprint   string       // ImprintURL / PrivacyURL relative to this page
@@ -131,6 +135,17 @@ func (p *staticPage) CurrentIn(section string) string {
 		return ""
 	}
 	return "true"
+}
+
+// stepNav leads to the previous and the next page of a kind.
+type stepNav struct {
+	Label          string
+	Previous, Next *stepLink
+}
+
+type stepLink struct {
+	Href, Name string
+	Hidden     string // says which way, for screen readers
 }
 
 // eventSource is a source of an event as the page names it.
@@ -164,6 +179,10 @@ func (b *builder) staticPages(events []staticEvent) error {
 	r := b.renderer()
 
 	if err := b.monthPages(&r, dir, events, at); err != nil {
+		return fmt.Errorf("%s: %w", eventsDir, err)
+	}
+
+	if err := b.periodPages(&r, dir, events, at); err != nil {
 		return fmt.Errorf("%s: %w", eventsDir, err)
 	}
 
