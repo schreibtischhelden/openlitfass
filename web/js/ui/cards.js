@@ -24,6 +24,16 @@ export const ATTRS = [
 ];
 
 /**
+ * @param {Place["features"]} features Of a place.
+ * @returns {import("../lib/html.js").Html | ""}
+ */
+export function placeFeatures(features) {
+  if (!features?.length) return "";
+  const own = ATTRS.filter(({ key }) => features.includes(/** @type {import("../lib/filter.js").Attribute} */ (key)));
+  return html`<p class="place-features">${own.map(({ label, icon }) => html`<span>${svg(icon)}${label}</span>`)}</p>`;
+}
+
+/**
  * @param {string | undefined} category
  * @returns {import("../lib/html.js").Html | ""}
  */

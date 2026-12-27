@@ -275,6 +275,7 @@ func assignPlaces(out string, pl *places.File, events []staticEvent, l *slog.Log
 	for _, ref := range pl.Assign(o.Events) {
 		l.Warn("place reference matches no place, using the match terms", logging.Text("place", ref), slog.String("file", places.FileName))
 	}
+	pl.Inherit(o.Events)
 	if err := writeJSON(path, o); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}

@@ -272,9 +272,12 @@ function openSaved({ radius, categories, attributes, date }) {
 }
 
 /** @param {import("./lib/commands.js").Filters} filters */
-function openPlaces({ radius, categories }) {
+function openPlaces({ radius, categories, attributes, date }) {
   clearSearches();
   state.placeType = categories[0] ?? "";
+  state.placeFeatures = new Set(attributes);
+  state.placeDate = date;
+  state.showUnknownHours = false;
   state.near.placeRadius = 0;
   open(addressOf("places"));
   drawPlaces();
@@ -506,9 +509,30 @@ function onPlacesClick(e) {
       drawPlaces();
     }, () => el.viewPlaces.querySelector("[data-place-type]"));
   }
+  const feature = /** @type {Attribute | undefined} */ (button?.dataset.removePlaceFeature);
+  if (feature) {
+    moveLostFocus(() => {
+      state.placeFeatures.delete(feature);
+      drawPlaces();
+    }, () => el.viewPlaces.querySelector("[data-place-type]"));
+  }
+  if (button?.dataset.removePlaceDate !== undefined) {
+    moveLostFocus(() => {
+      state.placeDate = "";
+      drawPlaces();
+    }, () => el.viewPlaces.querySelector("[data-place-type]"));
+  }
+  if (button?.id === "placesUnknown") {
+    moveLostFocus(() => {
+      state.showUnknownHours = !state.showUnknownHours;
+      drawPlaces();
+    }, () => $("placesUnknown"));
+  }
   if (button?.id !== "placesReset") return;
   setSearch("");
   state.near.placeRadius = 0;
+  state.placeFeatures.clear();
+  state.placeDate = "";
   moveLostFocus(() => choosePlaceType(""), () => el.viewPlaces.querySelector("[data-place-type]"));
 }
 

@@ -1,5 +1,6 @@
 /* openLitfass – search and order of the places
    Pure functions without DOM, so they can be tested outside the browser. */
+import { isOpenDuring } from "./hours.js";
 import { fold } from "./search.js";
 
 /**
@@ -16,6 +17,32 @@ export function findPlaces(places, query) {
     const text = fold([name, type, address].filter(Boolean).join(" "));
     return words.every((word) => text.includes(word));
   });
+}
+
+/**
+ * @param {Place[]} places
+ * @param {Iterable<import("./filter.js").Attribute>} features
+ * @returns {Place[]} The places that have all of them.
+ */
+export function withFeatures(places, features) {
+  const wanted = [...features];
+  return wanted.length ? places.filter((place) => wanted.every((feature) => place.features?.includes(feature))) : places;
+}
+
+/**
+ * Splits places by their opening hours on some days.
+ *
+ * @param {Place[]} places
+ * @param {{ from: string, to: string }} range
+ * @param {Set<string>} holidays
+ * @returns {{ open: Place[], unknown: Place[] }} unknown: without hours that
+ *   can be judged.
+ */
+export function openPlaces(places, range, holidays) {
+  return {
+    open: places.filter(({ hoursRules }) => hoursRules?.length && isOpenDuring(hoursRules, range, holidays)),
+    unknown: places.filter(({ hoursRules }) => !hoursRules?.length)
+  };
 }
 
 /**

@@ -8,6 +8,7 @@ import { complete, completions, FILTER_KEYS, parseCommand, SECTION_KEYS, SECTION
 import { namedRange } from "../lib/dates.js";
 import { distanceKm, RADII_KM, validCoords } from "../lib/distance.js";
 import { toggleCategory } from "../lib/filter.js";
+import { openPlaces, withFeatures } from "../lib/places.js";
 import { countMatching, currentRange, savedMatching, state, todayISO } from "../state.js";
 import { canLocate } from "./near.js";
 
@@ -63,11 +64,14 @@ export function chosenCategories(names) {
 
 /**
  * @param {Filters} filters
- * @returns {number} Places of the category within the radius.
+ * @returns {number} Places of the category with the features within the radius,
+ *   open on the date.
  */
-function placeCount({ radius, categories }) {
+function placeCount({ radius, categories, attributes, date }) {
   const { origin } = state.near;
-  return state.places.filter(({ type, lat, lon }) => {
+  const having = withFeatures(state.places, attributes);
+  const open = date ? openPlaces(having, namedRange(date, todayISO()), state.holidays).open : having;
+  return open.filter(({ type, lat, lon }) => {
     if (categories.length && type !== categories[0]) return false;
     const coords = validCoords(lat, lon);
     return !radius || Boolean(origin && coords && distanceKm(origin, coords) <= radius);

@@ -43,6 +43,10 @@
   overflow-wrap: anywhere;
 }
 .place-card__line + .place-card__line { margin-top: var(--space-1); }
+.place-features { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: var(--space-1) 0 var(--space-2); font-size: var(--text-sm); }
+.place-features span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.place-features svg { width: 15px; height: 15px; }
+.detail__title + .place-features { margin-top: calc(var(--space-2) * -1); margin-bottom: var(--space-3); }
 .place-card__line span { min-width: 0; }
 .place-card__line svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: calc((var(--leading-normal) * 1em - 15px) / 2); }
 

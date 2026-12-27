@@ -3,6 +3,7 @@
       <div class="detail__bar"><a class="detail__back" href="./">{{template "icon-back"}} {{t "place.all"}}</a></div>
       <span class="category-label"{{contentLang}}>{{if .TypeIcon}}{{template "svg" .TypeIcon}}{{else}}{{template "icon-pin"}}{{end}}{{.Type}}</span>
       <h1 class="detail__title"{{contentLang}}>{{.Name}}</h1>
+      {{with .Features}}<p class="place-features">{{range .}}{{template "placeFeature" .}}{{end}}</p>{{end}}
       <ul class="facts">
         <li>{{template "icon-pin"}}<div>{{if .Address}}{{inContent .Address}}<small><a href="{{.MapURL}}" target="_blank" rel="noopener">{{t "place.openMap"}}{{template "ext"}}</a></small>{{with .OriginOf "address"}}<small class="place-origin">{{template "origin" .}}</small>{{end}}{{else}}<a href="{{.MapURL}}" target="_blank" rel="noopener">{{t "place.openMap"}}{{template "ext"}}</a>{{end}}</div></li>
         {{if .HoursView}}<li>{{template "icon-clock"}}<div>{{t "hours.label"}}{{range .HoursView}}
@@ -29,4 +30,5 @@
       {{if .More}}<p class="static-more">{{t "place.moreEvents" "count" .More}}</p>{{end}}{{else}}<p class="place-none">{{t "place.noUpcoming"}}</p>{{end}}
     </article>
 {{end}}{{template "bottom" .}}
+
 {{define "origin"}}{{if .Unconfirmed}}<span class="origin-unconfirmed">{{t "place.originUnconfirmed"}}</span> · {{end}}{{t "place.origin"}} {{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{inContent .Name}}{{template "ext"}}</a>{{else}}{{inContent .Name}}{{end}}{{with numericDate .Checked}}, {{t "place.originChecked" "date" .}}{{end}}{{end}}
