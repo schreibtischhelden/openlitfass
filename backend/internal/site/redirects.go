@@ -56,6 +56,14 @@ func (b *builder) writeRedirect(r pageRenderer, from, page string) error {
 	if fileExists(file) {
 		return nil
 	}
+	// "/" would choose the language of the visitor: the folder of the default
+	// language is a start page of that language.
+	if page == "index.html" {
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			return err
+		}
+		return b.startPageAt(from, b.langs[:1])
+	}
 	target := strings.TrimSuffix(page, "index.html")
 	assets := strings.Repeat("../", strings.Count(from, "/"))
 	canonical := ""
