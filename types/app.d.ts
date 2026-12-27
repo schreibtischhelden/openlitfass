@@ -46,6 +46,8 @@ interface AppState {
   savedBy: SavedFilters;
   placeType: string;
   placeSearch: string;
+  /** What the places must have, chosen by a command. */
+  placeFeatures: Set<import("../web/js/lib/filter.js").Attribute>;
 
   view: import("../web/js/lib/route.js").View;
   placeId: string;

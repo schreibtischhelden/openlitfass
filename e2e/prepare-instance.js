@@ -50,7 +50,7 @@ const places = {
   places: [
     { id: 'marktplatz', name: 'Marktplatz', type: 'Platz', address: 'Musterstraße 40, 99999 Musterstadt', hours: '10:00-18:00' },
     { id: 'alte-linde', name: 'Alte Linde', type: 'Platz', lat: 51.17, lon: 10.52 },
-    { id: 'gemeinschaftsgarten', name: 'Gemeinschaftsgarten', type: 'Garten', address: 'Musterstraße 30, 99999 Musterstadt', hours: 'off' },
+    { id: 'gemeinschaftsgarten', name: 'Gemeinschaftsgarten', type: 'Garten', address: 'Musterstraße 30, 99999 Musterstadt', hours: 'off', features: ['family'] },
   ],
 };
 writeFileSync(join(out, 'places.json'), JSON.stringify(places, null, 2));

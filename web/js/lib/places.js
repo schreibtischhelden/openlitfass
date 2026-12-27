@@ -19,6 +19,16 @@ export function findPlaces(places, query) {
 }
 
 /**
+ * @param {Place[]} places
+ * @param {Iterable<import("./filter.js").Attribute>} features
+ * @returns {Place[]} The places that have all of them.
+ */
+export function withFeatures(places, features) {
+  const wanted = [...features];
+  return wanted.length ? places.filter((place) => wanted.every((feature) => place.features?.includes(feature))) : places;
+}
+
+/**
  * Sorts by distance where it is known; the others follow, places with
  * upcoming events first, then by name.
  *

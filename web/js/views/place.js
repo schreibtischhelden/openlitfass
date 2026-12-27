@@ -10,7 +10,7 @@ import { hoursRuleOn, hoursStatus } from "../lib/hours.js";
 import { html, linkify, setHtml } from "../lib/html.js";
 import { languageOf } from "../lib/translations.js";
 import { $, el, feeds, instanceNow, state, upcomingAt } from "../state.js";
-import { cardHtml, placeTypeLabel, toggleStar } from "../ui/cards.js";
+import { cardHtml, placeFeatures, placeTypeLabel, toggleStar } from "../ui/cards.js";
 import { contentLang, extLink, fact, inContent, mapSnippet, mountExternal, textLink } from "../ui/markup.js";
 import { messageHtml } from "../ui/message.js";
 import { openSubscribe, sharePlace } from "../ui/share.js";
@@ -112,6 +112,7 @@ export function renderPlace(place) {
     <div class="detail__bar"><button type="button" class="detail__back" id="placeBack">${svg(ICON.back)} ${t("place.all")}</button></div>
     ${placeTypeLabel(place.type)}
     <h1 class="detail__title"${contentLang()}>${place.name}</h1>
+    ${placeFeatures(place.features)}
     ${factsHtml(place)}
     ${mapSnippet(Number(place.lat), Number(place.lon), place.name)}
     ${place.description ? html`<p class="detail__desc"${contentLang(languageOf(place, "description"))}>${linkify(place.description, textLink(languageOf(place, "description")))}</p>` : ""}

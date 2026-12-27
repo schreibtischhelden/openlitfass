@@ -201,8 +201,8 @@
   "place.showAll": "Alle Orte zeigen",
   "place.hiddenNoCoords.one": "{count} Ort ohne Standort ist ausgeblendet",
   "place.hiddenNoCoords.other": "{count} Orte ohne Standort sind ausgeblendet",
-  "place.noneWithin": "Keine Orte im Umkreis von {km} km",
-  "place.noneWithinHint": "Wähle eine größere Entfernung oder zeige alle Orte",
+  "place.noneFiltered": "Keine Orte passen zu den Filtern",
+  "place.noneFilteredHint": "Entferne einen Filter oder zeige alle Orte",
 
   "hours.label": "Öffnungszeiten",
   "hours.open": "Jetzt geöffnet",
