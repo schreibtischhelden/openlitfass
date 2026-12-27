@@ -184,7 +184,7 @@ test("sortByDistance does not change the input", () => {
   assert.deepEqual(events.map((ev) => ev.id), ["x", "y"]);
 });
 
-test("the radius chips are 1, 3 and 10 km", () => {
+test("the radius chips are 1, 3, 5 and 10 km", () => {
   // Act + Assert
-  assert.deepEqual(D.RADII_KM, [1, 3, 10]);
+  assert.deepEqual(D.RADII_KM, [1, 3, 5, 10]);
 });

@@ -9,7 +9,7 @@
 const EARTH_RADIUS_KM = 6371.0088;
 
 /** Radii the filter offers, in km. */
-export const RADII_KM = [1, 3, 10];
+export const RADII_KM = [1, 3, 5, 10];
 
 /** @param {number} deg */
 function toRad(deg) { return (deg * Math.PI) / 180; }

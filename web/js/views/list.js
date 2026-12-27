@@ -6,7 +6,8 @@ import { iso, runningStrip } from "../lib/dates.js";
 import { dayHeading, longDate, rangeText } from "../lib/format.js";
 import { html, joinHtml, setHtml } from "../lib/html.js";
 import { daysOf, isWeek, MAX_COLUMNS } from "../lib/week.js";
-import { currentRange, el, instanceNow, shownEvents, state, todayISO } from "../state.js";
+import { currentRange, el, instanceNow, isSavedFiltered, savedEvents, shownEvents, state, todayISO } from "../state.js";
+import { syncActiveFilters } from "../ui/active-filters.js";
 import { cardHtml, stripHtml, updateCardStatus } from "../ui/cards.js";
 import { foldSidebar, showCount } from "../ui/filter-sheet.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
@@ -18,7 +19,7 @@ import { emptyListMessage } from "./empty-list.js";
 /** @typedef {import("../ui/message.js").Message} Message */
 
 // What the list shows since the last renderList, for refreshList.
-const drawn = { today: "", events: /** @type {CalendarEvent[]} */ ([]), count: "", columns: 0, strip: "" };
+const drawn = { today: "", events: /** @type {CalendarEvent[]} */ ([]), count: "", columns: 0, strip: "", saved: false };
 
 const isSavedView = () => state.view === "saved";
 const isSearching = () => Boolean(state.search) && !isSavedView();
@@ -38,7 +39,10 @@ function renderResultCount(events, noCoords, message) {
   const isSearch = isSearching();
   const isLater = !isSavedView() && !isSearch && currentRange().from > todayISO();
   const cancelled = events.filter((ev) => ev.cancelled).length;
-  const count = t("list.eventCount", { count: events.length });
+  // Says that not all saved events are shown.
+  const count = isSavedView() && isSavedFiltered()
+    ? t("list.savedFiltered", { count: events.length, total: savedEvents().length })
+    : t("list.eventCount", { count: events.length });
   const parts = [];
   // For screen readers only: the count of a search, which its heading shows, and
   // the title of the message, as a status that is hidden is not announced.
@@ -146,8 +150,6 @@ function renderHeading(count) {
   else if (isSavedView()) el.listHeading.textContent = t("list.savedHeading");
   else el.listHeading.textContent = t("list.headingPeriod", { period: rangeText(state.period, currentRange()) });
   el.listHeading.classList.toggle("sr-only", !isSavedView() && !isSearching());
-  // Of the saved events all are shown, whatever the filters.
-  el.activeFilters.hidden = isSavedView();
 }
 
 /**
@@ -176,6 +178,9 @@ export function renderList() {
   drawn.events = ofDay(drawn.today);
   drawn.columns = columns.length;
   drawn.strip = stripKey(stripOf(drawn.events, now));
+  // The saved events have chips of their own.
+  if (drawn.saved !== isSavedView() || isSavedView()) syncActiveFilters();
+  drawn.saved = isSavedView();
   const message = events.length ? null : emptyListMessage();
   renderHeading(events.length);
   renderResultCount(events, noCoords, message);

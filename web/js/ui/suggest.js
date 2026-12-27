@@ -20,6 +20,7 @@ const CLOSE_DELAY_MS = 100;
  * @property {string} [lang] Language of a label that is neither text of the
  *   page nor of the instance; "" for content in the language of the page.
  * @property {number} [count] Number of events, shown at the end of the line.
+ * @property {boolean} [countsPlaces] The count is one of places, not of events.
  * @property {() => void} pick Runs when the entry is picked; the list is
  *   closed by then.
  */
@@ -140,11 +141,11 @@ export class Suggest {
    * @param {Entry} entry
    * @param {number} i
    */
-  #itemHtml({ icon, label, isContent, lang, count }, i) {
+  #itemHtml({ icon, label, isContent, lang, count, countsPlaces }, i) {
     const language = lang ? html` lang="${lang}"` : "";
     const isActive = i === this.#active;
     return html`<div class="sg-item${isActive ? " is-active" : ""}" id="sg-${i}" role="option" data-i="${i}" aria-selected="${isActive}">
       ${icon ? svg(icon) : ""}<span class="sg-label"${isContent ? contentLang(lang) : language}>${isContent ? highlight(label, this.#input.value) : label}</span>${
-        count !== undefined ? html` <span class="sg-count"><span aria-hidden="true">${count}</span><span class="sr-only">${t("list.eventCount", { count })}</span></span>` : ""}</div>`;
+        count !== undefined ? html` <span class="sg-count"><span aria-hidden="true">${count}</span><span class="sr-only">${countsPlaces ? t("place.count", { count }) : t("list.eventCount", { count })}</span></span>` : ""}</div>`;
   }
 }

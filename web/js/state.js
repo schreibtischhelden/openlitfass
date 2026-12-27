@@ -1,6 +1,6 @@
 /* openLitfass – shared state: data, chosen filters, elements of the page
    Views and controls read it; filters.js, router.js and main.js change it. */
-import { DEFAULT_DAYS, iso, periodRange, zonedNow } from "./lib/dates.js";
+import { DEFAULT_DAYS, iso, namedRange, periodRange, zonedNow } from "./lib/dates.js";
 import { distanceKm, eventCoords } from "./lib/distance.js";
 import { filterEvents, filterNear } from "./lib/filter.js";
 import { SavedList, savedKeys } from "./lib/saved-list.js";
@@ -36,7 +36,9 @@ export const state = {
   freeFrom: "",               // first day of the last free period, "" = none yet
   // origin is the position of the device: only in memory, never in the
   // address, in the storage or in a request.
-  near: { radius: 0, sort: false, places: false, origin: null, locating: false, message: "" },
+  near: { radius: 0, sort: false, places: false, placeRadius: 0, origin: null, locating: false, message: "" },
+  placeFilter: "",            // id of a place, "" = all
+  savedBy: { categoriesOn: new Set(), attrsOn: new Set(), radius: 0, date: "" }, // filters of the saved events
   placeType: "",              // chosen type in the list of places, "" = all
   placeSearch: "",            // text the list of places is searched for
 
@@ -130,16 +132,16 @@ export function distanceTo(ev) {
   return /** @type {number | null} */ (known.get(ev.id));
 }
 
-/** @typedef {Pick<AppState, "search" | "searchField" | "categoriesOn" | "attrsOn" | "near">} ChosenFilters */
+/** @typedef {Pick<AppState, "search" | "searchField" | "categoriesOn" | "attrsOn" | "near" | "placeFilter">} ChosenFilters */
 
 /**
  * @param {{ from: string, to: string } | null} range
  * @param {ChosenFilters} [filters]
  */
-function filteredEvents(range, { search, searchField, categoriesOn, attrsOn, near } = state) {
+function filteredEvents(range, { search, searchField, categoriesOn, attrsOn, near, placeFilter } = state) {
   const found = filterEvents(state.events, {
     today: todayISO(), range, search, searchField,
-    categories: categoriesOn, categoryGroup: state.categoryGroup, attributes: attrsOn
+    categories: categoriesOn, categoryGroup: state.categoryGroup, attributes: attrsOn, place: placeFilter
   });
   return filterNear(found, near, coordsOf, distanceTo);
 }
@@ -150,9 +152,33 @@ export function savedEvents() {
   return state.events.filter((ev) => ev.date >= today && saved.has(ev.id));
 }
 
+/**
+ * @param {AppState["savedBy"]} filters
+ * @returns {{ events: CalendarEvent[], noCoords: number }} Upcoming saved events the filters leave.
+ */
+export function savedMatching({ categoriesOn, attrsOn, radius, date }) {
+  const today = todayISO();
+  const found = filterEvents(savedEvents(), {
+    today, range: date ? namedRange(date, today) : null,
+    categories: categoriesOn, categoryGroup: state.categoryGroup, attributes: attrsOn
+  });
+  return filterNear(found, { origin: radius ? state.near.origin : null, radius, sort: false }, coordsOf, distanceTo);
+}
+
+/** @returns {boolean} Whether the saved events are narrowed down. */
+export function isSavedFiltered() {
+  const { categoriesOn, attrsOn, radius, date } = state.savedBy;
+  return categoriesOn.size > 0 || attrsOn.size > 0 || Boolean(date) || Boolean(radius && state.near.origin);
+}
+
+/** Drops the filters of the saved events. */
+export function clearSavedFilters() {
+  state.savedBy = { categoriesOn: new Set(), attrsOn: new Set(), radius: 0, date: "" };
+}
+
 /** @returns {{ events: CalendarEvent[], noCoords: number }} Events of the list or the saved ones; see filterNear. */
 export function shownEvents() {
-  return state.view === "saved" ? { events: savedEvents(), noCoords: 0 } : filteredEvents(currentRange());
+  return state.view === "saved" ? savedMatching(state.savedBy) : filteredEvents(currentRange());
 }
 
 /** @returns {CalendarEvent[]} Events that match the filters on any day. */

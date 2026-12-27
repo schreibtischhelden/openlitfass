@@ -91,10 +91,26 @@ export class Near {
     else this.#locate(apply);
   }
 
-  /** Switches the filter off and forgets the position. */
+  /**
+   * Runs what needs the position, once it is known.
+   *
+   * @param {() => void} apply
+   */
+  use(apply) {
+    if (state.near.locating) return;
+    const done = () => {
+      apply();
+      this.#onChange();
+    };
+    if (state.near.origin) done();
+    else this.#locate(done);
+  }
+
+  /** Switches the filters off and forgets the position. */
   clear() {
     this.#request++;
-    Object.assign(state.near, { radius: 0, sort: false, places: false, origin: null, locating: false, message: "" });
+    Object.assign(state.near, { radius: 0, sort: false, places: false, placeRadius: 0, origin: null, locating: false, message: "" });
+    state.savedBy.radius = 0;
   }
 
   /** @param {string} message */

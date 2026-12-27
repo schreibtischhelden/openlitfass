@@ -7,6 +7,8 @@
  *   days from a chosen one.
  */
 
+/** @typedef {"today" | "tomorrow" | "weekend" | "week"} DateName A day or days named by a search command. */
+
 /** Length of a free period unless another one is chosen. */
 export const DEFAULT_DAYS = 7;
 /** Longest free period; as far as the embed page reaches, see embed.go. */
@@ -196,6 +198,30 @@ export function periodRange(period, anchor, today, days = DEFAULT_DAYS) {
   let start = periodStart(period, anchor || today);
   if (lastDay(start) < today) start = periodStart(period, today);
   return { start, from: start < today ? today : start, to: lastDay(start) };
+}
+
+/**
+ * The period a date name stands for, as the date bar shows it.
+ *
+ * @param {DateName} name
+ * @param {string} today
+ * @returns {{ period: Period, day: string }} day: a day in it.
+ */
+export function namedPeriod(name, today) {
+  if (name === "weekend") return { period: "weekend", day: today };
+  if (name === "week") return { period: "period", day: today };
+  return { period: "day", day: name === "tomorrow" ? iso(addDays(parseDate(today), 1)) : today };
+}
+
+/**
+ * @param {DateName} name
+ * @param {string} today
+ * @returns {{ from: string, to: string }} The days of a date name.
+ */
+export function namedRange(name, today) {
+  const { period, day } = namedPeriod(name, today);
+  const { from, to } = periodRange(period, day, today, DEFAULT_DAYS);
+  return { from, to };
 }
 
 /**

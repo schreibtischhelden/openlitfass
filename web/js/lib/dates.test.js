@@ -143,3 +143,12 @@ test("editRange keeps at most 60 days when the first day moves back", () => {
   const range = { from: "2027-03-01", to: "2027-04-29" };
   assert.deepEqual(D.editRange("from", "2027-01-01", range, day), { from: "2027-01-01", to: "2027-03-01" });
 });
+
+test("a date name stands for days from today", () => {
+  const friday = "2026-12-25";
+  assert.deepEqual(D.namedRange("today", friday), { from: friday, to: friday });
+  assert.deepEqual(D.namedRange("tomorrow", friday), { from: "2026-12-26", to: "2026-12-26" });
+  assert.deepEqual(D.namedRange("weekend", friday), { from: "2026-12-26", to: "2026-12-27" });
+  assert.deepEqual(D.namedRange("week", friday), { from: friday, to: "2026-12-31" });
+  assert.deepEqual(D.namedPeriod("tomorrow", "2026-12-31"), { period: "day", day: "2027-01-01" });
+});

@@ -19,16 +19,18 @@ var commandKeys = map[string]string{
 	"location": "backend.command.location",
 	"category": "backend.command.category",
 	"feature":  "backend.command.feature",
-	"period":   "backend.command.period",
+	"date":     "backend.command.date",
+	"place":    "backend.command.place",
 
 	"free":         "backend.command.free",
 	"family":       "backend.command.family",
 	"ticket":       "backend.command.ticket",
 	"registration": "backend.command.registration",
 
-	"today":   "backend.command.today",
-	"weekend": "backend.command.weekend",
-	"week":    "backend.command.week",
+	"today":    "backend.command.today",
+	"tomorrow": "backend.command.tomorrow",
+	"weekend":  "backend.command.weekend",
+	"week":     "backend.command.week",
 }
 
 // commandWords are the words of one language.
