@@ -2,7 +2,7 @@
    The back end delivers the parsed rules (hoursRules, same meaning as in
    places/hours.go) and the weekly overview. This only works out "open now".
    Pure functions without DOM and without text. */
-import { addDays, iso, minutesOfDay } from "./dates.js";
+import { addDays, iso, minutesOfDay, parseDate } from "./dates.js";
 
 const DAY = 24 * 60;
 
@@ -62,6 +62,20 @@ export function hoursOn(rules, d, holidays) {
     result = { spans, off: Boolean(r.off), unknown: Boolean(r.unknown) };
   }
   return result || { spans: [], off: true, unknown: false };
+}
+
+/**
+ * @param {HoursRule[]} rules
+ * @param {{ from: string, to: string }} range Days as YYYY-MM-DD.
+ * @param {Set<string>} holidays
+ * @returns {boolean} Open at some time on one of the days; hours that are
+ *   unknown do not count.
+ */
+export function isOpenDuring(rules, { from, to }, holidays) {
+  for (let day = parseDate(from); iso(day) <= to; day = addDays(day, 1)) {
+    if (hoursOn(rules, day, holidays).spans.length) return true;
+  }
+  return false;
 }
 
 /** @param {Span[]} spans */

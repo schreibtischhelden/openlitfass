@@ -208,3 +208,19 @@ test('a feature of a place filters the places and holds for its events', async (
   await page.goto(at('places', 'gemeinschaftsgarten'));
   await expect(page.locator('#viewPlace .place-features')).toHaveText(family);
 });
+
+test('a date lists the places open then and counts those without hours', async ({ page }) => {
+  await page.goto(EVENTS_PATH);
+  await expect(card(page, EVENTS.market)).toBeVisible();
+  await field(page).fill(`/${own.places} ${word('date')}:${word('week')}`);
+  await field(page).press('Enter');
+  // Marktplatz is open daily, the garden never; the lime tree has no hours.
+  await expect(cardHeading(page, 'Marktplatz')).toBeVisible();
+  await expect(cardHeading(page, 'Gemeinschaftsgarten')).toBeHidden();
+  await expect(cardHeading(page, 'Alte Linde')).toBeHidden();
+  await expect(page.locator('#viewPlaces')).toContainText(t('place.unknownHours', { count: 1 }));
+  await page.getByRole('button', { name: t('place.showUnknownHours'), exact: true }).click();
+  await expect(cardHeading(page, 'Alte Linde')).toBeVisible();
+  await chip(page, t('filter.week')).click();
+  await expect(cardHeading(page, 'Gemeinschaftsgarten')).toBeVisible();
+});

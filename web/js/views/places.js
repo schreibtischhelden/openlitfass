@@ -4,12 +4,14 @@
 import { placeAddress } from "../address.js";
 import { locale, t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
+import { namedRange } from "../lib/dates.js";
 import { distanceKm, filterByRadius, validCoords } from "../lib/distance.js";
 import { addressWithoutName, distanceText, hoursTodayText } from "../lib/format.js";
 import { hoursToday } from "../lib/hours.js";
 import { fillHtml, html, joinHtml, setHtml } from "../lib/html.js";
-import { findPlaces, sortPlaces, withFeatures } from "../lib/places.js";
+import { findPlaces, openPlaces, sortPlaces, withFeatures } from "../lib/places.js";
 import { $, el, instanceNow, state, todayISO, upcomingCounts } from "../state.js";
+import { DATE_LABELS } from "../ui/active-filters.js";
 import { ATTRS, placeFeatures } from "../ui/cards.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
 import { contentLang, filterChip, inContent, setPressed } from "../ui/markup.js";
@@ -56,14 +58,25 @@ function placeCard(place, { counts, now }) {
       placeFeatures(place.features)}</div></a></li>`;
 }
 
-/** Places that match the search, the chosen type, the features and the distance. */
+/**
+ * @param {Place[]} places
+ * @returns {{ places: Place[], unknownHours: number }} Those open on the
+ *   chosen days; unknownHours: places without hours, left out unless asked for.
+ */
+function onDate(places) {
+  if (!state.placeDate) return { places, unknownHours: 0 };
+  const { open, unknown } = openPlaces(places, namedRange(state.placeDate, todayISO()), state.holidays);
+  return { places: state.showUnknownHours ? [...open, ...unknown] : open, unknownHours: unknown.length };
+}
+
+/** Places that match the search, the chosen type, the features, the distance and the date. */
 function matchingPlaces() {
   const found = withFeatures(findPlaces(state.places, state.placeSearch), state.placeFeatures)
     .filter((place) => !state.placeType || place.type === state.placeType);
   const { placeRadius: radius, origin } = state.near;
-  if (!radius || !origin) return { places: found, noCoords: 0, radius: 0 };
+  if (!radius || !origin) return { ...onDate(found), noCoords: 0, radius: 0 };
   const { kept, noCoords } = filterByRadius(found, origin, radius, ({ lat, lon }) => validCoords(lat, lon));
-  return { places: kept, noCoords, radius };
+  return { ...onDate(kept), noCoords, radius };
 }
 
 const shownPlaces = () => matchingPlaces().places;
@@ -85,6 +98,7 @@ function filtersHtml(radius, noCoords) {
   const chips = ATTRS.filter(({ key }) => state.placeFeatures.has(/** @type {import("../lib/filter.js").Attribute} */ (key)))
     .map(({ key, label, icon }) => removeChip(html`data-remove-place-feature="${key}"`, label, icon));
   if (radius) chips.push(removeChip("data-remove-place-radius", t("near.radiusLong", { km: radius }), ICON.near));
+  if (state.placeDate) chips.push(removeChip("data-remove-place-date", DATE_LABELS[state.placeDate](), ICON.calendar));
   return html`${chips}${noCoords ? html`<p class="fp-hint">${t("place.hiddenNoCoords", { count: noCoords })}</p>` : ""}`;
 }
 
@@ -123,17 +137,29 @@ function timeStatus() {
   return [todayISO(), ...state.places.map((place) => hoursLine(place, now))].join("\n");
 }
 
+// What the date leaves out, below the places, and the way to them.
+/** @param {number} count */
+function unknownHoursHtml(count) {
+  if (!count) return "";
+  const shown = state.showUnknownHours;
+  const text = shown ? t("place.unknownHoursShown", { count }) : t("place.unknownHours", { count });
+  const action = shown ? t("place.hideUnknownHours") : t("place.showUnknownHours");
+  return html`<p class="static-more">${text}
+    <button type="button" class="link-btn" id="placesUnknown">${action}</button></p>`;
+}
+
 /** Draws the cards again after the search, the type or the order has changed. */
 export function drawPlaces() {
-  const { places, noCoords, radius } = matchingPlaces();
+  const { places, noCoords, radius, unknownHours } = matchingPlaces();
   $("placesHeading").textContent = `${t("place.heading")} (${places.length})`;
   setHtml($("placeFilters"), filtersHtml(radius, noCoords));
-  const message = places.length ? null : emptyMessage(radius > 0 || state.placeFeatures.size > 0);
+  const message = places.length ? null : emptyMessage(radius > 0 || state.placeFeatures.size > 0 || Boolean(state.placeDate));
   // Only what is new is announced.
   const status = message ? html`${message.title}` : html`${t("place.count", { count: places.length })}`;
   if (String(status) !== spoken) setHtml($("placeCount"), status);
   spoken = String(status);
-  setHtml($("placeGroups"), message ? html`<div class="empty-state">${messageHtml(message)}</div>` : groupsHtml(places));
+  setHtml($("placeGroups"), html`${message ? html`<div class="empty-state">${messageHtml(message)}</div>` : groupsHtml(places)}${
+    unknownHoursHtml(unknownHours)}`);
   shownStatus = timeStatus();
   syncPlacesMap($("placesMap"), places);
 }

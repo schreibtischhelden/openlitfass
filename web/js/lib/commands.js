@@ -72,7 +72,7 @@ export const FILTER_KEYS = ["location", "category", "feature", "date", "place"];
 export const SECTION_KEYS = {
   events: FILTER_KEYS,
   saved: ["location", "category", "feature", "date"],
-  places: ["location", "category", "feature"],
+  places: ["location", "category", "feature", "date"],
   about: [],
   settings: []
 };
