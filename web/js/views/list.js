@@ -1,12 +1,11 @@
 /* openLitfass – list of events, also used for the saved ones
    The buttons in the result line and in the message without events are bound
    in filters.js. */
-import { periodAddress } from "../address.js";
 import { t } from "../i18n.js";
 import { iso, runningStrip } from "../lib/dates.js";
 import { dayHeading, longDate, rangeText } from "../lib/format.js";
 import { html, joinHtml, setHtml } from "../lib/html.js";
-import { daysOf, excerpt, isWeek, MAX_COLUMNS } from "../lib/week.js";
+import { daysOf, isWeek, MAX_COLUMNS } from "../lib/week.js";
 import { currentRange, el, instanceNow, shownEvents, state, todayISO } from "../state.js";
 import { cardHtml, stripHtml, updateCardStatus } from "../ui/cards.js";
 import { foldSidebar, showCount } from "../ui/filter-sheet.js";
@@ -68,16 +67,6 @@ function columnDays() {
   return daysOf(from, to);
 }
 
-// A link, so that "back" leads to the week again.
-/**
- * @param {string} day
- * @param {number} count Events that are not shown.
- */
-function moreHtml(day, count) {
-  if (!count) return "";
-  return html`<a class="day-more" href="${periodAddress("day", day, 1)}">${t("list.moreOfDay", { count })}<span class="sr-only"> – ${longDate(day)}</span></a>`;
-}
-
 /**
  * @param {CalendarEvent[]} events Events of today.
  * @param {Date} now
@@ -99,9 +88,8 @@ const stripKey = (strip) => (strip.html ? `${strip.at} ${strip.html}` : "");
  * @param {string} day
  * @param {CalendarEvent[]} events
  * @param {Date} now
- * @param {number} [hidden] Further events of the day.
  */
-function dayHtml(day, events, now, hidden = 0) {
+function dayHtml(day, events, now) {
   const today = iso(now);
   const cards = events.map((ev) => cardHtml(ev, now, today));
   const strip = day === today ? stripOf(events, now) : null;
@@ -110,7 +98,7 @@ function dayHtml(day, events, now, hidden = 0) {
     : html`<p class="day-empty">${t("list.emptyDay")}</p>`;
   return html`<section class="day-group"${day === today ? " data-today" : ""} aria-label="${longDate(day)}">
     <h2 class="day-heading" data-day="${day}">${dayHeading(day, now)}</h2>
-    ${list}${moreHtml(day, hidden)}</section>`;
+    ${list}</section>`;
 }
 
 /** @returns {string} Name of the list for the title of the page, "" for a day: that is the start page. */
@@ -183,12 +171,9 @@ export function renderList() {
   // Without any event the message below stands for all days.
   const days = events.length && columns.length ? columns : [...byDay.keys()];
   const now = instanceNow();
-  const shownOf = (/** @type {string} */ day) => {
-    const ofDay = byDay.get(day) ?? [];
-    return isWeek(columns.length) ? excerpt(ofDay, now) : ofDay;
-  };
+  const ofDay = (/** @type {string} */ day) => byDay.get(day) ?? [];
   drawn.today = iso(now);
-  drawn.events = shownOf(drawn.today);
+  drawn.events = ofDay(drawn.today);
   drawn.columns = columns.length;
   drawn.strip = stripKey(stripOf(drawn.events, now));
   const message = events.length ? null : emptyListMessage();
@@ -196,10 +181,7 @@ export function renderList() {
   renderResultCount(events, noCoords, message);
   showCount(events.length);
   foldSidebar(isWeek(columns.length));
-  setHtml(el.groups, html`${days.map((day) => {
-    const shown = shownOf(day);
-    return dayHtml(day, shown, now, (byDay.get(day)?.length ?? 0) - shown.length);
-  })}`);
+  setHtml(el.groups, html`${days.map((day) => dayHtml(day, ofDay(day), now))}`);
   updateColumns(columns.length);
   renderMessage(message);
 }
