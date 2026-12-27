@@ -10,16 +10,20 @@ name: Render map
 # of that place: one request to nominatim.openstreetmap.org per run.
 # https://docs.openlitfass.org/?page=maps
 #
-# Run it by hand (Actions → Render map → Run workflow): once at the start,
-# after a change of the area or the zoom levels, and now and then for newer
-# map data. The branch holds a single commit that every run replaces, so old
-# tiles do not pile up in the repository.
+# It runs once a month for newer map data; change the day or the hour in the
+# schedule below as you like. A scheduled run without mapArea does nothing.
+# Run it by hand (Actions → Render map → Run workflow) once at the start and
+# after a change of the area or the zoom levels. The branch holds a single
+# commit that every run replaces, so old tiles do not pile up in the
+# repository.
 #
 # The data is the vector tiles of VersaTiles, of which only the part for the
 # area is downloaded; bulk downloads from the tile servers of OpenStreetMap
 # are not allowed. TileServer GL turns them into images of 512 px, which the
 # maps show at 256 px so that they stay sharp on phones.
 on:
+  schedule:
+    - cron: '23 3 1 * *' # the first of every month, 03:23 UTC
   workflow_dispatch: {}
 
 permissions:
@@ -49,8 +53,35 @@ env:
   MAX_TILES: "20000"
 
 jobs:
-  render:
+  # A scheduled run on an instance without a map area has nothing to do; a
+  # run by hand goes on and names what is missing.
+  area:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      render: ${{ steps.area.outputs.render }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: instance.json
+          sparse-checkout-cone-mode: false
+
+      - id: area
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = schedule ] && ! jq -e '.mapArea' instance.json >/dev/null; then
+            echo 'instance.json has no mapArea: nothing to render.' | tee -a "$GITHUB_STEP_SUMMARY"
+            echo render=false >> "$GITHUB_OUTPUT"
+          else
+            echo render=true >> "$GITHUB_OUTPUT"
+          fi
+
+  render:
+    needs: area
+    if: needs.area.outputs.render == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
