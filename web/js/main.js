@@ -21,6 +21,7 @@ import { bindPaging } from "./paging.js";
 import { bindRoute } from "./router.js";
 import { bindElements, el, saved, state, todayISO } from "./state.js";
 import { syncSavedCount, syncStars, toggleStar } from "./ui/cards.js";
+import { bindDateBar, followScroll } from "./ui/date-bar.js";
 import { buildFilterPanel, syncFilters } from "./ui/filter-panel.js";
 import { buildFilterSheet } from "./ui/filter-sheet.js";
 import { focusText } from "./ui/focus.js";
@@ -217,7 +218,8 @@ async function start() {
   bindList();
   bindWindow();
   bindSkipLinks();
-  bindNavigation();
+  bindDateBar();
+  bindNavigation(followScroll);
   bindRoute();
   showAge();
   openSearchFromAddress();

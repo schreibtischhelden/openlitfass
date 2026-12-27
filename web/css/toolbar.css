@@ -169,6 +169,37 @@
 @container toolbar (width < 22.5rem) {
   .date-nav { padding-inline: var(--space-2); }
 }
+/* One line while scrolling down on a phone (js/ui/date-bar.js): the date as text
+   between the buttons. The fields are out of sight but stay for the keyboard and
+   screen readers, which get the whole bar back when they reach them. */
+.date-line {
+  display: none;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--control-min);
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  cursor: pointer;
+}
+@container toolbar (width < 44rem) {
+  .is-collapsed .date-nav { min-height: 0; }
+  .is-collapsed .date-line { display: flex; }
+  .is-collapsed .date-nav :is(.date-box, .period) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 .date-step:not(:disabled):hover, .date-nav:not(.is-searching) .date-box:hover { border-color: var(--color-primary-text); }
 
 /* ---------- Period: one of three ---------- */
