@@ -33,9 +33,10 @@ const LAST_DAY = "9999-12-31";
  *   of its category.
  * @param {Map<string, string>} [filters.categoryGroup] Category to group.
  * @param {Set<Attribute>} [filters.attributes] Keys of ATTRIBUTES.
+ * @param {string} [filters.place] Id of a place: only its events.
  * @returns {CalendarEvent[]}
  */
-export function filterEvents(events, { today, range = null, search = "", searchField = "", categories = new Set(), categoryGroup = new Map(), attributes = new Set() }) {
+export function filterEvents(events, { today, range = null, search = "", searchField = "", categories = new Set(), categoryGroup = new Map(), attributes = new Set(), place = "" }) {
   const { from, to } = range && !search ? range : { from: today, to: LAST_DAY };
   const matches = search ? matcher(search, searchField) : () => true;
   const tests = [...attributes].map((key) => ATTRIBUTES[key]);
@@ -43,6 +44,7 @@ export function filterEvents(events, { today, range = null, search = "", searchF
     ev.date >= today && ev.date >= from && ev.date <= to &&
     (!categories.size || categories.has(ev.category) || categories.has(/** @type {string} */ (categoryGroup.get(ev.category)))) &&
     tests.every((test) => test(ev)) &&
+    (!place || ev.placeId === place) &&
     matches(ev));
 }
 

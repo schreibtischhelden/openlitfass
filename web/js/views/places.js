@@ -4,7 +4,7 @@
 import { placeAddress } from "../address.js";
 import { locale, t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
-import { distanceKm, validCoords } from "../lib/distance.js";
+import { distanceKm, filterByRadius, validCoords } from "../lib/distance.js";
 import { addressWithoutName, distanceText, hoursTodayText } from "../lib/format.js";
 import { hoursToday } from "../lib/hours.js";
 import { fillHtml, html, joinHtml, setHtml } from "../lib/html.js";
@@ -54,9 +54,26 @@ function placeCard(place, { counts, now }) {
       lines.map(([icon, text]) => html`<p class="place-card__line">${svg(icon)}<span>${text}</span></p>`)}</div></a></li>`;
 }
 
-/** Places that match the search and the chosen type. */
-function shownPlaces() {
-  return findPlaces(state.places, state.placeSearch).filter((place) => !state.placeType || place.type === state.placeType);
+/** Places that match the search, the chosen type and the distance. */
+function matchingPlaces() {
+  const found = findPlaces(state.places, state.placeSearch).filter((place) => !state.placeType || place.type === state.placeType);
+  const { placeRadius: radius, origin } = state.near;
+  if (!radius || !origin) return { places: found, noCoords: 0, radius: 0 };
+  const { kept, noCoords } = filterByRadius(found, origin, radius, ({ lat, lon }) => validCoords(lat, lon));
+  return { places: kept, noCoords, radius };
+}
+
+const shownPlaces = () => matchingPlaces().places;
+
+// The chip of the distance a command chose, with what it leaves out.
+/** @param {number} radius @param {number} noCoords */
+function radiusHtml(radius, noCoords) {
+  if (!radius) return "";
+  const label = t("near.radiusLong", { km: radius });
+  const text = `${label} – ${t("common.remove")}`;
+  return html`<button type="button" class="chip chip--remove" data-remove-place-radius title="${text}" aria-label="${text}">${
+    svg(ICON.near)}<span>${label}</span>${svg(ICON.clear)}</button>${
+    noCoords ? html`<p class="fp-hint">${t("place.hiddenNoCoords", { count: noCoords })}</p>` : ""}`;
 }
 
 const usedTypes = () => state.placeTypes.filter((type) => state.places.some((place) => place.type === type.name));
@@ -72,9 +89,13 @@ function groupsHtml(places) {
   })}`;
 }
 
-// Only a search finds nothing: every type on offer has places.
-function emptyMessage() {
+// Only a search or a distance finds nothing: every type on offer has places.
+/** @param {number} radius */
+function emptyMessage(radius) {
   const { placeSearch: term, placeType } = state;
+  if (!term && radius) {
+    return { title: t("place.noneWithin", { km: radius }), hint: t("place.noneWithinHint"), action: { label: t("place.showAll"), id: "placesReset" } };
+  }
   return {
     title: placeType ? fillHtml(t("place.noneFoundOfType", { term }), { type: inContent(placeType) }) : t("place.noneFound", { term }),
     hint: t("place.noneFoundHint"),
@@ -92,9 +113,10 @@ function timeStatus() {
 
 /** Draws the cards again after the search, the type or the order has changed. */
 export function drawPlaces() {
-  const places = shownPlaces();
+  const { places, noCoords, radius } = matchingPlaces();
   $("placesHeading").textContent = `${t("place.heading")} (${places.length})`;
-  const message = places.length ? null : emptyMessage();
+  setHtml($("placeFilters"), html`${radiusHtml(radius, noCoords)}`);
+  const message = places.length ? null : emptyMessage(radius);
   // Only what is new is announced.
   const status = message ? html`${message.title}` : html`${t("place.count", { count: places.length })}`;
   if (String(status) !== spoken) setHtml($("placeCount"), status);
@@ -125,6 +147,7 @@ export function renderPlaces() {
       types.map((type) => filterChip("place-type", type.name, type.name, type.icon))}</div>
     ${hasCoords && canLocate() ? html`<div class="place-order">${filterChip("near", "places", t("near.sort"), ICON.sort)}
       <p class="fp-hint" id="placeNearHint" aria-live="polite"></p></div>` : ""}
+    <div class="active-filters" id="placeFilters"></div>
     <div class="map-snippet places-map" id="placesMap" hidden></div>
     <p class="sr-only" id="placeCount" role="status"></p>
     <div id="placeGroups"></div>`);

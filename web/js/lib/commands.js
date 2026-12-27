@@ -1,15 +1,15 @@
 /* openLitfass – commands in the search field: "/events location:3km category:sport"
-   Pure functions without DOM. A command is a section and, for the events,
-   pairs of a filter and its value. The words come from the page (build-site
+   Pure functions without DOM. A command is a section and, for the events, the
+   saved ones and the places, pairs of a filter and its value. The words come from the page (build-site
    takes them from the catalogues): those of the language of the instance and
    the English ones, whatever the language of the page. */
 import { nameKey } from "./search.js";
 
 /** @typedef {"events" | "places" | "saved" | "about" | "settings"} Section */
-/** @typedef {"location" | "category" | "feature" | "period"} FilterKey */
-/** @typedef {"today" | "weekend" | "week"} PeriodName */
+/** @typedef {"location" | "category" | "feature" | "date" | "place"} FilterKey */
+/** @typedef {import("./dates.js").DateName} DateName */
 /** @typedef {import("./filter.js").Attribute} Attribute */
-/** @typedef {Section | FilterKey | Attribute | PeriodName} WordName */
+/** @typedef {Section | FilterKey | Attribute | DateName} WordName */
 /** @typedef {{ lang: string, words: Record<WordName, string> }} Vocabulary */
 
 /**
@@ -20,7 +20,9 @@ import { nameKey } from "./search.js";
  * @property {Section[]} sections
  * @property {FilterKey[]} keys
  * @property {number[]} radii In km.
- * @property {string[]} categories Names of the instance.
+ * @property {string[]} categories Names of the instance, of the events.
+ * @property {string[]} placeTypes Categories of the places.
+ * @property {{ id: string, name: string }[]} places
  */
 
 /**
@@ -28,7 +30,8 @@ import { nameKey } from "./search.js";
  * @property {number} radius In km, 0 = any distance.
  * @property {string[]} categories
  * @property {Attribute[]} attributes
- * @property {PeriodName | ""} period
+ * @property {DateName | ""} date
+ * @property {string} place Id of a place, "" = any.
  */
 
 /**
@@ -55,19 +58,33 @@ import { nameKey } from "./search.js";
  * @property {Open} open
  */
 
-/** @typedef {{ name: string | number, word: string, lang: string }} Option lang: "" for names of the instance and numbers. */
+/** @typedef {{ name: string | number, word: string, lang: string }} Option lang: "" for names of the instance and numbers. A place has its id as name. */
 
 /** @type {Section[]} */
 export const SECTIONS = ["events", "places", "saved", "about", "settings"];
 /** @type {FilterKey[]} */
-export const FILTER_KEYS = ["location", "category", "feature", "period"];
+export const FILTER_KEYS = ["location", "category", "feature", "date", "place"];
+/**
+ * The filters a section takes. A section without any takes no pairs.
+ *
+ * @type {Record<Section, FilterKey[]>}
+ */
+export const SECTION_KEYS = {
+  events: FILTER_KEYS,
+  saved: ["location", "category", "feature", "date"],
+  places: ["location", "category"],
+  about: [],
+  settings: []
+};
 /** @type {Attribute[]} */
 const FEATURES = ["free", "family", "ticket", "registration"];
-/** @type {PeriodName[]} */
-const PERIODS = ["today", "weekend", "week"];
+/** @type {DateName[]} */
+const DATES = ["today", "tomorrow", "weekend", "week"];
 
-// Filters with a single value; the others can be given several times.
-const SINGLE = new Set(["location", "period"]);
+// Filters with a single value; the others can be given several times. The list
+// of places shows one category at a time.
+/** @param {FilterKey} key @param {Section | ""} section */
+const isSingle = (key, section) => key === "location" || key === "date" || key === "place" || (key === "category" && section === "places");
 
 /**
  * @param {string} text
@@ -131,12 +148,26 @@ function wordOptions(names, vocabularies) {
  * @param {FilterKey} key
  * @param {Grammar} grammar
  * @param {Vocabulary[]} vocabularies
+ * @param {Section | ""} section
  * @returns {Option[]}
  */
-function valueOptions(key, { radii, categories }, vocabularies) {
+function valueOptions(key, { radii, categories, placeTypes, places }, vocabularies, section) {
   if (key === "location") return radii.map((km) => ({ name: km, word: `${km}km`, lang: "" }));
-  if (key === "category") return categories.map((name) => ({ name, word: slug(name), lang: "" }));
-  return wordOptions(key === "feature" ? FEATURES : PERIODS, vocabularies);
+  if (key === "category") return (section === "places" ? placeTypes : categories).map((name) => ({ name, word: slug(name), lang: "" }));
+  if (key === "place") return placeOptions(places);
+  return wordOptions(key === "feature" ? FEATURES : DATES, vocabularies);
+}
+
+// Places of the same name are told apart by their id.
+/**
+ * @param {Grammar["places"]} places
+ * @returns {Option[]}
+ */
+function placeOptions(places) {
+  const slugs = places.map(({ name }) => slug(name));
+  const counts = new Map();
+  for (const word of slugs) counts.set(word, (counts.get(word) ?? 0) + 1);
+  return places.map(({ id }, i) => ({ name: id, word: counts.get(slugs[i]) > 1 ? id : slugs[i], lang: "" }));
 }
 
 /**
@@ -147,7 +178,9 @@ function valueOptions(key, { radii, categories }, vocabularies) {
 function findValue(key, typed, options) {
   // The unit may be left out.
   const wanted = key === "location" && /^\d+$/.test(typed) ? `${typed}km` : typed;
-  return options.find(({ word }) => isSame(word, wanted));
+  // A place is also named by its id, which is often shorter than its name.
+  return options.find(({ word }) => isSame(word, wanted)) ??
+    (key === "place" ? options.find(({ name }) => isSame(String(name), wanted)) : undefined);
 }
 
 /** @param {string} text Spaces around ":" and before "km" do not separate. */
@@ -158,7 +191,8 @@ function normalise(text) {
 /** @param {Filters} filters @param {FilterKey} key @param {Option["name"]} value */
 function addFilter(filters, key, value) {
   if (key === "location") filters.radius = /** @type {number} */ (value);
-  else if (key === "period") filters.period = /** @type {PeriodName} */ (value);
+  else if (key === "date") filters.date = /** @type {DateName} */ (value);
+  else if (key === "place") filters.place = /** @type {string} */ (value);
   else {
     const chosen = /** @type {Option["name"][]} */ (key === "category" ? filters.categories : filters.attributes);
     if (!chosen.includes(value)) chosen.push(value);
@@ -187,7 +221,7 @@ export function parseCommand(text, grammar, { isComplete = false } = {}) {
   /** @type {Command} */
   const command = {
     section: "", vocabularies: grammar.vocabularies, used: [], problem: null,
-    filters: { radius: 0, categories: [], attributes: [], period: "" },
+    filters: { radius: 0, categories: [], attributes: [], date: "", place: "" },
     open: { part: "section", typed: head.word.slice(1), before: "" }
   };
   /** @param {Problem} problem */
@@ -205,7 +239,8 @@ export function parseCommand(text, grammar, { isComplete = false } = {}) {
     return command;
   }
   command.section = /** @type {Section} */ (section.name);
-  if (command.section !== "events") {
+  const allowed = SECTION_KEYS[command.section].filter((key) => grammar.keys.includes(key));
+  if (!SECTION_KEYS[command.section].length) {
     if (pairs.length) report({ kind: "noFilters", word: head.word });
     return command;
   }
@@ -213,7 +248,7 @@ export function parseCommand(text, grammar, { isComplete = false } = {}) {
   command.vocabularies = [...grammar.vocabularies].sort((a, b) => Number(b.lang === section.lang) - Number(a.lang === section.lang));
   command.open = { part: "key", typed: "", before: `${line.trimEnd()} ` };
 
-  const keys = wordOptions(grammar.keys, command.vocabularies);
+  const keys = wordOptions(allowed, command.vocabularies);
   for (const part of pairs) {
     const colon = part.word.indexOf(":");
     const keyWord = colon < 0 ? part.word : part.word.slice(0, colon);
@@ -229,9 +264,9 @@ export function parseCommand(text, grammar, { isComplete = false } = {}) {
       report({ kind: "key", word: keyWord });
       continue;
     }
-    if (SINGLE.has(key) && command.used.includes(key)) report({ kind: "repeated", word: keyWord });
+    if (isSingle(key, command.section) && command.used.includes(key)) report({ kind: "repeated", word: keyWord });
     command.used.push(key);
-    const options = valueOptions(key, grammar, command.vocabularies);
+    const options = valueOptions(key, grammar, command.vocabularies, command.section);
     if (isOpen(part)) {
       command.open = { part: "value", typed: value, before: `${before}${keyWord}:`, key };
       if (!options.some(({ word }) => isStart(word, value))) report({ kind: "value", word: value, key: keyWord });
@@ -254,17 +289,21 @@ export function parseCommand(text, grammar, { isComplete = false } = {}) {
  * @param {Grammar} grammar
  * @returns {Option[]}
  */
-export function completions({ open, vocabularies, used, filters }, grammar) {
-  const fitting = (/** @type {Option[]} */ options) => options.filter(({ word }) => isStart(word, open.typed));
+export function completions({ open, vocabularies, used, filters, section }, grammar) {
+  // Of a place each word of its name may be typed first.
+  const starts = (/** @type {string} */ word) => (open.part === "value" && open.key === "place"
+    ? word.split("-").map((_, i, parts) => parts.slice(i).join("-")) : [word]);
+  const fitting = (/** @type {Option[]} */ options) => options.filter(({ word }) => starts(word).some((part) => isStart(part, open.typed)));
   if (open.part === "section") {
     const all = wordOptions(grammar.sections, vocabularies);
     const found = fitting(all);
     return found.length ? found : all;
   }
   const chosen = /** @type {Option["name"][]} */ ([...filters.categories, ...filters.attributes]);
+  const allowed = section ? SECTION_KEYS[section].filter((key) => grammar.keys.includes(key)) : [];
   const inLanguages = (/** @type {Vocabulary[]} */ spoken) => (open.part === "value"
-    ? valueOptions(open.key, grammar, spoken).filter(({ name }) => !chosen.includes(name))
-    : wordOptions(grammar.keys.filter((key) => !(SINGLE.has(key) && used.includes(key))), spoken));
+    ? valueOptions(open.key, grammar, spoken, section).filter(({ name }) => !chosen.includes(name))
+    : wordOptions(allowed.filter((key) => !(isSingle(key, section) && used.includes(key))), spoken));
   const own = inLanguages(vocabularies.slice(0, 1));
   return [fitting(own), fitting(inLanguages(vocabularies)), own].find((options) => options.length) ?? [];
 }

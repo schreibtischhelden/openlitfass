@@ -44,6 +44,7 @@
   "filter.show.other": "{count} Termine anzeigen",
   "filter.more": "Mehr",
   "filter.subcategories": "Unterkategorien von {name}",
+  "filter.week": "Woche",
 
   "attribute.free": "Kostenlos",
   "attribute.family": "Familie & Kinder",
@@ -103,6 +104,8 @@
   "command.repeated": "„{word}“ geht nur einmal",
   "command.noValue": "„{word}“ braucht einen Wert",
   "command.unknownValue": "„{word}“ passt nicht zu „{key}“",
+  "command.showSaved": "Gemerkte Termine anzeigen",
+  "command.showPlaces": "Orte anzeigen",
 
   "list.eventCount.one": "{count} Termin",
   "list.eventCount.other": "{count} Termine",
@@ -132,6 +135,10 @@
   "list.emptySavedHint": "Tipp auf den Stern in einem Termin, um ihn hier zu sammeln",
   "list.emptySavedPast": "Von deinen gemerkten Terminen steht keiner mehr an",
   "list.emptySavedPastHint": "Tipp auf den Stern in einem anderen Termin, um ihn hier zu sammeln",
+  "list.savedFiltered.one": "{count} von {total} gemerkten Terminen",
+  "list.savedFiltered.other": "{count} von {total} gemerkten Terminen",
+  "list.emptySavedFiltered": "Kein gemerkter Termin passt zu den Filtern",
+  "list.emptySavedFilteredHint": "Entferne einen Filter, um mehr zu sehen",
 
   "missing.event": "Diesen Termin gibt es hier nicht",
   "missing.eventHint": "Er ist wahrscheinlich vorbei und wurde entfernt. Vielleicht enthält auch die Adresse einen Fehler.",
@@ -192,6 +199,10 @@
   "place.noneFoundOfType": "Keine Orte der Art „{type}“ zu „{term}“ gefunden",
   "place.noneFoundHint": "Versuche ein anderes Wort oder einen Teil des Namens",
   "place.showAll": "Alle Orte zeigen",
+  "place.hiddenNoCoords.one": "{count} Ort ohne Standort ist ausgeblendet",
+  "place.hiddenNoCoords.other": "{count} Orte ohne Standort sind ausgeblendet",
+  "place.noneWithin": "Keine Orte im Umkreis von {km} km",
+  "place.noneWithinHint": "Wähle eine größere Entfernung oder zeige alle Orte",
 
   "hours.label": "Öffnungszeiten",
   "hours.open": "Jetzt geöffnet",
@@ -297,7 +308,6 @@
   "backend.command.location": "ort",
   "backend.command.category": "kategorie",
   "backend.command.feature": "merkmal",
-  "backend.command.period": "zeitraum",
   "backend.command.free": "kostenlos",
   "backend.command.family": "familie",
   "backend.command.ticket": "ticket",
@@ -305,6 +315,9 @@
   "backend.command.today": "heute",
   "backend.command.weekend": "wochenende",
   "backend.command.week": "woche",
+  "backend.command.date": "datum",
+  "backend.command.place": "veranstaltungsort",
+  "backend.command.tomorrow": "morgen",
 
   "backend.languageName": "Deutsch",
   "backend.language.label": "Sprache",

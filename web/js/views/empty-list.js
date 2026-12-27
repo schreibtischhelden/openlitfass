@@ -5,7 +5,7 @@ import { t } from "../i18n.js";
 import { dayHeading } from "../lib/format.js";
 import { fillHtml, joinHtml } from "../lib/html.js";
 import { findPlaces } from "../lib/places.js";
-import { countMatching, currentRange, instanceNow, matchingEvents, saved, state } from "../state.js";
+import { countMatching, currentRange, instanceNow, isSavedFiltered, matchingEvents, saved, savedEvents, state } from "../state.js";
 import { ATTRS } from "../ui/cards.js";
 import { inContent } from "../ui/markup.js";
 
@@ -17,7 +17,9 @@ const resetFilters = () => ({ label: t("filter.reset"), id: "emptyReset" });
 // The filters that can leave events out, by name; sorting cannot.
 function filterNames() {
   const { near } = state;
+  const place = state.placeById.get(state.placeFilter);
   return [
+    ...(place ? [inContent(place.name)] : []),
     ...[...state.categoriesOn].map((name) => inContent(name)),
     ...(near.radius ? [t("near.radiusLong", { km: near.radius })] : []),
     ...ATTRS.filter(({ key }) => state.attrsOn.has(key)).map(({ label }) => label)
@@ -34,6 +36,9 @@ const withFilters = (text, filters) => fillHtml(text, { filters: joinHtml(filter
 
 /** @returns {Message} */
 function savedMessage() {
+  if (isSavedFiltered() && savedEvents().length) {
+    return { title: t("list.emptySavedFiltered"), hint: t("list.emptySavedFilteredHint"), action: resetFilters() };
+  }
   if (saved.count(() => true) > 0) return { title: t("list.emptySavedPast"), hint: t("list.emptySavedPastHint"), action: showEvents() };
   return { title: t("list.emptySaved"), hint: t("list.emptySavedHint"), action: showEvents() };
 }
@@ -43,7 +48,7 @@ function searchMessage() {
   const query = state.search;
   const filters = filterNames();
   const withoutFilters = filters.length
-    ? countMatching({ ...state, categoriesOn: new Set(), attrsOn: new Set(), near: { ...state.near, radius: 0 } }, null) : 0;
+    ? countMatching({ ...state, categoriesOn: new Set(), attrsOn: new Set(), placeFilter: "", near: { ...state.near, radius: 0 } }, null) : 0;
   if (withoutFilters) {
     return {
       title: withFilters(t("search.emptyFiltered", { query }), filters),
