@@ -122,9 +122,16 @@
   --color-shadow: rgb(0 0 0 / 0.18);
   --color-shadow-strong: rgb(0 0 0 / 0.4);
   --color-map-pin-outline: #ffffff;
-  /* On the map images, which are light in both modes. */
+  /* On the light map images. In dark mode a site without dark ones shows them
+     dimmed (css/detail.css), and the line below the border with them. */
+  --color-map-edge: var(--color-danger-500);
   --color-map-border: #5b21b6;
   --color-map-border-halo: #ffffff;
+  /* On the dark map images: 3:1 on everything of size in the style colorful-dark. */
+  --color-map-edge-on-dark: #ff9d8f;
+  --color-map-border-on-dark: #c4b5fd;
+  --color-map-border-halo-on-dark: #1c1c1b;
+  --color-map-point-outline-on-dark: #ffffff;
 }
 
 /* A mouse hits smaller targets than a finger. */
@@ -155,6 +162,7 @@
     --color-disabled: color-mix(in srgb, var(--color-text-muted) 65%, var(--color-surface));
     --color-accent-text: color-mix(in srgb, var(--color-accent-500) 60%, #ffffff);
     --color-map-pin-outline: var(--color-primary-900);
+    --color-map-border-halo: #d4d4d4;
     --color-danger-surface: #3a1d1a;
     --color-on-danger-surface: #f5dfdd;
   }
@@ -180,6 +188,7 @@
   --color-disabled: color-mix(in srgb, var(--color-text-muted) 65%, var(--color-surface));
   --color-accent-text: color-mix(in srgb, var(--color-accent-500) 60%, #ffffff);
   --color-map-pin-outline: var(--color-primary-900);
+  --color-map-border-halo: #d4d4d4;
   --color-danger-surface: #3a1d1a;
   --color-on-danger-surface: #f5dfdd;
 }

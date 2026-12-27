@@ -4,6 +4,7 @@
 /**
  * @typedef {object} MapSource
  * @property {string} tiles Address of a tile with {z}, {x} and {y}.
+ * @property {string} darkTiles The same for dark mode, "" when there are no such tiles.
  * @property {import("./map-tiles.js").Area | null} area The maps end at its edge.
  * @property {number} minZoom
  * @property {number} maxZoom
@@ -19,9 +20,9 @@
  */
 export function parseSource(text, page) {
   try {
-    const { tiles, area = null, minZoom, maxZoom, border = "" } = JSON.parse(text);
+    const { tiles, darkTiles = "", area = null, minZoom, maxZoom, border = "" } = JSON.parse(text);
     const { origin, host } = new URL(tiles, page);
-    return { tiles, area, minZoom, maxZoom, border, isOwn: origin === new URL(page).origin, host };
+    return { tiles, darkTiles, area, minZoom, maxZoom, border, isOwn: origin === new URL(page).origin, host };
   } catch {
     return null;
   }
@@ -39,8 +40,9 @@ export function mapSource() {
 /**
  * @param {MapSource} source
  * @param {string} path "zoom/column/row"
+ * @param {boolean} [isDark] From the tiles for dark mode.
  */
-export function tileUrl({ tiles }, path) {
+export function tileUrl({ tiles, darkTiles }, path, isDark = false) {
   const [z, x, y] = path.split("/");
-  return tiles.replace("{z}", z).replace("{x}", x).replace("{y}", y);
+  return (isDark ? darkTiles : tiles).replace("{z}", z).replace("{x}", x).replace("{y}", y);
 }

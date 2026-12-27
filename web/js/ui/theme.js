@@ -6,12 +6,24 @@
 import { settings } from "../device-settings.js";
 import { t } from "../i18n.js";
 
-const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+// Asked for only when needed: the unit tests load this file without a window.
+const systemDark = () => window.matchMedia("(prefers-color-scheme: dark)");
 const button = () => /** @type {HTMLElement} */ (document.getElementById("themeToggle"));
 
-function isDark() {
+/** @returns {boolean} Does the page show its dark colours? */
+export function isDark() {
   const theme = document.documentElement.getAttribute("data-theme");
-  return theme ? theme === "dark" : systemDark.matches;
+  return theme ? theme === "dark" : systemDark().matches;
+}
+
+/**
+ * Calls back when the colours may have changed, by the setting or the system.
+ *
+ * @param {() => void} callback Stays for as long as the page.
+ */
+export function onSchemeChange(callback) {
+  systemDark().addEventListener?.("change", callback);
+  new MutationObserver(callback).observe(document.documentElement, { attributeFilter: ["data-theme"] });
 }
 
 /** Shows the current theme on the button. */
@@ -24,7 +36,7 @@ export function syncThemeToggle() {
 
 function toggleTheme() {
   const next = isDark() ? "light" : "dark";
-  const system = systemDark.matches ? "dark" : "light";
+  const system = systemDark().matches ? "dark" : "light";
   settings.set("theme", next === system ? "system" : next);
   syncThemeToggle();
 }
@@ -39,6 +51,6 @@ export function bindThemeToggle(onChange = () => {}) {
     toggleTheme();
     onChange();
   });
-  systemDark.addEventListener?.("change", syncThemeToggle);
+  systemDark().addEventListener?.("change", syncThemeToggle);
   syncThemeToggle();
 }

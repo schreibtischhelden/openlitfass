@@ -157,7 +157,7 @@ func Build(ctx context.Context, inst instance.Instance, webDir, out string, opts
 	if err != nil {
 		return err
 	}
-	b := &builder{ctx: ctx, inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], content: content, commands: commands, assets: map[string]string{}}
+	b := &builder{ctx: ctx, inst: inst, webDir: webDir, out: out, clk: clk, texts: langs[0].texts, logo: logo, l: l, langs: langs, lang: langs[0], content: content, commands: commands, darkTiles: darkTilesOf(out, inst.Config.MapTiles), assets: map[string]string{}}
 	var bundles *bundled
 	if !opts.Unbundled {
 		if bundles, err = b.bundle(opts.Embed); err != nil {

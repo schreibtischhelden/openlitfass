@@ -46,10 +46,10 @@ func TestCheckBorder(t *testing.T) {
 func TestMapViewNamesTheBorder(t *testing.T) {
 	t.Parallel()
 	c := instance.Config{MapBorder: 408308}
-	if got := mapViewOf(c, "../").Border; got != "../tiles/border.json" {
+	if got := mapViewOf(c, "", "../").Border; got != "../tiles/border.json" {
 		t.Errorf("Border = %q", got)
 	}
-	if got := mapViewOf(instance.Config{}, "../").Border; got != "" {
+	if got := mapViewOf(instance.Config{}, "", "../").Border; got != "" {
 		t.Errorf("Border without mapBorder = %q", got)
 	}
 }
