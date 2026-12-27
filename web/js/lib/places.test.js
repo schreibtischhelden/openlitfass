@@ -1,7 +1,7 @@
 // Unit tests for lib/places.js. Run with `scripts/check.sh js`.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findPlaces, sortPlaces, withFeatures } from "./places.js";
+import { findPlaces, openPlaces, sortPlaces, withFeatures } from "./places.js";
 
 const cinema = { id: "k", name: "Kino Lumen", type: "Kultur", address: "Musterstraße 11, 99999 Musterstadt" };
 const cafe = { id: "c", name: "Café Straße", type: "Treffpunkt" };
@@ -44,4 +44,16 @@ test("only places with all the features", () => {
   assert.deepEqual(ids([]), ["a", "b", "c"]);
   assert.deepEqual(ids(["free"]), ["a", "b"]);
   assert.deepEqual(ids(["free", "family"]), ["a"]);
+});
+
+test("places are open on a day by their hours", () => {
+  // Monday to Friday, and closed on a holiday.
+  const hoursRules = [{ days: [0, 1, 2, 3, 4], times: [{ start: 540, end: 1020 }] }, { ph: true, off: true }];
+  const places = [{ id: "weekdays", hoursRules }, { id: "none" }];
+  const open = (from, to, holidays = []) => openPlaces(places, { from, to }, new Set(holidays)).open.map((place) => place.id);
+  assert.deepEqual(open("2026-12-30", "2026-12-30"), ["weekdays"]); // a Wednesday
+  assert.deepEqual(open("2027-01-02", "2027-01-03"), []); // a weekend
+  assert.deepEqual(open("2027-01-02", "2027-01-04"), ["weekdays"]);
+  assert.deepEqual(open("2026-12-31", "2026-12-31", ["2026-12-31"]), []);
+  assert.deepEqual(openPlaces(places, { from: "2026-12-30", to: "2026-12-30" }, new Set()).unknown.map((place) => place.id), ["none"]);
 });

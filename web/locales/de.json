@@ -203,6 +203,12 @@
   "place.hiddenNoCoords.other": "{count} Orte ohne Standort sind ausgeblendet",
   "place.noneFiltered": "Keine Orte passen zu den Filtern",
   "place.noneFilteredHint": "Entferne einen Filter oder zeige alle Orte",
+  "place.unknownHours.one": "{count} Ort hat keine Öffnungszeiten und wird nicht gezeigt.",
+  "place.unknownHours.other": "{count} Orte haben keine Öffnungszeiten und werden nicht gezeigt.",
+  "place.unknownHoursShown.one": "{count} Ort ohne Öffnungszeiten wird mit gezeigt.",
+  "place.unknownHoursShown.other": "{count} Orte ohne Öffnungszeiten werden mit gezeigt.",
+  "place.showUnknownHours": "Zeigen",
+  "place.hideUnknownHours": "Ausblenden",
 
   "hours.label": "Öffnungszeiten",
   "hours.open": "Jetzt geöffnet",

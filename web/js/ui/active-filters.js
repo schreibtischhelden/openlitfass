@@ -9,7 +9,7 @@ import { syncReset } from "./filter-sheet.js";
 import { inContent } from "./markup.js";
 
 /** @type {Record<import("../lib/dates.js").DateName, () => string>} */
-const DATE_LABELS = {
+export const DATE_LABELS = {
   today: () => t("date.today"), tomorrow: () => t("date.tomorrow"), weekend: () => t("period.weekend"), week: () => t("filter.week")
 };
 

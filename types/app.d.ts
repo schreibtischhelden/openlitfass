@@ -48,6 +48,10 @@ interface AppState {
   placeSearch: string;
   /** What the places must have, chosen by a command. */
   placeFeatures: Set<import("../web/js/lib/filter.js").Attribute>;
+  /** Days on which the places must be open, "" = any. */
+  placeDate: import("../web/js/lib/dates.js").DateName | "";
+  /** Whether places without hours are listed although a date is chosen. */
+  showUnknownHours: boolean;
 
   view: import("../web/js/lib/route.js").View;
   placeId: string;

@@ -72,9 +72,10 @@ test("places take a distance and one of their categories", () => {
   assert.deepEqual(read("/orte kategorie:kultur").filters.categories, ["Kultur"]);
   assert.deepEqual(read("/places category:park category:kultur").problem, { kind: "repeated", word: "category" });
   assert.deepEqual(read("/places category:sport").problem, { kind: "value", word: "sport", key: "category" });
-  assert.deepEqual(read("/places date:today").problem, { kind: "key", word: "date" });
+  assert.equal(read("/orte datum:morgen").filters.date, "tomorrow");
+  assert.deepEqual(read("/places place:knirpsenfarm").problem, { kind: "key", word: "place" });
   assert.deepEqual(read("/places feature:free merkmal:familie").problem, null);
-  assert.deepEqual(offered("/places "), ["location", "category", "feature"]);
+  assert.deepEqual(offered("/places "), ["location", "category", "feature", "date"]);
 });
 
 test("a place of the events is named by its name or its id", () => {

@@ -39,6 +39,8 @@ export const state = {
   near: { radius: 0, sort: false, places: false, placeRadius: 0, origin: null, locating: false, message: "" },
   placeFilter: "",            // id of a place, "" = all
   placeFeatures: new Set(),   // features the list of places is narrowed to
+  placeDate: "",              // days the places must be open on, "" = any
+  showUnknownHours: false,    // list places without hours although a date is chosen
   savedBy: { categoriesOn: new Set(), attrsOn: new Set(), radius: 0, date: "" }, // filters of the saved events
   placeType: "",              // chosen type in the list of places, "" = all
   placeSearch: "",            // text the list of places is searched for
