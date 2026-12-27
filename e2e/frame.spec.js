@@ -7,19 +7,23 @@ test.use({ serviceWorkers: 'block' });
 
 // A day long enough to scroll: an event every half hour from 8:00 on, each
 // 40 minutes long, and one event on the day after.
+// change may alter the events before the page gets them.
+const serveLongDay = (page, change = () => {}) => page.route('**/data/events.json', async (route) => {
+  const response = await route.fetch();
+  const data = await response.json();
+  const time = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  const model = data.events.find((event) => event.date === process.env.E2E_DATE);
+  data.events = Array.from({ length: 28 }, (_, i) => ({
+    ...model, id: `event-${i}`, title: `Termin ${i}`, startTime: time(480 + 30 * i), endTime: time(520 + 30 * i),
+  }));
+  const tomorrow = new Date(Date.parse(process.env.E2E_DATE) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  data.events.push({ ...model, id: 'later', title: 'Spaziergang', date: tomorrow });
+  change(data.events);
+  await route.fulfill({ response, json: data });
+});
+
 test.beforeEach(async ({ page }) => {
-  await page.route('**/data/events.json', async (route) => {
-    const response = await route.fetch();
-    const data = await response.json();
-    const time = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-    const model = data.events.find((event) => event.date === process.env.E2E_DATE);
-    data.events = Array.from({ length: 28 }, (_, i) => ({
-      ...model, id: `event-${i}`, title: `Termin ${i}`, startTime: time(480 + 30 * i), endTime: time(520 + 30 * i),
-    }));
-    const tomorrow = new Date(Date.parse(process.env.E2E_DATE) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    data.events.push({ ...model, id: 'later', title: 'Spaziergang', date: tomorrow });
-    await route.fulfill({ response, json: data });
-  });
+  await serveLongDay(page);
 });
 
 const navigation = (page) => page.getByRole('navigation', { name: t('backend.nav.label') });
@@ -148,6 +152,27 @@ test('the list opens at the current time, running events above it are marked', a
   await expect(cards.nth(next)).not.toHaveClass(/running|ended/);
   await expect(cards.nth(next - 1)).toContainText(t('event.running'));
   await expect(navigation(page)).toBeInViewport();
+});
+
+test('the events still running stand where the list opens and scroll away with it', async ({ page }) => {
+  await serveLongDay(page, (events) => { events[0].endTime = '20:00'; });
+  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`)); // 13:10 or 14:10 in Berlin
+  await open(page, 375, 700);
+  const strip = page.getByRole('list', { name: t('list.longRunning') });
+  await expect(strip).toBeInViewport({ ratio: 1 });
+  await expect(strip.getByRole('link')).toHaveText(/Termin 0$/);
+  // Right below it the first event from now on.
+  const below = await page.locator('.long-strip-item + .event-item .event-card').getAttribute('data-start');
+  expect(Number(below)).toBeGreaterThanOrEqual(13 * 60 + 10);
+  expect(await position(page, '.long-strip-item')).not.toBe('sticky');
+
+  await strip.getByRole('link').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Termin 0' })).toBeVisible();
+  await page.goBack();
+  await expect(strip.getByRole('link')).toBeFocused();
+
+  await page.evaluate(() => window.scrollBy(0, 800));
+  await expect(strip).not.toBeInViewport();
 });
 
 test('a focused card is not hidden below the date bar', async ({ page }) => {

@@ -48,6 +48,7 @@ interface AppState {
   detailFrom: import("../web/js/lib/route.js").View;
   openedId: string;
   cameFromList: boolean;
+  openedFromStrip: boolean;
   cameFromPlaces: boolean;
   missing: import("../web/js/lib/route.js").View;
 }

@@ -101,8 +101,13 @@ function openerLink(view, from) {
   if (from === "detail" && (view === "list" || view === "saved")) hash = state.openedId;
   if (from === "place" && view === "places") hash = state.placeId;
   if (!hash) return undefined;
-  const cards = /** @type {NodeListOf<HTMLAnchorElement>} */ (el[VIEWS[view].element].querySelectorAll(".event-card"));
-  return [...cards].find((card) => decodeHash(card.hash) === hash);
+  const find = (/** @type {string} */ selector) => {
+    const links = /** @type {NodeListOf<HTMLAnchorElement>} */ (el[VIEWS[view].element].querySelectorAll(selector));
+    return [...links].find((link) => decodeHash(link.hash) === hash);
+  };
+  // An event in the strip has its card further up; the visitor goes on where it
+  // left from, if the entry is still there.
+  return (from === "detail" && state.openedFromStrip ? find(".long-strip__item") : undefined) ?? find(".event-card");
 }
 
 // A keyboard or a screen reader goes on at the new content: at the heading, or

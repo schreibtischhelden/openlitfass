@@ -110,7 +110,10 @@ function bindList() {
     const target = /** @type {Element} */ (e.target);
     const star = /** @type {HTMLElement | null} */ (target.closest("[data-star]"));
     if (star) toggleStar(star);
-    else if (target.closest(".event-card")) state.cameFromList = true;
+    else if (target.closest(".event-card, .long-strip__item")) {
+      state.cameFromList = true;
+      state.openedFromStrip = Boolean(target.closest(".long-strip__item"));
+    }
   });
   // "Events" in the navigation starts over with today and the current
   // time, also when the list is already open.
