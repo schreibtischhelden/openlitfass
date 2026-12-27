@@ -110,8 +110,6 @@
   "list.heading": "Termine",
   "list.headingPeriod": "Termine: {period}",
   "list.savedHeading": "Gemerkt",
-  "list.moreOfDay.one": "+ {count} weiterer",
-  "list.moreOfDay.other": "+ {count} weitere",
   "list.longRunning": "Läuft noch",
   "list.emptyDay": "Keine Termine",
   "list.loading": "Termine werden geladen …",

@@ -52,8 +52,7 @@ export function measureSticky() {
  * (running and all-day events, too) is above it; when nothing starts any more
  * today, it is the first event of a later day. The strip of running events
  * stands at that place (runningStrip), so it is in view. A week starts at the
- * top: its days begin next to each other, and today leaves out what has ended
- * first.
+ * top: its days begin next to each other.
  */
 export function scrollToNow() {
   if (isWeek(shownDays)) { scrollToTop(); return; }

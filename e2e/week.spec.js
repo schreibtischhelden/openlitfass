@@ -30,7 +30,6 @@ test.beforeEach(async ({ page }) => {
 const week = at('period', day(0));
 const columns = (page) => page.locator('.day-group');
 const cardsOf = (page, index) => columns(page).nth(index).locator('.event-card');
-const more = (page) => page.locator('.day-more');
 const tops = (page) => columns(page).evaluateAll((all) => all.map((column) => Math.round(column.getBoundingClientRect().top)));
 const hasNoOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 const inner = (page) => page.locator('.app-header__inner').evaluate((element) => {
@@ -64,7 +63,6 @@ test('below 80rem the week is a list of all events, and changes with the window'
   await open(page, 1279);
   await expect(columns(page)).toHaveCount(6);
   await expect(cardsOf(page, 0)).toHaveCount(14);
-  await expect(more(page)).toHaveCount(0);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(columns(page)).toHaveCount(7);
@@ -89,27 +87,16 @@ test('a narrow card shows time, title, place and the status', async ({ page }) =
   await expect(soldOut.locator('.category-label')).toBeHidden();
 });
 
-test('a full day leads to all its events, and back to the week', async ({ page }) => {
+test('a full day shows all its events', async ({ page }) => {
   await open(page, 1280);
-  await expect(cardsOf(page, 0)).toHaveCount(10);
-  await expect(more(page)).toHaveCount(1);
-  await expect(more(page)).toContainText(t('list.moreOfDay', { count: 4 }));
-
-  await more(page).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.event-card')).toHaveCount(14);
-  await expect(page).toHaveURL(at('events', day(0)));
-  await expect(page.locator('.day-heading')).toBeFocused();
-
-  await page.goBack();
-  await expect(columns(page)).toHaveCount(7);
+  await expect(cardsOf(page, 0)).toHaveCount(14);
 });
 
-test('today leaves out what has ended first, and the week opens at the top', async ({ page }) => {
+test('the week opens at the top, with what has ended and what runs', async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`)); // 13:10 or 14:10 in Berlin
   await open(page, 1280);
-  await expect(cardsOf(page, 0)).toHaveCount(10);
-  await expect(cardsOf(page, 0).last()).toContainText('21:00');
+  await expect(cardsOf(page, 0)).toHaveCount(14);
+  await expect(columns(page).first()).toContainText(t('event.ended'));
   await expect(columns(page).first()).toContainText(t('event.running'));
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
@@ -126,7 +113,9 @@ test('every heading stays while the longest day scrolls', async ({ page }) => {
 test('the Tab key goes through a day from top to bottom, then to the next day', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Safari leaves out links with the Tab key by default');
   await open(page, 1280);
-  await more(page).focus();
+  await cardsOf(page, 0).last().focus();
+  // Its star, then the next day.
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(cardsOf(page, 1).first()).toBeFocused();
   await page.keyboard.press('Tab');
