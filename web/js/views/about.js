@@ -78,6 +78,6 @@ export function renderAbout() {
 /** Fills the footer of the page. */
 export function renderFooter() {
   const { version } = state.site;
-  setHtml(el.footer, html`${legalLinks()}<a href="${addressOf("about")}">${t("about.label")}</a><a href="${addressOf("settings")}">${t("settings.label")}</a>${
+  setHtml(el.footer, html`${legalLinks()}<a class="site-footer__nav" href="${addressOf("about")}">${t("about.label")}</a><a class="site-footer__nav" href="${addressOf("settings")}">${t("settings.label")}</a>${
     version ? html`<span class="site-footer__version">openLitfass ${version}</span>` : ""}`);
 }

@@ -224,6 +224,8 @@ button { font: inherit; }
   /* Out of the way while scrolling down (js/ui/navigation.js), but never with
      the keyboard focus on it. */
   .app-nav.is-away:not(:has(:focus-visible)) { transform: translateY(100%); }
+  /* The navigation has these already. */
+  .site-footer__nav { display: none; }
 }
 
 

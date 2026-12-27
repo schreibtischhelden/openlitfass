@@ -264,3 +264,13 @@ test('a wide window keeps the date bar as it is', async ({ page }) => {
   await expect(page.locator('.date-line')).toBeHidden();
   expect(await height(toolbar(page))).toBe(full);
 });
+
+test('About and Settings stand below the list only without the bottom navigation', async ({ page }) => {
+  await open(page, 375, 700);
+  const footer = page.locator('#siteFooter');
+  await expect(footer.getByRole('link', { name: t('about.label') })).toHaveCount(0);
+  await expect(footer.getByRole('link', { name: t('settings.label') })).toHaveCount(0);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(footer.getByRole('link', { name: t('about.label') })).toBeVisible();
+  await expect(footer.getByRole('link', { name: t('settings.label') })).toBeVisible();
+});
