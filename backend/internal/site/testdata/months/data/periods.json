@@ -1,0 +1,10 @@
+{
+  "events": [
+    { "id": "fr-1", "title": "Freitag", "date": "2030-06-14", "location": { "name": "Hof" }, "price": { "free": true, "amount": null } },
+    { "id": "sa-1", "title": "Samstag", "date": "2030-06-15", "location": { "name": "Hof" }, "price": { "free": true, "amount": null } },
+    { "id": "so-1", "title": "Sonntag danach", "date": "2030-06-23", "location": { "name": "Hof" }, "price": { "free": true, "amount": null } },
+    { "id": "mo-1", "title": "Montag im Juli", "date": "2030-07-01", "location": { "name": "Hof" }, "price": { "free": true, "amount": null } },
+    { "id": "di-1", "title": "Silvester", "date": "2030-12-31", "location": { "name": "Hof" }, "price": { "free": true, "amount": null } },
+    { "id": "ja-1", "title": "Neujahrswochenende", "date": "2031-01-04", "location": { "name": "Hof" }, "price": { "free": true, "amount": null } }
+  ]
+}

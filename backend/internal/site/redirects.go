@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Pages that only lead on. Static hosting such as GitHub Pages cannot send a
@@ -85,7 +86,7 @@ func (b *builder) writeRedirect(r pageRenderer, from, page string) error {
 }
 
 // pagesAt lists the pages below a directory of the site ("en/events/", with
-// its months); none when it does not exist. For the root ("") these are the
+// its months, without days and weeks); none when it does not exist. For the root ("") these are the
 // pages of the default language.
 func pagesAt(out, target string) ([]string, error) {
 	if target == "" {
@@ -104,11 +105,18 @@ func pagesAt(out, target string) ([]string, error) {
 		switch {
 		case !e.IsDir() && path.Ext(name) == ".html":
 			pages = append(pages, name)
-		case e.IsDir() && fileExists(filepath.Join(out, filepath.FromSlash(name), "index.html")): // a month
+		// Only the months: days and weeks never were at a former address.
+		case e.IsDir() && isMonth(e.Name()) && fileExists(filepath.Join(out, filepath.FromSlash(name), "index.html")):
 			pages = append(pages, name+"/index.html")
 		}
 	}
 	return pages, nil
+}
+
+// isMonth reports whether name is the directory of a month page.
+func isMonth(name string) bool {
+	_, err := time.Parse("2006-01", name)
+	return err == nil
 }
 
 func rootPages(out string) ([]string, error) {

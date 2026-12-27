@@ -137,7 +137,9 @@
              with some) and the months, for search engines and without
              JavaScript. The app replaces them once it has the data.
              Card: templates/parts.html. -->
-        <div id="eventGroups">{{with .Start}}
+        <div id="eventGroups">{{if .Kinds}}
+          {{template "kindLinks" .Kinds}}
+        {{end}}{{with .Start}}
           <h2 class="day-heading">{{if .IsToday}}{{t "date.today"}} · {{end}}{{.Heading}}</h2>
           <ul class="event-list">
             {{range .Events}}<li><a class="event-card{{if .Cancelled}} event-card--cancelled{{end}}" href="{{.Page}}">

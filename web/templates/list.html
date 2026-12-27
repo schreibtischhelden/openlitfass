@@ -1,19 +1,21 @@
 {{template "top" .}}
     <section class="view static-list">
       <h1 class="page-heading">{{.Heading}}</h1>
-      <p class="result-count">{{n "backend.eventCount" .Count}} · {{t "backend.updated" "time" .Generated}}<span class="needs-script"> · <a href="{{.View "period"}}#{{.AppHash}}">{{t "backend.list.interactive"}}</a></span></p>
-      {{if or .Previous .Next}}<nav class="month-steps" aria-label="{{t "backend.list.steps"}}">
-        {{with .Previous}}<a class="btn" href="../{{.Slug}}/" rel="prev">{{template "icon-back"}}<span><span class="sr-only">{{t "backend.list.previousMonth"}}: </span>{{.Name}}</span></a>{{end}}
-        {{with .Next}}<a class="btn month-steps__next" href="../{{.Slug}}/" rel="next"><span><span class="sr-only">{{t "backend.list.nextMonth"}}: </span>{{.Name}}</span>{{template "icon-forward"}}</a>{{end}}
+      <p class="result-count">{{n "backend.eventCount" .Count}} · {{t "backend.updated" "time" .Generated}}<span class="needs-script"> · <a href="{{.View .AppView}}#{{.AppHash}}">{{t "backend.list.interactive"}}</a></span></p>
+      {{template "kindLinks" .Kinds}}
+      {{with .Steps}}<nav class="month-steps" aria-label="{{.Label}}">
+        {{with .Previous}}<a class="btn" href="{{.Href}}" rel="prev">{{template "icon-back"}}<span><span class="sr-only">{{.Hidden}}: </span>{{.Name}}</span></a>{{end}}
+        {{with .Next}}<a class="btn month-steps__next" href="{{.Href}}" rel="next"><span><span class="sr-only">{{.Hidden}}: </span>{{.Name}}</span>{{template "icon-forward"}}</a>{{end}}
       </nav>{{end}}
-      {{if .Days}}<nav aria-label="{{t "backend.list.days"}}">
+      {{if and .Days (not .OneDay)}}<nav aria-label="{{t "backend.list.days"}}">
         <ul class="chip-links chip-links--days">{{range .Days}}
           <li><a class="chip" href="#{{.Date}}">{{.Short}}</a></li>{{end}}
         </ul>
       </nav>{{end}}
       {{range .Days}}
       <section class="day-group">
-        <h2 class="day-heading" id="{{.Date}}">{{.Heading}}</h2>
+        {{if $.OneDay}}<h2 class="sr-only" id="{{.Date}}">{{.Heading}}</h2>
+        {{else}}<h2 class="day-heading" id="{{.Date}}"><a href="{{$.View "events"}}{{.Date}}/">{{.Heading}}</a></h2>{{end}}
         <ul class="event-list">
           {{range .Events}}<li><a class="event-card{{if .Cancelled}} event-card--cancelled{{end}}" href="{{$.View "events"}}{{.Page}}">
             {{template "eventCard" .}}

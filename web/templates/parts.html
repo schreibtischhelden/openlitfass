@@ -37,6 +37,13 @@
         <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></svg>
       </button>{{end}}
 
+{{/* The day, weekend and week of a date (static_periods.go). */}}
+{{define "kindLinks"}}{{with .}}<nav class="kind-links" aria-label="{{t "backend.list.kinds"}}">
+        <ul class="chip-links">{{range .}}
+          <li><a class="chip{{if .Current}} is-active{{end}}" href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}<span class="sr-only">: {{.Date}}</span></a></li>{{end}}
+        </ul>
+      </nav>{{end}}{{end}}
+
 {{/* Card of an event, with the markup of js/ui/cards.js. */}}
 {{define "eventCard"}}<div class="event-card__time">{{if .StartTime}}{{.StartTime}}{{if .EndTime}}<small>– {{.EndTime}}</small>{{end}}{{else}}<small>{{t "time.allDay"}}</small>{{end}}</div>
           {{template "eventCardBody" .}}{{end}}
