@@ -25,6 +25,16 @@ function shortDate(d) {
 }
 
 /**
+ * @param {string} day
+ * @param {Date} now
+ * @returns {string} "Heute", "Morgen", else the weekday: "Mi"
+ */
+export function dayWord(day, now) {
+  if (day === iso(now)) return t("date.today");
+  return day === iso(addDays(now, 1)) ? t("date.tomorrow") : weekdayShort.format(parseDate(day));
+}
+
+/**
  * Heading of a day: "Heute · Mi 23. Dez".
  *
  * @param {string} day

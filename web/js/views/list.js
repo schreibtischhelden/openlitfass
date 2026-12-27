@@ -22,6 +22,9 @@ const drawn = { today: "", events: /** @type {CalendarEvent[]} */ ([]), count: "
 
 const isSavedView = () => state.view === "saved";
 const isSearching = () => Boolean(state.search) && !isSavedView();
+// The date bar says which day it is, so its heading is for screen readers and
+// the outline only.
+const isOneDay = () => state.view === "list" && state.period === "day" && !state.search;
 
 /**
  * @param {string} id
@@ -95,7 +98,7 @@ function dayHtml(day, events, now) {
   const list = events.length ? html`<ul class="event-list">${events.map((ev) => cardHtml(ev, now, today))}</ul>`
     : html`<p class="day-empty">${t("list.emptyDay")}</p>`;
   return html`<section class="day-group"${day === today ? " data-today" : ""} aria-label="${longDate(day)}">
-    <h2 class="day-heading" data-day="${day}">${dayHeading(day, now)}</h2>
+    <h2 class="day-heading${isOneDay() ? " sr-only" : ""}" data-day="${day}">${dayHeading(day, now)}</h2>
     ${list}</section>`;
 }
 
