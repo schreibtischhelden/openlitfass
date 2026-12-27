@@ -82,6 +82,7 @@ const SHELL = [
   "js/ui/language-menu.js",
   "js/ui/layout.js",
   "js/ui/links.js",
+  "js/ui/map-layers.js",
   "js/ui/map-view.js",
   "js/ui/map.js",
   "js/ui/markup.js",

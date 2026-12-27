@@ -2,13 +2,14 @@
    Plain images on the tile grid (lib/map-tiles.js), no library: drag with the
    mouse or two fingers, pinch, double-click, Ctrl + wheel, arrow keys, + and -,
    and two buttons, so that nothing needs a dragging movement. The wheel alone
-   and one finger scroll the page. */
+   and one finger scroll the page. During a pinch the map follows the fingers,
+   a step of the zoom is a short animation; at rest it is on a whole level. */
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
-import { appendHtml, html } from "../lib/html.js";
+import { html } from "../lib/html.js";
 import { borderPath, parseBorder } from "../lib/map-border.js";
-import { tileUrl } from "../lib/map-source.js";
-import { edgeIn, isOverview, keepInside, movedBy, offsetIn, tilesOf, zoomedTo } from "../lib/map-tiles.js";
+import { edgeIn, isOverview, keepInside, movedBy, offsetIn, pinchedBy, sectionBetween, settled, tilesOf, zoomedTo } from "../lib/map-tiles.js";
+import { TileLayers } from "./map-layers.js";
 import { isDark, onSchemeChange } from "./theme.js";
 
 /** @typedef {import("../lib/map-tiles.js").Section} Section */
@@ -17,7 +18,7 @@ import { isDark, onSchemeChange } from "./theme.js";
 
 const KEY_STEP = 80;       // px per press of an arrow key
 const DRAG_START = 5;      // px until a press becomes a drag
-const PINCH_STEP = 1.4;    // change of the finger distance per zoom level
+const ZOOM_TIME = 200;     // ms
 const WHEEL_STEP = 40;     // px of the wheel per zoom level
 const HINT_TIME = 2000;    // ms
 const EDGE_ROOM = 24;      // px beyond the edge of the area, so that its line shows
@@ -28,6 +29,8 @@ const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], Arrow
 const ZOOM_KEYS = { "+": 1, "=": 1, "-": -1 };
 
 let hints = 0;
+
+function motionOk() { return !matchMedia("(prefers-reduced-motion: reduce)").matches; }
 
 /** @type {Map<string, Promise<import("../lib/map-border.js").Rings | null>>} */
 const borders = new Map();
@@ -72,7 +75,8 @@ export class MapView {
   static #isWatching = false;
 
   #map;
-  #layer;
+  #tileBox;
+  #tiles;
   #edge;
   #borderPaths;
   /** @type {import("../lib/map-border.js").Rings | null} */
@@ -84,18 +88,22 @@ export class MapView {
   #area;
   #points;
   #start;
-  /** @type {Section | null} */
+  /** @type {Section | null} At the end of a zoom; between two levels only during a pinch. */
   #section = null;
+  /** @type {Section | null} What the map shows at this moment. */
+  #shown = null;
   #wasMoved = false;
-  /** @type {Map<string, HTMLElement>} */
-  #tiles = new Map();
-  #hasDarkTiles = false;
+  /** @type {{ from: Section, since: number } | null} */
+  #motion = null;
+  #frame = 0;
   /** @type {Map<number, { x: number, y: number }>} */
   #pointers = new Map();
   #isDragging = false;
   #hadTwoFingers = false;
   #hintTimer = 0;
   #pinch = 0;
+  /** @type {Offset} Between the two fingers. */
+  #middle = { left: 0, top: 0 };
   #wheel = 0;
 
   /**
@@ -109,13 +117,14 @@ export class MapView {
    */
   constructor(box, { source, area, points, start }) {
     this.#map = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__map"));
-    this.#layer = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__tiles"));
+    this.#tileBox = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__tiles"));
     this.#edge = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__edge"));
     this.#borderPaths = [...box.querySelectorAll(".map-snippet__border path")];
     this.#marks = /** @type {HTMLElement[]} */ ([.../** @type {Element} */ (box.querySelector(".map-snippet__marks")).children]);
     this.#buttons = /** @type {HTMLElement[]} */ ([...box.querySelectorAll("[data-zoom]")]);
     this.#hint = /** @type {HTMLElement} */ (box.querySelector(".map-snippet__hint"));
     this.#source = source;
+    this.#tiles = new TileLayers(this.#tileBox, source);
     this.#area = area;
     this.#points = points;
     this.#start = start;
@@ -152,14 +161,16 @@ export class MapView {
     const edgeArea = this.#source.isOwn ? this.#area : null;
     const section = keepInside(wanted, this.#size, this.#area, edgeArea ? EDGE_ROOM : 0);
     this.#section = section;
-    this.#chooseTiles();
-    this.#drawTiles(tilesOf(section, width, height, this.#area, this.#source.minZoom));
-    if (edgeArea) this.#drawEdge(section, edgeArea);
+    this.#useScheme();
+    const shown = this.#motion ? this.#onTheWay(this.#motion, section) : section;
+    this.#shown = shown;
+    this.#drawTiles(section, shown);
+    if (edgeArea) this.#drawEdge(shown, edgeArea);
     if (this.#border) {
-      const path = borderPath(section, this.#size, this.#border);
+      const path = borderPath(shown, this.#size, this.#border);
       for (const line of this.#borderPaths) line.setAttribute("d", path);
     }
-    for (const [i, mark] of this.#marks.entries()) place(mark, offsetIn(section, this.#points[i]));
+    for (const [i, mark] of this.#marks.entries()) place(mark, offsetIn(shown, this.#points[i]));
     for (const button of this.#buttons) {
       button.setAttribute("aria-disabled", String(!this.#canZoom(Number(button.dataset.zoom))));
     }
@@ -176,46 +187,71 @@ export class MapView {
     this.#edge.style.width = `${right - left}px`;
     this.#edge.style.height = `${bottom - top}px`;
     this.#edge.hidden = false;
-    this.#layer.style.clipPath = isOverview(section.zoom, this.#source.minZoom) ? "" :
+    this.#tileBox.style.clipPath = isOverview(section.zoom, this.#source.minZoom) ? "" :
       `polygon(${left}px ${top}px, ${right}px ${top}px, ${right}px ${bottom}px, ${left}px ${bottom}px)`;
   }
 
   // The dark tiles in dark mode, where the site has them. The lines and marks
   // on them have other colours (css/detail.css).
-  #chooseTiles() {
+  #useScheme() {
     const wantsDark = Boolean(this.#source.darkTiles) && isDark();
     this.#map.dataset.tiles = wantsDark ? "dark" : "light";
-    if (wantsDark === this.#hasDarkTiles) return;
-    this.#hasDarkTiles = wantsDark;
-    this.#layer.replaceChildren();
-    this.#tiles.clear();
+    this.#tiles.useDark(wantsDark);
   }
 
-  // A tile that stays is only moved, so that the browser does not load it again.
-  /** @param {ReturnType<typeof tilesOf>} tiles */
-  #drawTiles(tiles) {
-    const shown = new Set(tiles.map(({ key }) => key));
-    for (const [key, tile] of this.#tiles) {
-      if (shown.has(key)) continue;
-      tile.remove();
-      this.#tiles.delete(key);
+  /**
+   * @param {Section} section
+   * @param {Section} shown
+   */
+  #drawTiles(section, shown) {
+    const { width, height } = this.#size;
+    const { minZoom } = this.#source;
+    if (Number.isInteger(section.zoom)) {
+      const tiles = tilesOf(section, width, height, this.#area, minZoom);
+      this.#tiles.draw(shown, { level: section.zoom, tiles, isMoving: Boolean(this.#motion) });
+      return;
     }
-    for (const { key, path, left, top } of tiles) {
-      let tile = this.#tiles.get(key);
-      if (!tile) {
-        appendHtml(this.#layer, html`<img src="${tileUrl(this.#source, path, this.#hasDarkTiles)}" alt="" width="256" height="256" draggable="false"
-          crossorigin="anonymous" referrerpolicy="strict-origin-when-cross-origin">`);
-        tile = /** @type {HTMLElement} */ (this.#layer.lastElementChild);
-        this.#tiles.set(key, tile);
-      }
-      place(tile, { left, top });
+    // Between two levels the tiles in place are scaled. Others of their level
+    // load only while it is the nearest one: further out it needs many more.
+    const { level } = this.#tiles;
+    const scale = 2 ** (section.zoom - level);
+    const tiles = Math.round(section.zoom) === level ?
+      tilesOf(zoomedTo(section, level), width / scale, height / scale, this.#area, minZoom) : [];
+    this.#tiles.draw(shown, { level, tiles, isPinched: true });
+  }
+
+  /**
+   * @param {{ from: Section, since: number }} motion
+   * @param {Section} to
+   * @returns {Section}
+   */
+  #onTheWay({ from, since }, to) {
+    const part = Math.min(1, (performance.now() - since) / ZOOM_TIME);
+    if (part === 1) {
+      this.#motion = null;
+      return to;
     }
+    cancelAnimationFrame(this.#frame); // a drawing in between has asked for one
+    this.#frame = requestAnimationFrame(() => this.#draw());
+    return sectionBetween(from, to, 1 - (1 - part) ** 2); // slower towards the end
   }
 
   /** @param {Section} section */
   #show(section) {
     this.#wasMoved = true;
     this.#section = section;
+    this.#motion = null;
+    this.#draw();
+  }
+
+  // The section holds at once, only the picture follows: a further step in the
+  // meantime starts from the new one.
+  /** @param {Section} section On a whole level. */
+  #zoomTo(section) {
+    const from = this.#shown;
+    this.#wasMoved = true;
+    this.#section = section;
+    this.#motion = from && motionOk() ? { from, since: performance.now() } : null;
     this.#draw();
   }
 
@@ -229,7 +265,7 @@ export class MapView {
 
   /** @param {number} step */
   #canZoom(step) {
-    const zoom = (this.#section?.zoom ?? 0) + step;
+    const zoom = Math.round(this.#section?.zoom ?? 0) + step;
     return zoom >= this.#source.minZoom && zoom <= this.#source.maxZoom;
   }
 
@@ -238,7 +274,7 @@ export class MapView {
    * @param {Offset} [at] This spot stays where it is.
    */
   #zoomBy(step, at) {
-    if (this.#section && this.#canZoom(step)) this.#show(zoomedTo(this.#section, this.#section.zoom + step, at));
+    if (this.#section && this.#canZoom(step)) this.#zoomTo(zoomedTo(this.#section, Math.round(this.#section.zoom) + step, at));
   }
 
   /**
@@ -334,17 +370,22 @@ export class MapView {
     this.#pointers.set(e.pointerId, now);
     if (this.#isOneFinger(e)) return; // the other one was lifted
     // Each of two fingers moves the point between them by half.
-    this.#moveBy((last.x - now.x) / this.#pointers.size, (last.y - now.y) / this.#pointers.size);
-    this.#pinchZoom();
+    const [left, top] = [(last.x - now.x) / this.#pointers.size, (last.y - now.y) / this.#pointers.size];
+    if (this.#pinch) this.#followFingers(left, top);
+    else this.#moveBy(left, top);
   }
 
-  #pinchZoom() {
+  /**
+   * @param {number} left
+   * @param {number} top
+   */
+  #followFingers(left, top) {
     const spread = this.#spread();
-    if (!spread || !this.#pinch) return;
-    const ratio = spread / this.#pinch;
-    if (ratio < PINCH_STEP && ratio > 1 / PINCH_STEP) return;
+    const section = this.#shown; // also in the middle of an animation
+    if (!spread || !section) return;
     const [a, b] = this.#pointers.values();
-    this.#zoomBy(ratio > 1 ? 1 : -1, this.#offsetOf({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }));
+    this.#middle = this.#offsetOf({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    this.#show(pinchedBy(movedBy(section, left, top), spread / this.#pinch, this.#source, this.#middle));
     this.#pinch = spread;
   }
 
@@ -364,6 +405,7 @@ export class MapView {
     if (e.type === "pointercancel" && this.#pointers.has(e.pointerId) && this.#isOneFinger(e)) this.#showHint();
     this.#pointers.delete(e.pointerId);
     this.#pinch = 0;
+    if (this.#section && !Number.isInteger(this.#section.zoom)) this.#zoomTo(settled(this.#section, this.#middle));
   }
 }
 

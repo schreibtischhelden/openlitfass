@@ -120,7 +120,7 @@ test('tiles of another server have no line, even with an area', async ({ page })
 
 for (const forcedColors of /** @type {const} */ (['none', 'active'])) {
   test(`a red line frames the area on the overview, forced colours ${forcedColors}`, async ({ page }) => {
-    await page.emulateMedia({ forcedColors });
+    await page.emulateMedia({ forcedColors, reducedMotion: 'reduce' }); // measured at rest
     await page.setViewportSize({ width: 1920, height: 1080 });
     await useOwnTiles(page, { ...OWN, minZoom: 12 });
     await page.goto(at('places'));
@@ -195,6 +195,12 @@ test('a static page has the same map', async ({ page }) => {
   await expect.poll(() => own.length).toBeGreaterThan(0);
 });
 
+// The layers of tiles, one per zoom level: level, scale and number of images.
+const layersOf = (page) => map(page).locator('.map-snippet__level').evaluateAll((layers) => layers.map((layer) => ({
+  level: Number(/(\d+)\/\d+\/\d+\.webp/.exec(layer.querySelector('img').src)[1]),
+  scale: new DOMMatrix(getComputedStyle(layer).transform).a
+})));
+
 test.describe('moving the map', () => {
   let paths;
 
@@ -243,6 +249,42 @@ test.describe('moving the map', () => {
     expect([...zooms].sort()).toEqual([13, 14, 15, 16]);
   });
 
+  test('a step of the zoom is animated and ends sharp on a whole level', async ({ page }) => {
+    const scales = await map(page).evaluate(async (element) => {
+      const seen = [];
+      element.focus();
+      element.dispatchEvent(new KeyboardEvent('keydown', { key: '-' }));
+      const end = performance.now() + 600;
+      while (performance.now() < end) {
+        const layer = element.querySelector('.map-snippet__level');
+        seen.push(new DOMMatrix(getComputedStyle(layer).transform).a);
+        await new Promise(requestAnimationFrame);
+      }
+      return seen;
+    });
+    // The picture from before shrinks from its full size.
+    expect(scales[0]).toBeGreaterThan(0.9);
+    expect(scales.some((scale) => scale > 0.55 && scale < 0.95)).toBe(true);
+    await expect.poll(() => layersOf(page)).toEqual([{ level: 15, scale: 1 }]);
+  });
+
+  test('without motion a step of the zoom is there at once', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const scale = await map(page).evaluate((element) => {
+      element.dispatchEvent(new KeyboardEvent('keydown', { key: '-' }));
+      return new DOMMatrix(getComputedStyle(element.querySelector('.map-snippet__level:last-child')).transform).a;
+    });
+    expect(scale).toBe(1);
+    await expect.poll(() => layersOf(page)).toEqual([{ level: 15, scale: 1 }]);
+  });
+
+  test('steps in quick succession add up', async ({ page }) => {
+    await map(page).focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('-');
+    await page.keyboard.press('+');
+    await expect.poll(() => layersOf(page)).toEqual([{ level: 14, scale: 1 }]);
+  });
+
   test('it ends at the edge of the area, with a line there', async ({ page }) => {
     await map(page).focus();
     for (const key of ['ArrowLeft', 'ArrowUp']) {
@@ -281,12 +323,13 @@ test.describe('with fingers', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium takes touch input with several fingers');
 
   // Moves every finger from its first to its last position, then lifts them.
-  async function touch(page, fingers) {
+  async function touch(page, fingers, beforeEnd = async () => {}) {
     const cdp = await page.context().newCDPSession(page);
     const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
     const at = (part) => fingers.map(([from, to], id) => ({ id, x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part }));
     await send('touchStart', at(0));
     for (let step = 1; step <= 10; step++) await send('touchMove', at(step / 10));
+    await beforeEnd();
     await send('touchEnd', []);
   }
 
@@ -338,6 +381,29 @@ test.describe('with fingers', () => {
     await expect.poll(() => paths.some((path) => path.startsWith('15/'))).toBe(true);
     expect(await page.evaluate(() => window.visualViewport.scale)).toBe(1);
   });
+
+  test('the map follows two fingers and settles on the nearest level', async ({ page }) => {
+    const { paths, x, y } = await openMap(page);
+    const level = async () => (await layersOf(page))[0];
+
+    // Closer together by a fifth: scaled, no other level is asked for, then back.
+    await touch(page, [[{ x: x - 100, y }, { x: x - 80, y }], [{ x: x + 100, y }, { x: x + 80, y }]], async () => {
+      const { level: shown, scale } = await level();
+      expect(shown).toBe(16);
+      expect(scale).toBeGreaterThan(0.75);
+      expect(scale).toBeLessThan(0.9);
+      expect(paths.every((path) => path.startsWith('16/'))).toBe(true);
+    });
+    await expect.poll(() => layersOf(page)).toEqual([{ level: 16, scale: 1 }]);
+
+    // By a half: one level further out.
+    await touch(page, [[{ x: x - 100, y }, { x: x - 50, y }], [{ x: x + 100, y }, { x: x + 50, y }]], async () => {
+      const { level: shown, scale } = await level();
+      expect(shown).toBe(16);
+      expect(scale).toBeLessThan(0.6);
+    });
+    await expect.poll(() => layersOf(page)).toEqual([{ level: 15, scale: 1 }]);
+  });
 });
 
 test('a point of the overview map leads to its place, a drag across it does not', async ({ page }) => {
@@ -360,6 +426,7 @@ test('a point of the overview map leads to its place, a drag across it does not'
 });
 
 test('own tiles fill the overview map on a wide screen, closer up they end with the area', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // measured at rest
   const paths = await useOwnTiles(page, { ...OWN, minZoom: 12 });
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(at('places'));
