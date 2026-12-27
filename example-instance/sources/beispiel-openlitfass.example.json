@@ -3,6 +3,5 @@
   "type": "openlitfass",
   "url": "https://nachbarstadt.example",
   "priority": -1,
-  "daysAhead": 60,
   "area": { "lat": 51.16, "lng": 10.45, "radiusKm": 2 }
 }

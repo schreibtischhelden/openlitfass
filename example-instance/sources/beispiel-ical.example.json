@@ -3,7 +3,6 @@
   "homepage": "https://buehne.example",
   "type": "ical",
   "url": "https://buehne.example/events.ics",
-  "daysAhead": 120,
   "organizer": "Beispiel-Bühne",
   "locationDefault": "Beispiel-Bühne, Musterstraße 5",
   "categoryMap": {

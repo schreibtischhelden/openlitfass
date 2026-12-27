@@ -181,6 +181,7 @@ func prepareFetch(client *httpfetch.Client, inst instance.Instance, cfg settings
 		),
 		Clock:           f.clk,
 		MaxEvents:       cfg.MaxEventsPerSource,
+		DaysAhead:       cfg.DaysAhead,
 		Status:          &sources.StatusLog{},
 		Languages:       cfg.Languages,
 		ContentLanguage: cfg.ContentLanguage,

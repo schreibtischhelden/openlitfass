@@ -37,6 +37,9 @@ type Run struct {
 	Client    *httpfetch.Client
 	Clock     model.Clock
 	MaxEvents int
+	// DaysAhead is the "daysAhead" of every source that has none itself, 0
+	// for no limit. The inbox is not affected.
+	DaysAhead int
 	// Status, when set, receives the status each source wrote back into its
 	// file.
 	Status *StatusLog
@@ -154,6 +157,12 @@ func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source 
 		if c.Disabled {
 			l.Info("source disabled, skipping", slog.String("source", c.Name))
 			continue
+		}
+
+		// The value of the file, or of its preset, wins over that of the
+		// instance.
+		if c.DaysAhead == 0 {
+			c.DaysAhead = run.DaysAhead
 		}
 
 		src := newTypedSource(c, run)

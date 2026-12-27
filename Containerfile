@@ -114,6 +114,9 @@ EXPOSE 8080
 # "allowPrivateAddresses"); off by default.
 # Optional: OL_MAX_EVENTS_PER_SOURCE=5000 is the number of events one source
 # may contribute to a run (overrides instance.json "maxEventsPerSource").
+# Optional: OL_DAYS_AHEAD=180 keeps events that many days ahead, for sources
+# without "daysAhead" of their own (overrides instance.json "daysAhead"); no
+# limit by default.
 # Optional SEO extras, off by default (see https://docs.openlitfass.org/?page=seo):
 # OL_STATIC_PAGES=true (a page per event, month and place),
 # OL_SITEMAP_GENERATOR=true (sitemap.xml, robots.txt).

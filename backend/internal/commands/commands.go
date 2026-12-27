@@ -6,6 +6,7 @@ package commands
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -125,6 +126,19 @@ func load(args []string, flags settings.Flags, stderr io.Writer) (l loaded, code
 		logger.Error(outdatedMessage, logging.Err(outdated))
 	}
 	return loaded{inst: inst, settings: resolved, logger: logger}, cli.ExitOK, true
+}
+
+// daysAheadFlag adds -days-ahead to fs. Once fs is parsed, set copies it
+// into f when it was given.
+func daysAheadFlag(fs *flag.FlagSet) (set func(f *settings.Flags)) {
+	days := fs.Int("days-ahead", 0, "days ahead to keep events of sources without daysAhead (default: $OL_DAYS_AHEAD, else instance.json daysAhead, else no limit)")
+	return func(f *settings.Flags) {
+		fs.Visit(func(fl *flag.Flag) {
+			if fl.Name == "days-ahead" {
+				f.DaysAhead = days
+			}
+		})
+	}
 }
 
 // outdatedMessage is logged on every run with an instance older than

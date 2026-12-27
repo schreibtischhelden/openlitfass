@@ -15,6 +15,7 @@ const (
 	maxHTTPCacheMaxMB     = 1 << 20 // 1 TiB
 	maxEventsPerSourceCap = 1_000_000
 	maxConnectionsCap     = 1_000_000
+	maxDaysAhead          = 3653 // ten years and one day, as for repeats in the inbox
 	maxIntervalMinutes    = 365 * 24 * 60
 	maxDurationSetting    = time.Duration(maxIntervalMinutes) * time.Minute
 )
