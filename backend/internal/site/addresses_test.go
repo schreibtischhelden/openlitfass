@@ -162,6 +162,9 @@ func TestBuildLeadsFromTheStartPagesToTheApp(t *testing.T) {
 
 	// Assert: "/" offers every language, "/en/" its own.
 	requireContains(t, out, "index.html", `data-versions="de= en=en/"`, `content="0; url=events/"`, `href="en/events/"`)
+	// The default language with its code: that language, whatever the browser says.
+	requireContains(t, out, "de/index.html", `data-versions="de=../"`, `content="0; url=../events/"`,
+		`<link rel="canonical" href="https://musterstadt.test/events/">`)
 	requireContains(t, out, "en/index.html", `data-versions="en=../en/"`, `content="0; url=../en/events/"`,
 		`<link rel="canonical" href="https://musterstadt.test/en/events/">`)
 }
@@ -197,7 +200,6 @@ func TestBuildRedirectsOtherAddressesToThoseInUse(t *testing.T) {
 		"de/weekend/index.html":        "../../weekend/",
 		"de/events/2030-06/index.html": "../../../events/2030-06/",
 		"de/embed.html":                "../embed.html",
-		"de/index.html":                "../",
 	} {
 		canonical := "https://musterstadt.test/" + strings.TrimLeft(to, "./")
 		requireContains(t, out, from, `data-to="`+to+`"`, `url=`+to+`"`, `<link rel="canonical" href="`+canonical+`">`)
