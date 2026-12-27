@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { edgeIn, isInArea, isOverview, keepInside, movedBy, offsetIn, OVERVIEW, sectionAround, TILE_SIZE, tilePoint, tilesOf, zoomedTo } from "./map-tiles.js";
+import { edgeIn, isInArea, isOverview, keepInside, movedBy, offsetIn, OVERVIEW, pinchedBy, sectionAround, sectionBetween, settled, TILE_SIZE, tilePoint, tilesOf, zoomedTo } from "./map-tiles.js";
 
 const frame = { width: 600, height: 320, padding: 24, maxZoom: 17 };
 const berlin = { lat: 52.52, lng: 13.405 };
@@ -186,4 +186,52 @@ test("zoomedTo: the spot under the pointer stays there", () => {
     assert.equal(next.zoom, zoom);
     assert.ok(Math.abs(same.x - spot.x * factor) < 1e-6 && Math.abs(same.y - spot.y * factor) < 1e-6);
   }
+});
+
+const near = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(a - b) < 1e-6;
+const limits = { minZoom: 12, maxZoom: 17 };
+
+test("sectionBetween: starts and ends at the two sections, the level goes evenly", () => {
+  const from = sectionAround([berlin], { ...frame, maxZoom: 13 });
+  const to = zoomedTo(from, 15, { left: 100, top: 40 });
+  for (const [part, end] of /** @type {const} */ ([[0, from], [1, to]])) {
+    const { zoom, x, y } = sectionBetween(from, to, part);
+    assert.ok(zoom === end.zoom && near(x, end.x) && near(y, end.y));
+  }
+  assert.equal(sectionBetween(from, to, 0.25).zoom, 13.5);
+});
+
+test("sectionBetween: the spot under the pointer stays there on the whole way", () => {
+  const pointer = { left: 100, top: 40 };
+  const from = sectionAround([berlin], { ...frame, maxZoom: 14 });
+  const spot = movedBy(from, pointer.left, pointer.top);
+  for (const zoom of [13, 15]) {
+    const to = zoomedTo(from, zoom, pointer);
+    for (const part of [0.2, 0.5, 0.9]) {
+      const between = sectionBetween(from, to, part);
+      const same = movedBy(between, pointer.left, pointer.top);
+      const factor = 2 ** (between.zoom - 14);
+      assert.ok(near(same.x, spot.x * factor) && near(same.y, spot.y * factor));
+    }
+  }
+});
+
+test("sectionBetween: on one level it moves in a straight line", () => {
+  assert.deepEqual(sectionBetween({ zoom: 3, x: 2, y: 4 }, { zoom: 3, x: 4, y: 2 }, 0.5), { zoom: 3, x: 3, y: 3 });
+});
+
+test("pinchedBy: twice the distance is one level, within the limits", () => {
+  const section = sectionAround([berlin], { ...frame, maxZoom: 14 });
+  assert.equal(pinchedBy(section, 2, limits).zoom, 15);
+  assert.equal(pinchedBy(section, 0.5, limits).zoom, 13);
+  assert.ok(near(pinchedBy(section, 1.5, limits).zoom, 14 + Math.log2(1.5)));
+  assert.equal(pinchedBy(section, 100, limits).zoom, 17);
+  assert.equal(pinchedBy(section, 0.01, limits).zoom, 12);
+});
+
+test("settled: comes to rest on the nearest whole level", () => {
+  const section = sectionAround([berlin], { ...frame, maxZoom: 14 });
+  assert.equal(settled(pinchedBy(section, 1.3, limits)).zoom, 14);
+  assert.equal(settled(pinchedBy(section, 1.5, limits)).zoom, 15);
+  assert.equal(settled(pinchedBy(section, 0.6, limits)).zoom, 13);
 });

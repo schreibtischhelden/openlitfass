@@ -3,7 +3,8 @@
    and where a point lies on it. Positions are in tiles, offsets in px. */
 
 /** @typedef {import("./distance.js").Coords} Coords */
-/** @typedef {{ zoom: number, x: number, y: number }} Section Zoom level and centre. */
+/** @typedef {{ zoom: number, x: number, y: number }} Section Zoom level and centre. While the
+    map zooms the level is a fraction; tiles exist for whole ones only. */
 /** @typedef {{ south: number, west: number, north: number, east: number }} Area In degrees. */
 /** @typedef {{ width: number, height: number }} Size In px. */
 
@@ -65,7 +66,9 @@ export function sectionAround(points, { width, height, padding, minZoom = 0, max
  */
 export function offsetIn(section, { lat, lng }) {
   const p = tilePoint(lat, lng, section.zoom);
-  return { left: Math.round((p.x - section.x) * TILE_SIZE), top: Math.round((p.y - section.y) * TILE_SIZE) };
+  // Whole pixels are sharper, but would shake while the map zooms.
+  const px = Number.isInteger(section.zoom) ? Math.round : (/** @type {number} */ offset) => offset;
+  return { left: px((p.x - section.x) * TILE_SIZE), top: px((p.y - section.y) * TILE_SIZE) };
 }
 
 /**
@@ -77,9 +80,8 @@ export function offsetIn(section, { lat, lng }) {
  * @param {number} height
  * @param {Area | null} [area] Leaves out the tiles beyond its edge.
  * @param {number} [minZoom] Lowest zoom level of the map, see OVERVIEW.
- * @returns {{ key: string, path: string, left: number, top: number }[]} path "zoom/column/row",
- *   offsets from the centre of the section; key also tells the copies of a
- *   tile around the world apart.
+ * @returns {{ key: string, path: string, column: number, row: number }[]} path "zoom/column/row";
+ *   key and column also tell the copies of a tile around the world apart.
  */
 export function tilesOf({ zoom, x, y }, width, height, area = null, minZoom = 0) {
   const n = 2 ** zoom;
@@ -93,6 +95,8 @@ export function tilesOf({ zoom, x, y }, width, height, area = null, minZoom = 0)
       tiles.push({
         key: `${zoom}/${column}/${row}`,
         path: `${zoom}/${((column % n) + n) % n}/${row}`,
+        column,
+        row,
         left: Math.round((column - x) * TILE_SIZE),
         top: Math.round((row - y) * TILE_SIZE)
       });
@@ -227,3 +231,44 @@ export function zoomedTo(section, zoom, { left, top } = { left: 0, top: 0 }) {
   const at = movedBy(section, left, top);
   return movedBy({ zoom, x: at.x * factor, y: at.y * factor }, -left, -top);
 }
+
+/**
+ * What the map shows on the way from one section to another. The zoom level
+ * goes evenly, and the spot that lies in the same place on both stays there.
+ *
+ * @param {Section} from
+ * @param {Section} to
+ * @param {number} part 0 at the start, 1 at the end.
+ * @returns {Section}
+ */
+export function sectionBetween(from, to, part) {
+  const zoom = from.zoom + (to.zoom - from.zoom) * part;
+  // Width of a tile on the map of the world: the centre moves in line with it.
+  const [first, last, now] = [from.zoom, to.zoom, zoom].map((level) => 2 ** -level);
+  const share = first === last ? part : (now - first) / (last - first);
+  const centre = (/** @type {number} */ start, /** @type {number} */ end) => (start * first + (end * last - start * first) * share) / now;
+  return { zoom, x: centre(from.x, to.x), y: centre(from.y, to.y) };
+}
+
+/**
+ * The section while two fingers move apart or together, any level between
+ * the lowest and the highest.
+ *
+ * @param {Section} section
+ * @param {number} ratio Distance of the fingers, compared to that of the section.
+ * @param {{ minZoom: number, maxZoom: number }} limits
+ * @param {{ left: number, top: number }} [middle] Between the fingers; it stays where it is.
+ * @returns {Section}
+ */
+export function pinchedBy(section, ratio, { minZoom, maxZoom }, middle) {
+  return zoomedTo(section, Math.max(minZoom, Math.min(maxZoom, section.zoom + Math.log2(ratio))), middle);
+}
+
+/**
+ * The nearest whole level, where the map comes to rest.
+ *
+ * @param {Section} section
+ * @param {{ left: number, top: number }} [pointer] It stays where it is.
+ * @returns {Section}
+ */
+export function settled(section, pointer) { return zoomedTo(section, Math.round(section.zoom), pointer); }
