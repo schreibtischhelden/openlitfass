@@ -35,9 +35,21 @@ func TestAssumeDuration(t *testing.T) {
 		{"", "", 108, 90, 0},
 	} {
 		e := Event{StartTime: c.start, EndTime: c.end, AssumedDuration: c.parsed}
-		e.AssumeDuration(c.fallback)
+		e.AssumeDuration(c.fallback, DurationStep)
 		if e.AssumedDuration != c.want {
 			t.Errorf("start %q, end %q, parsed %d, fallback %d: %d, want %d", c.start, c.end, c.parsed, c.fallback, e.AssumedDuration, c.want)
+		}
+	}
+}
+
+func TestAssumeDurationSteps(t *testing.T) {
+	for _, c := range []struct{ minutes, step, want int }{
+		{108, 0, 108}, {115, 15, 120}, {118, 10, 120}, {121, 60, 180}, {1439, 240, MaxDuration}, {50, 1000, 240},
+	} {
+		e := Event{StartTime: "20:00", AssumedDuration: c.minutes}
+		e.AssumeDuration(0, c.step)
+		if e.AssumedDuration != c.want {
+			t.Errorf("%d in steps of %d: %d, want %d", c.minutes, c.step, e.AssumedDuration, c.want)
 		}
 	}
 }

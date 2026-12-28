@@ -70,6 +70,9 @@ type Options struct {
 	// DefaultDuration is the duration in minutes taken for an event of a
 	// source without an end; nil or 0 is none (model.Event.AssumeDuration).
 	DefaultDuration func(source string) int
+	// DurationStep is what the durations of a source are rounded up to, 0 for
+	// no rounding; nil is model.DurationStep for all.
+	DurationStep func(source string) int
 	// ShowEstimatedEnd says whether the site shows the estimated end of the
 	// events of a source; nil is never.
 	ShowEstimatedEnd func(source string) bool
@@ -132,7 +135,7 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 
 	events = mergeAll(events, priority, opts.FuzzyMerge)
 	opts.Categories.AssignFallback(events)
-	assumeDurations(events, opts.DefaultDuration)
+	assumeDurations(events, opts.DefaultDuration, opts.DurationStep)
 	for i := range events {
 		events[i].ShowEstimatedEnd = events[i].AssumedDuration > 0 && opts.ShowEstimatedEnd != nil && opts.ShowEstimatedEnd(events[i].Source.Name)
 	}
@@ -171,14 +174,18 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 }
 
 // assumeDurations runs after the merge, so that a duration read from any of
-// the sources wins over a default. fallback may be nil.
-func assumeDurations(events []model.Event, fallback func(source string) int) {
+// the sources wins over a default. fallback and step may be nil.
+func assumeDurations(events []model.Event, fallback, step func(source string) int) {
 	for i := range events {
 		minutes := 0
 		if fallback != nil {
 			minutes = fallback(events[i].Source.Name)
 		}
-		events[i].AssumeDuration(minutes)
+		rounding := model.DurationStep
+		if step != nil {
+			rounding = step(events[i].Source.Name)
+		}
+		events[i].AssumeDuration(minutes, rounding)
 	}
 }
 

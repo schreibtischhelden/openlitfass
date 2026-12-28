@@ -27,7 +27,8 @@ func Fetch(args []string, stdout, stderr io.Writer) int {
 	setDaysAhead := daysAheadFlag(fs)
 	setDefaultDuration := defaultDurationFlag(fs)
 	setShowEstimatedEnd := showEstimatedEndFlag(fs)
-	if done, code := cli.Parse(fs, "Runs every source of an openLitfass instance and writes its data/ directory.", "fetch [-log-format FORMAT] [-log-level LEVEL] [-days-ahead N] [-default-duration MINUTES] [-show-estimated-end] [INSTANCE_DIR]", args, stdout, stderr); done {
+	setDurations := durationFlags(fs)
+	if done, code := cli.Parse(fs, "Runs every source of an openLitfass instance and writes its data/ directory.", "fetch [-log-format FORMAT] [-log-level LEVEL] [-days-ahead N] [-default-duration MINUTES] [-show-estimated-end] [-duration-step MINUTES] [-duration-extra MINUTES] [INSTANCE_DIR]", args, stdout, stderr); done {
 		return code
 	}
 	var flags settings.Flags
@@ -35,6 +36,7 @@ func Fetch(args []string, stdout, stderr io.Writer) int {
 	setDaysAhead(&flags)
 	setDefaultDuration(&flags)
 	setShowEstimatedEnd(&flags)
+	setDurations(&flags)
 
 	l, code, ok := load(fs.Args(), flags, stderr)
 	if !ok {

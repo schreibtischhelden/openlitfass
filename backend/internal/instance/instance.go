@@ -154,6 +154,14 @@ type Config struct {
 	// sets no "defaultDuration" of its own. Unset means none;
 	// -default-duration and OL_DEFAULT_DURATION override it.
 	DefaultDuration int `json:"defaultDuration,omitempty"`
+	// DurationStep is what assumed durations are rounded up to, in minutes (0 =
+	// not rounded). Unset means 15; -duration-step and OL_DURATION_STEP
+	// override it.
+	DurationStep *int `json:"durationStep,omitempty"`
+	// DurationExtra is added, in minutes, to durations read from a source
+	// before rounding, for example for advertising. Unset means none;
+	// -duration-extra and OL_DURATION_EXTRA override it.
+	DurationExtra *int `json:"durationExtra,omitempty"`
 	// ShowEstimatedEnd shows the start plus the duration as the end of events
 	// without one. Off by default, then the duration only decides whether an
 	// event runs or has ended; OL_SHOW_ESTIMATED_END overrides it.
