@@ -484,11 +484,8 @@ function searchPlaces() {
   open(addressOf("places"));
 }
 
-// Buttons in the result line (views/list.js) and in the message without
-// events (views/empty-list.js).
+// Buttons in the message without events (views/empty-list.js).
 const LIST_BUTTONS = {
-  backToToday: () => setRange(state.period, todayISO()),
-  nearOff: () => clearGroup("near"),
   emptyReset: () => clearGroup("panel"),
   emptySearch: () => clearGroup("search"),
   emptyPlaces: searchPlaces,

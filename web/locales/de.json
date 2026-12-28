@@ -64,7 +64,6 @@
   "near.unsupported": "Dieser Browser kann den Standort nicht bestimmen.",
   "near.hidden.one": "{count} Termin ohne Ortsangabe ausgeblendet",
   "near.hidden.other": "{count} Termine ohne Ortsangabe ausgeblendet",
-  "near.off": "Entfernung aus",
 
   "distance.label": "Entfernung",
   "distance.away": "{distance} entfernt",

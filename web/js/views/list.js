@@ -1,12 +1,11 @@
 /* openLitfass – list of events, also used for the saved ones
-   The buttons in the result line and in the message without events are bound
-   in filters.js. */
+   The buttons of the message without events are bound in filters.js. */
 import { t } from "../i18n.js";
 import { iso, longRunning } from "../lib/dates.js";
 import { dayHeading, longDate, rangeText } from "../lib/format.js";
-import { html, joinHtml, setHtml } from "../lib/html.js";
+import { html, setHtml } from "../lib/html.js";
 import { daysOf, isWeek, MAX_COLUMNS } from "../lib/week.js";
-import { currentRange, el, instanceNow, isSavedFiltered, savedEvents, shownEvents, state, todayISO } from "../state.js";
+import { currentRange, el, instanceNow, isListFiltered, isSavedFiltered, savedEvents, shownEvents, state } from "../state.js";
 import { syncActiveFilters } from "../ui/active-filters.js";
 import { cardHtml, stripHtml, updateCardStatus } from "../ui/cards.js";
 import { foldSidebar, showCount } from "../ui/filter-sheet.js";
@@ -20,7 +19,7 @@ import { emptyListMessage } from "./empty-list.js";
 /** @typedef {import("../ui/message.js").Message} Message */
 
 // What the list shows since the last renderList, for refreshList.
-const drawn = { today: "", events: /** @type {CalendarEvent[]} */ ([]), count: "", columns: 0, strip: "", saved: false };
+const drawn = { today: "", events: /** @type {CalendarEvent[]} */ ([]), columns: 0, strip: "", saved: false };
 
 const isSavedView = () => state.view === "saved";
 const isSearching = () => Boolean(state.search) && !isSavedView();
@@ -29,40 +28,28 @@ const isSearching = () => Boolean(state.search) && !isSavedView();
 const isOneDay = () => state.view === "list" && state.period === "day" && !state.search;
 
 /**
- * @param {string} id
- * @param {string} label
- */
-function linkButton(id, label) { return html`<button type="button" class="link-btn" id="${id}">${label}</button>`; }
-
-/**
+ * The count of the list, for screen readers only: it is a hidden status, so
+ * that the result of a filter or a search is announced.
+ *
  * @param {CalendarEvent[]} events
  * @param {number} noCoords
  * @param {Message | null} message Shown instead of events.
  */
 function renderResultCount(events, noCoords, message) {
-  const isSearch = isSearching();
-  const isLater = !isSavedView() && !isSearch && currentRange().from > todayISO();
   const cancelled = events.filter((ev) => ev.cancelled).length;
   // Says that not all saved events are shown.
   const count = isSavedView() && isSavedFiltered()
     ? t("list.savedFiltered", { count: events.length, total: savedEvents().length })
     : t("list.eventCount", { count: events.length });
-  const parts = [];
-  // For screen readers only: the count of a search, which its heading shows, and
-  // the title of the message, as a status that is hidden is not announced.
-  const spoken = message?.title ?? (isSearch ? count : "");
-  if (!isSearch && !message) parts.push(count);
+  // The title of the message stands in for the count: a status that is hidden
+  // with the message would not be announced.
+  const parts = [message?.title ?? count];
   if (cancelled) parts.push(t("list.cancelledCount", { count: cancelled }));
-  if (isSearch) parts.push(t("search.allDays"));
-  // The message may offer the same way back.
-  if (isLater && message?.action?.id !== "emptyToday") parts.push(linkButton("backToToday", t("period.backToToday")));
-  if (noCoords) parts.push(t("near.hidden", { count: noCoords }), linkButton("nearOff", t("near.off")));
+  if (isSearching()) parts.push(t("search.allDays"));
+  if (noCoords) parts.push(t("near.hidden", { count: noCoords }));
   // Screen readers read the count again whenever it is written.
-  const line = html`${spoken ? html`<span class="sr-only">${spoken}${parts.length ? " · " : ""}</span>` : ""}${joinHtml(parts, " · ")}`;
-  if (String(line) !== drawn.count) setHtml(el.resultCount, line);
-  drawn.count = String(line);
-  // No empty line above the message.
-  el.resultCount.classList.toggle("sr-only", !parts.length);
+  const line = parts.join(" · ");
+  if (line !== el.resultCount.textContent) el.resultCount.textContent = line;
 }
 
 // The days that stand next to each other, also those without events; none for
@@ -189,7 +176,7 @@ export function renderList() {
   const message = events.length ? null : emptyListMessage();
   renderHeading(events.length);
   renderResultCount(events, noCoords, message);
-  showCount(events.length);
+  showCount(events.length, isListFiltered());
   foldSidebar(isWeek(columns.length));
   setHtml(el.groups, html`${days.map((day) => dayHtml(day, ofDay(day), now))}`);
   updateColumns(columns.length);
