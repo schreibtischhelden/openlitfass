@@ -14,7 +14,7 @@ import { focusKey, restoreFocus } from "../ui/focus.js";
 import { coveredHeight, hasColumns, updateColumns } from "../ui/layout.js";
 import { inContent } from "../ui/markup.js";
 import { messageHtml } from "../ui/message.js";
-import { changeStrip, followStrip, resetStripGap } from "../ui/strip.js";
+import { changeStrip, followStrip } from "../ui/strip.js";
 import { emptyListMessage } from "./empty-list.js";
 
 /** @typedef {import("../ui/message.js").Message} Message */
@@ -191,7 +191,6 @@ export function renderList() {
   renderResultCount(events, noCoords, message);
   showCount(events.length);
   foldSidebar(isWeek(columns.length));
-  resetStripGap();
   setHtml(el.groups, html`${days.map((day) => dayHtml(day, ofDay(day), now))}`);
   updateColumns(columns.length);
   drawStrip(now);

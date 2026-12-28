@@ -1,21 +1,14 @@
 // Unit tests for lib/strip.js. Run with `scripts/check.sh js`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isSeen, stripGap } from "./strip.js";
+import { isSeen } from "./strip.js";
 
-test("isSeen: half of a card or more counts", () => {
-  assert.equal(isSeen({ isIntersecting: true, intersectionRatio: 1 }), true);
-  assert.equal(isSeen({ isIntersecting: true, intersectionRatio: 0.4999 }), true);
-  assert.equal(isSeen({ isIntersecting: true, intersectionRatio: 0.2 }), false);
-  assert.equal(isSeen({ isIntersecting: false, intersectionRatio: 0 }), false);
-});
-
-test("stripGap: while the bar is pinned the list stays in place", () => {
-  assert.equal(stripGap(0, 100, 52, true), 48);
-  assert.equal(stripGap(48, 52, 100, true), 0);
-  assert.equal(stripGap(0, 52, 100, true), -48);
-});
-
-test("stripGap: else the list follows the strip", () => {
-  assert.equal(stripGap(48, 100, 52, false), 0);
+test("isSeen: from half of a card, until a third is left", () => {
+  const at = (intersectionRatio) => ({ isIntersecting: intersectionRatio > 0, intersectionRatio });
+  assert.equal(isSeen(at(1), false), true);
+  assert.equal(isSeen(at(0.4999), false), true);
+  assert.equal(isSeen(at(0.4), false), false);
+  assert.equal(isSeen(at(0.4), true), true);
+  assert.equal(isSeen(at(0.2), true), false);
+  assert.equal(isSeen(at(0), true), false);
 });
