@@ -39,6 +39,8 @@ const (
 	EnvDaysAhead               = "OL_DAYS_AHEAD"                 // fetch: days ahead for sources without "daysAhead"; instance.json daysAhead
 	EnvDefaultDuration         = "OL_DEFAULT_DURATION"           // fetch: minutes an event without an end lasts; instance.json defaultDuration
 	EnvShowEstimatedEnd        = "OL_SHOW_ESTIMATED_END"         // fetch: show the estimated end; instance.json showEstimatedEnd
+	EnvDurationStep            = "OL_DURATION_STEP"              // fetch: minutes durations are rounded up to; instance.json durationStep
+	EnvDurationExtra           = "OL_DURATION_EXTRA"             // fetch: minutes added to read durations; instance.json durationExtra
 	EnvMaxConnections          = "OL_MAX_CONNECTIONS"            // serve: open connections of the site's listener; instance.json maxConnections
 	EnvMaxConnectionsPerClient = "OL_MAX_CONNECTIONS_PER_CLIENT" // serve: connections of one public address while crowded, 0 = no limit; instance.json maxConnectionsPerClient
 	EnvUpdateCheck             = "OL_UPDATE_CHECK"               // serve, fetch: daily update check (log only), default true
@@ -109,7 +111,11 @@ type Settings struct {
 	// for sources without one of their own, 0 for none.
 	DefaultDuration Setting[int]
 	// ShowEstimatedEnd shows estimated ends, for sources that say nothing.
-	ShowEstimatedEnd        Setting[bool]
+	ShowEstimatedEnd Setting[bool]
+	// DurationStep and DurationExtra round and lengthen assumed durations, for
+	// sources that say nothing.
+	DurationStep            Setting[int]
+	DurationExtra           Setting[int]
 	MaxConnections          Setting[int]
 	MaxConnectionsPerClient Setting[int]
 	PublicHealthz           Setting[bool]
@@ -175,6 +181,9 @@ type Flags struct {
 	DefaultDuration *int
 	// ShowEstimatedEnd is -show-estimated-end.
 	ShowEstimatedEnd *bool
+	// DurationStep and DurationExtra are -duration-step and -duration-extra.
+	DurationStep  *int
+	DurationExtra *int
 	// Addresses are the listen addresses of serve; unlike the fields above
 	// they are passed in with their defaults and variables applied.
 	Addresses []Address
@@ -202,6 +211,9 @@ type Fetch struct {
 	DefaultDuration int
 	// ShowEstimatedEnd shows estimated ends for the sources that say nothing.
 	ShowEstimatedEnd bool
+	// DurationStep and DurationExtra apply to the sources that say nothing.
+	DurationStep  int
+	DurationExtra int
 	// Languages are the interface languages of the site, whose translations
 	// are fetched (sources.Run.Languages).
 	Languages []string
@@ -216,7 +228,7 @@ func (s Settings) SiteOptions() SiteOptions {
 
 // Fetch returns the settings of a fetch run.
 func (s Settings) Fetch() Fetch {
-	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value, DaysAhead: s.DaysAhead.Value, DefaultDuration: s.DefaultDuration.Value, ShowEstimatedEnd: s.ShowEstimatedEnd.Value, Languages: s.siteLanguages(), ContentLanguage: s.ContentLanguage.Value}
+	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value, DaysAhead: s.DaysAhead.Value, DefaultDuration: s.DefaultDuration.Value, ShowEstimatedEnd: s.ShowEstimatedEnd.Value, DurationStep: s.DurationStep.Value, DurationExtra: s.DurationExtra.Value, Languages: s.siteLanguages(), ContentLanguage: s.ContentLanguage.Value}
 }
 
 // Disabled are the monitoring endpoints that are switched off.
@@ -227,7 +239,7 @@ func (s Settings) Disabled() Endpoints {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), bundle %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), days ahead %d (%s), default duration %d min (%s), show estimated end %t (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), content language %s (%s), map tiles %q (%s), %s",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), bundle %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), days ahead %d (%s), default duration %d min (%s), show estimated end %t (%s), duration step %d min (%s), duration extra %d min (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), content language %s (%s), map tiles %q (%s), %s",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.Embed.Value, s.Embed.Source,
@@ -242,6 +254,8 @@ func (s Settings) String() string {
 		s.DaysAhead.Value, s.DaysAhead.Source,
 		s.DefaultDuration.Value, s.DefaultDuration.Source,
 		s.ShowEstimatedEnd.Value, s.ShowEstimatedEnd.Source,
+		s.DurationStep.Value, s.DurationStep.Source,
+		s.DurationExtra.Value, s.DurationExtra.Source,
 		s.MaxConnections.Value, s.MaxConnections.Source,
 		s.MaxConnectionsPerClient.Value, s.MaxConnectionsPerClient.Source,
 		s.PublicHealthz.Value, s.PublicHealthz.Source,
@@ -270,6 +284,12 @@ func Resolve(c instance.Config, f Flags) (Settings, error) {
 	}
 	if f.DefaultDuration != nil && (*f.DefaultDuration < 1 || *f.DefaultDuration > model.MaxDuration) {
 		r.fail("-default-duration", *f.DefaultDuration, errors.New(wantInt(1, model.MaxDuration)))
+	}
+	if f.DurationStep != nil && (*f.DurationStep < 0 || *f.DurationStep > model.MaxDurationStep) {
+		r.fail("-duration-step", *f.DurationStep, errors.New(wantInt(0, model.MaxDurationStep)))
+	}
+	if f.DurationExtra != nil && (*f.DurationExtra < 0 || *f.DurationExtra > model.MaxDurationExtra) {
+		r.fail("-duration-extra", *f.DurationExtra, errors.New(wantInt(0, model.MaxDurationExtra)))
 	}
 	checkAddresses(&r, f.Addresses)
 	file := readFileValues(&r, c)
@@ -303,6 +323,8 @@ type fileValues struct {
 	maxEvents      *int
 	daysAhead      *int
 	duration       *int
+	durationStep   *int
+	durationExtra  *int
 	httpCacheMaxMB *int
 	maxConnections *int
 	maxPerClient   *int
@@ -322,6 +344,8 @@ func readFileValues(r *resolver, c instance.Config) fileValues {
 	v.maxEvents = optionalIntFile(r, c.MaxEventsPerSource, "maxEventsPerSource", 1, maxEventsPerSourceCap)
 	v.daysAhead = optionalIntFile(r, c.DaysAhead, "daysAhead", 1, maxDaysAhead)
 	v.duration = optionalIntFile(r, c.DefaultDuration, "defaultDuration", 1, model.MaxDuration)
+	v.durationStep = intFile(r, c.DurationStep, "durationStep", 0, model.MaxDurationStep)
+	v.durationExtra = intFile(r, c.DurationExtra, "durationExtra", 0, model.MaxDurationExtra)
 	v.httpCacheMaxMB = optionalIntFile(r, c.HTTPCacheMaxMB, "httpCacheMaxMB", 1, maxHTTPCacheMaxMB)
 	v.maxConnections = optionalIntFile(r, c.MaxConnections, "maxConnections", 1, maxConnectionsCap)
 	v.maxPerClient = intFile(r, c.MaxConnectionsPerClient, "maxConnectionsPerClient", 0, maxConnectionsCap)
@@ -364,18 +388,24 @@ func resolveSite(r *resolver, c instance.Config, f Flags, file fileValues, s *Se
 	})
 }
 
-// resolveFetch resolves the settings of a fetch run into s.
-func resolveFetch(r *resolver, c instance.Config, f Flags, file fileValues, s *Settings) {
-	s.DaysAhead = resolve(r, layers[int]{
-		flagName: "days-ahead", flag: f.DaysAhead,
-		env: EnvDaysAhead, parse: intParser(1, maxDaysAhead),
-		key: "daysAhead", file: file.daysAhead,
-		def: Setting[int]{Source: "default"},
-	})
+// resolveDurations resolves the settings of the events without an end into s.
+func resolveDurations(r *resolver, c instance.Config, f Flags, file fileValues, s *Settings) {
 	s.DefaultDuration = resolve(r, layers[int]{
 		flagName: "default-duration", flag: f.DefaultDuration,
 		env: EnvDefaultDuration, parse: intParser(1, model.MaxDuration),
 		key: "defaultDuration", file: file.duration,
+		def: Setting[int]{Source: "default"},
+	})
+	s.DurationStep = resolve(r, layers[int]{
+		flagName: "duration-step", flag: f.DurationStep,
+		env: EnvDurationStep, parse: intParser(0, model.MaxDurationStep),
+		key: "durationStep", file: file.durationStep,
+		def: Setting[int]{Value: model.DurationStep, Source: "default"},
+	})
+	s.DurationExtra = resolve(r, layers[int]{
+		flagName: "duration-extra", flag: f.DurationExtra,
+		env: EnvDurationExtra, parse: intParser(0, model.MaxDurationExtra),
+		key: "durationExtra", file: file.durationExtra,
 		def: Setting[int]{Source: "default"},
 	})
 	s.ShowEstimatedEnd = resolve(r, layers[bool]{
@@ -384,6 +414,17 @@ func resolveFetch(r *resolver, c instance.Config, f Flags, file fileValues, s *S
 		key: "showEstimatedEnd", file: c.ShowEstimatedEnd,
 		def: Setting[bool]{Value: false, Source: "default"},
 	})
+}
+
+// resolveFetch resolves the settings of a fetch run into s.
+func resolveFetch(r *resolver, c instance.Config, f Flags, file fileValues, s *Settings) {
+	s.DaysAhead = resolve(r, layers[int]{
+		flagName: "days-ahead", flag: f.DaysAhead,
+		env: EnvDaysAhead, parse: intParser(1, maxDaysAhead),
+		key: "daysAhead", file: file.daysAhead,
+		def: Setting[int]{Source: "default"},
+	})
+	resolveDurations(r, c, f, file, s)
 	s.FetchTimeout = resolve(r, layers[time.Duration]{
 		env: EnvFetchTimeout, parse: durationParser(time.Second, maxDurationSetting),
 		key: "fetchTimeoutMinutes", file: file.timeout,

@@ -158,13 +158,14 @@ type fetchRun struct {
 	// defaultDuration is that of the sources without one of their own.
 	defaultDuration  int
 	showEstimatedEnd bool
+	durationStep     int
 	// prev are the events of the previous run.
 	prev []model.Event
 }
 
 // prepareFetch loads the category registry and the sources of inst.
 func prepareFetch(client *httpfetch.Client, inst instance.Instance, cfg settings.Fetch, now func() time.Time, l *slog.Logger) (*fetchRun, error) {
-	f := &fetchRun{inst: inst, clk: model.Clock{Loc: inst.Location, Now: now}, l: l, failed: map[string]bool{}, defaultDuration: cfg.DefaultDuration, showEstimatedEnd: cfg.ShowEstimatedEnd}
+	f := &fetchRun{inst: inst, clk: model.Clock{Loc: inst.Location, Now: now}, l: l, failed: map[string]bool{}, defaultDuration: cfg.DefaultDuration, showEstimatedEnd: cfg.ShowEstimatedEnd, durationStep: cfg.DurationStep}
 	// Loaded and validated up front, before spending time fetching, so a
 	// typo in the registry fails fast.
 	var err error
@@ -185,6 +186,7 @@ func prepareFetch(client *httpfetch.Client, inst instance.Instance, cfg settings
 		Clock:           f.clk,
 		MaxEvents:       cfg.MaxEventsPerSource,
 		DaysAhead:       cfg.DaysAhead,
+		DurationExtra:   cfg.DurationExtra,
 		Status:          &sources.StatusLog{},
 		Languages:       cfg.Languages,
 		ContentLanguage: cfg.ContentLanguage,
@@ -321,6 +323,7 @@ func (f *fetchRun) write(res *FetchResult) error {
 		BaseURL:            inst.Config.BaseURL,
 		Priority:           sourcePriorities(f.loaded.Configs),
 		DefaultDuration:    defaultDurations(f.loaded.Configs, f.defaultDuration),
+		DurationStep:       durationSteps(f.loaded.Configs, f.durationStep),
 		ShowEstimatedEnd:   showEstimatedEnds(f.loaded.Configs, f.showEstimatedEnd),
 		FuzzyMerge:         inst.Config.FuzzyMerge,
 		Categories:         f.categoryConfig,
@@ -396,6 +399,21 @@ func defaultDurations(configs []config.Source, instance int) func(string) int {
 	return func(source string) int {
 		if minutes := own[source]; minutes > 0 {
 			return minutes
+		}
+		return instance
+	}
+}
+
+// durationSteps gives the "durationStep" of a source: that of its file or
+// preset, else instance (also for the inbox). A negative one counts as none.
+func durationSteps(configs []config.Source, instance int) func(string) int {
+	own := make(map[string]*int, len(configs))
+	for _, c := range configs {
+		own[c.Name] = c.DurationStep
+	}
+	return func(source string) int {
+		if step := own[source]; step != nil && *step >= 0 {
+			return *step
 		}
 		return instance
 	}

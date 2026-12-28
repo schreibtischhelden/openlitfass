@@ -50,7 +50,7 @@ func (f *filteringSource) Fetch(ctx context.Context) ([]model.Event, error) {
 		return nil, err
 	}
 	events = applyFilters(events, f.cfg, f.rules, f.clock, nil, f.log)
-	readDurations(events, f.cfg.Name, f.log)
+	readDurations(events, f.cfg.Name, f.cfg.DurationExtra, f.log)
 	return events, nil
 }
 

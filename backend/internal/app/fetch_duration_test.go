@@ -25,8 +25,18 @@ func TestDefaultDurations(t *testing.T) {
 		}
 	}
 	e := model.Event{StartTime: "20:00"}
-	e.AssumeDuration(of("club"))
+	e.AssumeDuration(of("club"), model.DurationStep)
 	if e.AssumedDuration != 45 {
 		t.Errorf("AssumedDuration = %d, want 45", e.AssumedDuration)
+	}
+}
+
+func TestDurationSteps(t *testing.T) {
+	none := 0
+	of := durationSteps([]config.Source{{Name: "cinema", DurationStep: &none}, {Name: "club"}}, 30)
+	for source, want := range map[string]int{"cinema": 0, "club": 30, "inbox": 30} {
+		if got := of(source); got != want {
+			t.Errorf("durationSteps(%q) = %d, want %d", source, got, want)
+		}
 	}
 }

@@ -40,6 +40,9 @@ type Run struct {
 	// DaysAhead is the "daysAhead" of every source that has none itself, 0
 	// for no limit. The inbox is not affected.
 	DaysAhead int
+	// DurationExtra is the "durationExtra" of every source that has none
+	// itself.
+	DurationExtra int
 	// Status, when set, receives the status each source wrote back into its
 	// file.
 	Status *StatusLog
@@ -161,6 +164,9 @@ func All(loaded config.Loaded, inboxDir, holidaysFile string, run Run) []Source 
 
 		// The value of the file, or of its preset, wins over that of the
 		// instance.
+		if c.DurationExtra == nil {
+			c.DurationExtra = &run.DurationExtra
+		}
 		if c.DaysAhead == 0 {
 			c.DaysAhead = run.DaysAhead
 		}

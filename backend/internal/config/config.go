@@ -127,6 +127,13 @@ type Source struct {
 	// neither an end nor a duration is taken to last. Unset/0 takes the
 	// instance's "defaultDuration"; see model.Event.AssumeDuration.
 	DefaultDuration int `json:"defaultDuration,omitempty"`
+	// DurationStep is what those durations are rounded up to, in minutes (0 =
+	// not rounded). Unset takes the instance's "durationStep".
+	DurationStep *int `json:"durationStep,omitempty"`
+	// DurationExtra is added, in minutes, to the durations read from this
+	// source (mapping "duration") before rounding, not to a default. Unset
+	// takes the instance's "durationExtra".
+	DurationExtra *int `json:"durationExtra,omitempty"`
 	// ShowEstimatedEnd shows the start plus the duration as the end of events
 	// without one. Unset takes the instance's "showEstimatedEnd".
 	ShowEstimatedEnd *bool `json:"showEstimatedEnd,omitempty"`

@@ -165,6 +165,23 @@ func showEstimatedEndFlag(fs *flag.FlagSet) (set func(f *settings.Flags)) {
 	}
 }
 
+// durationFlags adds -duration-step and -duration-extra to fs, like
+// daysAheadFlag.
+func durationFlags(fs *flag.FlagSet) (set func(f *settings.Flags)) {
+	step := fs.Int("duration-step", 0, "minutes assumed durations are rounded up to, 0 = not rounded (default: $OL_DURATION_STEP, else instance.json durationStep, else 15)")
+	extra := fs.Int("duration-extra", 0, "minutes added to durations read from a source (default: $OL_DURATION_EXTRA, else instance.json durationExtra, else 0)")
+	return func(f *settings.Flags) {
+		fs.Visit(func(fl *flag.Flag) {
+			switch fl.Name {
+			case "duration-step":
+				f.DurationStep = step
+			case "duration-extra":
+				f.DurationExtra = extra
+			}
+		})
+	}
+}
+
 // outdatedMessage is logged on every run with an instance older than
 // instance.MinSchemaVersion.
 const outdatedMessage = "instance in an outdated format, migrated in memory"

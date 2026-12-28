@@ -37,8 +37,13 @@ func parseRunningTime(text string) (int, bool) {
 }
 
 // readDurations turns the durations the mapping found into minutes. One that
-// cannot be read is left out, with one warning for the source.
-func readDurations(events []model.Event, source string, l *slog.Logger) {
+// cannot be read is left out, with one warning for the source. extra is the
+// source's "durationExtra", added to each; nil is none.
+func readDurations(events []model.Event, source string, extra *int, l *slog.Logger) {
+	added := 0
+	if extra != nil {
+		added = max(0, min(*extra, model.MaxDurationExtra))
+	}
 	unreadable, example := 0, ""
 	for i := range events {
 		text := strings.TrimSpace(events[i].DurationText)
@@ -46,7 +51,7 @@ func readDurations(events []model.Event, source string, l *slog.Logger) {
 			continue
 		}
 		if minutes, ok := parseRunningTime(text); ok {
-			events[i].AssumedDuration = minutes
+			events[i].AssumedDuration = minutes + added
 			continue
 		}
 		unreadable++

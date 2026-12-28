@@ -624,3 +624,22 @@ func TestResolveEmbed(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveDurationRounding(t *testing.T) {
+	// Arrange
+	clearSettingsEnv(t)
+	t.Setenv(EnvDurationExtra, "10")
+
+	// Act
+	got := mustResolve(t, instance.Config{DurationStep: ptr(0), DurationExtra: ptr(5)}, Flags{})
+	t.Setenv(EnvDurationExtra, "")
+	byDefault := mustResolve(t, instance.Config{}, Flags{})
+
+	// Assert
+	if got.Fetch().DurationStep != 0 || got.Fetch().DurationExtra != 10 || len(got.Conflicts) != 1 {
+		t.Errorf("step %+v, extra %+v, conflicts %v", got.DurationStep, got.DurationExtra, got.Conflicts)
+	}
+	if byDefault.Fetch().DurationStep != 15 || byDefault.Fetch().DurationExtra != 0 {
+		t.Errorf("defaults: step %d, extra %d", byDefault.DurationStep.Value, byDefault.DurationExtra.Value)
+	}
+}

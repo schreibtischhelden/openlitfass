@@ -2,8 +2,16 @@ package model
 
 import "time"
 
-// DurationStep is what an assumed duration is rounded up to, in minutes.
+// DurationStep is what an assumed duration is rounded up to by default, in
+// minutes ("durationStep").
 const DurationStep = 15
+
+// MaxDurationStep and MaxDurationExtra bound "durationStep" and
+// "durationExtra", in minutes.
+const (
+	MaxDurationStep  = 240
+	MaxDurationExtra = 240
+)
 
 // MaxDuration is the longest duration taken, in minutes: one day.
 const MaxDuration = 24 * 60
@@ -23,8 +31,9 @@ func (e *Event) ShownEnd() string {
 
 // AssumeDuration sets AssumedDuration for an event that starts at a time but
 // has no end: the duration read from its source, else fallback (minutes, 0 =
-// none), rounded up to full steps. For every other event it is cleared.
-func (e *Event) AssumeDuration(fallback int) {
+// none), rounded up to full steps of step minutes (0 or less = not rounded).
+// For every other event it is cleared.
+func (e *Event) AssumeDuration(fallback, step int) {
 	if e.StartTime == "" || e.EndTime != "" {
 		e.AssumedDuration = 0
 		return
@@ -37,5 +46,10 @@ func (e *Event) AssumeDuration(fallback int) {
 		e.AssumedDuration = 0
 		return
 	}
-	e.AssumedDuration = (min(minutes, MaxDuration) + DurationStep - 1) / DurationStep * DurationStep
+	minutes = min(minutes, MaxDuration)
+	if step > 0 {
+		step = min(step, MaxDurationStep)
+		minutes = min((minutes+step-1)/step*step, MaxDuration)
+	}
+	e.AssumedDuration = minutes
 }

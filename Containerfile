@@ -120,7 +120,9 @@ EXPOSE 8080
 # Optional: OL_DEFAULT_DURATION=120 takes an event without an end time to last
 # that many minutes (overrides instance.json "defaultDuration"); none by
 # default. OL_SHOW_ESTIMATED_END=true shows that end on the site (overrides
-# instance.json "showEstimatedEnd").
+# instance.json "showEstimatedEnd"). OL_DURATION_STEP (15, 0 = none) rounds
+# those durations, OL_DURATION_EXTRA lengthens the ones read from a source
+# (instance.json "durationStep" and "durationExtra").
 # Optional SEO extras, off by default (see https://docs.openlitfass.org/?page=seo):
 # OL_STATIC_PAGES=true (a page per event, month and place),
 # OL_SITEMAP_GENERATOR=true (sitemap.xml, robots.txt).
