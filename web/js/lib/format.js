@@ -1,7 +1,7 @@
 /* openLitfass – dates, times, prices and sizes as text
    Names and numbers come from Intl, patterns from the catalogue. */
 import { locale, t } from "../i18n.js";
-import { addDays, iso, parseDate } from "./dates.js";
+import { addDays, iso, parseDate, shownEnd } from "./dates.js";
 
 const dateFormat = (/** @type {Intl.DateTimeFormatOptions} */ options) => new Intl.DateTimeFormat(locale, options);
 const weekdayLong = dateFormat({ weekday: "long" });
@@ -76,12 +76,13 @@ export function rangeText(period, { start, from, to }) {
 }
 
 /**
- * @param {{ startTime?: string, endTime?: string }} ev
+ * @param {{ startTime?: string, endTime?: string, assumedDuration?: number, showEstimatedEnd?: boolean }} ev
  * @returns {string} "20:00 – 22:00 Uhr"
  */
 export function timeText(ev) {
   if (!ev.startTime) return t("time.allDay");
-  return ev.endTime ? t("time.range", { start: ev.startTime, end: ev.endTime }) : t("time.at", { start: ev.startTime });
+  const end = shownEnd(ev);
+  return end ? t("time.range", { start: ev.startTime, end }) : t("time.at", { start: ev.startTime });
 }
 
 /**

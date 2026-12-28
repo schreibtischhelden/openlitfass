@@ -156,14 +156,15 @@ type fetchRun struct {
 	failed map[string]bool
 	events []model.Event
 	// defaultDuration is that of the sources without one of their own.
-	defaultDuration int
+	defaultDuration  int
+	showEstimatedEnd bool
 	// prev are the events of the previous run.
 	prev []model.Event
 }
 
 // prepareFetch loads the category registry and the sources of inst.
 func prepareFetch(client *httpfetch.Client, inst instance.Instance, cfg settings.Fetch, now func() time.Time, l *slog.Logger) (*fetchRun, error) {
-	f := &fetchRun{inst: inst, clk: model.Clock{Loc: inst.Location, Now: now}, l: l, failed: map[string]bool{}, defaultDuration: cfg.DefaultDuration}
+	f := &fetchRun{inst: inst, clk: model.Clock{Loc: inst.Location, Now: now}, l: l, failed: map[string]bool{}, defaultDuration: cfg.DefaultDuration, showEstimatedEnd: cfg.ShowEstimatedEnd}
 	// Loaded and validated up front, before spending time fetching, so a
 	// typo in the registry fails fast.
 	var err error
@@ -320,6 +321,7 @@ func (f *fetchRun) write(res *FetchResult) error {
 		BaseURL:            inst.Config.BaseURL,
 		Priority:           sourcePriorities(f.loaded.Configs),
 		DefaultDuration:    defaultDurations(f.loaded.Configs, f.defaultDuration),
+		ShowEstimatedEnd:   showEstimatedEnds(f.loaded.Configs, f.showEstimatedEnd),
 		FuzzyMerge:         inst.Config.FuzzyMerge,
 		Categories:         f.categoryConfig,
 		Previous:           f.prev,
@@ -394,6 +396,21 @@ func defaultDurations(configs []config.Source, instance int) func(string) int {
 	return func(source string) int {
 		if minutes := own[source]; minutes > 0 {
 			return minutes
+		}
+		return instance
+	}
+}
+
+// showEstimatedEnds gives the "showEstimatedEnd" of a source: that of its file
+// or preset, else instance (also for the inbox).
+func showEstimatedEnds(configs []config.Source, instance bool) func(string) bool {
+	own := make(map[string]*bool, len(configs))
+	for _, c := range configs {
+		own[c.Name] = c.ShowEstimatedEnd
+	}
+	return func(source string) bool {
+		if show := own[source]; show != nil {
+			return *show
 		}
 		return instance
 	}

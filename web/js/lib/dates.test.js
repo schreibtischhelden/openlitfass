@@ -57,6 +57,13 @@ for (const [name, ev, time, want] of [
   test(`timeState: ${name}`, () => assert.equal(D.timeState(ev, at(time)), want));
 }
 
+test("shownEnd gives the estimated end only where the site shows it", () => {
+  const event = { startTime: "23:00", assumedDuration: 120 };
+  assert.equal(D.shownEnd(event), "");
+  assert.equal(D.shownEnd({ ...event, showEstimatedEnd: true }), "01:00");
+  assert.equal(D.shownEnd({ ...event, showEstimatedEnd: true, endTime: "23:30" }), "23:30");
+});
+
 test("longRunning holds the running events that outlast the next one", () => {
   const allDay = { id: "all", date: day };
   const fair = { id: "fair", date: day, startTime: "10:00", endTime: "20:00" };

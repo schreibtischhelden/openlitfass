@@ -32,6 +32,8 @@ interface CalendarEvent {
   endTime: string;
   /** Minutes an event without an end is taken to last, never shown. */
   assumedDuration?: number;
+  /** Show the start plus assumedDuration as the end. */
+  showEstimatedEnd?: boolean;
   location: EventLocation;
   price: Price;
   organizer?: string;

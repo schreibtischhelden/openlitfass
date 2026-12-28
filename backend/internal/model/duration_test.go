@@ -2,6 +2,23 @@ package model
 
 import "testing"
 
+func TestShownEnd(t *testing.T) {
+	for _, c := range []struct {
+		event Event
+		want  string
+	}{
+		{Event{StartTime: "20:00", AssumedDuration: 120}, ""},
+		{Event{StartTime: "20:00", AssumedDuration: 120, ShowEstimatedEnd: true}, "22:00"},
+		{Event{StartTime: "23:00", AssumedDuration: 120, ShowEstimatedEnd: true}, "01:00"},
+		{Event{StartTime: "20:00", EndTime: "21:00", AssumedDuration: 120, ShowEstimatedEnd: true}, "21:00"},
+		{Event{StartTime: "20:00", ShowEstimatedEnd: true}, ""},
+	} {
+		if got := c.event.ShownEnd(); got != c.want {
+			t.Errorf("ShownEnd(%+v) = %q, want %q", c.event, got, c.want)
+		}
+	}
+}
+
 func TestAssumeDuration(t *testing.T) {
 	for _, c := range []struct {
 		start, end       string

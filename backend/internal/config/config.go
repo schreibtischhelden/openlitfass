@@ -127,6 +127,9 @@ type Source struct {
 	// neither an end nor a duration is taken to last. Unset/0 takes the
 	// instance's "defaultDuration"; see model.Event.AssumeDuration.
 	DefaultDuration int `json:"defaultDuration,omitempty"`
+	// ShowEstimatedEnd shows the start plus the duration as the end of events
+	// without one. Unset takes the instance's "showEstimatedEnd".
+	ShowEstimatedEnd *bool `json:"showEstimatedEnd,omitempty"`
 	// Categories, if set, keeps only events whose main Category (after
 	// CategoryMap) is in this list. Unset/empty = no category allowlist.
 	//

@@ -1,10 +1,25 @@
 package model
 
+import "time"
+
 // DurationStep is what an assumed duration is rounded up to, in minutes.
 const DurationStep = 15
 
 // MaxDuration is the longest duration taken, in minutes: one day.
 const MaxDuration = 24 * 60
+
+// ShownEnd is the end time the site shows: that of the source, else, where
+// ShowEstimatedEnd is set, the start plus the assumed duration; "" for none.
+func (e *Event) ShownEnd() string {
+	if e.EndTime != "" || !e.ShowEstimatedEnd || e.AssumedDuration <= 0 {
+		return e.EndTime
+	}
+	start, err := time.Parse("15:04", e.StartTime)
+	if err != nil {
+		return ""
+	}
+	return start.Add(time.Duration(e.AssumedDuration) * time.Minute).Format("15:04")
+}
 
 // AssumeDuration sets AssumedDuration for an event that starts at a time but
 // has no end: the duration read from its source, else fallback (minutes, 0 =

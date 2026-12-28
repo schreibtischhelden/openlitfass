@@ -153,6 +153,18 @@ func defaultDurationFlag(fs *flag.FlagSet) (set func(f *settings.Flags)) {
 	}
 }
 
+// showEstimatedEndFlag adds -show-estimated-end to fs, like daysAheadFlag.
+func showEstimatedEndFlag(fs *flag.FlagSet) (set func(f *settings.Flags)) {
+	show := fs.Bool("show-estimated-end", false, "show the estimated end of events without one (default: $OL_SHOW_ESTIMATED_END, else instance.json showEstimatedEnd, else off)")
+	return func(f *settings.Flags) {
+		fs.Visit(func(fl *flag.Flag) {
+			if fl.Name == "show-estimated-end" {
+				f.ShowEstimatedEnd = show
+			}
+		})
+	}
+}
+
 // outdatedMessage is logged on every run with an instance older than
 // instance.MinSchemaVersion.
 const outdatedMessage = "instance in an outdated format, migrated in memory"

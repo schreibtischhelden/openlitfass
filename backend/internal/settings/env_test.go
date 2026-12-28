@@ -407,6 +407,20 @@ func TestResolveDefaultDuration(t *testing.T) {
 	}
 }
 
+func TestResolveShowEstimatedEnd(t *testing.T) {
+	// Arrange
+	clearSettingsEnv(t)
+	t.Setenv(EnvShowEstimatedEnd, "true")
+
+	// Act
+	got := mustResolve(t, instance.Config{ShowEstimatedEnd: ptr(false)}, Flags{})
+
+	// Assert
+	if got.ShowEstimatedEnd != (Setting[bool]{Value: true, Source: EnvShowEstimatedEnd}) || !got.Fetch().ShowEstimatedEnd || len(got.Conflicts) != 1 {
+		t.Errorf("ShowEstimatedEnd = %+v, conflicts %v", got.ShowEstimatedEnd, got.Conflicts)
+	}
+}
+
 func TestResolveMaxConnections(t *testing.T) {
 	tests := []struct {
 		name string

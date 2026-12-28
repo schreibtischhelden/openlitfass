@@ -99,6 +99,20 @@ export function zonedNow(timeZone, now = new Date()) {
   return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
 }
 
+/**
+ * The end time to show: that of the source, else, where the site is set to,
+ * the start plus the assumed duration.
+ *
+ * @param {{ startTime?: string, endTime?: string, assumedDuration?: number, showEstimatedEnd?: boolean }} ev
+ * @returns {string} HH:MM, "" for none.
+ */
+export function shownEnd(ev) {
+  const start = minutes(ev.startTime);
+  if (ev.endTime || !ev.showEstimatedEnd || !ev.assumedDuration || start === null) return ev.endTime || "";
+  const end = (start + ev.assumedDuration) % DAY_MINUTES;
+  return `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+}
+
 // End of an event in minutes; an end before the start means "past midnight"
 // and counts until the end of the day, as does an all-day event.
 /** @param {{ startTime?: string, endTime?: string, assumedDuration?: number }} ev */

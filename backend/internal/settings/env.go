@@ -38,6 +38,7 @@ const (
 	EnvMaxEvents               = "OL_MAX_EVENTS_PER_SOURCE"      // fetch: events one source may contribute to a run; instance.json maxEventsPerSource
 	EnvDaysAhead               = "OL_DAYS_AHEAD"                 // fetch: days ahead for sources without "daysAhead"; instance.json daysAhead
 	EnvDefaultDuration         = "OL_DEFAULT_DURATION"           // fetch: minutes an event without an end lasts; instance.json defaultDuration
+	EnvShowEstimatedEnd        = "OL_SHOW_ESTIMATED_END"         // fetch: show the estimated end; instance.json showEstimatedEnd
 	EnvMaxConnections          = "OL_MAX_CONNECTIONS"            // serve: open connections of the site's listener; instance.json maxConnections
 	EnvMaxConnectionsPerClient = "OL_MAX_CONNECTIONS_PER_CLIENT" // serve: connections of one public address while crowded, 0 = no limit; instance.json maxConnectionsPerClient
 	EnvUpdateCheck             = "OL_UPDATE_CHECK"               // serve, fetch: daily update check (log only), default true
@@ -106,7 +107,9 @@ type Settings struct {
 	DaysAhead Setting[int]
 	// DefaultDuration is the duration in minutes of events without an end,
 	// for sources without one of their own, 0 for none.
-	DefaultDuration         Setting[int]
+	DefaultDuration Setting[int]
+	// ShowEstimatedEnd shows estimated ends, for sources that say nothing.
+	ShowEstimatedEnd        Setting[bool]
 	MaxConnections          Setting[int]
 	MaxConnectionsPerClient Setting[int]
 	PublicHealthz           Setting[bool]
@@ -170,6 +173,8 @@ type Flags struct {
 	DaysAhead *int
 	// DefaultDuration is -default-duration.
 	DefaultDuration *int
+	// ShowEstimatedEnd is -show-estimated-end.
+	ShowEstimatedEnd *bool
 	// Addresses are the listen addresses of serve; unlike the fields above
 	// they are passed in with their defaults and variables applied.
 	Addresses []Address
@@ -195,6 +200,8 @@ type Fetch struct {
 	// DefaultDuration is the duration of events without an end for the
 	// sources without one of their own, in minutes; 0 is none.
 	DefaultDuration int
+	// ShowEstimatedEnd shows estimated ends for the sources that say nothing.
+	ShowEstimatedEnd bool
 	// Languages are the interface languages of the site, whose translations
 	// are fetched (sources.Run.Languages).
 	Languages []string
@@ -209,7 +216,7 @@ func (s Settings) SiteOptions() SiteOptions {
 
 // Fetch returns the settings of a fetch run.
 func (s Settings) Fetch() Fetch {
-	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value, DaysAhead: s.DaysAhead.Value, DefaultDuration: s.DefaultDuration.Value, Languages: s.siteLanguages(), ContentLanguage: s.ContentLanguage.Value}
+	return Fetch{Timeout: s.FetchTimeout.Value, Contact: s.UserAgentContact.Value, HTTPCache: s.HTTPCache.Value, HTTPCacheMaxMB: s.HTTPCacheMaxMB.Value, AllowPrivateAddresses: s.AllowPrivate.Value, MaxEventsPerSource: s.MaxEvents.Value, DaysAhead: s.DaysAhead.Value, DefaultDuration: s.DefaultDuration.Value, ShowEstimatedEnd: s.ShowEstimatedEnd.Value, Languages: s.siteLanguages(), ContentLanguage: s.ContentLanguage.Value}
 }
 
 // Disabled are the monitoring endpoints that are switched off.
@@ -220,7 +227,7 @@ func (s Settings) Disabled() Endpoints {
 // String lists every effective value with its source, for the start-up
 // log line.
 func (s Settings) String() string {
-	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), bundle %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), days ahead %d (%s), default duration %d min (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), content language %s (%s), map tiles %q (%s), %s",
+	return fmt.Sprintf("static pages %t (%s), sitemap %t (%s), embed %t (%s), bundle %t (%s), fetch interval %s (%s), fetch timeout %s (%s), http cache %t (%s), http cache limit %d MiB (%s), user-agent contact %q (%s), private addresses %t (%s), events per source %d (%s), days ahead %d (%s), default duration %d min (%s), show estimated end %t (%s), connections %d (%s), connections per client %d (%s), public healthz %t (%s), metrics %t (%s), detailed status %t (%s), log format %s (%s), log level %s (%s), language %s (%s), further languages %q (%s), content language %s (%s), map tiles %q (%s), %s",
 		s.StaticPages.Value, s.StaticPages.Source,
 		s.Sitemap.Value, s.Sitemap.Source,
 		s.Embed.Value, s.Embed.Source,
@@ -234,6 +241,7 @@ func (s Settings) String() string {
 		s.MaxEvents.Value, s.MaxEvents.Source,
 		s.DaysAhead.Value, s.DaysAhead.Source,
 		s.DefaultDuration.Value, s.DefaultDuration.Source,
+		s.ShowEstimatedEnd.Value, s.ShowEstimatedEnd.Source,
 		s.MaxConnections.Value, s.MaxConnections.Source,
 		s.MaxConnectionsPerClient.Value, s.MaxConnectionsPerClient.Source,
 		s.PublicHealthz.Value, s.PublicHealthz.Source,
@@ -369,6 +377,12 @@ func resolveFetch(r *resolver, c instance.Config, f Flags, file fileValues, s *S
 		env: EnvDefaultDuration, parse: intParser(1, model.MaxDuration),
 		key: "defaultDuration", file: file.duration,
 		def: Setting[int]{Source: "default"},
+	})
+	s.ShowEstimatedEnd = resolve(r, layers[bool]{
+		flagName: "show-estimated-end", flag: f.ShowEstimatedEnd,
+		env: EnvShowEstimatedEnd, parse: parseBool,
+		key: "showEstimatedEnd", file: c.ShowEstimatedEnd,
+		def: Setting[bool]{Value: false, Source: "default"},
 	})
 	s.FetchTimeout = resolve(r, layers[time.Duration]{
 		env: EnvFetchTimeout, parse: durationParser(time.Second, maxDurationSetting),

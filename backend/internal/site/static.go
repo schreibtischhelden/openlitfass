@@ -377,8 +377,8 @@ func newStaticEvent(e model.Event, texts *i18n.Catalogue) staticEvent {
 	se := staticEvent{Event: e, Page: e.ID + ".html",
 		DateLong: dateText(e.Date, texts.LongDate), DateShort: dateText(e.Date, texts.ShortDate), DayShort: dateText(e.Date, texts.DayShort)}
 	switch {
-	case e.StartTime != "" && e.EndTime != "":
-		se.TimeText = texts.T("time.range", "start", e.StartTime, "end", e.EndTime)
+	case e.StartTime != "" && e.ShownEnd() != "":
+		se.TimeText = texts.T("time.range", "start", e.StartTime, "end", e.ShownEnd())
 	case e.StartTime != "":
 		se.TimeText = texts.T("time.at", "start", e.StartTime)
 	default:

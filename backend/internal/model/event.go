@@ -117,6 +117,9 @@ type Event struct {
 	// in minutes (see AssumeDuration). The front end uses it to tell whether
 	// the event runs or has ended; it is never shown as an end time.
 	AssumedDuration int `json:"assumedDuration,omitempty"`
+	// ShowEstimatedEnd has the site show the start plus AssumedDuration as the
+	// end ("showEstimatedEnd" of the source or instance), see ShownEnd.
+	ShowEstimatedEnd bool `json:"showEstimatedEnd,omitempty"`
 	// DurationText is the duration as the source's mapping found it.
 	DurationText string   `json:"-"`
 	Location     Location `json:"location"`
