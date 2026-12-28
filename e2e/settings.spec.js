@@ -15,7 +15,7 @@ async function chooseDarkByKeyboard(page) {
 }
 
 test('the address of the settings leads to their section', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 500 });
+  await page.setViewportSize({ width: 800, height: 500 });
   await page.goto(at('settings'));
   await expect(heading(page)).toBeInViewport();
 

@@ -5,9 +5,9 @@
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
 import { editRange } from "../lib/dates.js";
-import { rangeText } from "../lib/format.js";
+import { dayHeading, dayWord, rangeText } from "../lib/format.js";
 import { html, setHtml } from "../lib/html.js";
-import { $, currentRange, el, state, todayISO } from "../state.js";
+import { $, currentRange, el, instanceNow, state, todayISO } from "../state.js";
 
 // Button with an icon: the label is its name and its tooltip.
 /**
@@ -43,6 +43,7 @@ function periodSwitch() {
 // named for screen readers only. With a search there is a text instead.
 function dateBox() {
   return html`<div class="date-box" id="dateBox">
+    <span class="date-box__day"></span>
     <input type="date" id="periodFrom" required>
     <span class="date-box__dash" aria-hidden="true">–</span>
     <input type="date" id="periodTo" required>
@@ -80,7 +81,10 @@ export function syncToolbar() {
   el.dateText.textContent = isSearching ? t("period.allDates") : "";
   syncDates(range, today);
   const line = /** @type {Element} */ (el.dateNav.querySelector(".date-line__text"));
-  line.textContent = isSearching ? t("period.allDates") : rangeText(state.period, range);
+  const isDay = state.period === "day";
+  line.textContent = isSearching ? t("period.allDates") : isDay ? dayHeading(range.from, instanceNow()) : rangeText(state.period, range);
+  const name = /** @type {Element} */ (el.dateBox.querySelector(".date-box__day"));
+  name.textContent = isDay ? dayWord(range.from, instanceNow()) : "";
   el.dateNav.classList.toggle("is-searching", isSearching);
   const isFirst = isSearching || range.from <= today;
   const dateButton = (/** @type {string} */ selector) => /** @type {HTMLButtonElement} */ (el.dateNav.querySelector(selector));

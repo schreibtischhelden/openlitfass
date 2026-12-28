@@ -89,14 +89,12 @@ test('on a phone the lens opens the search and closes it again', async ({ page }
   await expect(page.locator('.event-card')).toHaveCount(28);
 });
 
-test('on a phone the header scrolls away, the date bar and the day stay', async ({ page }) => {
+test('on a phone the header scrolls away, the date bar stays', async ({ page }) => {
   await open(page, 375, 700);
   await page.evaluate(() => window.scrollTo(0, 1200));
   await expect(page.locator('.app-header__inner')).not.toBeInViewport();
   const top = (selector) => page.locator(selector).first().evaluate((element) => Math.round(element.getBoundingClientRect().top));
   await expect.poll(() => top('.toolbar')).toBe(0);
-  const toolbar = await page.locator('.toolbar').evaluate((element) => element.offsetHeight);
-  expect(Math.abs(await top('.day-heading') - toolbar)).toBeLessThanOrEqual(1);
 });
 
 test('the navigation of a phone leaves while scrolling down and comes back', async ({ page }) => {
@@ -134,7 +132,7 @@ test('with reduced motion the navigation moves without a transition', async ({ p
 for (const [width, height] of [[640, 400], [844, 390]]) {
   test(`in a window of ${width}×${height} nothing sticks`, async ({ page }) => {
     await open(page, width, height);
-    for (const selector of ['.app-header', '.app-nav', '.toolbar', '.day-heading']) {
+    for (const selector of ['.app-header', '.app-nav', '.toolbar']) {
       expect(['static', 'relative'], selector).toContain(await position(page, selector));
     }
     await expect(navigation(page)).toBeInViewport();
@@ -146,7 +144,7 @@ test('the list opens at the current time, running events above it are marked', a
   await open(page, 375, 700);
   const cards = page.locator('.event-card');
   const next = await cards.evaluateAll((all) => {
-    const covered = document.querySelector('.day-heading').getBoundingClientRect().bottom;
+    const covered = document.querySelector('.toolbar').getBoundingClientRect().bottom;
     return all.findIndex((card) => card.getBoundingClientRect().top >= covered);
   });
   await expect(cards.nth(next)).not.toHaveClass(/running|ended/);
@@ -154,32 +152,55 @@ test('the list opens at the current time, running events above it are marked', a
   await expect(navigation(page)).toBeInViewport();
 });
 
-test('the events still running stand where the list opens and scroll away with it', async ({ page }) => {
-  await serveLongDay(page, (events) => { events[0].endTime = '20:00'; });
-  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`)); // 13:10 or 14:10 in Berlin
-  await open(page, 375, 700);
-  const strip = page.getByRole('list', { name: t('list.longRunning') });
-  await expect(strip).toBeInViewport({ ratio: 1 });
-  await expect(strip.getByRole('link')).toHaveText(/Termin 0$/);
-  // Right below it the first event from now on.
-  const below = await page.locator('.long-strip-item + .event-item .event-card').getAttribute('data-start');
-  expect(Number(below)).toBeGreaterThanOrEqual(13 * 60 + 10);
-  expect(await position(page, '.long-strip-item')).not.toBe('sticky');
+const strip = (page) => page.getByRole('list', { name: t('list.longRunning') });
 
-  await strip.getByRole('link').click();
+// The first card below what stays at the top: what starts next.
+const firstBelow = (page) => page.locator('.event-card').evaluateAll((all) => {
+  const covered = document.querySelector('.toolbar').getBoundingClientRect().bottom;
+  return Number(all.find((card) => card.getBoundingClientRect().top >= covered).dataset.start);
+});
+
+for (const [name, long] of [['one', 1], ['six', 6]]) {
+  test(`with ${name} still running the list opens below the strip under the date bar`, async ({ page }) => {
+    await serveLongDay(page, (events) => { events.slice(0, long).forEach((event, i) => { event.endTime = `${20 - i}:00`; }); });
+    await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`)); // 13:10 or 14:10 in Berlin
+    await open(page, 375, 700);
+    await expect(strip(page)).toBeInViewport();
+    await expect(strip(page).getByRole('link')).toHaveCount(long);
+    const next = await firstBelow(page);
+    expect(next).toBeGreaterThanOrEqual(13 * 60 + 10);
+    expect(next).toBeLessThan(15 * 60);
+    // Not an entry of the list, so no event stands twice in it.
+    await expect(page.locator('#eventGroups').getByRole('list', { name: t('list.longRunning') })).toHaveCount(0);
+    await expect(page.locator('.event-card')).toHaveCount(28);
+  });
+}
+
+test('the strip stays with the date bar, also when that is one line', async ({ page }) => {
+  await serveLongDay(page, (events) => { events[0].endTime = '20:00'; });
+  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
+  await open(page, 375, 700);
+  await page.evaluate(() => window.scrollBy(0, 600));
+  await expect(page.locator('.date-line')).toBeVisible();
+  await expect(strip(page)).toBeInViewport({ ratio: 1 });
+
+  await strip(page).getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Termin 0' })).toBeVisible();
   await page.goBack();
-  await expect(strip.getByRole('link')).toBeFocused();
+  await expect(strip(page).getByRole('link')).toBeFocused();
+});
 
-  await page.evaluate(() => window.scrollBy(0, 800));
-  await expect(strip).not.toBeInViewport();
+test('a list without running events that outlast the next one has no strip', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
+  await open(page, 375, 700);
+  await expect(strip(page)).toHaveCount(0);
 });
 
 test('a focused card is not hidden below the date bar', async ({ page }) => {
   await open(page, 375, 700);
   await page.locator('.event-card').nth(20).focus();
   await page.locator('.event-card').nth(8).focus();
-  const covered = await page.locator('.day-heading').evaluate((heading) => heading.getBoundingClientRect().bottom);
+  const covered = await page.locator('.toolbar').evaluate((bar) => bar.getBoundingClientRect().bottom);
   expect(await page.locator('.event-card').nth(8).evaluate((card) => card.getBoundingClientRect().top)).toBeGreaterThanOrEqual(covered - 1);
 });
 
@@ -198,10 +219,8 @@ test('on a phone the date bar is one line while scrolling down, and full again a
   await page.evaluate(() => window.scrollTo(0, 600));
   await expect(line).toBeVisible();
   expect(await height(toolbar(page))).toBeLessThan(full / 2);
-  // Nothing in the page moves, and the day stays right below the bar.
+  // Nothing in the page moves.
   expect(await placeInPage(card)).toBe(before);
-  await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('.day-heading').getBoundingClientRect().top
-    - document.querySelector('.toolbar').getBoundingClientRect().bottom))).toBe(0);
 
   await page.evaluate(() => window.scrollBy(0, -200));
   await expect(line).toBeVisible();
@@ -238,4 +257,40 @@ test('a wide window keeps the date bar as it is', async ({ page }) => {
   await page.evaluate(() => window.scrollTo(0, 600));
   await expect(page.locator('.date-line')).toBeHidden();
   expect(await height(toolbar(page))).toBe(full);
+});
+
+test('About and Settings stand below the list only without the bottom navigation', async ({ page }) => {
+  await open(page, 375, 700);
+  const footer = page.locator('#siteFooter');
+  await expect(footer.getByRole('link', { name: t('about.label') })).toHaveCount(0);
+  await expect(footer.getByRole('link', { name: t('settings.label') })).toHaveCount(0);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(footer.getByRole('link', { name: t('about.label') })).toBeVisible();
+  await expect(footer.getByRole('link', { name: t('settings.label') })).toBeVisible();
+});
+
+test('one day has no heading in sight: the date bar says which day it is', async ({ page }) => {
+  await open(page, 375, 700);
+  await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${t('date.today')} · `) })).toHaveClass(/sr-only/);
+  await expect(page.locator('.date-box')).toContainText(t('date.today'));
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await expect(page.locator('.date-line')).toContainText(t('date.today'));
+  await page.goto(at('weekend'));
+  await expect(page.locator('#eventGroups .day-heading.sr-only')).toHaveCount(0);
+});
+
+test('stepping to another day keeps the date bar one line', async ({ page }) => {
+  await open(page, 375, 700);
+  await page.evaluate(() => window.scrollTo(0, 600));
+  const line = page.locator('.date-line');
+  await expect(line).toBeVisible();
+  await page.getByRole('button', { name: t('period.later') }).click();
+  await expect(line).toContainText(t('date.tomorrow'));
+  await expect(page.locator('.event-card')).toHaveCount(1);
+  await expect(line).toBeVisible();
+  // No gap between the bar and the list.
+  await expect.poll(() => page.evaluate(() => document.querySelector('.event-card').getBoundingClientRect().top
+    - document.querySelector('.toolbar').getBoundingClientRect().bottom)).toBeLessThan(80);
+  await page.getByRole('button', { name: t('period.earlier') }).click();
+  await expect(line).toContainText(t('date.today'));
 });

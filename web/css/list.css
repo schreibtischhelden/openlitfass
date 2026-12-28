@@ -105,7 +105,19 @@
 /* The heading says "Today", too. */
 .is-columns [data-today] .day-heading { border-bottom-width: 4px; border-bottom-color: var(--color-accent); }
 .day-empty { margin: 0; padding: var(--space-1); font-size: var(--text-sm); color: var(--color-text-muted); }
-/* The running events above the place where the list opens: one line each. */
+/* The running events between the date bar and the list, pinned with it: one
+   line each. Many of them scroll, so the list keeps its room. From 64rem on in
+   the column of the list, next to the filters. */
+.long-strip-bar {
+  max-width: var(--container);
+  max-height: 30vh;
+  overflow-y: auto;
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-2);
+}
+@media (width >= 64rem) {
+  body:not(.has-folded-filters) .long-strip-bar { padding-left: calc(var(--sidebar) + var(--space-4)); }
+}
 .long-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
 .long-strip__item {
   display: flex;

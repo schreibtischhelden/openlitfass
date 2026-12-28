@@ -98,8 +98,8 @@
     <footer class="site-footer">
       {{if .Imprint}}<a href="{{.Imprint}}">{{t "about.imprint"}}</a>{{end}}
       {{if .Privacy}}<a href="{{.Privacy}}">{{t "about.privacy"}}</a>{{end}}
-      <a class="needs-script" href="{{.View "about"}}">{{t "about.label"}}</a>
-      <a class="needs-script" href="{{.View "settings"}}">{{t "settings.label"}}</a>
+      <a class="needs-script site-footer__nav" href="{{.View "about"}}">{{t "about.label"}}</a>
+      <a class="needs-script site-footer__nav" href="{{.View "settings"}}">{{t "settings.label"}}</a>
       {{if .Version}}<span class="site-footer__version">openLitfass {{.Version}}</span>{{end}}
     </footer>
   </main>

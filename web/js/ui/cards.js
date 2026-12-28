@@ -128,9 +128,7 @@ export function cardHtml(ev, now, today) {
 }
 
 /**
- * Strip with the events that still run above the place where the list opens,
- * see runningStrip. It goes into an item of the list of today (views/list.js)
- * and scrolls with the list.
+ * Strip with the events that run longer than the next one, see longRunning.
  *
  * @param {CalendarEvent[]} events
  * @returns {import("../lib/html.js").Html}

@@ -154,7 +154,12 @@
   font-size: var(--text-base); /* below 16px iOS zooms into the field */
   font-variant-numeric: tabular-nums;
 }
-.date-box__text { font-weight: 700; font-size: var(--text-sm); }
+.date-box__text,
+.date-box__day { font-weight: 700; font-size: var(--text-sm); }
+/* The day by name, "Today", in front of its date. */
+.date-box__day { flex: none; padding-left: var(--space-2); color: var(--color-text); }
+.date-box:not(.is-day) .date-box__day,
+.date-nav.is-searching .date-box__day { display: none; }
 .date-box.is-day :is(.date-box__dash, #periodTo),
 .date-nav.is-searching .date-box :is(input, .date-box__dash),
 .date-nav:not(.is-searching) .date-box__text { display: none; }
@@ -189,6 +194,8 @@
   line-height: var(--leading-tight);
   cursor: pointer;
 }
+/* Also a short list scrolls far enough for the bar to stay one line. */
+.toolbar.is-collapsed ~ .frame { min-height: 100dvh; }
 @container toolbar (width < 44rem) {
   .is-collapsed .date-nav { min-height: 0; }
   .is-collapsed .date-line { display: flex; }

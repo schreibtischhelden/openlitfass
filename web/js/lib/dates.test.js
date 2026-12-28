@@ -55,23 +55,20 @@ for (const [name, ev, time, want] of [
   test(`timeState: ${name}`, () => assert.equal(D.timeState(ev, at(time)), want));
 }
 
-test("runningStrip holds the running events that outlast the next one", () => {
+test("longRunning holds the running events that outlast the next one", () => {
   const allDay = { id: "all", date: day };
   const fair = { id: "fair", date: day, startTime: "10:00", endTime: "20:00" };
   const off = { ...fair, id: "off", cancelled: true };
   const short = { id: "short", date: day, startTime: "10:00", endTime: "13:00" };
   const next = { id: "next", date: day, startTime: "14:00", endTime: "15:00" };
   const events = [allDay, fair, off, short, next];
-  const strip = (time) => { const s = D.runningStrip(events, at(time)); return [s.at, ...s.events.map((e) => e.id)]; };
+  const ids = (time) => D.longRunning(events, at(time)).map((e) => e.id);
 
-  assert.deepEqual(strip("12:00"), [4, "all", "fair"]);
-  // Nothing starts any more: the strip stands after the last event of today.
-  assert.deepEqual(strip("16:00"), [5, "all", "fair"]);
-  // What starts now is below the strip, not in it.
-  assert.equal(D.runningStrip(events, at("14:00")).at, 4);
-  assert.deepEqual(strip("09:00"), [1, "all"]);
-  assert.deepEqual(D.runningStrip([fair], at("12:00")).events, []);
-  assert.deepEqual(D.runningStrip([], at("12:00")), { at: 0, events: [] });
+  assert.deepEqual(ids("12:00"), ["all", "fair"]);
+  // An event leaves when it ends.
+  assert.deepEqual(ids("20:00"), ["all"]);
+  assert.deepEqual(ids("09:00"), ["all"]);
+  assert.deepEqual(D.longRunning([fair], at("12:00")), []);
 });
 
 test("periodStart: a weekend starts on its Saturday, other periods on the day", () => {

@@ -98,6 +98,7 @@ test('the week opens at the top, with what has ended and what runs', async ({ pa
   await expect(cardsOf(page, 0)).toHaveCount(14);
   await expect(columns(page).first()).toContainText(t('event.ended'));
   await expect(columns(page).first()).toContainText(t('event.running'));
+  await expect(page.getByRole('list', { name: t('list.longRunning') })).toHaveCount(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 

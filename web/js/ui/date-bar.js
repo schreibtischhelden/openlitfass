@@ -33,9 +33,10 @@ function collapseDateBar() {
 // The height that collapsing saves, before and after.
 function savingNow() {
   if (isCollapsed()) return Number.parseFloat(el.toolbar.style.marginBottom);
-  // The full bar less its first row with the padding around it.
+  // The full bar less its first row with the padding around it; the strip of
+  // running events stays as it is.
   const row = /** @type {HTMLElement | null} */ (el.dateNav.querySelector(".date-step"));
-  return row ? el.toolbar.offsetHeight - row.offsetHeight - 2 * row.offsetTop : 0;
+  return row ? el.toolbar.offsetHeight - el.longStrip.offsetHeight - row.offsetHeight - 2 * row.offsetTop : 0;
 }
 
 /**

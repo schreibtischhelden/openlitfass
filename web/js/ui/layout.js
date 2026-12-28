@@ -47,12 +47,19 @@ export function measureSticky() {
   root.setProperty("--tb", `${stuckHeight(el.toolbar)}px`);
 }
 
+// A date bar that is one line (ui/date-bar.js) stays so through a scroll of the
+// app, a step to another day among them: above this position it would be full.
+function lineTop() {
+  if (el.toolbar.hidden || !el.toolbar.classList.contains("is-collapsed")) return 0;
+  return el.header.offsetTop + el.header.offsetHeight + Number.parseFloat(el.toolbar.style.marginBottom);
+}
+
 /**
  * Scrolls to the first event that starts now or later. What has started today
  * (running and all-day events, too) is above it; when nothing starts any more
- * today, it is the first event of a later day. The strip of running events
- * stands at that place (runningStrip), so it is in view. A week starts at the
- * top: its days begin next to each other.
+ * today, it is the first event of a later day. The strip of running events is
+ * part of the toolbar, so the target stands below it. A week starts at the top:
+ * its days begin next to each other.
  */
 export function scrollToNow() {
   if (isWeek(shownDays)) { scrollToTop(); return; }
@@ -61,21 +68,19 @@ export function scrollToNow() {
   const target = cards.find((card) => !("start" in card.dataset) || Number(card.dataset.start) >= current);
   // Sorted by distance the cards are not in the order of time.
   const isByDistance = state.near.sort && state.near.origin;
-  // Without a later event the strip may still stand at the end of today.
-  const strip = /** @type {HTMLElement | null} */ (el.groups.querySelector(".long-strip-item"));
-  if (isByDistance || (!strip && (!target || target === cards[0]))) { scrollToTop(); return; }
+  if (isByDistance || !target || target === cards[0]) { scrollToTop(); return; }
   measureSticky();
-  const item = strip ?? /** @type {HTMLElement} */ (target?.closest("li"));
-  const group = /** @type {HTMLElement} */ (item.closest(".day-group"));
+  const item = /** @type {HTMLElement} */ (target.closest("li"));
+  const group = /** @type {HTMLElement} */ (target.closest(".day-group"));
   const isFirst = group.querySelector("li") === item;
   const heading = isFirst ? 0 : stuckHeight(/** @type {HTMLElement} */ (group.querySelector(".day-heading")));
   const top = (isFirst ? group : item).getBoundingClientRect().top + window.scrollY - coveredHeight() - heading - 8;
-  window.scrollTo({ top: Math.max(0, top) });
+  window.scrollTo({ top: Math.max(lineTop(), top) });
   settleNavigation();
 }
 
 /** Scrolls to the top of the page. */
 export function scrollToTop() {
-  window.scrollTo({ top: 0 });
+  window.scrollTo({ top: lineTop() });
   settleNavigation();
 }

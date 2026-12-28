@@ -224,6 +224,8 @@ button { font: inherit; }
   /* Out of the way while scrolling down (js/ui/navigation.js), but never with
      the keyboard focus on it. */
   .app-nav.is-away:not(:has(:focus-visible)) { transform: translateY(100%); }
+  /* The navigation has these already. */
+  .site-footer__nav { display: none; }
 }
 
 
@@ -274,6 +276,8 @@ button { font: inherit; }
 /* minmax(0, 1fr): long words in a title ("KINDERPHILHARMONIE") must not make
    the list wider than the screen, or the whole page with its header has another
    width on a phone depending on the day. */
+/* The view of one day names it in the date bar (js/views/list.js). */
+.day-heading.sr-only { position: absolute; margin: -1px; padding: 0; }
 .event-list { container: cards / inline-size; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 
 /* Card of an event (all of it is a link to the event) */
