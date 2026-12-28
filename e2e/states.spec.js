@@ -39,7 +39,6 @@ test.describe('the list', () => {
     await page.goto(at('events', day(200)));
 
     await expect(hint(page)).toHaveText(t('list.emptyLateHint'));
-    await expect(page.locator('#backToToday')).toHaveCount(0);
     await action(page, t('list.showToday')).click();
 
     await expect(cardHeading(page, EVENTS.market)).toBeVisible();

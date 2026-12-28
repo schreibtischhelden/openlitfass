@@ -64,7 +64,6 @@
   "near.unsupported": "This browser cannot find your location",
   "near.hidden.one": "{count} event without a location hidden",
   "near.hidden.other": "{count} events without a location hidden",
-  "near.off": "Distance off",
 
   "distance.label": "Distance",
   "distance.away": "{distance} away",

@@ -11,12 +11,6 @@ const tomorrowDate = () => new Date(Date.parse(process.env.E2E_DATE) + 24 * 60 *
 // Playwright focuses the element before it presses the key.
 const activate = (locator) => locator.press('Enter');
 
-test('"zurück zu heute" in the list goes on at the heading of today', async ({ page }) => {
-  await page.goto(at('events', tomorrowDate()));
-  await activate(page.locator('#backToToday'));
-  await expect(today(page)).toBeFocused();
-});
-
 for (const name of [t('period.backToToday'), t('period.earlier')]) {
   test(`"${name}" in the toolbar goes on at "Später" when it ends at today`, async ({ page }) => {
     await page.goto(at('events', tomorrowDate()));
@@ -86,13 +80,6 @@ test.describe('location', () => {
 
   test.beforeEach(async ({ context }) => {
     await context.grantPermissions(['geolocation']);
-  });
-
-  test('"Entfernung aus" goes on at the list', async ({ page }) => {
-    await page.goto(EVENTS_PATH);
-    await activate(button(page, t('near.radius', { km: 3 })));
-    await activate(page.locator('#nearOff'));
-    await expect(today(page)).toBeFocused();
   });
 
   test('"Zurücksetzen" also forgets the location', async ({ page }) => {

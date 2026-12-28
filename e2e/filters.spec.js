@@ -182,6 +182,21 @@ test('a chosen filter is a chip above the list that removes it, but not among th
   await expect(chip(sidebar(page), 'Markt')).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('the head of the sidebar counts the matches only while the list is narrowed', async ({ page }) => {
+  await page.goto(EVENTS_PATH);
+  await expect(cardHeading(page, EVENTS.market)).toBeVisible();
+  const inHead = sidebar(page).locator('.filter-head__count');
+  await expect(inHead).toBeHidden();
+
+  await chip(sidebar(page), 'Markt').click();
+  await expect(inHead).toHaveText(t('list.eventCount', { count: 1 }));
+  await chosen(page).click();
+  await expect(inHead).toBeHidden();
+
+  await page.getByRole('combobox', { name: t('backend.search.label') }).fill('gibtesnicht');
+  await expect(inHead).toHaveText(t('list.eventCount', { count: 0 }));
+});
+
 test('a chosen chip carries a check mark and keeps its width', async ({ page }) => {
   await page.goto(EVENTS_PATH);
   const market = chip(sidebar(page), 'Markt');

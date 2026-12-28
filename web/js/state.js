@@ -174,6 +174,12 @@ export function isSavedFiltered() {
   return categoriesOn.size > 0 || attrsOn.size > 0 || Boolean(date) || Boolean(radius && state.near.origin);
 }
 
+/** @returns {boolean} Whether a filter or a search narrows the list; sorting does not. */
+export function isListFiltered() {
+  const { search, categoriesOn, attrsOn, near, placeFilter } = state;
+  return Boolean(search || placeFilter || categoriesOn.size || attrsOn.size || (near.radius && near.origin));
+}
+
 /** Drops the filters of the saved events. */
 export function clearSavedFilters() {
   state.savedBy = { categoriesOn: new Set(), attrsOn: new Set(), radius: 0, date: "" };

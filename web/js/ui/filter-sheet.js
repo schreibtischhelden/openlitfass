@@ -45,6 +45,7 @@ export function buildFilterSheet() {
   const head = document.createElement("div");
   head.className = "filter-head";
   setHtml(head, html`<h2>${t("filter.label")}</h2>
+    <span class="filter-head__count" hidden></span>
     <button type="button" class="link-btn" data-clear="panel" hidden>${t("common.reset")}</button>`);
   el.filterSidebar.prepend(head);
 
@@ -78,11 +79,16 @@ export function openFilterSheet() {
 export function closeFilterSheet() { el.filterSheet.close(); }
 
 /**
- * Shows the number of events on the button that leads to them.
+ * Shows the number of events on the button of the sheet that leads to them and,
+ * while a filter or a search narrows the list, at the head of the sidebar.
  *
  * @param {number} count Events in the list.
+ * @param {boolean} isNarrowed
  */
-export function showCount(count) {
+export function showCount(count, isNarrowed) {
+  const inHead = /** @type {HTMLElement} */ (el.filterSidebar.querySelector(".filter-head__count"));
+  inHead.textContent = t("list.eventCount", { count });
+  inHead.hidden = !isNarrowed;
   /** @type {Element} */ (el.filterSheet.querySelector("[data-show]")).textContent = t("filter.show", { count });
   // The status of the list cannot be heard while the sheet is open.
   const status = /** @type {Element} */ (el.filterSheet.querySelector('[role="status"]'));
