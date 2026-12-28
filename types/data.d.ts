@@ -30,6 +30,8 @@ interface CalendarEvent {
   /** HH:MM, "" for an all-day event */
   startTime: string;
   endTime: string;
+  /** Minutes an event without an end is taken to last, never shown. */
+  assumedDuration?: number;
   location: EventLocation;
   price: Price;
   organizer?: string;

@@ -49,6 +49,8 @@ for (const [name, ev, time, want] of [
   ["at the start", { date: day, startTime: "20:00" }, "20:00", "running"],
   ["without an end: two hours", { date: day, startTime: "10:00" }, "11:59", "running"],
   ["without an end: over after two hours", { date: day, startTime: "10:00" }, "12:00", "ended"],
+  ["an assumed duration: still running after two hours", { date: day, startTime: "10:00", assumedDuration: 180 }, "12:30", "running"],
+  ["an assumed duration: over after it", { date: day, startTime: "10:00", assumedDuration: 45 }, "10:45", "ended"],
   ["at the end", { date: day, startTime: "10:00", endTime: "11:00" }, "11:00", "ended"],
   ["past midnight", { date: day, startTime: "22:00", endTime: "02:00" }, "23:59", "running"]
 ]) {

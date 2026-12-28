@@ -101,19 +101,19 @@ export function zonedNow(timeZone, now = new Date()) {
 
 // End of an event in minutes; an end before the start means "past midnight"
 // and counts until the end of the day, as does an all-day event.
-/** @param {{ startTime?: string, endTime?: string }} ev */
+/** @param {{ startTime?: string, endTime?: string, assumedDuration?: number }} ev */
 function endMinutes(ev) {
   const start = minutes(ev.startTime);
   const end = minutes(ev.endTime);
   if (start === null) return DAY_MINUTES;
-  if (end === null) return start + DEFAULT_DURATION;
+  if (end === null) return start + (ev.assumedDuration || DEFAULT_DURATION);
   return end <= start ? DAY_MINUTES : end;
 }
 
 /**
  * Time status of an event.
  *
- * @param {{ date: string, startTime?: string, endTime?: string }} ev
+ * @param {{ date: string, startTime?: string, endTime?: string, assumedDuration?: number }} ev
  * @param {Date} now
  * @returns {"running" | "ended" | ""} "" for later today or another day.
  */
