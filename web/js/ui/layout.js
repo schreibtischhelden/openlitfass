@@ -34,10 +34,10 @@ export function updateColumns(days = shownDays) {
 export const stuckHeight = (bar) => (getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0);
 
 // The strip of running events lies over the list below the toolbar.
-const stuckToolbar = () => (stuckHeight(el.toolbar) ? el.toolbar.offsetHeight + el.longStrip.offsetHeight : 0);
+const stuckStrip = () => (stuckHeight(el.toolbar) ? el.longStrip.offsetHeight : 0);
 
 /** @returns {number} Height of the bars that stay at the top while scrolling. */
-export function coveredHeight() { return stuckHeight(el.header) + stuckToolbar(); }
+export function coveredHeight() { return stuckHeight(el.header) + stuckHeight(el.toolbar) + stuckStrip(); }
 
 /** Passes the real heights of the bars at the top to the CSS. */
 export function measureSticky() {
@@ -47,7 +47,8 @@ export function measureSticky() {
   const header = stuckHeight(el.header);
   if (header) root.setProperty("--header-stuck", `${header}px`);
   else root.removeProperty("--header-stuck");
-  root.setProperty("--tb", `${stuckToolbar()}px`);
+  root.setProperty("--tb", `${stuckHeight(el.toolbar)}px`);
+  root.setProperty("--strip-h", `${stuckStrip()}px`);
 }
 
 // A date bar that is one line (ui/date-bar.js) stays so through a scroll of the

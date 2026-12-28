@@ -13,6 +13,7 @@
      toolbar. js/ui/layout.js measures the real ones. */
   --hdr: 0px;
   --tb: 0px;
+  --strip-h: 0px; /* the strip of running events, below the toolbar */
 }
 
 /* Widths for media queries, which take no custom properties: 40, 48, 64 and
@@ -29,7 +30,7 @@
 html {
   scrollbar-gutter: stable;
   /* What gets the focus or is jumped to must not end up below a sticky bar. */
-  scroll-padding: calc(max(var(--hdr), var(--safe-top)) + var(--tb) + var(--day-heading-h)) 0 calc(var(--bottom-nav-h) + var(--safe-bottom));
+  scroll-padding: calc(max(var(--hdr), var(--safe-top)) + var(--tb) + var(--strip-h) + var(--day-heading-h)) 0 calc(var(--bottom-nav-h) + var(--safe-bottom));
 }
 html, body {
   margin: 0;
@@ -269,7 +270,7 @@ button { font: inherit; }
 @media (height >= 31.25rem) {
   .day-heading {
     position: sticky;
-    top: calc(max(var(--hdr), var(--safe-top)) + var(--tb));
+    top: calc(max(var(--hdr), var(--safe-top)) + var(--tb) + var(--strip-h));
     z-index: var(--z-sticky);
   }
 }

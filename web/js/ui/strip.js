@@ -40,12 +40,22 @@ function belowAtTop() {
   });
 }
 
+// The strip is as wide as the cards and stands above them, whatever the layout.
+function align() {
+  const list = cards[0]?.closest(".event-list");
+  if (!list || el.toolbar.hidden || el.viewList.hidden) return;
+  const { left, width } = list.getBoundingClientRect();
+  el.longStrip.style.left = `${left - el.toolbar.getBoundingClientRect().left}px`;
+  el.longStrip.style.width = `${width}px`;
+}
+
 // At the top of the page nothing can be scrolled out from under the strip: the
 // list starts below the entries it holds there, those of the cards further down.
 function holdRoom() {
   if (el.toolbar.hidden || el.viewList.hidden) return;
   const items = [...el.longStrip.querySelectorAll("li")];
   if (!items.length) { setRoom(0); return; }
+  align();
   const before = room;
   const state = items.map((item) => item.hidden);
   const wasHidden = el.longStrip.hidden;
@@ -139,7 +149,7 @@ function observe() {
       else seen.delete(entry.target);
     }
     showOffScreen();
-  }, { rootMargin: margin, threshold: [0, 0.35, 0.5] });
+  }, { rootMargin: margin, threshold: [0, 0.33, 0.5] });
   for (const card of cards) observer.observe(card);
 }
 
@@ -175,5 +185,7 @@ export function watchStrip() {
     later();
   }).observe(el.longStrip, { box: "border-box" });
   new ResizeObserver(later).observe(el.toolbar);
+  // The column of the list changes with the window and the filters.
+  new ResizeObserver(align).observe(el.viewList);
   el.longStrip.addEventListener("focusout", () => setTimeout(showOffScreen));
 }
