@@ -142,3 +142,5 @@
 @media (forced-colors: active) {
   .long-strip__item { border: 1px solid; }
 }
+/* Watched by js/ui/strip.js: in view while the page is at its top. */
+.strip-sentinel { height: 1px; margin-bottom: -1px; }

@@ -31,7 +31,7 @@ export function updateColumns(days = shownDays) {
 
 // The CSS decides by the size of the window what stays at the top.
 /** @param {HTMLElement} bar */
-const stuckHeight = (bar) => (getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0);
+export const stuckHeight = (bar) => (getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0);
 
 /** @returns {number} Height of the bars that stay at the top while scrolling. */
 export function coveredHeight() { return stuckHeight(el.header) + stuckHeight(el.toolbar); }

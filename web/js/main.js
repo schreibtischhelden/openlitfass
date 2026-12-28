@@ -27,6 +27,7 @@ import { buildFilterSheet } from "./ui/filter-sheet.js";
 import { focusText } from "./ui/focus.js";
 import "./ui/language-menu.js";
 import { measureSticky, scrollToNow, updateColumns } from "./ui/layout.js";
+import { watchStrip } from "./ui/strip.js";
 import { bindReload, showNotice } from "./ui/message.js";
 import { bindNavigation } from "./ui/navigation.js";
 import { buildNearMenu } from "./ui/near.js";
@@ -223,6 +224,7 @@ async function start() {
   bindWindow();
   bindSkipLinks();
   bindDateBar();
+  watchStrip();
   bindNavigation(followScroll);
   bindRoute();
   showAge();

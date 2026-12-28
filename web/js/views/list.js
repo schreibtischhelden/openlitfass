@@ -11,9 +11,10 @@ import { syncActiveFilters } from "../ui/active-filters.js";
 import { cardHtml, stripHtml, updateCardStatus } from "../ui/cards.js";
 import { foldSidebar, showCount } from "../ui/filter-sheet.js";
 import { focusKey, restoreFocus } from "../ui/focus.js";
-import { coveredHeight, hasColumns, measureSticky, updateColumns } from "../ui/layout.js";
+import { coveredHeight, hasColumns, updateColumns } from "../ui/layout.js";
 import { inContent } from "../ui/markup.js";
 import { messageHtml } from "../ui/message.js";
+import { changeStrip, followStrip, resetStripGap } from "../ui/strip.js";
 import { emptyListMessage } from "./empty-list.js";
 
 /** @typedef {import("../ui/message.js").Message} Message */
@@ -82,14 +83,18 @@ function drawStrip(now) {
   const opensAtTop = (state.near.sort && state.near.origin) || isWeek(drawn.columns);
   const running = opensAtTop ? [] : longRunning(drawn.events, now);
   const markup = running.length ? String(stripHtml(running)) : "";
-  if (markup === drawn.strip) return;
-  drawn.strip = markup;
-  const key = focusKey(el.longStrip);
-  if (running.length) setHtml(el.longStrip, stripHtml(running));
-  else el.longStrip.textContent = "";
-  el.longStrip.hidden = !running.length;
-  measureSticky();
-  if (key) restoreFocus(el.longStrip, key);
+  if (markup !== drawn.strip) {
+    drawn.strip = markup;
+    const key = focusKey(el.longStrip);
+    changeStrip(() => {
+      if (running.length) setHtml(el.longStrip, stripHtml(running));
+      else el.longStrip.textContent = "";
+      el.longStrip.hidden = !running.length;
+    });
+    if (key) restoreFocus(el.longStrip, key);
+  }
+  const cards = el.groups.querySelectorAll("[data-today] .event-card");
+  followStrip(running.map((ev) => cards[drawn.events.indexOf(ev)]));
 }
 
 /**
@@ -186,6 +191,7 @@ export function renderList() {
   renderResultCount(events, noCoords, message);
   showCount(events.length);
   foldSidebar(isWeek(columns.length));
+  resetStripGap();
   setHtml(el.groups, html`${days.map((day) => dayHtml(day, ofDay(day), now))}`);
   updateColumns(columns.length);
   drawStrip(now);

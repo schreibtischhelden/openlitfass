@@ -190,6 +190,42 @@ test('the strip stays with the date bar, also when that is one line', async ({ p
   await expect(strip(page).getByRole('link')).toBeFocused();
 });
 
+test('the strip holds an event only while its card is off screen, the list stays in place', async ({ page }) => {
+  await serveLongDay(page, (events) => { events[0].endTime = '20:00'; events[10].endTime = '19:00'; });
+  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
+  await open(page, 375, 700);
+  const entries = strip(page).getByRole('link');
+  await expect(entries).toHaveCount(2);
+  const card = page.locator('.event-card').nth(10);
+  const place = () => card.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+
+  // Brings the card of the second below the bar: it leaves the strip, the first stays.
+  await card.evaluate((element) => {
+    const covered = document.querySelector('.toolbar').getBoundingClientRect().bottom;
+    window.scrollBy(0, element.getBoundingClientRect().top - covered - 8);
+  });
+  await expect(entries).toHaveCount(1);
+  await expect(entries).toContainText('Termin 0');
+  const before = await place();
+  await page.waitForTimeout(300);
+  expect(Math.abs(await place() - before)).toBeLessThanOrEqual(1);
+
+  // At the top the first card is in sight, the other one far below.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(entries).toContainText('Termin 10');
+  await expect(entries).toHaveCount(1);
+  // With every running card in sight there is no strip.
+  await page.setViewportSize({ width: 375, height: 2400 });
+  await expect(strip(page)).toHaveCount(0);
+  // And no room is left for it.
+  await expect.poll(() => page.evaluate(() => document.querySelector('#viewList').style.marginTop)).toBe('');
+
+  await page.evaluate(() => window.scrollTo(0, 2000));
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.evaluate(() => window.scrollTo(0, 2500));
+  await expect(entries).toHaveCount(2);
+});
+
 test('a list without running events that outlast the next one has no strip', async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
   await open(page, 375, 700);
