@@ -78,7 +78,7 @@ export function scrollToNow() {
   const group = /** @type {HTMLElement} */ (target.closest(".day-group"));
   const isFirst = group.querySelector("li") === item;
   const heading = isFirst ? 0 : stuckHeight(/** @type {HTMLElement} */ (group.querySelector(".day-heading")));
-  const top = (isFirst ? group : item).getBoundingClientRect().top + window.scrollY - coveredHeight() - heading - 8;
+  const top = (isFirst ? group : item).getBoundingClientRect().top + window.scrollY - coveredHeight() - heading - (stuckStrip() ? 0 : 8); // the strip has its own gap
   window.scrollTo({ top: Math.max(lineTop(), top) });
   settleNavigation();
 }

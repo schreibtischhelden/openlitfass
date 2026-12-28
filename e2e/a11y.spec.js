@@ -14,7 +14,7 @@ test('the focused date box has a visible outline', async ({ page }) => {
 test('the count is a status for screen readers only, also on another day', async ({ page }) => {
   await page.goto(at('events', tomorrow()));
   const status = page.locator('#resultCount');
-  await expect(status).toHaveText(t('list.eventCount', { count: 1 }));
+  await expect(status).toHaveText(`${t('list.eventCount', { count: 2 })} · ${t('list.cancelledCount', { count: 1 })}`);
   await expect(status).toHaveRole('status');
   await expect(status).toHaveCSS('width', '1px');
   await expect(status.getByRole('button')).toHaveCount(0);

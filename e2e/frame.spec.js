@@ -300,6 +300,37 @@ test('an entry returns when about a third of its card is left, not only when non
   await expect(entry).toHaveCount(1);
 });
 
+for (const [name, isLastHidden] of [['shown', false], ['hidden', true]]) {
+  test(`below the strip is the gap between two entries, with the last running event ${name}`, async ({ page }) => {
+    // The cards 0 and 1 are above the screen; card 10, which also runs, is
+    // scrolled to, so its entry, the last one of the strip, is hidden.
+    await serveLongDay(page, (events) => {
+      // Each ends later than what starts next, which puts it into the strip.
+      events[0].endTime = '21:00';
+      events[1].endTime = '20:00';
+      if (isLastHidden) events[10].endTime = '19:00';
+    });
+    await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
+    await open(page, 375, 700);
+    await expect(strip(page)).toBeVisible();
+    if (isLastHidden) {
+      await page.locator('.event-card').nth(10).evaluate((card) => {
+        window.scrollBy(0, card.getBoundingClientRect().top - document.querySelector('#longStrip').getBoundingClientRect().bottom - 50);
+      });
+    }
+    await expect(strip(page).getByRole('link')).toHaveCount(2);
+    await expect(page.locator('#longStrip li')).toHaveCount(isLastHidden ? 3 : 2);
+    // Only the last entry in sight and the one before it count.
+    const difference = () => page.locator('#longStrip').evaluate((bar) => {
+      const boxes = [...bar.querySelectorAll('li:not([hidden]) .long-strip__item')].map((item) => item.getBoundingClientRect());
+      if (boxes.length < 2) return Infinity;
+      const [before, last] = boxes.slice(-2);
+      return Math.abs((bar.getBoundingClientRect().bottom - last.bottom) - (last.top - before.bottom));
+    });
+    await expect.poll(difference).toBeLessThanOrEqual(0.5);
+  });
+}
+
 test('a list without running events that outlast the next one has no strip', async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
   await open(page, 375, 700);
