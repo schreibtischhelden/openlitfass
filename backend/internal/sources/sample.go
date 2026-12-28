@@ -98,6 +98,7 @@ func RunSample(source, sample []byte, opts SampleOptions) (SampleResult, error) 
 	if err != nil {
 		return res, err
 	}
+	readDurations(kept, cfg.Name, nil)
 	res.Kept = kept
 	return res, nil
 }

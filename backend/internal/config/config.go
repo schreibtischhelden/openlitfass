@@ -123,6 +123,10 @@ type Source struct {
 	// an efficient request window (defaulting to 30 there if unset) rather
 	// than fetching everything and filtering client-side.
 	DaysAhead int `json:"daysAhead,omitempty"`
+	// DefaultDuration is how long, in minutes, an event with a start time and
+	// neither an end nor a duration is taken to last. Unset/0 takes the
+	// instance's "defaultDuration"; see model.Event.AssumeDuration.
+	DefaultDuration int `json:"defaultDuration,omitempty"`
 	// Categories, if set, keeps only events whose main Category (after
 	// CategoryMap) is in this list. Unset/empty = no category allowlist.
 	//

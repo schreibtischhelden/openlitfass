@@ -113,10 +113,16 @@ type Event struct {
 	Date       string   `json:"date"`      // YYYY-MM-DD, instance-local (Clock.Loc)
 	StartTime  string   `json:"startTime"` // HH:MM, instance-local (Clock.Loc)
 	EndTime    string   `json:"endTime"`   // HH:MM, instance-local (Clock.Loc)
-	Location   Location `json:"location"`
-	Price      Price    `json:"price"`
-	Organizer  string   `json:"organizer,omitempty"`
-	URL        string   `json:"url,omitempty"`
+	// AssumedDuration is how long an event without an end is taken to last,
+	// in minutes (see AssumeDuration). The front end uses it to tell whether
+	// the event runs or has ended; it is never shown as an end time.
+	AssumedDuration int `json:"assumedDuration,omitempty"`
+	// DurationText is the duration as the source's mapping found it.
+	DurationText string   `json:"-"`
+	Location     Location `json:"location"`
+	Price        Price    `json:"price"`
+	Organizer    string   `json:"organizer,omitempty"`
+	URL          string   `json:"url,omitempty"`
 	// Image is the absolute https URL of the event's image at the source.
 	// openLitfass never copies or serves it: link previews (og:image) and
 	// the front end reference it directly, the front end only as far as the

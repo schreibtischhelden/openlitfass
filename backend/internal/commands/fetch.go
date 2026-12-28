@@ -25,12 +25,14 @@ func Fetch(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("fetch", flag.ContinueOnError)
 	setLogFlags := cli.LogFlags(fs)
 	setDaysAhead := daysAheadFlag(fs)
-	if done, code := cli.Parse(fs, "Runs every source of an openLitfass instance and writes its data/ directory.", "fetch [-log-format FORMAT] [-log-level LEVEL] [-days-ahead N] [INSTANCE_DIR]", args, stdout, stderr); done {
+	setDefaultDuration := defaultDurationFlag(fs)
+	if done, code := cli.Parse(fs, "Runs every source of an openLitfass instance and writes its data/ directory.", "fetch [-log-format FORMAT] [-log-level LEVEL] [-days-ahead N] [-default-duration MINUTES] [INSTANCE_DIR]", args, stdout, stderr); done {
 		return code
 	}
 	var flags settings.Flags
 	setLogFlags(&flags)
 	setDaysAhead(&flags)
+	setDefaultDuration(&flags)
 
 	l, code, ok := load(fs.Args(), flags, stderr)
 	if !ok {

@@ -21,7 +21,7 @@ func (m *Rules) Compile() error {
 		{"locationAddress", &m.LocationAddress}, {"locationLat", &m.LocationLat},
 		{"locationLng", &m.LocationLng}, {"placeRef", &m.PlaceRef},
 		{"start", &m.Start}, {"end", &m.End}, {"date", &m.Date},
-		{"startTime", &m.StartTime}, {"endTime", &m.EndTime},
+		{"startTime", &m.StartTime}, {"endTime", &m.EndTime}, {"duration", &m.Duration},
 		{"dateRange", &m.DateRange}, {"endDate", &m.EndDate}, {"hours", &m.Hours},
 	}
 	for _, f := range fields {

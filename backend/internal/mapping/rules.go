@@ -281,6 +281,10 @@ type Rules struct {
 
 	// DateRange resolves a value holding "start – end" (or a single date),
 	// see ParseDateRange. A match sets Date, over Start and Date.
+	// Duration is how long the event lasts ("108", "108 min", "1:48",
+	// "PT1H48M"), used only without an end time.
+	Duration FieldRule `json:"duration"`
+
 	DateRange FieldRule `json:"dateRange"`
 	// EndDate resolves the last day of an event starting on Date or Start.
 	// Without format it is read like DateRange (ISO or German).
@@ -345,6 +349,8 @@ func BuildEvent(item interface{}, m *Rules, sourceName string, clk model.Clock) 
 		},
 		LastSeen: clk.Now().UTC(),
 	}
+
+	ev.DurationText = textclean.CleanText(m.Duration.resolveString(item))
 
 	if lat, lng, ok := resolveCoords(item, m.LocationLat, m.LocationLng); ok {
 		ev.Location.Lat, ev.Location.Lng = &lat, &lng
@@ -412,6 +418,7 @@ func (m Rules) MarshalJSON() ([]byte, error) { //nolint:gocritic // value receiv
 		Date                 *FieldRule `json:"date,omitempty"`
 		StartTime            *FieldRule `json:"startTime,omitempty"`
 		EndTime              *FieldRule `json:"endTime,omitempty"`
+		Duration             *FieldRule `json:"duration,omitempty"`
 		DateRange            *FieldRule `json:"dateRange,omitempty"`
 		EndDate              *FieldRule `json:"endDate,omitempty"`
 		Hours                *FieldRule `json:"hours,omitempty"`
@@ -425,7 +432,7 @@ func (m Rules) MarshalJSON() ([]byte, error) { //nolint:gocritic // value receiv
 	}{
 		fr(m.SourceID), fr(m.Title), fr(m.Description), fr(m.Category), fr(m.Organizer), fr(m.URL), fr(m.Image),
 		fr(m.LocationName), fr(m.LocationAddress), fr(m.LocationLat), fr(m.LocationLng), fr(m.PlaceRef), fr(m.Start), fr(m.End),
-		fr(m.Date), fr(m.StartTime), fr(m.EndTime), fr(m.DateRange), fr(m.EndDate), fr(m.Hours), price,
+		fr(m.Date), fr(m.StartTime), fr(m.EndTime), fr(m.Duration), fr(m.DateRange), fr(m.EndDate), fr(m.Hours), price,
 		br(m.TicketRequired), br(m.RegistrationRequired), br(m.FamilyFriendly), br(m.Cancelled), br(m.Postponed), br(m.SoldOut),
 	})
 }

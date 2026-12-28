@@ -49,7 +49,9 @@ func (f *filteringSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	if err != nil {
 		return nil, err
 	}
-	return applyFilters(events, f.cfg, f.rules, f.clock, nil, f.log), nil
+	events = applyFilters(events, f.cfg, f.rules, f.clock, nil, f.log)
+	readDurations(events, f.cfg.Name, f.log)
+	return events, nil
 }
 
 // Reasons filterEvents reports for a dropped event, named after the rule

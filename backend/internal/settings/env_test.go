@@ -373,6 +373,40 @@ func TestResolveDaysAhead(t *testing.T) {
 	}
 }
 
+func TestResolveDefaultDuration(t *testing.T) {
+	tests := []struct {
+		name       string
+		flag       *int
+		env        string
+		file       int
+		want       int
+		wantSource string
+	}{
+		{"default is none", nil, "", 0, 0, "default"},
+		{"instance.json", nil, "", 120, 120, "instance.json defaultDuration"},
+		{"environment overrides instance.json", nil, "90", 120, 90, EnvDefaultDuration},
+		{"flag overrides the environment", ptr(30), "90", 120, 30, "-default-duration"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			clearSettingsEnv(t)
+			t.Setenv(EnvDefaultDuration, tt.env)
+
+			// Act
+			got := mustResolve(t, instance.Config{DefaultDuration: tt.file}, Flags{DefaultDuration: tt.flag})
+
+			// Assert
+			if got.DefaultDuration != (Setting[int]{Value: tt.want, Source: tt.wantSource}) || got.Fetch().DefaultDuration != tt.want {
+				t.Errorf("DefaultDuration = %+v, want %d from %s", got.DefaultDuration, tt.want, tt.wantSource)
+			}
+			if differs := tt.env != "" && tt.file != 0; differs != (len(got.Conflicts) == 1) {
+				t.Errorf("conflicts = %v, want one: %t", got.Conflicts, differs)
+			}
+		})
+	}
+}
+
 func TestResolveMaxConnections(t *testing.T) {
 	tests := []struct {
 		name string

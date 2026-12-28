@@ -188,6 +188,9 @@ func fillGaps(m *model.Event, e model.Event) {
 	if m.Image == "" {
 		m.Image = e.Image
 	}
+	if m.AssumedDuration == 0 {
+		m.AssumedDuration = e.AssumedDuration
+	}
 	if m.EndTime == "" {
 		m.EndTime = e.EndTime
 	}
