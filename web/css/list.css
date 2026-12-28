@@ -105,20 +105,25 @@
 /* The heading says "Today", too. */
 .is-columns [data-today] .day-heading { border-bottom-width: 4px; border-bottom-color: var(--color-accent); }
 .day-empty { margin: 0; padding: var(--space-1); font-size: var(--text-sm); color: var(--color-text-muted); }
-/* The running events between the date bar and the list, pinned with it: one
-   line each. Many of them scroll, so the list keeps its room. From 64rem on in
-   the column of the list, next to the filters. */
+/* The running events below the date bar, pinned with it: one line each. It lies
+   over the list, so the list does not move when entries come and go; at the
+   top of the page the list has room for it. As wide as the cards and above
+   them (js/ui/strip.js). */
 .long-strip-bar {
-  max-width: var(--container);
+  position: absolute;
+  top: calc(100% + 1px);
   max-height: 30vh;
   overflow-y: auto;
-  margin: 0 auto;
-  padding: 0 var(--space-4) var(--space-2);
+  padding: var(--space-2) 0;
+  background: var(--color-bg);
 }
-@media (width >= 64rem) {
-  body:not(.has-folded-filters) .long-strip-bar { padding-left: calc(var(--sidebar) + var(--space-4)); }
-}
-.long-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+.toolbar:not([hidden]) + .frame #viewList { padding-top: var(--strip-room, 0px); }
+/* Inside the entry: the bar cuts off what stands out. */
+.long-strip__item:focus-visible { outline-offset: -3px; }
+.long-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+/* The space between two entries belongs to the upper one, so it shrinks with it. */
+.long-strip li { overflow: hidden; }
+.long-strip li:not(:last-child) { padding-bottom: var(--space-1); }
 .long-strip__item {
   display: flex;
   gap: var(--space-2);
