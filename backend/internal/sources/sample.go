@@ -91,6 +91,7 @@ func RunSample(source, sample []byte, opts SampleOptions) (SampleResult, error) 
 	if err != nil {
 		return res, err
 	}
+	readDurations(events, cfg.Name, nil)
 	res.Events = events
 	kept, err := filterEvents(events, cfg, clk, func(e model.Event, reason string) {
 		res.Dropped = append(res.Dropped, DroppedEvent{Event: e, Reason: reason})

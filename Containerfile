@@ -117,6 +117,10 @@ EXPOSE 8080
 # Optional: OL_DAYS_AHEAD=180 keeps events that many days ahead, for sources
 # without "daysAhead" of their own (overrides instance.json "daysAhead"); no
 # limit by default.
+# Optional: OL_DEFAULT_DURATION=120 takes an event without an end time to last
+# that many minutes (overrides instance.json "defaultDuration"); none by
+# default. OL_SHOW_ESTIMATED_END=true shows that end on the site (overrides
+# instance.json "showEstimatedEnd").
 # Optional SEO extras, off by default (see https://docs.openlitfass.org/?page=seo):
 # OL_STATIC_PAGES=true (a page per event, month and place),
 # OL_SITEMAP_GENERATOR=true (sitemap.xml, robots.txt).

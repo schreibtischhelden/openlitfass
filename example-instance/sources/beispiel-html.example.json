@@ -2,6 +2,7 @@
   "label": "Beispiel-Stadtteilzentrum",
   "homepage": "https://stadtteilzentrum.example",
   "type": "html",
+  "defaultDuration": 120,
   "url": "https://stadtteilzentrum.example/veranstaltungen.html",
   "itemSelector": "#events .event",
   "extract": {

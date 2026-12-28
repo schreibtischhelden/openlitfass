@@ -149,6 +149,15 @@ type Config struct {
 	// (wcs and the recurring events of iCal keep their own fallbacks);
 	// -days-ahead and OL_DAYS_AHEAD override it.
 	DaysAhead int `json:"daysAhead,omitempty"`
+	// DefaultDuration is how long, in minutes, an event with a start time and
+	// neither an end nor a duration is taken to last, for every source that
+	// sets no "defaultDuration" of its own. Unset means none;
+	// -default-duration and OL_DEFAULT_DURATION override it.
+	DefaultDuration int `json:"defaultDuration,omitempty"`
+	// ShowEstimatedEnd shows the start plus the duration as the end of events
+	// without one. Off by default, then the duration only decides whether an
+	// event runs or has ended; OL_SHOW_ESTIMATED_END overrides it.
+	ShowEstimatedEnd *bool `json:"showEstimatedEnd,omitempty"`
 	// MaxConnections is the number of connections serve holds open at a
 	// time on the site's port. Further visitors wait until one is free;
 	// idle connections are closed to make room. Defaults to 256, which

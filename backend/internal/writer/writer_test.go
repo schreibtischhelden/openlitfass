@@ -265,3 +265,15 @@ func TestWriteKeepsFileWhenEncodingFails(t *testing.T) {
 		t.Errorf("events.json = %q, %v, want it unchanged", data, err)
 	}
 }
+
+func TestAssumeDurationsAfterTheMerge(t *testing.T) {
+	// The same event from two sources: only the second names its duration.
+	event := func(source string, minutes int) model.Event {
+		return model.Event{Title: "Lesung", Date: "2026-12-28", StartTime: "20:00", AssumedDuration: minutes, Source: model.SourceRef{Name: source, SourceID: source}}
+	}
+	events := mergeAll([]model.Event{event("first", 0), event("second", 108)}, map[string]int{"first": 2, "second": 1}, false)
+	assumeDurations(events, func(string) int { return 30 })
+	if len(events) != 1 || events[0].AssumedDuration != 120 {
+		t.Errorf("events = %+v, want one of 120 minutes", events)
+	}
+}

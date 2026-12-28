@@ -2,7 +2,7 @@
 import { eventAddress } from "../address.js";
 import { t } from "../i18n.js";
 import { ICON, svg } from "../icons.js";
-import { minutes, timeState } from "../lib/dates.js";
+import { shownEnd, minutes, timeState } from "../lib/dates.js";
 import { ATTRIBUTES } from "../lib/filter.js";
 import { distanceText, priceText } from "../lib/format.js";
 import { html, setHtml } from "../lib/html.js";
@@ -101,7 +101,8 @@ function cardClass(ev, status) {
 /** @param {CalendarEvent} ev */
 function timeHtml(ev) {
   if (!ev.startTime) return html`<small>${t("time.allDay")}</small>`;
-  return html`${ev.startTime}${ev.endTime ? html`<small>– ${ev.endTime}</small>` : ""}`;
+  const end = shownEnd(ev);
+  return html`${ev.startTime}${end ? html`<small>– ${end}</small>` : ""}`;
 }
 
 /**
@@ -135,7 +136,8 @@ export function cardHtml(ev, now, today) {
  */
 export function stripHtml(events) {
   const items = events.map((ev) => {
-    const time = !ev.startTime ? t("time.allDay") : ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
+    const end = shownEnd(ev);
+    const time = !ev.startTime ? t("time.allDay") : end ? `${ev.startTime}–${end}` : ev.startTime;
     return html`<li><a class="long-strip__item" href="${eventAddress(ev.id)}">
       <span class="long-strip__time">${time}</span>
       <span class="long-strip__title"${contentLang(languageOf(ev, "title"))}>${ev.title}</span></a></li>`;

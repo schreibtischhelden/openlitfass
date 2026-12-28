@@ -49,11 +49,20 @@ for (const [name, ev, time, want] of [
   ["at the start", { date: day, startTime: "20:00" }, "20:00", "running"],
   ["without an end: two hours", { date: day, startTime: "10:00" }, "11:59", "running"],
   ["without an end: over after two hours", { date: day, startTime: "10:00" }, "12:00", "ended"],
+  ["an assumed duration: still running after two hours", { date: day, startTime: "10:00", assumedDuration: 180 }, "12:30", "running"],
+  ["an assumed duration: over after it", { date: day, startTime: "10:00", assumedDuration: 45 }, "10:45", "ended"],
   ["at the end", { date: day, startTime: "10:00", endTime: "11:00" }, "11:00", "ended"],
   ["past midnight", { date: day, startTime: "22:00", endTime: "02:00" }, "23:59", "running"]
 ]) {
   test(`timeState: ${name}`, () => assert.equal(D.timeState(ev, at(time)), want));
 }
+
+test("shownEnd gives the estimated end only where the site shows it", () => {
+  const event = { startTime: "23:00", assumedDuration: 120 };
+  assert.equal(D.shownEnd(event), "");
+  assert.equal(D.shownEnd({ ...event, showEstimatedEnd: true }), "01:00");
+  assert.equal(D.shownEnd({ ...event, showEstimatedEnd: true, endTime: "23:30" }), "23:30");
+});
 
 test("longRunning holds the running events that outlast the next one", () => {
   const allDay = { id: "all", date: day };

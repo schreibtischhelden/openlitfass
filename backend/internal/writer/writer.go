@@ -67,6 +67,12 @@ func SortEvents(events []model.Event) {
 
 // Options are the instance settings Write needs.
 type Options struct {
+	// DefaultDuration is the duration in minutes taken for an event of a
+	// source without an end; nil or 0 is none (model.Event.AssumeDuration).
+	DefaultDuration func(source string) int
+	// ShowEstimatedEnd says whether the site shows the estimated end of the
+	// events of a source; nil is never.
+	ShowEstimatedEnd func(source string) bool
 	// BaseURL (instance.json "baseUrl") is the fallback link for events
 	// whose source provides none: the instance site itself, anchored to
 	// the event id. Empty leaves such events without a URL.
@@ -126,6 +132,10 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 
 	events = mergeAll(events, priority, opts.FuzzyMerge)
 	opts.Categories.AssignFallback(events)
+	assumeDurations(events, opts.DefaultDuration)
+	for i := range events {
+		events[i].ShowEstimatedEnd = events[i].AssumedDuration > 0 && opts.ShowEstimatedEnd != nil && opts.ShowEstimatedEnd(events[i].Source.Name)
+	}
 	if opts.Locate != nil {
 		opts.Locate(events)
 	}
@@ -158,6 +168,18 @@ func WriteWith(path string, events []model.Event, opts Options) ([]model.Event, 
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	return events, nil
+}
+
+// assumeDurations runs after the merge, so that a duration read from any of
+// the sources wins over a default. fallback may be nil.
+func assumeDurations(events []model.Event, fallback func(source string) int) {
+	for i := range events {
+		minutes := 0
+		if fallback != nil {
+			minutes = fallback(events[i].Source.Name)
+		}
+		events[i].AssumeDuration(minutes)
+	}
 }
 
 // leaveOutLanguage empties the language of the events in that of the content.

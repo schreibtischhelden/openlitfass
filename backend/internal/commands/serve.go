@@ -23,7 +23,9 @@ func Serve(args []string, stdout, stderr io.Writer) int {
 	setSiteFlags := siteFlags(fs)
 	setLogFlags := cli.LogFlags(fs)
 	setDaysAhead := daysAheadFlag(fs)
-	if done, code := cli.Parse(fs, "Serves an openLitfass instance and refreshes it on an interval.", "serve [-addr :8080] [-interval 6h] [-metrics-addr ADDR] [-health-addr ADDR] [-web DIR] [-public DIR] [-static-pages] [-sitemap] [-embed] [-bundle=false] [-language TAG] [-languages LIST] [-content-language TAG] [-map-tiles URL] [-days-ahead N] [-log-client-ip MODE] [-shutdown-delay 10s] [-log-format FORMAT] [-log-level LEVEL] [INSTANCE_DIR]", args, stdout, stderr); done {
+	setDefaultDuration := defaultDurationFlag(fs)
+	setShowEstimatedEnd := showEstimatedEndFlag(fs)
+	if done, code := cli.Parse(fs, "Serves an openLitfass instance and refreshes it on an interval.", "serve [-addr :8080] [-interval 6h] [-metrics-addr ADDR] [-health-addr ADDR] [-web DIR] [-public DIR] [-static-pages] [-sitemap] [-embed] [-bundle=false] [-language TAG] [-languages LIST] [-content-language TAG] [-map-tiles URL] [-days-ahead N] [-default-duration MINUTES] [-show-estimated-end] [-log-client-ip MODE] [-shutdown-delay 10s] [-log-format FORMAT] [-log-level LEVEL] [INSTANCE_DIR]", args, stdout, stderr); done {
 		return code
 	}
 	var flags settings.Flags
@@ -31,6 +33,8 @@ func Serve(args []string, stdout, stderr io.Writer) int {
 	setSiteFlags(&flags)
 	setLogFlags(&flags)
 	setDaysAhead(&flags)
+	setDefaultDuration(&flags)
+	setShowEstimatedEnd(&flags)
 
 	webDir, err := settings.ResolveWebDir(*o.webDir)
 	if err != nil {
