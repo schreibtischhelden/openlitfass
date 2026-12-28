@@ -156,7 +156,7 @@ const strip = (page) => page.getByRole('list', { name: t('list.longRunning') });
 
 // The first card below what stays at the top: what starts next.
 const firstBelow = (page) => page.locator('.event-card').evaluateAll((all) => {
-  const covered = document.querySelector('.toolbar').getBoundingClientRect().bottom;
+  const covered = document.querySelector('#longStrip').getBoundingClientRect().bottom;
   return Number(all.find((card) => card.getBoundingClientRect().top >= covered).dataset.start);
 });
 
@@ -188,6 +188,116 @@ test('the strip stays with the date bar, also when that is one line', async ({ p
   await expect(page.getByRole('heading', { level: 1, name: 'Termin 0' })).toBeVisible();
   await page.goBack();
   await expect(strip(page).getByRole('link')).toBeFocused();
+});
+
+test('the strip holds an event only while its card is off screen, the list stays in place', async ({ page }) => {
+  await serveLongDay(page, (events) => { events[0].endTime = '20:00'; events[10].endTime = '19:00'; });
+  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
+  await open(page, 375, 700);
+  const entries = strip(page).getByRole('link');
+  await expect(entries).toHaveCount(2);
+  const card = page.locator('.event-card').nth(10);
+  const place = () => card.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+
+  // Brings the card of the second below the bar: it leaves the strip, the first stays.
+  await card.evaluate((element) => {
+    const covered = document.querySelector('#longStrip').getBoundingClientRect().bottom;
+    window.scrollBy(0, element.getBoundingClientRect().top - covered - 8);
+  });
+  await expect(entries).toHaveCount(1);
+  await expect(entries).toContainText('Termin 0');
+  const before = await place();
+  await page.waitForTimeout(300);
+  expect(Math.abs(await place() - before)).toBeLessThanOrEqual(1);
+
+  await expect.poll(() => page.evaluate(() => document.querySelector('#longStrip').getAnimations({ subtree: true }).length)).toBe(0);
+  expect(Math.abs(await place() - before)).toBeLessThanOrEqual(1);
+
+  // At the top the first card is in sight, the other one far below.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(entries).toHaveText([/Termin 10/]);
+  // The strip covers no card there.
+  await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('.event-card').getBoundingClientRect().top
+    - document.querySelector('#longStrip').getBoundingClientRect().bottom))).toBeGreaterThanOrEqual(0);
+  // With every running card in sight there is no strip.
+  await page.setViewportSize({ width: 375, height: 2400 });
+  await expect(strip(page)).toHaveCount(0);
+
+  await page.evaluate(() => window.scrollTo(0, 2000));
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.evaluate(() => window.scrollTo(0, 2500));
+  await expect(entries).toHaveCount(2);
+});
+
+test('nothing in the page moves while the strip grows and shrinks', async ({ page }) => {
+  await serveLongDay(page, (events) => { events[0].endTime = '20:00'; events[10].endTime = '19:00'; });
+  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
+  await open(page, 375, 700);
+  await expect(strip(page)).toBeVisible();
+  const card = page.locator('.event-card').nth(12);
+  const before = await placeInPage(card);
+  const settled = () => page.evaluate(() => Promise.all(document.querySelector('#longStrip')
+    .getAnimations({ subtree: true }).map((animation) => animation.finished)));
+  const seen = new Set();
+  for (const step of [...Array(16).fill(-80), ...Array(16).fill(80)]) {
+    const wanted = await page.evaluate((y) => Math.max(0, Math.round(window.scrollY) + y), step);
+    await page.evaluate((y) => window.scrollBy(0, y), step);
+    await page.waitForTimeout(300);
+    await settled();
+    expect(Math.abs(await placeInPage(card) - before)).toBeLessThanOrEqual(1);
+    // The browser does not scroll on its own either.
+    expect(Math.abs(await page.evaluate(() => window.scrollY) - wanted)).toBeLessThanOrEqual(1);
+    seen.add(await strip(page).getByRole('link').count());
+  }
+  // Entries did leave and come back.
+  expect(seen.size).toBeGreaterThan(1);
+});
+
+for (const [width, height] of [[375, 700], [1024, 700], [1400, 800]]) {
+  test(`the strip is as wide as the cards and above them at ${width}px`, async ({ page }) => {
+    await serveLongDay(page, (events) => { events[0].endTime = '20:00'; });
+    await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
+    await open(page, width, height);
+    await expect(strip(page)).toBeVisible();
+    const edges = (selector) => page.locator(selector).first().evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return [left, right];
+    });
+    await expect.poll(async () => {
+      const [bar, card] = [await edges('#longStrip'), await edges('.event-card')];
+      return Math.max(Math.abs(bar[0] - card[0]), Math.abs(bar[1] - card[1]));
+    }).toBeLessThanOrEqual(1);
+  });
+}
+
+test('an entry returns when about a third of its card is left, not only when none is', async ({ page }) => {
+  await serveLongDay(page, (events) => { events[0].endTime = '20:00'; events[10].endTime = '19:00'; });
+  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
+  await open(page, 375, 700);
+  const entry = strip(page).getByRole('link', { name: /Termin 10/ });
+  // Scrolls until this share of the card shows below the strip.
+  const showShare = async (share) => {
+    await page.locator('.event-card').nth(10).evaluate((card, wanted) => {
+      const covered = document.querySelector('#longStrip').getBoundingClientRect().bottom;
+      const { bottom, height } = card.getBoundingClientRect();
+      window.scrollBy(0, Math.floor(bottom - covered - wanted * height));
+    }, share);
+    await page.waitForTimeout(500);
+  };
+  await showShare(1.4);
+  await expect(entry).toHaveCount(0);
+  // Pixel by pixel, as a slow finger does: the observer then reports the card
+  // just below each of its thresholds.
+  await showShare(0.42);
+  await expect(entry).toHaveCount(0);
+  const share = () => page.locator('.event-card').nth(10).evaluate(async (card) => {
+    window.scrollBy(0, 1);
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)));
+    const { bottom, height } = card.getBoundingClientRect();
+    return (bottom - document.querySelector('#longStrip').getBoundingClientRect().bottom) / height;
+  });
+  while (await share() > 0.29);
+  await expect(entry).toHaveCount(1);
 });
 
 test('a list without running events that outlast the next one has no strip', async ({ page }) => {

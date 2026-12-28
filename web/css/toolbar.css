@@ -194,6 +194,9 @@
   line-height: var(--leading-tight);
   cursor: pointer;
 }
+/* The bar keeps the page still when it becomes one line (js/ui/date-bar.js);
+   the scroll anchoring of the browser would make up for it a second time. */
+html:has(.toolbar:not([hidden])) { overflow-anchor: none; }
 /* Also a short list scrolls far enough for the bar to stay one line. */
 .toolbar.is-collapsed ~ .frame { min-height: 100dvh; }
 @container toolbar (width < 44rem) {
@@ -275,6 +278,8 @@
    Stays at the top while scrolling, below the header where that stays, too. */
 .toolbar {
   container: toolbar / inline-size;
+  /* For the strip of running events below it. */
+  position: relative;
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
