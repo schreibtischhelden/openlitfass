@@ -29,12 +29,13 @@ import (
 // how it reports times (see parseWCSLocal) that a generic mapper shouldn't
 // have to special-case.
 type wcsSource struct {
-	cfg config.Source
-	run Run
+	cfg        config.Source
+	run        Run
+	retryPause time.Duration
 }
 
 func newWCSSource(cfg config.Source, run Run) *wcsSource {
-	return &wcsSource{cfg: cfg, run: run}
+	return &wcsSource{cfg: cfg, run: run, retryPause: 2 * time.Second}
 }
 
 func (s *wcsSource) Name() string { return s.cfg.Name }
@@ -59,49 +60,119 @@ type wcsEvent struct {
 	} `json:"terms"`
 }
 
+// The endpoint answers ranges of at most wcsWindowDays+1 days (both ends
+// included): a longer one gets "[]" with status 200, or status 500. A longer
+// daysAhead is therefore requested in several windows.
+const wcsWindowDays = 30
+
+// maxWCSDaysAhead bounds the number of requests of one source.
+const maxWCSDaysAhead = 3653 // ten years and one day
+
+// The endpoint also answers some requests with status 500 at random, and the
+// same request succeeds a moment later: a window is tried wcsAttempts times,
+// with a growing pause.
+const wcsAttempts = 4
+
 func (s *wcsSource) Fetch(ctx context.Context) ([]model.Event, error) {
 	daysAhead := s.cfg.DaysAhead
 	if daysAhead <= 0 {
 		daysAhead = 30
 	}
+	daysAhead = min(daysAhead, maxWCSDaysAhead)
 
 	clk := s.run.Clock.Frozen()
-	todayStr := clk.Today()
-	today, err := time.ParseInLocation("2006-01-02", todayStr, clk.Loc)
+	today, err := time.ParseInLocation("2006-01-02", clk.Today(), clk.Loc)
 	if err != nil {
 		return nil, fmt.Errorf("determine today: %w", err)
 	}
 	until := today.AddDate(0, 0, daysAhead)
 
+	var events []model.Event
+	seen := map[string]bool{}
+	for start := today; !start.After(until); start = start.AddDate(0, 0, wcsWindowDays+1) {
+		end := start.AddDate(0, 0, wcsWindowDays)
+		if end.After(until) {
+			end = until
+		}
+		window, err := s.fetchWindow(ctx, start, end, clk)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range window {
+			if seen[e.Source.SourceID] {
+				continue
+			}
+			seen[e.Source.SourceID] = true
+			events = append(events, e)
+		}
+		if err := checkItemCount(len(events), s.run.MaxEvents); err != nil {
+			return nil, err
+		}
+	}
+	// Single windows may well be empty (holidays). Nothing in the whole
+	// range is how the endpoint refuses a request, and must not count as a
+	// success: the previous events are kept.
+	if len(events) == 0 {
+		return nil, fmt.Errorf("no events from %s to %s: the calendar is empty or the site refused the request",
+			today.Format("2006-01-02"), until.Format("2006-01-02"))
+	}
+	return events, nil
+}
+
+// fetchWindow requests the events from start to end, both included.
+func (s *wcsSource) fetchWindow(ctx context.Context, start, end time.Time, clk model.Clock) ([]model.Event, error) {
 	q := url.Values{}
 	q.Set("action", "wcs_get_events_json")
-	q.Set("start", today.Format("2006-01-02"))
-	q.Set("end", until.Format("2006-01-02"))
+	q.Set("start", start.Format("2006-01-02"))
+	q.Set("end", end.Format("2006-01-02"))
 	for _, id := range s.cfg.WCSTypeIDs {
 		q.Add("content[wcs_type][]", strconv.Itoa(id))
 	}
 
 	reqURL := strings.TrimSuffix(s.cfg.URL, "/") + "/wp-admin/admin-ajax.php?" + q.Encode()
 
+	body, err := s.get(ctx, reqURL)
+	if err != nil {
+		return nil, err
+	}
+	return parseWCS(body, s.cfg, clk, s.run.MaxEvents)
+}
+
+// get returns the answer to reqURL, trying again after status 500.
+func (s *wcsSource) get(ctx context.Context, reqURL string) ([]byte, error) {
+	for attempt := 1; ; attempt++ {
+		body, status, err := s.getOnce(ctx, reqURL)
+		if status != http.StatusInternalServerError || attempt == wcsAttempts {
+			return body, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(time.Duration(attempt) * s.retryPause):
+		}
+	}
+}
+
+// getOnce sends one request; status is 0 if there was no response.
+func (s *wcsSource) getOnce(ctx context.Context, reqURL string) (body []byte, status int, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("build request: %w", err)
+		return nil, 0, fmt.Errorf("build request: %w", err)
 	}
 	resp, err := s.run.Client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("fetch %s: %w", reqURL, err)
+		return nil, 0, fmt.Errorf("fetch %s: %w", reqURL, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("fetch %s: unexpected status %s", reqURL, resp.Status)
+		return nil, resp.StatusCode, fmt.Errorf("fetch %s: unexpected status %s", reqURL, resp.Status)
 	}
 
-	body, err := httpfetch.ReadBody(resp.Body)
+	body, err = httpfetch.ReadBody(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
+		return nil, resp.StatusCode, fmt.Errorf("read response: %w", err)
 	}
-
-	return parseWCS(body, s.cfg, clk, s.run.MaxEvents)
+	return body, resp.StatusCode, nil
 }
 
 // parseWCS maps the plugin's answer, a JSON array of events (or null).
