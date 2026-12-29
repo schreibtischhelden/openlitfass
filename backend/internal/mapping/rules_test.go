@@ -2,6 +2,7 @@ package mapping
 
 import (
 	"encoding/json"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -38,7 +39,7 @@ func TestTemplate(t *testing.T) {
 func TestRulesMarshalOmitsEmptyRules(t *testing.T) {
 	m := Rules{
 		Title: FieldRule{Path: "title"},
-		Price: PriceRule{AmountPath: "p", UnknownIfMissing: true},
+		Price: PriceRule{AmountPath: "p", UnknownIfMissing: new(true)},
 	}
 	b, err := json.Marshal(m)
 	if err != nil {
@@ -49,7 +50,7 @@ func TestRulesMarshalOmitsEmptyRules(t *testing.T) {
 		t.Errorf("got %s\nwant %s", b, want)
 	}
 	var back Rules
-	if err := json.Unmarshal(b, &back); err != nil || back != m {
+	if err := json.Unmarshal(b, &back); err != nil || !reflect.DeepEqual(back, m) {
 		t.Errorf("round trip mismatch: %+v (%v)", back, err)
 	}
 }
@@ -328,7 +329,7 @@ func TestRulesMarshalStatusRules(t *testing.T) {
 		t.Errorf("got %s\nwant %s", b, want)
 	}
 	var back Rules
-	if err := json.Unmarshal(b, &back); err != nil || back != m {
+	if err := json.Unmarshal(b, &back); err != nil || !reflect.DeepEqual(back, m) {
 		t.Errorf("round trip mismatch: %+v (%v)", back, err)
 	}
 }

@@ -384,18 +384,6 @@ func parseInboxEvent(data []byte, path string, now time.Time) (model.Event, erro
 // checking "date": a repeating file takes its dates from "repeat".
 func parseInboxTemplate(data []byte, path string, now time.Time) (model.Event, error) {
 
-	// Decoded separately (not just via the model.Event unmarshal below) so
-	// we can tell "price omitted entirely" apart from "price explicitly
-	// {}" - both produce the same Go zero value model.Price{Free: false,
-	// Amount: nil}, which the frontend renders as "null €" (see
-	// internal/model/event.go). Omitting price should mean "kostenlos" by
-	// default, the same convention mapping.PriceRule uses when no amount
-	// path is configured.
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return model.Event{}, fmt.Errorf("invalid json: %w", err)
-	}
-
 	// The outer ID shadows model.Event's, so that a file's "id" of any type
 	// is ignored.
 	var file struct {
@@ -406,9 +394,6 @@ func parseInboxTemplate(data []byte, path string, now time.Time) (model.Event, e
 		return model.Event{}, fmt.Errorf("invalid json: %w", err)
 	}
 	ev := file.Event
-	if _, ok := raw["price"]; !ok {
-		ev.Price = model.Price{Free: true, Amount: nil}
-	}
 	ev.Price = ev.Price.Normalize()
 	if ev.Postponed {
 		ev.Cancelled = true

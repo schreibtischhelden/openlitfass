@@ -12,14 +12,14 @@ func TestPriceFreePath(t *testing.T) { //nolint:funlen // one table, one row per
 	const amount = "free=false amount=12 advance=- door=-"
 	const door = "free=false amount=- advance=- door=12"
 
-	single := PriceRule{AmountPath: "p", FreePath: "f"}
-	singleRegex := PriceRule{AmountPath: "p", AmountRegex: regex, FreePath: "f"}
-	singleUnknown := PriceRule{AmountPath: "p", FreePath: "f", UnknownIfMissing: true}
-	singleRegexUnknown := PriceRule{AmountPath: "p", AmountRegex: regex, FreePath: "f", UnknownIfMissing: true}
-	noAmountPath := PriceRule{FreePath: "f"}
-	labelled := PriceRule{DoorPath: "p", FreePath: "f"}
-	labelledRegex := PriceRule{DoorPath: "p", DoorRegex: regex, FreePath: "f"}
-	labelledUnknown := PriceRule{DoorPath: "p", FreePath: "f", UnknownIfMissing: true}
+	single := PriceRule{AmountPath: "p", FreePath: "f", UnknownIfMissing: new(false)}
+	singleRegex := PriceRule{AmountPath: "p", AmountRegex: regex, FreePath: "f", UnknownIfMissing: new(false)}
+	singleUnknown := PriceRule{AmountPath: "p", FreePath: "f", UnknownIfMissing: new(true)}
+	singleRegexUnknown := PriceRule{AmountPath: "p", AmountRegex: regex, FreePath: "f", UnknownIfMissing: new(true)}
+	noAmountPath := PriceRule{FreePath: "f", UnknownIfMissing: new(false)}
+	labelled := PriceRule{DoorPath: "p", FreePath: "f", UnknownIfMissing: new(false)}
+	labelledRegex := PriceRule{DoorPath: "p", DoorRegex: regex, FreePath: "f", UnknownIfMissing: new(false)}
+	labelledUnknown := PriceRule{DoorPath: "p", FreePath: "f", UnknownIfMissing: new(true)}
 
 	tests := []struct {
 		name string

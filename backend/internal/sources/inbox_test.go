@@ -85,7 +85,7 @@ func TestInboxRepeatFile(t *testing.T) {
 		if wd := d.Weekday(); wd != time.Monday && wd != time.Tuesday {
 			t.Errorf("event on %s (%s)", e.Date, wd)
 		}
-		if e.StartTime != "09:00" || !e.Price.Free || e.Source.SourceID != "hof@"+e.Date {
+		if e.StartTime != "09:00" || e.Price.Known() || e.Source.SourceID != "hof@"+e.Date {
 			t.Errorf("event = %+v", e)
 		}
 		if seen[e.Source.SourceID] {

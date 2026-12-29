@@ -12,19 +12,19 @@ import (
 
 // PriceRule maps a source's price representation onto model.Price.
 type PriceRule struct {
-	// AmountPath resolves a numeric price in euros. Missing or 0 means free
-	// unless FreePath overrides that.
+	// AmountPath resolves a numeric price in euros. 0 means free unless
+	// FreePath overrides that; missing or not a number, see UnknownIfMissing.
 	AmountPath string `json:"amountPath,omitempty"`
 	// FreePath, if set, resolves an explicit boolean and takes precedence
 	// over the amounts, unlabelled or labelled: true is free; any other value
 	// means not free, so without a price it is unknown. Where the path
 	// doesn't resolve, the rule works as without it.
 	FreePath string `json:"freePath,omitempty"`
-	// UnknownIfMissing: when AmountPath doesn't resolve at all, the price
-	// is unknown ({free: false, amount: null}, nothing shown in the
-	// frontend) instead of the default "missing = kostenlos". For sources
-	// that omit the price when they don't know it, not when it's free.
-	UnknownIfMissing bool `json:"unknownIfMissing,omitempty"`
+	// UnknownIfMissing: a source that gives no price (no path, no value, not
+	// a number) leaves it unknown ({free: false, amount: null}, nothing
+	// shown in the front end). The default; false reads it as free, for
+	// sources that leave the price out exactly when an event is free.
+	UnknownIfMissing *bool `json:"unknownIfMissing,omitempty"`
 	// AmountRegex, if set, pulls the amount out of the text at AmountPath
 	// (same rules as FieldRule.Regex), e.g. from a description:
 	// `(?i)eintritt\W{0,3}(frei)|(\d+(?:,\d+)?)\s*€`. A result that isn't
@@ -73,25 +73,22 @@ func (r PriceRule) resolve(item interface{}) model.Price {
 
 // resolveAmount infers the price without a kind from the amount.
 func (r PriceRule) resolveAmount(item interface{}) model.Price {
-	if r.amountRe != nil && r.AmountPath != "" {
-		v := RegexValue(r.amountRe, String(item, r.AmountPath))
-		if v == "" {
-			if r.UnknownIfMissing {
-				return model.Price{Free: false, Amount: nil}
-			}
-			return model.Price{Free: true, Amount: nil}
-		}
-		amount, _ := strconv.ParseFloat(strings.Replace(v, ",", ".", 1), 64)
-		return amountPrice(amount)
+	amount, found := rawLabelledAmount(item, r.AmountPath, r.amountRe)
+	if !found {
+		return r.missing()
 	}
-	if r.UnknownIfMissing && r.AmountPath != "" && String(item, r.AmountPath) == "" {
-		return model.Price{Free: false, Amount: nil}
-	}
-	if r.AmountPath == "" {
-		return model.Price{Free: true, Amount: nil}
-	}
-	return amountPrice(Float(item, r.AmountPath))
+	return amountPrice(amount)
 }
+
+// missing is the price of an event the source gives none for.
+func (r PriceRule) missing() model.Price {
+	if r.unknownIfMissing() {
+		return model.Price{}
+	}
+	return model.Price{Free: true}
+}
+
+func (r PriceRule) unknownIfMissing() bool { return r.UnknownIfMissing == nil || *r.UnknownIfMissing }
 
 // amountPrice is the price for one amount read from a source: 0 is free, a
 // non-finite number is no amount (unknown).
@@ -125,10 +122,10 @@ func (r PriceRule) resolveLabelled(item interface{}) model.Price {
 		return p
 	case (advFound && adv == 0) || (doorFound && door == 0):
 		return model.Price{Free: true}
-	case r.UnknownIfMissing || advBad || doorBad:
+	case advBad || doorBad:
 		return model.Price{}
 	}
-	return model.Price{Free: true}
+	return r.missing()
 }
 
 // hasValue reports whether path resolves to a value.

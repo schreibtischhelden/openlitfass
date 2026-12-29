@@ -1,6 +1,7 @@
 package mapping
 
 import (
+	"encoding/json"
 	"strconv"
 	"testing"
 
@@ -26,28 +27,29 @@ func TestPriceLabelled(t *testing.T) {
 		want string
 	}{
 		{"advance and door", PriceRule{AdvancePath: "vvk", DoorPath: "ak"}, `{"vvk":11.34,"ak":15}`, "free=false amount=- advance=11.34 door=15"},
-		{"only advance", PriceRule{AdvancePath: "vvk", DoorPath: "ak", UnknownIfMissing: true}, `{"vvk":"11,34"}`, "free=false amount=- advance=11.34 door=-"},
-		{"only door", PriceRule{AdvancePath: "vvk", DoorPath: "ak", UnknownIfMissing: true}, `{"ak":"15"}`, "free=false amount=- advance=- door=15"},
+		{"only advance", PriceRule{AdvancePath: "vvk", DoorPath: "ak", UnknownIfMissing: new(true)}, `{"vvk":"11,34"}`, "free=false amount=- advance=11.34 door=-"},
+		{"only door", PriceRule{AdvancePath: "vvk", DoorPath: "ak", UnknownIfMissing: new(true)}, `{"ak":"15"}`, "free=false amount=- advance=- door=15"},
 		{"door 0 next to advance is ignored", PriceRule{AdvancePath: "vvk", DoorPath: "ak"}, `{"vvk":11.34,"ak":0}`, "free=false amount=- advance=11.34 door=-"},
 		{"advance 0 next to door is ignored", PriceRule{AdvancePath: "vvk", DoorPath: "ak"}, `{"vvk":0,"ak":8}`, "free=false amount=- advance=- door=8"},
-		{"all 0 is free", PriceRule{AdvancePath: "vvk", DoorPath: "ak", UnknownIfMissing: true}, `{"vvk":0,"ak":"0,00"}`, "free=true amount=- advance=- door=-"},
-		{"missing with unknownIfMissing", PriceRule{AdvancePath: "vvk", DoorPath: "ak", UnknownIfMissing: true}, `{}`, "free=false amount=- advance=- door=-"},
-		{"missing without unknownIfMissing", PriceRule{AdvancePath: "vvk"}, `{}`, "free=true amount=- advance=- door=-"},
-		{"text is not a price", PriceRule{AdvancePath: "vvk", UnknownIfMissing: true}, `{"vvk":"Ausverkauft"}`, "free=false amount=- advance=- door=-"},
-		{"infinity is not a price", PriceRule{AdvancePath: "vvk", UnknownIfMissing: true}, `{"vvk":"Inf"}`, "free=false amount=- advance=- door=-"},
-		{"hex is not a price", PriceRule{AdvancePath: "vvk", UnknownIfMissing: true}, `{"vvk":"0x1p4"}`, "free=false amount=- advance=- door=-"},
+		{"all 0 is free", PriceRule{AdvancePath: "vvk", DoorPath: "ak", UnknownIfMissing: new(true)}, `{"vvk":0,"ak":"0,00"}`, "free=true amount=- advance=- door=-"},
+		{"missing with unknownIfMissing", PriceRule{AdvancePath: "vvk", DoorPath: "ak", UnknownIfMissing: new(true)}, `{}`, "free=false amount=- advance=- door=-"},
+		{"missing with unknownIfMissing false", PriceRule{AdvancePath: "vvk", UnknownIfMissing: new(false)}, `{}`, "free=true amount=- advance=- door=-"},
+		{"missing by default", PriceRule{AdvancePath: "vvk"}, `{}`, "free=false amount=- advance=- door=-"},
+		{"text is not a price", PriceRule{AdvancePath: "vvk", UnknownIfMissing: new(true)}, `{"vvk":"Ausverkauft"}`, "free=false amount=- advance=- door=-"},
+		{"infinity is not a price", PriceRule{AdvancePath: "vvk", UnknownIfMissing: new(true)}, `{"vvk":"Inf"}`, "free=false amount=- advance=- door=-"},
+		{"hex is not a price", PriceRule{AdvancePath: "vvk", UnknownIfMissing: new(true)}, `{"vvk":"0x1p4"}`, "free=false amount=- advance=- door=-"},
 		{"free path wins", PriceRule{AdvancePath: "vvk", FreePath: "free"}, `{"vvk":5,"free":true}`, "free=true amount=- advance=- door=-"},
 		{"free path false without price", PriceRule{AdvancePath: "vvk", FreePath: "free"}, `{"vvk":0,"free":false}`, "free=false amount=- advance=- door=-"},
-		{"free path missing, regex frei", PriceRule{DoorPath: "t", DoorRegex: `(?i)eintritt\W{0,3}(frei)`, FreePath: "free", UnknownIfMissing: true}, `{"t":"Eintritt frei"}`, "free=true amount=- advance=- door=-"},
+		{"free path missing, regex frei", PriceRule{DoorPath: "t", DoorRegex: `(?i)eintritt\W{0,3}(frei)`, FreePath: "free", UnknownIfMissing: new(true)}, `{"t":"Eintritt frei"}`, "free=true amount=- advance=- door=-"},
 		{"labelled wins over amount", PriceRule{AmountPath: "p", AdvancePath: "vvk"}, `{"p":9,"vvk":11}`, "free=false amount=- advance=11 door=-"},
 		{
 			"regex (venue with box office price 0)",
-			PriceRule{AdvancePath: "vvk", AdvanceRegex: `(\d+(?:[.,]\d+)?)`, DoorPath: "ak", DoorRegex: `(\d+(?:[.,]\d+)?)`, UnknownIfMissing: true},
+			PriceRule{AdvancePath: "vvk", AdvanceRegex: `(\d+(?:[.,]\d+)?)`, DoorPath: "ak", DoorRegex: `(\d+(?:[.,]\d+)?)`, UnknownIfMissing: new(true)},
 			`{"vvk":"11.34 €","ak":"0.00 €"}`,
 			"free=false amount=- advance=11.34 door=-",
 		},
-		{"regex frei", PriceRule{DoorPath: "t", DoorRegex: `(?i)eintritt\W{0,3}(frei)|(\d+)\s*€`, UnknownIfMissing: true}, `{"t":"Eintritt: frei"}`, "free=true amount=- advance=- door=-"},
-		{"regex without match", PriceRule{DoorPath: "t", DoorRegex: `(\d+)\s*€`, UnknownIfMissing: true}, `{"t":"Eintritt auf Spende"}`, "free=false amount=- advance=- door=-"},
+		{"regex frei", PriceRule{DoorPath: "t", DoorRegex: `(?i)eintritt\W{0,3}(frei)|(\d+)\s*€`, UnknownIfMissing: new(true)}, `{"t":"Eintritt: frei"}`, "free=true amount=- advance=- door=-"},
+		{"regex without match", PriceRule{DoorPath: "t", DoorRegex: `(\d+)\s*€`, UnknownIfMissing: new(true)}, `{"t":"Eintritt auf Spende"}`, "free=false amount=- advance=- door=-"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -97,7 +99,7 @@ func TestPriceRuleMarshalKeepsLabelledPaths(t *testing.T) {
 }
 
 func TestPriceUnknownIfMissing(t *testing.T) {
-	r := PriceRule{AmountPath: "cost.values.0", UnknownIfMissing: true}
+	r := PriceRule{AmountPath: "cost.values.0", UnknownIfMissing: new(true)}
 
 	if p := r.resolve(item(t, `{"cost":{"values":[]}}`)); p.Free || p.Amount != nil {
 		t.Errorf("missing price should be unknown, got %+v", p)
@@ -109,24 +111,39 @@ func TestPriceUnknownIfMissing(t *testing.T) {
 		t.Errorf("7 should be 7 €, got %+v", p)
 	}
 
-	// Default behaviour unchanged: missing = kostenlos.
-	if p := (PriceRule{AmountPath: "cost.values.0"}).resolve(item(t, `{}`)); !p.Free {
-		t.Errorf("without unknownIfMissing, missing should stay free, got %+v", p)
+}
+
+func TestPriceDefaultIsUnknown(t *testing.T) {
+	for name, tc := range map[string]struct {
+		rule PriceRule
+		in   string
+		free bool
+	}{
+		"no price mapping":       {PriceRule{}, `{"cost":5}`, false},
+		"missing value":          {PriceRule{AmountPath: "cost"}, `{}`, false},
+		"text is not a price":    {PriceRule{AmountPath: "cost"}, `{"cost":"Ausverkauft"}`, false},
+		"amount 0":               {PriceRule{AmountPath: "cost"}, `{"cost":0}`, true},
+		"opt-out, no mapping":    {PriceRule{UnknownIfMissing: new(false)}, `{}`, true},
+		"opt-out, missing value": {PriceRule{AmountPath: "cost", UnknownIfMissing: new(false)}, `{}`, true},
+	} {
+		if p := tc.rule.resolve(item(t, tc.in)); p.Free != tc.free || p.Amount != nil {
+			t.Errorf("%s: got %+v, want free=%v", name, p, tc.free)
+		}
 	}
 }
 
 func TestPriceDecimalComma(t *testing.T) {
-	r := PriceRule{AmountPath: "p", UnknownIfMissing: true}
+	r := PriceRule{AmountPath: "p", UnknownIfMissing: new(true)}
 	if p := r.resolve(item(t, `{"p":"19,62"}`)); p.Free || p.Amount == nil || *p.Amount != 19.62 {
 		t.Errorf("19,62 -> %+v", p)
 	}
-	if p := r.resolve(item(t, `{"p":"frei"}`)); !p.Free {
-		t.Errorf("a non-number like 'frei' should count as 0 = free, got %+v", p)
+	if p := r.resolve(item(t, `{"p":"frei"}`)); p.Free || p.Amount != nil {
+		t.Errorf("a non-number without amountRegex should be unknown, got %+v", p)
 	}
 }
 
 func TestPriceAmountRegex(t *testing.T) {
-	r := compilePrice(t, PriceRule{AmountPath: "text", AmountRegex: `(?i)eintritt\W{0,3}(frei)|(\d+(?:,\d+)?)\s*€`, UnknownIfMissing: true})
+	r := compilePrice(t, PriceRule{AmountPath: "text", AmountRegex: `(?i)eintritt\W{0,3}(frei)|(\d+(?:,\d+)?)\s*€`, UnknownIfMissing: new(true)})
 	cases := []struct {
 		text    string
 		free    bool
@@ -164,4 +181,12 @@ func compilePrice(t *testing.T, r PriceRule) PriceRule {
 		t.Fatal(err)
 	}
 	return m.Price
+}
+
+// The explicit opt-out must survive the rewrite of a source file.
+func TestPriceRuleMarshalKeepsOptOut(t *testing.T) {
+	b, err := json.Marshal(Rules{Price: PriceRule{UnknownIfMissing: new(false)}})
+	if err != nil || string(b) != `{"price":{"unknownIfMissing":false}}` {
+		t.Errorf("got %s, %v", b, err)
+	}
 }
