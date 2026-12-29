@@ -7,5 +7,6 @@
   "endTime": "18:00",
   "location": { "name": "Marktplatz", "address": "Musterstraße 40, 99999 Musterstadt" },
   "organizer": "Nachbarschaftsinitiative",
+  "price": { "free": true },
   "familyFriendly": true
 }

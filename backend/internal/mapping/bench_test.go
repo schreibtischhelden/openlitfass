@@ -19,7 +19,7 @@ func BenchmarkMap(b *testing.B) {
 		StartTime:    FieldRule{Path: "text", Regex: `Beginn (?P<value>\d{2}:\d{2})`},
 		Price: PriceRule{
 			AmountPath: "text", AmountRegex: `(?i)eintritt\W{0,3}(frei)|(\d+(?:,\d+)?)\s*€`,
-			UnknownIfMissing: true,
+			UnknownIfMissing: new(true),
 		},
 	}
 	if err := m.Compile(); err != nil {
