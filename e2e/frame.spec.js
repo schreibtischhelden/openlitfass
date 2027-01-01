@@ -270,6 +270,26 @@ for (const [width, height] of [[375, 700], [1024, 700], [1400, 800]]) {
   });
 }
 
+test('after paging to another day and back the strip is above the cards again', async ({ page }) => {
+  await serveLongDay(page, (events) => { events[0].endTime = '20:00'; });
+  await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
+  await open(page, 375, 700);
+  await expect(strip(page)).toBeVisible();
+  const cards = page.locator('.event-card');
+  const view = page.locator('#viewList');
+  // The list is changed while the view is still moved aside by the slide.
+  for (const [key, count] of [['ArrowRight', 1], ['ArrowLeft', 28]]) {
+    await page.keyboard.press(key);
+    await expect(cards).toHaveCount(count);
+    await expect(view).not.toHaveClass(/is-sliding/);
+  }
+  await expect(strip(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const left = (selector) => document.querySelector(selector).getBoundingClientRect().left;
+    return Math.round(left('#longStrip') - left('.event-card'));
+  })).toBe(0);
+});
+
 test('an entry returns when about a third of its card is left, not only when none is', async ({ page }) => {
   await serveLongDay(page, (events) => { events[0].endTime = '20:00'; events[10].endTime = '19:00'; });
   await page.clock.setFixedTime(new Date(`${process.env.E2E_DATE}T12:10:00Z`));
