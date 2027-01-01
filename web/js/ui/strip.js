@@ -41,11 +41,13 @@ function belowAtTop() {
 }
 
 // The strip is as wide as the cards and stands above them, whatever the layout.
+// A slide moves the view aside while its list changes: that offset does not count.
 function align() {
   const list = cards[0]?.closest(".event-list");
   if (!list || el.toolbar.hidden || el.viewList.hidden) return;
   const { left, width } = list.getBoundingClientRect();
-  el.longStrip.style.left = `${left - el.toolbar.getBoundingClientRect().left}px`;
+  const slid = new DOMMatrixReadOnly(getComputedStyle(el.viewList).transform).m41;
+  el.longStrip.style.left = `${left - slid - el.toolbar.getBoundingClientRect().left}px`;
   el.longStrip.style.width = `${width}px`;
 }
 
